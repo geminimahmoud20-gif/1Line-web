@@ -36,7 +36,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
       dueAt: `${day}T11:00`,
       priority: 'high',
       kind,
-      lead: { id: lead.id, name: lead.name },
+      lead,
       assignee: null,
       me
     });
@@ -128,7 +128,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
         </div>
       )}
       {flowTask && <TaskDoneFlow key={flowTask.id} task={flowTask} lead={lead} me={me} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} onClose={() => setFlowTask(null)} activeRole={activeRole} />}
-      <TaskForm key={lead.id} isAr={isAr} me={me} members={members} canAssign={canAssign} defaultAssigneeUid={ownerUid} lead={{ id: lead.id, name: lead.name }} triggerToast={triggerToast} compact />
+      <TaskForm key={lead.id} isAr={isAr} me={me} members={members} canAssign={canAssign} defaultAssigneeUid={ownerUid} lead={lead} triggerToast={triggerToast} compact />
     </section>
   );
 }

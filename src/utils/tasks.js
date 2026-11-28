@@ -5,6 +5,7 @@
 //  (tasks/{id}) hold the same shape, and src/services/tasks.js stores it.
 // =============================================================
 import { localDayKey } from './crmLeadViews.js';
+import { mainAreaOf, recordInArea } from './areaLookup.js';
 
 export const PRIORITIES = [
   { id: 'high', ar: 'عاجلة', en: 'Urgent', rank: 0 },
@@ -53,13 +54,20 @@ export function taskProblem({ title, dueAt, assignee, me } = {}, isAr = true, no
   return '';
 }
 
-/** A task payload ready to store, or null when it has no title, no date or nobody responsible. `me`/`assignee`: { uid, name } */
-export function buildTask({ title, note = '', dueAt = '', priority = 'normal', kind = 'other', lead = null, assignee, me, now = Date.now() } = {}) {
+/**
+ * A task payload ready to store, or null when it has no title, no date or nobody responsible.
+ * `me`/`assignee`: { uid, name }. `area`: a main or sub-area id to file the task under (a call or
+ * a paper never needs one); when left out, it is read off the lead itself (`lead.area`/`lead.details.area`)
+ * so a viewing or meeting gets its area for free, without the lead's other fields (phone included) ever
+ * being copied into the task.
+ */
+export function buildTask({ title, note = '', dueAt = '', priority = 'normal', kind = 'other', lead = null, area = '', assignee, me, now = Date.now() } = {}) {
   if (taskProblem({ title, dueAt, assignee, me }, true, now)) return null;
   const t = String(title ?? '').trim().replace(/\s+/g, ' ').slice(0, 140);
   const to = assignee?.uid ? assignee : me;
   const due = String(dueAt);
   const iso = new Date(now).toISOString();
+  const leadArea = lead?.area || lead?.details?.area || '';
   return {
     title: t,
     note: String(note ?? '').trim().slice(0, 1000),
@@ -70,6 +78,7 @@ export function buildTask({ title, note = '', dueAt = '', priority = 'normal', k
     // The client's id and name only (never a phone): the name is for the list, the id opens the client
     leadId: lead?.id ? String(lead.id) : '',
     leadName: lead?.name ? String(lead.name).slice(0, 80) : '',
+    area: String(area || leadArea || '').slice(0, 40),
     assigneeUid: String(to.uid),
     assigneeName: String(to.name || '').slice(0, 80),
     createdBy: String(me.uid),
@@ -120,6 +129,29 @@ export function groupTasks(tasks = [], now = Date.now()) {
   out.done.sort((a, b) => String(b.doneAt || '').localeCompare(String(a.doneAt || '')));
   out.done = out.done.slice(0, 20);
   return out;
+}
+
+/**
+ * Open tasks grouped by area instead of by day, for planning a round of viewings or meetings by
+ * geography: a sub-area's tasks join their main area's group, so the list stays short. `areas` orders
+ * the groups the same way the area list itself is ordered; a task with no area lands in `none`.
+ */
+export function groupTasksByArea(tasks = [], areas = []) {
+  const order = new Map(areas.map((a, i) => [a.id, i]));
+  const buckets = new Map();
+  const none = [];
+  for (const t of tasks) {
+    if (t.status === 'done') continue;
+    if (!t.area) { none.push(t); continue; }
+    const main = mainAreaOf(t.area, areas);
+    const key = main ? main.id : t.area;
+    if (!buckets.has(key)) buckets.set(key, { areaId: key, area: main, tasks: [] });
+    buckets.get(key).tasks.push(t);
+  }
+  const groups = [...buckets.values()].sort((a, b) => (order.get(a.areaId) ?? 999) - (order.get(b.areaId) ?? 999));
+  groups.forEach((g) => g.tasks.sort(byUrgency));
+  none.sort(byUrgency);
+  return { groups, none };
 }
 
 /** What the badge and the digest say for one person */
@@ -271,11 +303,12 @@ export function daysLate(task, now = Date.now()) {
 }
 
 /** Tasks matching a search text (title, client, note), a kind, a priority and a person; empty filters pass everything */
-export function filterTasks(tasks = [], { q = '', kind = '', priority = '', assignee = '' } = {}) {
+export function filterTasks(tasks = [], { q = '', kind = '', priority = '', assignee = '', area = '', areas = [] } = {}) {
   const needle = String(q).trim().toLowerCase();
   return tasks.filter((t) => (!kind || t.kind === kind)
     && (!priority || t.priority === priority)
     && (!assignee || t.assigneeUid === assignee)
+    && (!area || recordInArea({ area: t.area }, area, areas))
     && (!needle || [t.title, t.leadName, t.note, t.assigneeName].some((x) => String(x || '').toLowerCase().includes(needle))));
 }
 
@@ -297,7 +330,7 @@ export function dayProgress(tasks = [], uid, now = Date.now()) {
 export const pushAllPatch = (task, now = Date.now()) => ({ dueAt: snoozed(task, 1, now), updatedAt: new Date(now).toISOString() });
 
 /** Editable fields of a task, validated like buildTask (null when the title is empty) */
-export function editPatch({ title, dueAt, priority, kind, note }, now = Date.now()) {
+export function editPatch({ title, dueAt, priority, kind, note, area = '' }, now = Date.now()) {
   const t = String(title ?? '').trim().replace(/\s+/g, ' ').slice(0, 140);
   // Editing never leaves a task without a date
   if (!t || !DUE_RE.test(String(dueAt))) return null;
@@ -307,6 +340,7 @@ export function editPatch({ title, dueAt, priority, kind, note }, now = Date.now
     priority: PRIORITIES.some((p) => p.id === priority) ? priority : 'normal',
     kind: KINDS.some((k) => k.id === kind) ? kind : 'other',
     note: String(note ?? '').trim().slice(0, 1000),
+    area: String(area || '').slice(0, 40),
     updatedAt: new Date(now).toISOString()
   };
 }

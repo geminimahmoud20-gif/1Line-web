@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone, MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone, MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert, MapPin, Map } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLazy';
 import {
-  PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS, buildTask, editPatch, taskProblem, groupTasks, taskCounts, dayProgress, filterTasks,
+  PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS, buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, taskCounts, dayProgress, filterTasks,
   dueFromPreset, dayKeyFrom, snoozed, pushAllPatch, completion, reopening, dueLabel,
   workload, isDelegated, assignedByMe, newAssignmentsFor, seenPatch, focusTasks, doneThisWeek, daysLate,
   parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
 } from '../../utils/tasks';
 import { firstContactPatch } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
+import { getAreas } from '../../utils/areasData';
+import { shortAreaName } from '../../utils/areaLookup';
+import AreaOptions from '../common/AreaOptions';
 import { MyGoals } from './GoalsPanel';
 import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
@@ -25,15 +28,18 @@ const SECTIONS = [
 
 const dayOnly = (v) => String(v || '').slice(0, 10);
 const timeOnly = (v) => (String(v || '').length > 10 ? String(v).slice(11, 16) : '');
+/** A task's area as a short label, or the stored id when the area was since deleted */
+const areaLabel = (id, areas, isAr) => shortAreaName(areas.find((a) => a.id === id), areas, isAr) || id;
 
 /** Inline editor for one task: the words, the day and time, how urgent, what kind, a note, checklist and recurrence */
-function EditForm({ t, isAr, onSave, onCancel }) {
+function EditForm({ t, isAr, areas, onSave, onCancel }) {
   const parsed = useMemo(() => parseTaskNote(t.note), [t.note]);
   const [title, setTitle] = useState(t.title);
   const [day, setDay] = useState(dayOnly(t.dueAt));
   const [time, setTime] = useState(timeOnly(t.dueAt));
   const [priority, setPriority] = useState(t.priority || 'normal');
   const [kind, setKind] = useState(t.kind || 'other');
+  const [area, setArea] = useState(t.area || '');
   const [plainNote, setPlainNote] = useState(parsed.plainNote);
   const [recurrence, setRecurrence] = useState(parsed.recurrence || 'none');
   const [checklist, setChecklist] = useState(parsed.checklist || []);
@@ -54,7 +60,7 @@ function EditForm({ t, isAr, onSave, onCancel }) {
   const submit = (e) => {
     e.preventDefault();
     const finalNote = formatTaskNote(plainNote, checklist, recurrence);
-    const patch = editPatch({ title, dueAt: day && time ? `${day}T${time}` : day, priority, kind, note: finalNote });
+    const patch = editPatch({ title, dueAt: day && time ? `${day}T${time}` : day, priority, kind, note: finalNote, area });
     if (!patch) {
       setProblem(taskProblem({ title, dueAt: day && time ? `${day}T${time}` : day, me: { uid: 'x' } }, isAr) || (isAr ? 'اكتب المهمة وحدد ميعادها' : 'A task needs a title and a day'));
       return;
@@ -78,6 +84,10 @@ function EditForm({ t, isAr, onSave, onCancel }) {
         </select>
         <select className="tk-input" value={recurrence} onChange={(e) => setRecurrence(e.target.value)} aria-label={isAr ? 'التكرار' : 'Recurrence'}>
           {RECURRENCE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{isAr ? r.ar : r.en}</option>)}
+        </select>
+        <select className="tk-input" value={area} onChange={(e) => setArea(e.target.value)} aria-label={isAr ? 'المنطقة' : 'Area'}>
+          <option value="">{isAr ? 'بدون منطقة' : 'No area'}</option>
+          <AreaOptions areas={areas} isAr={isAr} />
         </select>
       </div>
       <textarea className="tk-input tk-textarea" rows={2} maxLength={1000} value={plainNote} onChange={(e) => setPlainNote(e.target.value)} placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note (optional)'} aria-label={isAr ? 'ملاحظة' : 'Note'} />
@@ -124,7 +134,7 @@ function EditForm({ t, isAr, onSave, onCancel }) {
  * One task: tick it; call or WhatsApp the client from here; move it; open it to edit or delete.
  * `lead` is the client behind it (its phone stays out of the task itself).
  */
-function TaskRow({ t, lead, isAr, team, me, onTick, onMove, onSave, onDelete, onOpenLead, onCall, onWhatsApp, canDelete, now }) {
+function TaskRow({ t, lead, isAr, team, me, areas, onTick, onMove, onSave, onDelete, onOpenLead, onCall, onWhatsApp, canDelete, now }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
@@ -163,6 +173,11 @@ function TaskRow({ t, lead, isAr, team, me, onTick, onMove, onSave, onDelete, on
             {parsed.checklist.length > 0 && (
               <span className="tk-pill" title={isAr ? 'المهام الفرعية' : 'Subtasks'}>
                 <ListChecks size={11} aria-hidden="true" /> {chkDone}/{parsed.checklist.length}
+              </span>
+            )}
+            {t.area && (
+              <span className="tk-pill is-area" title={isAr ? 'المنطقة' : 'Area'}>
+                <MapPin size={11} aria-hidden="true" /> {areaLabel(t.area, areas, isAr)}
               </span>
             )}
             {team && t.assigneeName && <span className="tk-pill is-who">{t.assigneeName}</span>}
@@ -222,7 +237,7 @@ function TaskRow({ t, lead, isAr, team, me, onTick, onMove, onSave, onDelete, on
 
       {open && (
         <div className="tk-details">
-          {editing ? <EditForm t={t} isAr={isAr} onSave={(patch) => { setEditing(false); onSave(t, patch); }} onCancel={() => setEditing(false)} /> : (
+          {editing ? <EditForm t={t} isAr={isAr} areas={areas} onSave={(patch) => { setEditing(false); onSave(t, patch); }} onCancel={() => setEditing(false)} /> : (
             <>
               {parsed.plainNote ? <p className="tk-note">{parsed.plainNote}</p> : <p className="tk-note tk-note--empty">{isAr ? 'مفيش ملاحظة.' : 'No note.'}</p>}
               <div className="tk-form-acts">
@@ -342,12 +357,18 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
   const [kind, setKind] = useState('');
   const [priority, setPriority] = useState('');
   const [person, setPerson] = useState('');
+  const [area, setArea] = useState('');
+  // 'time': the usual متأخرة/النهارده/جاية sections. 'area': the same open tasks grouped by area,
+  // for planning a round of viewings or meetings by geography instead of by day.
+  const [viewMode, setViewMode] = useState('time');
+  const allAreas = useMemo(() => getAreas(), []);
   // Re-read the clock every minute so a task slips into «متأخرة» on its own
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(id); }, []);
   const mine = useMemo(() => (view === 'team' ? tasks : view === 'assigned' ? assignedByMe(tasks, me?.uid) : tasks.filter((t) => t.assigneeUid === me?.uid)), [tasks, view, me?.uid]);
-  const shown = useMemo(() => filterTasks(mine, { q, kind, priority, assignee: view === 'mine' ? '' : person }), [mine, q, kind, priority, person, view]);
+  const shown = useMemo(() => filterTasks(mine, { q, kind, priority, area, areas: allAreas, assignee: view === 'mine' ? '' : person }), [mine, q, kind, priority, area, allAreas, person, view]);
   const groups = useMemo(() => groupTasks(shown, now), [shown, now]);
+  const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas), [shown, allAreas]);
   const counts = taskCounts(mine, scopeUid, now);
   const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
   const people = useMemo(() => (canManage ? workload(tasks, members, now) : []), [canManage, tasks, members, now]);
@@ -392,7 +413,7 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
     return () => { cancelled = true; };
   }, [tasks, leadById, extraLeads]);
 
-  const filtering = Boolean(q || kind || priority || person);
+  const filtering = Boolean(q || kind || priority || person || area);
 
   const [flowTask, setFlowTask] = useState(null);
   const tick = async (t) => {
@@ -419,6 +440,7 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
           priority: t.priority,
           kind: t.kind,
           lead: t.leadId ? { id: t.leadId, name: t.leadName } : null,
+          area: t.area,
           assignee: { uid: t.assigneeUid, name: t.assigneeName },
           me
         });
@@ -465,8 +487,10 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
   const whatsapp = (lead) => { if (onWhatsApp) onWhatsApp(lead); };
 
   const visibleSections = SECTIONS.filter((s) => (!focus || focus === s.id) && groups[s.id].length > 0);
-  const empty = SECTIONS.every((s) => groups[s.id].length === 0);
-  const rowProps = { isAr, team: view !== 'mine', me, onTick: tick, onMove: move, onSave: save, onDelete: remove, onOpenLead: openLead, onCall: call, onWhatsApp: whatsapp, canDelete, now };
+  const empty = viewMode === 'area'
+    ? areaGroups.groups.length === 0 && areaGroups.none.length === 0
+    : SECTIONS.every((s) => groups[s.id].length === 0);
+  const rowProps = { isAr, team: view !== 'mine', me, areas: allAreas, onTick: tick, onMove: move, onSave: save, onDelete: remove, onOpenLead: openLead, onCall: call, onWhatsApp: whatsapp, canDelete, now };
   const upcomingCount = groupTasks(mine, now).upcoming.length;
   const weekDone = doneThisWeek(mine, scopeUid, now);
   const focusList = useMemo(() => focusTasks(mine, now, 3), [mine, now]);
@@ -636,31 +660,62 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
             {members.filter((m) => m.uid).map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>)}
           </select>
         )}
-        {(filtering || focus) && <button type="button" className="tk-link" onClick={() => { setQ(''); setKind(''); setPriority(''); setPerson(''); setFocus(''); }}><X size={14} aria-hidden="true" /> {isAr ? 'امسح الفلاتر' : 'Clear filters'}</button>}
+        <select className="tk-input" value={area} onChange={(e) => setArea(e.target.value)} aria-label={isAr ? 'المنطقة' : 'Area'}>
+          <option value="">{isAr ? 'كل المناطق' : 'All areas'}</option>
+          <AreaOptions areas={allAreas} isAr={isAr} />
+        </select>
+        <div className="tk-seg" role="group" aria-label={isAr ? 'رتّب بـ' : 'Group by'}>
+          <button type="button" className={viewMode === 'time' ? 'is-on' : ''} aria-pressed={viewMode === 'time'} onClick={() => setViewMode('time')}><CalendarClock size={14} aria-hidden="true" /> {isAr ? 'بالوقت' : 'By time'}</button>
+          <button type="button" className={viewMode === 'area' ? 'is-on' : ''} aria-pressed={viewMode === 'area'} onClick={() => setViewMode('area')}><Map size={14} aria-hidden="true" /> {isAr ? 'بالمنطقة' : 'By area'}</button>
+        </div>
+        {(filtering || focus) && <button type="button" className="tk-link" onClick={() => { setQ(''); setKind(''); setPriority(''); setPerson(''); setArea(''); setFocus(''); }}><X size={14} aria-hidden="true" /> {isAr ? 'امسح الفلاتر' : 'Clear filters'}</button>}
       </div>
 
       {!ready ? <p className="tk-empty">{isAr ? 'بيتحمّل…' : 'Loading…'}</p> : empty && (
         <p className="tk-empty">{filtering ? (isAr ? 'مفيش مهام تطابق البحث.' : 'No tasks match.') : (isAr ? 'مفيش مهام مفتوحة. اكتب أول مهمة فوق، أو من درج أي عميل.' : 'No open tasks. Add one above, or from a client.')}</p>
       )}
 
-      {visibleSections.map((s) => (
-        <section key={s.id} className={`tk-section is-${s.tone}`}>
-          <h3>{isAr ? s.ar : s.en} <span>{groups[s.id].length}</span>
-            {s.id === 'overdue' && groups.overdue.length > 1 && <button type="button" className="tk-link tk-push" onClick={pushLate}>{isAr ? 'أجّل الكل لبكرة' : 'Move all to tomorrow'}</button>}
-          </h3>
-          <ul className="tk-list">
-            {groups[s.id].map((t) => <TaskRow key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} {...rowProps} />)}
-          </ul>
-        </section>
-      ))}
+      {viewMode === 'area' ? (
+        <>
+          {areaGroups.groups.map((g) => (
+            <section key={g.areaId} className="tk-section">
+              <h3><MapPin size={14} aria-hidden="true" /> {areaLabel(g.areaId, allAreas, isAr)} <span>{g.tasks.length}</span></h3>
+              <ul className="tk-list">
+                {g.tasks.map((t) => <TaskRow key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} {...rowProps} />)}
+              </ul>
+            </section>
+          ))}
+          {areaGroups.none.length > 0 && (
+            <section className="tk-section">
+              <h3>{isAr ? 'من غير منطقة' : 'No area'} <span>{areaGroups.none.length}</span></h3>
+              <ul className="tk-list">
+                {areaGroups.none.map((t) => <TaskRow key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} {...rowProps} />)}
+              </ul>
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          {visibleSections.map((s) => (
+            <section key={s.id} className={`tk-section is-${s.tone}`}>
+              <h3>{isAr ? s.ar : s.en} <span>{groups[s.id].length}</span>
+                {s.id === 'overdue' && groups.overdue.length > 1 && <button type="button" className="tk-link tk-push" onClick={pushLate}>{isAr ? 'أجّل الكل لبكرة' : 'Move all to tomorrow'}</button>}
+              </h3>
+              <ul className="tk-list">
+                {groups[s.id].map((t) => <TaskRow key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} {...rowProps} />)}
+              </ul>
+            </section>
+          ))}
 
-      {groups.done.length > 0 && !focus && (
-        <section className="tk-section">
-          <button type="button" className="tk-more" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
-            <ChevronDown size={14} aria-hidden="true" /> {isAr ? `اتنفذت (${groups.done.length})` : `Done (${groups.done.length})`}
-          </button>
-          {showDone && <ul className="tk-list">{groups.done.map((t) => <TaskRow key={t.id} t={t} lead={null} {...rowProps} />)}</ul>}
-        </section>
+          {groups.done.length > 0 && !focus && (
+            <section className="tk-section">
+              <button type="button" className="tk-more" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
+                <ChevronDown size={14} aria-hidden="true" /> {isAr ? `اتنفذت (${groups.done.length})` : `Done (${groups.done.length})`}
+              </button>
+              {showDone && <ul className="tk-list">{groups.done.map((t) => <TaskRow key={t.id} t={t} lead={null} {...rowProps} />)}</ul>}
+            </section>
+          )}
+        </>
       )}
     </div>
   );

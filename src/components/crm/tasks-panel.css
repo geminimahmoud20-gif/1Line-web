@@ -151,4 +151,5 @@
 .tk-chk-add { display: flex; gap: var(--ui-s-2); margin-top: var(--ui-s-1); }
 .tk-chk-add input { flex: 1; min-height: 32px; padding: 0 var(--ui-s-2); border-radius: var(--ui-r-sm); border: 1px solid var(--ui-line-strong); background: var(--ui-surface); font-size: var(--ui-fs-2); color: var(--ui-text); font-family: inherit; }
 .tk-pill.is-rec { background: var(--ui-navy-tint); color: var(--ui-primary); font-weight: 600; }
+.tk-pill.is-area { background: var(--ui-info-tint); color: var(--ui-info); }
 

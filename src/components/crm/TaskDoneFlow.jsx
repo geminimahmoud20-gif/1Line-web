@@ -71,6 +71,7 @@ export default function TaskDoneFlow({ task, lead, me, isAr = true, onUpdateLead
         priority: task.priority,
         kind: task.kind,
         lead: task.leadId ? { id: task.leadId, name: task.leadName } : null,
+        area: task.area,
         assignee: { uid: task.assigneeUid, name: task.assigneeName },
         me
       });
