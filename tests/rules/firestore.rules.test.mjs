@@ -771,6 +771,12 @@ test('crm_tasks: only the shape is accepted (no phone field, a title, a known pr
   await assertFails(setDoc(doc(me, 'crm_tasks/s4'), task({ title: 'x'.repeat(141) })));
 });
 
+test('crm_tasks: an office meeting is a valid kind, and a task can carry an area for route planning', async () => {
+  const me = as('sales_agent');
+  await assertSucceeds(setDoc(doc(me, 'crm_tasks/a1'), task({ kind: 'meeting', area: 'new_sohag' })));
+  await assertFails(setDoc(doc(me, 'crm_tasks/a2'), task({ area: 'x'.repeat(41) })));
+});
+
 // ── Monthly goals ────────────────────────────────────────────────────────
 const goals = (over = {}) => ({ team: { closed: 8, commission: 400000 }, people: { 'u-sales_agent': { closed: 3 } }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
 

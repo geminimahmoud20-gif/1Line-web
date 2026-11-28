@@ -140,7 +140,7 @@ export default function NextStepSheet({
         setError(isAr ? 'تاريخ المهمة يجب أن يكون اليوم أو تاريخاً لاحقاً' : 'Task date must be today or later');
         return;
       }
-      task = buildTask({ title: title || defaultTitle, dueAt, priority, kind, lead: { id: lead.id, name: lead.name }, me });
+      task = buildTask({ title: title || defaultTitle, dueAt, priority, kind, lead, me });
     }
 
     setBusy(true);

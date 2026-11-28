@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTask, bucketOf, groupTasks, taskCounts, snoozed, completion, reopening, dueFromPreset, dueLabel, dayKeyFrom } from '../../src/utils/tasks.js';
+import { buildTask, bucketOf, groupTasks, groupTasksByArea, taskCounts, snoozed, completion, reopening, dueFromPreset, dueLabel, dayKeyFrom } from '../../src/utils/tasks.js';
+
+const AREAS = [
+  { id: 'new_sohag', name_ar: 'سوهاج الجديدة' },
+  { id: 'd5', name_ar: 'الحي الخامس', parentId: 'new_sohag' },
+  { id: 'east', name_ar: 'شرق' }
+];
 
 // 2026-11-13 12:00 local
 const NOW = new Date(2026, 10, 13, 12, 0, 0).getTime();
@@ -22,6 +28,19 @@ test('a task needs a title, a day and a person; it takes a client by id and name
   // an unknown priority / kind falls back, the assignee can be someone else
   const odd = buildTask({ title: 'x', dueAt: '2026-11-14T09:00', priority: 'urgent!', kind: '??', assignee: { uid: 'u2', name: 'سارة' }, me, now: NOW });
   assert.deepEqual([odd.dueAt, odd.priority, odd.kind, odd.assigneeUid, odd.createdBy], ['2026-11-14T09:00', 'normal', 'other', 'u2', 'u1']);
+});
+
+test('a viewing or meeting takes its area off the client for free, without any other client field leaking', () => {
+  const noArea = buildTask({ title: 'x', dueAt: '2026-11-14', kind: 'visit', lead: { id: 'L1', name: 'أحمد', phone: '0100' }, me, now: NOW });
+  assert.equal(noArea.area, '');
+  const fromTop = buildTask({ title: 'x', dueAt: '2026-11-14', kind: 'visit', lead: { id: 'L1', name: 'أحمد', area: 'd5', phone: '0100' }, me, now: NOW });
+  assert.equal(fromTop.area, 'd5');
+  assert.ok(!JSON.stringify(fromTop).includes('0100'));
+  const fromDetails = buildTask({ title: 'x', dueAt: '2026-11-14', kind: 'visit', lead: { id: 'L1', name: 'أحمد', details: { area: 'east' } }, me, now: NOW });
+  assert.equal(fromDetails.area, 'east');
+  // an explicit area (e.g. carrying a recurring task's own area forward) wins over the lead's
+  const explicit = buildTask({ title: 'x', dueAt: '2026-11-14', kind: 'visit', area: 'east', lead: { id: 'L1', name: 'أحمد', area: 'd5' }, me, now: NOW });
+  assert.equal(explicit.area, 'east');
 });
 
 test('presets are days from today', () => {
@@ -249,3 +268,32 @@ test('task note checklists and recurrence parsing and serialization', () => {
   assert.ok(RECURRENCE_OPTIONS.length >= 4);
 });
 
+
+test('groupTasksByArea buckets open tasks by their main area, sub-areas included, arealess last', () => {
+  const tasks = [
+    mk({ id: 'sub', area: 'd5', priority: 'low' }),
+    mk({ id: 'main', area: 'new_sohag', priority: 'high' }),
+    mk({ id: 'other', area: 'east' }),
+    mk({ id: 'none' }),
+    mk({ id: 'done', status: 'done', area: 'east' })
+  ];
+  const { groups, none } = groupTasksByArea(tasks, AREAS);
+  assert.deepEqual(groups.map((g) => g.areaId), ['new_sohag', 'east']);
+  assert.deepEqual(groups[0].tasks.map((t) => t.id), ['main', 'sub']); // high before low, same group
+  assert.equal(groups[0].area.name_ar, 'سوهاج الجديدة');
+  assert.deepEqual(groups[1].tasks.map((t) => t.id), ['other']);
+  assert.deepEqual(none.map((t) => t.id), ['none']);
+});
+
+test('filterTasks\' area filter covers a main area\'s sub-areas, like the Kanban one', () => {
+  const tasks = [mk({ id: 'sub', area: 'd5' }), mk({ id: 'other', area: 'east' }), mk({ id: 'none' })];
+  const found = filterTasks(tasks, { area: 'new_sohag', areas: AREAS });
+  assert.deepEqual(found.map((t) => t.id), ['sub']);
+});
+
+test('editPatch carries the area the form was given, or clears it when left blank', () => {
+  const p = editPatch({ title: 'x', dueAt: '2026-11-14', priority: 'normal', kind: 'visit', note: '', area: 'd5' });
+  assert.equal(p.area, 'd5');
+  const cleared = editPatch({ title: 'x', dueAt: '2026-11-14', priority: 'normal', kind: 'visit', note: '' });
+  assert.equal(cleared.area, '');
+});
