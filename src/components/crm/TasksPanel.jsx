@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone, MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert, MapPin, Map } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone, MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert, MapPin, Map as MapIcon } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLazy';
 import {
@@ -666,7 +666,7 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
         </select>
         <div className="tk-seg" role="group" aria-label={isAr ? 'رتّب بـ' : 'Group by'}>
           <button type="button" className={viewMode === 'time' ? 'is-on' : ''} aria-pressed={viewMode === 'time'} onClick={() => setViewMode('time')}><CalendarClock size={14} aria-hidden="true" /> {isAr ? 'بالوقت' : 'By time'}</button>
-          <button type="button" className={viewMode === 'area' ? 'is-on' : ''} aria-pressed={viewMode === 'area'} onClick={() => setViewMode('area')}><Map size={14} aria-hidden="true" /> {isAr ? 'بالمنطقة' : 'By area'}</button>
+          <button type="button" className={viewMode === 'area' ? 'is-on' : ''} aria-pressed={viewMode === 'area'} onClick={() => setViewMode('area')}><MapIcon size={14} aria-hidden="true" /> {isAr ? 'بالمنطقة' : 'By area'}</button>
         </div>
         {(filtering || focus) && <button type="button" className="tk-link" onClick={() => { setQ(''); setKind(''); setPriority(''); setPerson(''); setArea(''); setFocus(''); }}><X size={14} aria-hidden="true" /> {isAr ? 'امسح الفلاتر' : 'Clear filters'}</button>}
       </div>
