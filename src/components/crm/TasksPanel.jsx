@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
-  CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone,
-  MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert,
-  AlertTriangle, Check, List, LayoutGrid, Flag, ArrowUp, ArrowDown, ExternalLink, Calendar,
+  CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Phone,
+  MessageSquare, Search, CalendarClock, X, Send, Repeat, ShieldAlert,
+  Check, List, LayoutGrid, ExternalLink, Calendar,
   MapPin, Map as MapIcon
 } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLazy';
 import {
   PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS,
-  buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, resolveTaskArea, taskCounts, dayProgress, filterTasks,
+  buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, resolveTaskArea, dayProgress, filterTasks,
   dueFromPreset, dayKeyFrom, snoozed, pushAllPatch, completion, reopening, dueLabel,
-  workload, isDelegated, assignedByMe, newAssignmentsFor, seenPatch, focusTasks,
-  doneThisWeek, daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
+  assignedByMe,
+  daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
 } from '../../utils/tasks';
 import { firstContactPatch } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
@@ -139,7 +139,7 @@ export function SnoozePicker({ isAr = true, onSnooze, disabled = false }) {
       </button>
 
       {open && (
-        <div className="tk-priority-menu" role="menu" style={{ minWidth: '130px' }}>
+        <div className="tk-priority-menu tk-priority-menu--narrow" role="menu">
           <div className="tk-priority-menu__title">{isAr ? 'تأجيل إلى:' : 'Snooze to:'}</div>
           {SNOOZE_OPTIONS.map((opt) => (
             <button
@@ -167,22 +167,28 @@ export function SnoozePicker({ isAr = true, onSnooze, disabled = false }) {
  * Opens smoothly on the side to show full task context, client details, notes, subtasks and priority editor.
  */
 function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, onUpdatePriority, onOpenLead, onCall, onWhatsApp, canDelete }) {
-  if (!task) return null;
-
-  const parsed = useMemo(() => parseTaskNote(task.note), [task.note]);
-  const [title, setTitle] = useState(task.title);
-  const [day, setDay] = useState(dayOnly(task.dueAt));
-  const [time, setTime] = useState(timeOnly(task.dueAt));
-  const [priority, setPriority] = useState(task.priority || 'normal');
-  const [kind, setKind] = useState(task.kind || 'other');
-  const [area, setArea] = useState(task.area || '');
+  // This drawer stays mounted (only `open` toggles) so `task` is null between visits - every hook
+  // below must run on every render regardless, or React loses track of hook order the first time
+  // a task is opened. The early return comes after all of them.
+  const parsed = useMemo(() => parseTaskNote(task?.note), [task?.note]);
+  const [title, setTitle] = useState(task?.title || '');
+  const [day, setDay] = useState(dayOnly(task?.dueAt));
+  const [time, setTime] = useState(timeOnly(task?.dueAt));
+  const [priority, setPriority] = useState(task?.priority || 'normal');
+  const [kind, setKind] = useState(task?.kind || 'other');
+  const [area, setArea] = useState(task?.area || '');
   const [recurrence, setRecurrence] = useState(parsed.recurrence || 'none');
   const [plainNote, setPlainNote] = useState(parsed.plainNote);
   const [checklist, setChecklist] = useState(parsed.checklist || []);
   const [newSubtask, setNewSubtask] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // The drawer stays mounted across tasks (it slides in/out instead of unmounting, so a key-based
+  // remount would cut its close animation short) - its editable fields are deliberately reset here
+  // whenever a different task opens.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    if (!task) return;
     setTitle(task.title);
     setDay(dayOnly(task.dueAt));
     setTime(timeOnly(task.dueAt));
@@ -193,6 +199,9 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
     setPlainNote(parsed.plainNote);
     setChecklist(parsed.checklist || []);
   }, [task, parsed]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  if (!task) return null;
 
   const handleAddSubtask = (e) => {
     e?.preventDefault();
@@ -366,9 +375,8 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
                 <button
                   key={p.id}
                   type="button"
-                  className="ui-btn ui-btn--ghost ui-btn--xs"
+                  className="ui-btn ui-btn--ghost ui-btn--xs tk-due-preset-btn"
                   onClick={() => setDay(dueFromPreset(p.id))}
-                  style={{ padding: '2px 7px', fontSize: '11px', background: 'var(--ui-surface)' }}
                 >
                   {isAr ? p.ar : p.en}
                 </button>
@@ -506,10 +514,9 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
  * Modern Task Row (Card in List View)
  */
 function TaskCard({
-  t, lead, isAr, team, me, onTick, onMove, onUpdatePriority, onOpenDetail, onCall, onWhatsApp,
+  t, lead, isAr, team, onTick, onMove, onUpdatePriority, onOpenDetail, onCall, onWhatsApp,
   isSelected, onToggleSelect, now
 }) {
-  const pr = PRIORITIES.find((p) => p.id === t.priority) || PRIORITIES[1];
   const done = t.status === 'done';
   const hasPhone = Boolean(lead && (lead.phone || lead.whatsapp));
   const late = daysLate(t, now);
@@ -638,14 +645,14 @@ function TaskCard({
  * Priority Board (Kanban Columns by Priority)
  * Offers direct visual overview, quick transitions, and drag-and-drop between priority lanes.
  */
-function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority, onOpenDetail, onCall, onWhatsApp, onQuickAdd, now }) {
+function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority, onOpenDetail, onCall, onQuickAdd, now }) {
   const [dragOverCol, setDragOverCol] = useState(null);
 
   const columns = [
-    { id: 'high', title: isAr ? 'عاجلة' : 'High Priority', dotColor: '#DC2626' },
-    { id: 'normal', title: isAr ? 'عادية' : 'Normal Priority', dotColor: '#0284C7' },
-    { id: 'low', title: isAr ? 'منخفضة' : 'Low Priority', dotColor: '#94A3B8' },
-    { id: 'done', title: isAr ? 'منجزة' : 'Done', dotColor: '#16A34A' }
+    { id: 'high', title: isAr ? 'عاجلة' : 'High Priority', dotColor: 'var(--ui-danger)' },
+    { id: 'normal', title: isAr ? 'عادية' : 'Normal Priority', dotColor: 'var(--ui-info)' },
+    { id: 'low', title: isAr ? 'منخفضة' : 'Low Priority', dotColor: 'var(--ui-text-3)' },
+    { id: 'done', title: isAr ? 'منجزة' : 'Done', dotColor: 'var(--ui-success)' }
   ];
 
   const handleDropOnCol = (e, targetColId) => {
@@ -707,7 +714,7 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
 
             <div className="tk-board-stack">
               {colTasks.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--ui-text-3)', fontSize: '12px' }}>
+                <div className="tk-board-empty">
                   {isOver ? (isAr ? 'أفلت المهمة هنا' : 'Drop task here') : (isAr ? 'لا توجد مهام' : 'No tasks')}
                 </div>
               ) : (
@@ -741,7 +748,7 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
                       </div>
 
                       {t.leadName && (
-                        <div style={{ fontSize: '11px', color: 'var(--ui-primary)', fontWeight: 600 }}>
+                        <div className="tk-board-card__lead">
                           👤 {t.leadName}
                         </div>
                       )}
@@ -810,14 +817,9 @@ export function TaskForm({
   const [assigneeUid, setAssigneeUid] = useState(defaultAssigneeUid || '');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(!compact);
-
-  useEffect(() => {
-    if (defaultPriority) setPriority(defaultPriority);
-  }, [defaultPriority]);
-
-  useEffect(() => {
-    if (defaultArea || lead?.area) setArea(defaultArea || lead?.area || '');
-  }, [defaultArea, lead?.area]);
+  // defaultPriority/defaultArea/lead only ever change together with this component being remounted
+  // (the Add Task modal unmounts its body on close; the drawer's compact form is keyed by lead.id),
+  // so the useState initializers above already pick up a fresh value - no sync effect needed.
 
   const applyTemplate = (tpl) => {
     const who = lead?.name ? ` — ${String(lead.name).split(' ').slice(0, 2).join(' ')}` : '';
@@ -948,7 +950,6 @@ export default function TasksPanel({
   const [view, setView] = useState('mine'); // 'mine' | 'assigned' | 'team'
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'board' | 'area'
   const [priorityFilter, setPriorityFilter] = useState(''); // '' | 'high' | 'normal' | 'low'
-  const [statusFilter, setStatusFilter] = useState('open'); // 'open' | 'overdue' | 'today' | 'upcoming' | 'all'
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const [person, setPerson] = useState('');
@@ -1028,10 +1029,8 @@ export default function TasksPanel({
 
   const groups = useMemo(() => groupTasks(shown, now), [shown, now]);
   const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas, { getLead, properties: allProperties, areas: allAreas }), [shown, getLead, allProperties]);
-  const counts = taskCounts(mine, scopeUid, now);
   const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
   const progressPercent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
-  const people = useMemo(() => (canManage ? workload(tasks, members, now) : []), [canManage, tasks, members, now]);
   const slaStatus = useMemo(() => checkSlaEscalations(tasks, leads, now), [tasks, leads, now]);
 
   // Priority Update Handler (1-Click or Drawer)
@@ -1219,7 +1218,7 @@ export default function TasksPanel({
         title={view === 'team' ? (isAr ? 'مهام الفريق' : 'Team tasks') : view === 'assigned' ? (isAr ? 'المهام التي كلّفت بها' : 'Tasks I assigned') : (isAr ? 'إدارة المهام اليومية' : 'My Tasks')}
         description={isAr ? 'متابعة وإنجاز مهام المبيعات مع مرونة تامة في تحديد الأولويات' : 'Sales task management with 1-click priority switching'}
         actions={
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="tk-header-actions">
             {canManage && (
               <div className="tk-view-mode" role="group">
                 <button type="button" className={view === 'mine' ? 'is-active' : ''} onClick={() => setView('mine')}>{isAr ? 'مهامي' : 'Mine'}</button>
@@ -1229,9 +1228,8 @@ export default function TasksPanel({
             )}
             <button
               type="button"
-              className="ui-btn ui-btn--primary ui-btn--sm"
+              className="ui-btn ui-btn--primary ui-btn--sm tk-new-task-btn"
               onClick={() => { setDefaultAddPriority('normal'); setIsAddModalOpen(true); }}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <Plus size={16} /> {isAr ? 'مهمة جديدة' : 'New Task'}
             </button>
@@ -1247,7 +1245,7 @@ export default function TasksPanel({
               {isAr ? '🎯 إنجاز مهام اليوم:' : '🎯 Today\'s Task Progress:'} {progress.done} {isAr ? 'من' : 'of'} {progress.total} {isAr ? 'مهمة' : 'tasks'} ({progressPercent}%)
             </span>
             {progress.done === progress.total && (
-              <span style={{ color: '#16A34A', fontSize: '12px', fontWeight: 700 }}>
+              <span className="tk-progress-bar-done-note">
                 {isAr ? '🎉 ممتاز! تم إنجاز كل مهام اليوم' : '🎉 Outstanding! All done for today'}
               </span>
             )}
@@ -1263,17 +1261,9 @@ export default function TasksPanel({
 
       {/* SLA Alert Banner if critical */}
       {slaStatus.criticalCount > 0 && (
-        <div style={{
-          background: 'linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%)',
-          border: '1.5px solid #EF4444',
-          borderRadius: '12px',
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px'
-        }}>
-          <ShieldAlert size={22} style={{ color: '#DC2626', flexShrink: 0 }} />
-          <div style={{ flex: 1, fontSize: '13px', color: '#991B1B' }}>
+        <div className="tk-sla-alert">
+          <ShieldAlert size={22} className="tk-sla-alert__icon" aria-hidden="true" />
+          <div className="tk-sla-alert__text">
             <strong>{isAr ? `تنبيه تصعيد إداري (SLA): ${slaStatus.criticalCount} مهام عاجلة متأخرة` : `SLA Alert: ${slaStatus.criticalCount} overdue critical tasks`}</strong>
           </div>
         </div>
@@ -1322,7 +1312,7 @@ export default function TasksPanel({
               className={`tk-filter-pill is-danger-tab ${priorityFilter === 'high' ? 'is-active' : ''}`}
               onClick={() => setPriorityFilter(priorityFilter === 'high' ? '' : 'high')}
             >
-              <span className="tk-priority-dot" style={{ background: '#DC2626' }} />
+              <span className="tk-priority-dot is-high" />
               {isAr ? 'عاجلة' : 'High'}
               <span className="tk-count-badge">{urgentTasksCount}</span>
             </button>
@@ -1331,7 +1321,7 @@ export default function TasksPanel({
               className={`tk-filter-pill ${priorityFilter === 'normal' ? 'is-active' : ''}`}
               onClick={() => setPriorityFilter(priorityFilter === 'normal' ? '' : 'normal')}
             >
-              <span className="tk-priority-dot" style={{ background: '#0284C7' }} />
+              <span className="tk-priority-dot is-normal" />
               {isAr ? 'عادية' : 'Normal'}
             </button>
             <button
@@ -1339,7 +1329,7 @@ export default function TasksPanel({
               className={`tk-filter-pill ${priorityFilter === 'low' ? 'is-active' : ''}`}
               onClick={() => setPriorityFilter(priorityFilter === 'low' ? '' : 'low')}
             >
-              <span className="tk-priority-dot" style={{ background: '#94A3B8' }} />
+              <span className="tk-priority-dot is-low" />
               {isAr ? 'منخفضة' : 'Low'}
             </button>
           </div>
@@ -1531,12 +1521,14 @@ export default function TasksPanel({
                   {sec.id === 'overdue' && secTasks.length > 1 && (
                     <button
                       type="button"
-                      className="ui-btn ui-btn--ghost ui-btn--xs"
+                      className="ui-btn ui-btn--ghost ui-btn--xs tk-postpone-all-btn"
                       onClick={async () => {
                         const results = await Promise.all(secTasks.map((t) => updateTask(t.id, pushAllPatch(t))));
-                        triggerToast?.(isAr ? 'تم تأجيل المهام المتأخرة للغد' : 'Moved to tomorrow', 'success');
+                        triggerToast?.(
+                          results.every(Boolean) ? (isAr ? 'تم تأجيل المهام المتأخرة للغد' : 'Moved to tomorrow') : (isAr ? 'بعض المهام ماتأجّلتش' : 'Some were not moved'),
+                          results.every(Boolean) ? 'success' : 'error'
+                        );
                       }}
-                      style={{ color: 'var(--ui-primary)' }}
                     >
                       <CalendarClock size={12} /> {isAr ? 'تأجيل المتأخر للغد' : 'Postpone all'}
                     </button>
@@ -1658,7 +1650,7 @@ export default function TasksPanel({
       )}
 
       {/* Auxiliary Tools: Goals and Silent Leads (Clean Collapsible Accordion at bottom) */}
-      <div className="tk-tools-accordion" style={{ marginTop: '24px' }}>
+      <div className="tk-tools-accordion tk-tools-accordion--spaced">
         <button
           type="button"
           className="tk-tools-accordion__toggle"

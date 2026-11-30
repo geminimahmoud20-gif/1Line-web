@@ -14,6 +14,157 @@
   gap: var(--ui-s-4);
 }
 
+/* ---------------- Add/edit task form (the "مهمة جديدة" modal and a client's own quick-add) ----------------
+   These classes are the TaskForm/EditForm contract shared by this file's redesign and the older,
+   still-used parts of it - restored after the redesign dropped the rules while keeping the markup. */
+.tk-form {
+  display: grid;
+  gap: var(--ui-s-2);
+  padding: var(--ui-s-3);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+}
+
+.tk-input {
+  min-height: 42px;
+  padding: 0 var(--ui-s-3);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-fs-2);
+  min-width: 0;
+  width: 100%;
+}
+
+.tk-textarea {
+  min-height: 64px;
+  padding: var(--ui-s-2) var(--ui-s-3);
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.tk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-s-2);
+}
+
+.tk-chips button {
+  min-height: 36px;
+  padding: 0 var(--ui-s-3);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface);
+  color: var(--ui-text-2);
+  font: inherit;
+  font-size: var(--ui-fs-2);
+  cursor: pointer;
+}
+
+.tk-chips button.is-on {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+  border-color: var(--ui-primary);
+}
+
+.tk-row-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--ui-s-2);
+}
+
+.tk-form-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-s-2);
+}
+
+.tk-link {
+  padding: 0;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: var(--ui-primary-text, var(--ui-primary));
+  font: inherit;
+  font-weight: var(--ui-fw-semibold);
+  cursor: pointer;
+}
+
+/* A narrow phone has no room for a multi-column field grid: every field gets its own row instead of
+   the ~120px auto-fit columns wrapping unevenly (a select left dangling alone next to another) */
+@media (max-width: 480px) {
+  .tk-row-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------- Page Header Actions ---------------- */
+.tk-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tk-new-task-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tk-postpone-all-btn {
+  color: var(--ui-primary);
+}
+
+.tk-due-preset-btn {
+  padding: 2px 7px;
+  font-size: var(--ui-fs-1);
+  background: var(--ui-surface);
+}
+
+.tk-board-empty {
+  text-align: center;
+  padding: 24px 12px;
+  color: var(--ui-text-3);
+  font-size: var(--ui-fs-1);
+}
+
+.tk-board-card__lead {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-primary);
+  font-weight: 600;
+}
+
+/* ---------------- LeadTasks (a client's own task list) ---------------- */
+.tk-lt-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-fs-2);
+  font-weight: 500;
+}
+
+.tk-lt-assignee {
+  display: block;
+  color: var(--ui-text-3);
+  font-size: var(--ui-fs-1);
+}
+
+.tk-lt-due {
+  color: var(--ui-text-3);
+  white-space: nowrap;
+  font-size: var(--ui-fs-1);
+}
+
+.tk-lt-due.is-overdue {
+  color: var(--ui-danger);
+}
+
 /* ---------------- Top Toolbar & View Switcher ---------------- */
 .tk-toolbar {
   display: flex;
@@ -101,21 +252,21 @@
 }
 
 .tk-priority-badge.is-high {
-  background: #FEF2F2;
-  color: #DC2626;
-  border-color: #FECACA;
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
+  border-color: var(--ui-danger-tint);
 }
 
 .tk-priority-badge.is-normal {
-  background: #F0F9FF;
-  color: #0284C7;
-  border-color: #BAE6FD;
+  background: var(--ui-info-tint);
+  color: var(--ui-info);
+  border-color: var(--ui-info-tint);
 }
 
 .tk-priority-badge.is-low {
-  background: #F8FAFC;
-  color: #64748B;
-  border-color: #E2E8F0;
+  background: var(--ui-surface-2);
+  color: var(--ui-text-3);
+  border-color: var(--ui-line);
 }
 
 .tk-priority-dot {
@@ -125,9 +276,12 @@
   flex-shrink: 0;
 }
 
-.tk-priority-badge.is-high .tk-priority-dot { background: #DC2626; }
-.tk-priority-badge.is-normal .tk-priority-dot { background: #0284C7; }
-.tk-priority-badge.is-low .tk-priority-dot { background: #94A3B8; }
+.tk-priority-badge.is-high .tk-priority-dot,
+.tk-priority-dot.is-high { background: var(--ui-danger); }
+.tk-priority-badge.is-normal .tk-priority-dot,
+.tk-priority-dot.is-normal { background: var(--ui-info); }
+.tk-priority-badge.is-low .tk-priority-dot,
+.tk-priority-dot.is-low { background: var(--ui-text-3); }
 
 .tk-priority-arrow {
   opacity: 0.6;
@@ -154,6 +308,10 @@
   gap: 2px;
   z-index: 60;
   animation: tkMenuIn 0.12s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tk-priority-menu--narrow {
+  min-width: 130px;
 }
 
 @keyframes tkMenuIn {
@@ -201,9 +359,9 @@
   height: 8px;
 }
 
-.tk-priority-option.is-high .tk-priority-dot { background: #DC2626; }
-.tk-priority-option.is-normal .tk-priority-dot { background: #0284C7; }
-.tk-priority-option.is-low .tk-priority-dot { background: #94A3B8; }
+.tk-priority-option.is-high .tk-priority-dot { background: var(--ui-danger); }
+.tk-priority-option.is-normal .tk-priority-dot { background: var(--ui-info); }
+.tk-priority-option.is-low .tk-priority-dot { background: var(--ui-text-3); }
 
 .tk-priority-check {
   margin-inline-start: auto;
@@ -282,15 +440,15 @@
 
 .tk-filter-pill.is-active {
   background: var(--ui-primary);
-  color: var(--ui-on-primary, #ffffff);
+  color: var(--ui-on-primary, var(--ui-n0));
   border-color: var(--ui-primary);
   font-weight: 600;
 }
 
 .tk-filter-pill.is-danger-tab.is-active {
-  background: #DC2626;
-  border-color: #DC2626;
-  color: #FFFFFF;
+  background: var(--ui-danger);
+  border-color: var(--ui-danger);
+  color: var(--ui-n0);
 }
 
 .tk-filter-pill .tk-count-badge {
@@ -513,23 +671,23 @@
 }
 
 .tk-action-btn.is-call {
-  color: #16A34A;
-  border-color: #BBF7D0;
-  background: #F0FDF4;
+  color: var(--ui-success);
+  border-color: var(--ui-success-tint);
+  background: var(--ui-success-tint);
 }
 
 .tk-action-btn.is-call:hover {
-  background: #DCFCE7;
+  background: var(--ui-success-tint);
 }
 
 .tk-action-btn.is-wa {
-  color: #059669;
-  border-color: #A7F3D0;
-  background: #ECFDF5;
+  color: var(--ui-success);
+  border-color: var(--ui-success-tint);
+  background: var(--ui-success-tint);
 }
 
 .tk-action-btn.is-wa:hover {
-  background: #D1FAE5;
+  background: var(--ui-success-tint);
 }
 
 /* ---------------- Priority Board (Kanban View) ---------------- */
@@ -574,10 +732,10 @@
   border-bottom: 2px solid transparent;
 }
 
-.tk-board-col.is-high .tk-board-col__head { border-bottom-color: #DC2626; }
-.tk-board-col.is-normal .tk-board-col__head { border-bottom-color: #0284C7; }
-.tk-board-col.is-low .tk-board-col__head { border-bottom-color: #94A3B8; }
-.tk-board-col.is-done .tk-board-col__head { border-bottom-color: #16A34A; }
+.tk-board-col.is-high .tk-board-col__head { border-bottom-color: var(--ui-danger); }
+.tk-board-col.is-normal .tk-board-col__head { border-bottom-color: var(--ui-info); }
+.tk-board-col.is-low .tk-board-col__head { border-bottom-color: var(--ui-text-3); }
+.tk-board-col.is-done .tk-board-col__head { border-bottom-color: var(--ui-success); }
 
 .tk-board-col__title {
   display: flex;
@@ -659,8 +817,8 @@
   align-items: center;
   gap: 12px;
   padding: 10px 18px;
-  background: #1E293B;
-  color: #FFFFFF;
+  background: var(--ui-n800);
+  color: var(--ui-n0);
   border-radius: 999px;
   box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
   animation: tkBulkSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -680,7 +838,9 @@
 
 .tk-bulk-label {
   font-size: 12px;
-  color: #94A3B8;
+  /* The bulk bar is a fixed-dark floating pill in both themes, so its muted text is a fixed light
+     grey (--ui-n300) rather than the theme-aware --ui-text-3, which would go dark-on-dark in light mode */
+  color: var(--ui-n300);
 }
 
 .tk-bulk-actions {
@@ -698,7 +858,7 @@
   border-radius: 6px;
   border: 0;
   background: rgba(255, 255, 255, 0.12);
-  color: #FFFFFF;
+  color: var(--ui-n0);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -709,14 +869,14 @@
   background: rgba(255, 255, 255, 0.22);
 }
 
-.tk-bulk-btn.is-high:hover { background: #DC2626; }
-.tk-bulk-btn.is-normal:hover { background: #0284C7; }
-.tk-bulk-btn.is-low:hover { background: #475569; }
+.tk-bulk-btn.is-high:hover { background: var(--ui-danger); }
+.tk-bulk-btn.is-normal:hover { background: var(--ui-info); }
+.tk-bulk-btn.is-low:hover { background: var(--ui-n500); }
 
 .tk-bulk-cancel {
   border: 0;
   background: transparent;
-  color: #94A3B8;
+  color: var(--ui-n300);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -726,7 +886,7 @@
 }
 
 .tk-bulk-cancel:hover {
-  color: #FFFFFF;
+  color: var(--ui-n0);
 }
 
 /* ---------------- Detail Drawer Styling ---------------- */
@@ -799,24 +959,24 @@
 }
 
 .tk-priority-btn.is-active.is-high {
-  background: #FEF2F2;
-  color: #DC2626;
-  border-color: #DC2626;
-  box-shadow: 0 0 0 1px #DC2626;
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
+  border-color: var(--ui-danger);
+  box-shadow: 0 0 0 1px var(--ui-danger);
 }
 
 .tk-priority-btn.is-active.is-normal {
-  background: #F0F9FF;
-  color: #0284C7;
-  border-color: #0284C7;
-  box-shadow: 0 0 0 1px #0284C7;
+  background: var(--ui-info-tint);
+  color: var(--ui-info);
+  border-color: var(--ui-info);
+  box-shadow: 0 0 0 1px var(--ui-info);
 }
 
 .tk-priority-btn.is-active.is-low {
-  background: #F8FAFC;
-  color: #64748B;
-  border-color: #64748B;
-  box-shadow: 0 0 0 1px #64748B;
+  background: var(--ui-surface-2);
+  color: var(--ui-text-3);
+  border-color: var(--ui-text-3);
+  box-shadow: 0 0 0 1px var(--ui-text-3);
 }
 
 /* Client Context Box in Drawer */
@@ -940,10 +1100,10 @@
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  background: #FFFBEB;
-  border: 1px solid #FDE68A;
+  background: var(--ui-warning-tint);
+  border: 1px solid var(--ui-warning-tint);
   border-radius: 10px;
-  color: #92400E;
+  color: var(--ui-warning);
   font-size: 13px;
 }
 
@@ -951,7 +1111,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #B45309;
+  color: var(--ui-warning);
 }
 
 /* Collapsible Auxiliary Tools (SilentLeads & Goals) */
@@ -960,6 +1120,10 @@
   border-radius: var(--ui-r-lg);
   background: var(--ui-surface);
   overflow: hidden;
+}
+
+.tk-tools-accordion--spaced {
+  margin-top: 24px;
 }
 
 .tk-tools-accordion__toggle {
@@ -1022,13 +1186,41 @@
 
 .tk-progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--ui-primary) 0%, #38BDF8 100%);
+  background: linear-gradient(90deg, var(--ui-primary) 0%, var(--ui-info) 100%);
   border-radius: 999px;
   transition: width 0.3s ease;
 }
 
 .tk-progress-bar-fill.is-complete {
-  background: linear-gradient(90deg, #16A34A 0%, #4ADE80 100%);
+  background: linear-gradient(90deg, var(--ui-success) 0%, var(--ui-success) 100%);
+}
+
+.tk-progress-bar-done-note {
+  color: var(--ui-success);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ---------------- SLA Escalation Alert ---------------- */
+.tk-sla-alert {
+  background: var(--ui-danger-tint);
+  border: 1.5px solid var(--ui-danger);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.tk-sla-alert__icon {
+  color: var(--ui-danger);
+  flex-shrink: 0;
+}
+
+.tk-sla-alert__text {
+  flex: 1;
+  font-size: 13px;
+  color: var(--ui-danger);
 }
 
 /* ---------------- Filter Dropdowns & Clear Controls ---------------- */
@@ -1079,13 +1271,13 @@
 /* ---------------- Area Badges and Board Col Actions ---------------- */
 .tk-meta-pill.is-area {
   background: rgba(14, 165, 233, 0.08);
-  color: #0284C7;
+  color: var(--ui-info);
   border: 1px solid rgba(14, 165, 233, 0.2);
 }
 
 .tk-board-card__area {
   font-size: 11px;
-  color: #0284C7;
+  color: var(--ui-info);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
