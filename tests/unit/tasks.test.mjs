@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTask, bucketOf, groupTasks, groupTasksByArea, resolveTaskArea, taskCounts, snoozed, completion, reopening, dueFromPreset, dueLabel, dayKeyFrom } from '../../src/utils/tasks.js';
+import { buildTask, bucketOf, groupTasks, groupTasksByArea, resolveTaskArea, taskCounts, snoozed, completion, reopening, dueFromPreset, dueLabel, dayKeyFrom, kindNeedsLead } from '../../src/utils/tasks.js';
+
+test('kindNeedsLead: a call, WhatsApp or viewing always needs a client; papers, a meeting or "other" don\'t', () => {
+  assert.equal(kindNeedsLead('call'), true);
+  assert.equal(kindNeedsLead('whatsapp'), true);
+  assert.equal(kindNeedsLead('visit'), true);
+  assert.equal(kindNeedsLead('meeting'), false);
+  assert.equal(kindNeedsLead('docs'), false);
+  assert.equal(kindNeedsLead('other'), false);
+  assert.equal(kindNeedsLead(undefined), false);
+});
 
 const AREAS = [
   { id: 'new_sohag', name_ar: 'سوهاج الجديدة' },
