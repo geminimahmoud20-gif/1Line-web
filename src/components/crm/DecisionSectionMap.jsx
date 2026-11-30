@@ -35,7 +35,7 @@ export default function DecisionSectionMap({ insights = [], lang = 'ar', onJumpT
 
   return (
     <div className="dsm" dir={isAr ? 'rtl' : 'ltr'}>
-      <svg className="dsm-svg" viewBox="0 0 320 340" role="img" aria-label={isAr ? 'خريطة أقسام الشركة وحالة كل قسم' : 'Company department map and the status of each one'}>
+      <svg className="dsm-svg" viewBox="-20 -20 360 380" role="img" aria-label={isAr ? 'خريطة أقسام الشركة وحالة كل قسم' : 'Company department map and the status of each one'}>
         <g className="dsm-edges">
           {EDGES.map(([a, b]) => (
             <line key={`${a}-${b}`} x1={POS[a].x} y1={POS[a].y} x2={POS[b].x} y2={POS[b].y} />

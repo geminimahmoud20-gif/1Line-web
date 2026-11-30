@@ -6,6 +6,7 @@
 // =============================================================
 import { localDayKey } from './crmLeadViews.js';
 import { mainAreaOf, recordInArea } from './areaLookup.js';
+import { normalizeAreaKey } from './areasData.js';
 
 export const PRIORITIES = [
   { id: 'high', ar: 'عاجلة', en: 'Urgent', rank: 0 },
@@ -132,19 +133,83 @@ export function groupTasks(tasks = [], now = Date.now()) {
 }
 
 /**
+ * Resolves the area of a task by prioritizing the property's area, lead's property interest, or lead's area.
+ */
+export function resolveTaskArea(task = {}, { getLead = null, properties = [], areas = [] } = {}) {
+  if (task?.area) {
+    const direct = normalizeAreaKey(task.area);
+    if (direct) return direct;
+  }
+
+  const lead = task?.leadId && getLead ? getLead(task.leadId) : null;
+  if (lead) {
+    // 1. Direct property linked to lead (viewing, interest, inquiry)
+    const propId = lead.propertyId || lead.targetPropertyId || lead.convertedPropertyId ||
+      lead.viewingPropertyId || lead.listingId || lead.details?.propertyId ||
+      lead.details?.targetPropertyId || lead.details?.convertedPropertyId ||
+      lead.details?.listingId || lead.details?.propertyCode;
+
+    if (propId && Array.isArray(properties) && properties.length > 0) {
+      const prop = properties.find((p) =>
+        String(p.id) === String(propId) ||
+        (p.propertyCode && String(p.propertyCode).toLowerCase() === String(propId).toLowerCase())
+      );
+      if (prop) {
+        const propArea = prop.areaKey || prop.area || prop.location || prop.district;
+        const normalized = normalizeAreaKey(propArea);
+        if (normalized) return normalized;
+      }
+    }
+
+    // 2. Property owned by lead (seller / owner)
+    if (Array.isArray(properties) && properties.length > 0) {
+      const leadPhoneClean = String(lead.phone || '').replace(/\D/g, '');
+      const matchedProp = properties.find((p) =>
+        String(p.sourceLeadId) === String(lead.id) ||
+        (leadPhoneClean && p.ownerPhone && String(p.ownerPhone).replace(/\D/g, '') === leadPhoneClean)
+      );
+      if (matchedProp) {
+        const propArea = matchedProp.areaKey || matchedProp.area || matchedProp.location || matchedProp.district;
+        const normalized = normalizeAreaKey(propArea);
+        if (normalized) return normalized;
+      }
+    }
+
+    // 3. Fallback to area recorded on the lead
+    const leadArea = lead.area || lead.areaKey || lead.details?.area || lead.details?.areaKey || lead.location || lead.details?.district;
+    if (leadArea) {
+      const normalized = normalizeAreaKey(leadArea);
+      if (normalized) return normalized;
+    }
+  }
+
+  // 4. Mention in title or note
+  if (Array.isArray(areas) && areas.length > 0) {
+    const text = `${task.title || ''} ${task.note || ''}`;
+    for (const a of areas) {
+      if (a.name_ar && text.includes(a.name_ar)) return a.id;
+      if (a.name_en && text.toLowerCase().includes(a.name_en.toLowerCase())) return a.id;
+    }
+  }
+
+  return '';
+}
+
+/**
  * Open tasks grouped by area instead of by day, for planning a round of viewings or meetings by
  * geography: a sub-area's tasks join their main area's group, so the list stays short. `areas` orders
  * the groups the same way the area list itself is ordered; a task with no area lands in `none`.
  */
-export function groupTasksByArea(tasks = [], areas = []) {
+export function groupTasksByArea(tasks = [], areas = [], options = {}) {
   const order = new Map(areas.map((a, i) => [a.id, i]));
   const buckets = new Map();
   const none = [];
   for (const t of tasks) {
     if (t.status === 'done') continue;
-    if (!t.area) { none.push(t); continue; }
-    const main = mainAreaOf(t.area, areas);
-    const key = main ? main.id : t.area;
+    const taskArea = t.area || (options.getLead ? resolveTaskArea(t, options) : '');
+    if (!taskArea) { none.push(t); continue; }
+    const main = mainAreaOf(taskArea, areas);
+    const key = main ? main.id : taskArea;
     if (!buckets.has(key)) buckets.set(key, { areaId: key, area: main, tasks: [] });
     buckets.get(key).tasks.push(t);
   }

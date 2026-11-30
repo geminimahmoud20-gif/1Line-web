@@ -6924,6 +6924,17 @@ body.dark-theme .compare-tabs-bar {
   white-space: nowrap;
 }
 
+/* Never display public visitor floating advisor inside CRM, Admin, or Reports screens */
+body:has(.crm-root) .floating-ai-advisor-trigger,
+body:has(.c-admin) .floating-ai-advisor-trigger,
+body:has(.crm-layout) .floating-ai-advisor-trigger,
+body:has(.pr-hub) .floating-ai-advisor-trigger,
+body:has(.rd) .floating-ai-advisor-trigger,
+.crm-page .floating-ai-advisor-trigger {
+  display: none !important;
+  pointer-events: none !important;
+}
+
 [dir="ltr"] .floating-ai-advisor-trigger {
   left: auto;
   right: 24px;

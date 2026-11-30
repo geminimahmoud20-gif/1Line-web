@@ -1069,6 +1069,7 @@ export const CrmAdminPanel = ({
       {adminTab === 'tasks' && (
         <TasksPanel
           leads={leads}
+          properties={properties}
           members={teamMembers}
           me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }}
           canManage={isSuperRole || canAssignTasks(perms)}

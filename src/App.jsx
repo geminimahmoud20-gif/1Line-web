@@ -796,8 +796,8 @@ function AppContent() {
         />
       )}
 
-      {/* Floating Real Estate Advisor Quick Trigger */}
-      {!location.pathname.startsWith('/crm') && (
+      {/* Floating Real Estate Advisor Quick Trigger (Public site only, never in CRM or Admin) */}
+      {!location.pathname.toLowerCase().startsWith('/crm') && !location.pathname.toLowerCase().startsWith('/admin') && (
         <button
           type="button"
           className="floating-ai-advisor-trigger"

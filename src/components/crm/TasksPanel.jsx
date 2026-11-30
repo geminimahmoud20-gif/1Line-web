@@ -9,7 +9,7 @@ import { useTasks } from '../../hooks/useTasks';
 import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLazy';
 import {
   PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS,
-  buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, taskCounts, dayProgress, filterTasks,
+  buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, resolveTaskArea, taskCounts, dayProgress, filterTasks,
   dueFromPreset, dayKeyFrom, snoozed, pushAllPatch, completion, reopening, dueLabel,
   workload, isDelegated, assignedByMe, newAssignmentsFor, seenPatch, focusTasks,
   doneThisWeek, daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
@@ -19,6 +19,8 @@ import { auditContactUse } from '../../utils/contactAudit';
 import { getAreas } from '../../utils/areasData';
 import { shortAreaName } from '../../utils/areaLookup';
 import AreaOptions from '../common/AreaOptions';
+import { getGoogleCalendarUrl, downloadIcsFile } from '../../utils/calendarHelper';
+import { useProperties } from '../../context/PropertiesContext';
 import { MyGoals } from './GoalsPanel';
 import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
@@ -103,6 +105,64 @@ export function PriorityPicker({ priority = 'normal', isAr = true, onSelect, dis
 }
 
 /**
+ * Fast Interactive Snooze Picker
+ * Popover menu for quick rescheduling (tomorrow, 3 days, next week).
+ */
+export function SnoozePicker({ isAr = true, onSnooze, disabled = false }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  return (
+    <div className="tk-priority-picker" ref={ref} onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        className="tk-action-btn"
+        disabled={disabled}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!disabled) setOpen((v) => !v);
+        }}
+        title={isAr ? 'تأجيل الميعاد (خيارات سريعة)' : 'Snooze task'}
+        aria-haspopup="true"
+        aria-expanded={open}
+      >
+        <CalendarClock size={14} />
+      </button>
+
+      {open && (
+        <div className="tk-priority-menu" role="menu" style={{ minWidth: '130px' }}>
+          <div className="tk-priority-menu__title">{isAr ? 'تأجيل إلى:' : 'Snooze to:'}</div>
+          {SNOOZE_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className="tk-priority-option"
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen(false);
+                onSnooze(opt.days);
+              }}
+              role="menuitem"
+            >
+              <span>{isAr ? opt.ar : opt.en}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
  * Modern Task Detail Drawer
  * Opens smoothly on the side to show full task context, client details, notes, subtasks and priority editor.
  */
@@ -152,6 +212,26 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
   const handleQuickPriority = (newPr) => {
     setPriority(newPr);
     onUpdatePriority?.(task.id, newPr);
+  };
+
+  const handleGoogleCal = () => {
+    const url = getGoogleCalendarUrl({
+      title: title || task.title,
+      description: `${isAr ? 'للعميل: ' : 'Client: '}${task.leadName || ''}\n${plainNote || ''}`,
+      location: area ? areaLabel(area, allAreas, isAr) : '',
+      start: day && time ? `${day}T${time}` : day
+    });
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleIcsDownload = () => {
+    downloadIcsFile({
+      title: title || task.title,
+      description: `${isAr ? 'للعميل: ' : 'Client: '}${task.leadName || ''}\n${plainNote || ''}`,
+      location: area ? areaLabel(area, allAreas, isAr) : '',
+      start: day && time ? `${day}T${time}` : day,
+      filename: `task-${task.id}.ics`
+    });
   };
 
   const handleSave = async () => {
@@ -279,7 +359,22 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
 
         {/* Due Date & Time */}
         <div className="tk-drawer-section">
-          <label className="tk-drawer-label">{isAr ? 'الميعاد والوقت' : 'Due Date & Time'}</label>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+            <label className="tk-drawer-label" style={{ margin: 0 }}>{isAr ? 'الميعاد والوقت' : 'Due Date & Time'}</label>
+            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+              {DUE_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="ui-btn ui-btn--ghost ui-btn--xs"
+                  onClick={() => setDay(dueFromPreset(p.id))}
+                  style={{ padding: '2px 7px', fontSize: '11px', background: 'var(--ui-surface)' }}
+                >
+                  {isAr ? p.ar : p.en}
+                </button>
+              ))}
+            </div>
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
             <input
               type="date"
@@ -297,6 +392,33 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
             />
           </div>
         </div>
+
+        {/* Calendar Sync (Google & Phone) */}
+        {day && (
+          <div className="tk-drawer-section">
+            <label className="tk-drawer-label">{isAr ? 'مزامنة مع التقويم الشخصي' : 'Calendar Sync'}</label>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="ui-btn ui-btn--secondary ui-btn--xs"
+                onClick={handleGoogleCal}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                title={isAr ? 'إضافة إلى تقويم Google' : 'Add to Google Calendar'}
+              >
+                <Calendar size={13} /> {isAr ? 'تقويم Google' : 'Google Calendar'}
+              </button>
+              <button
+                type="button"
+                className="ui-btn ui-btn--secondary ui-btn--xs"
+                onClick={handleIcsDownload}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                title={isAr ? 'تنزيل ملف .ics لتقويم الهاتف' : 'Download .ics for Phone'}
+              >
+                <ExternalLink size={13} /> {isAr ? 'تقويم الهاتف (.ics)' : 'Phone (.ics)'}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Kind & Recurrence */}
         <div className="tk-drawer-section">
@@ -502,14 +624,10 @@ function TaskCard({
           </button>
         )}
         {!done && (
-          <button
-            type="button"
-            className="tk-action-btn"
-            onClick={() => onMove(t, 1)}
-            title={isAr ? 'تأجيل ليوم غد' : 'Snooze to tomorrow'}
-          >
-            <CalendarClock size={14} />
-          </button>
+          <SnoozePicker
+            isAr={isAr}
+            onSnooze={(days) => onMove(t, days)}
+          />
         )}
       </div>
     </li>
@@ -803,6 +921,7 @@ export function TaskForm({
  */
 export default function TasksPanel({
   leads = [],
+  properties = [],
   members = [],
   me,
   canManage = false,
@@ -814,6 +933,16 @@ export default function TasksPanel({
 }) {
   const isAr = lang === 'ar';
   const { tasks, ready } = useTasks();
+
+  // Resolve properties catalog (from prop or context fallback)
+  let contextProps = [];
+  try {
+    const ctx = useProperties();
+    if (ctx?.properties) contextProps = ctx.properties;
+  } catch {
+    // optional fallback
+  }
+  const allProperties = properties && properties.length > 0 ? properties : contextProps;
 
   // View state
   const [view, setView] = useState('mine'); // 'mine' | 'assigned' | 'team'
@@ -840,33 +969,7 @@ export default function TasksPanel({
     return () => clearInterval(id);
   }, []);
 
-  const scopeUid = view === 'mine' ? me?.uid : undefined;
-  const mine = useMemo(() => {
-    if (view === 'team') return tasks;
-    if (view === 'assigned') return assignedByMe(tasks, me?.uid);
-    return tasks.filter((t) => t.assigneeUid === me?.uid);
-  }, [tasks, view, me?.uid]);
-
-  const shown = useMemo(() => {
-    return filterTasks(mine, {
-      q,
-      kind,
-      priority: priorityFilter,
-      assignee: view === 'mine' ? '' : person,
-      area: areaFilter,
-      areas: allAreas
-    });
-  }, [mine, q, kind, priorityFilter, person, areaFilter, view]);
-
-  const groups = useMemo(() => groupTasks(shown, now), [shown, now]);
-  const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas), [shown]);
-  const counts = taskCounts(mine, scopeUid, now);
-  const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
-  const progressPercent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
-  const people = useMemo(() => (canManage ? workload(tasks, members, now) : []), [canManage, tasks, members, now]);
-  const slaStatus = useMemo(() => checkSlaEscalations(tasks, leads, now), [tasks, leads, now]);
-
-  // Lead mapping & async fetcher
+  // Lead mapping & async fetcher (declared early for task enrichment)
   const [extraLeads, setExtraLeads] = useState(new Map());
   const leadById = useMemo(() => new Map(leads.map((l) => [String(l.id), l])), [leads]);
   const getLead = useCallback((id) => {
@@ -881,7 +984,7 @@ export default function TasksPanel({
           .filter((t) => t.leadId && !leadById.has(String(t.leadId)) && !extraLeads.has(String(t.leadId)))
           .map((t) => String(t.leadId))
       )
-    ).slice(0, 15);
+    ).slice(0, 50);
     if (missingIds.length === 0) return;
     let cancelled = false;
     Promise.all(missingIds.map((id) => fetchLeadById(id))).then((results) => {
@@ -896,6 +999,40 @@ export default function TasksPanel({
     });
     return () => { cancelled = true; };
   }, [tasks, leadById, extraLeads]);
+
+  const scopeUid = view === 'mine' ? me?.uid : undefined;
+  const rawMine = useMemo(() => {
+    if (view === 'team') return tasks;
+    if (view === 'assigned') return assignedByMe(tasks, me?.uid);
+    return tasks.filter((t) => t.assigneeUid === me?.uid);
+  }, [tasks, view, me?.uid]);
+
+  // Enrich tasks: resolve area from the property, lead inquiry, or listing
+  const mine = useMemo(() => {
+    return rawMine.map((t) => {
+      const resolvedArea = resolveTaskArea(t, { getLead, properties: allProperties, areas: allAreas });
+      return resolvedArea ? { ...t, area: resolvedArea } : t;
+    });
+  }, [rawMine, getLead, allProperties]);
+
+  const shown = useMemo(() => {
+    return filterTasks(mine, {
+      q,
+      kind,
+      priority: priorityFilter,
+      assignee: view === 'mine' ? '' : person,
+      area: areaFilter,
+      areas: allAreas
+    });
+  }, [mine, q, kind, priorityFilter, person, areaFilter, view]);
+
+  const groups = useMemo(() => groupTasks(shown, now), [shown, now]);
+  const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas, { getLead, properties: allProperties, areas: allAreas }), [shown, getLead, allProperties]);
+  const counts = taskCounts(mine, scopeUid, now);
+  const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
+  const progressPercent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+  const people = useMemo(() => (canManage ? workload(tasks, members, now) : []), [canManage, tasks, members, now]);
+  const slaStatus = useMemo(() => checkSlaEscalations(tasks, leads, now), [tasks, leads, now]);
 
   // Priority Update Handler (1-Click or Drawer)
   const handleUpdatePriority = async (taskId, newPriority) => {

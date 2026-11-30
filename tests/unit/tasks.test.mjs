@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTask, bucketOf, groupTasks, groupTasksByArea, taskCounts, snoozed, completion, reopening, dueFromPreset, dueLabel, dayKeyFrom } from '../../src/utils/tasks.js';
+import { buildTask, bucketOf, groupTasks, groupTasksByArea, resolveTaskArea, taskCounts, snoozed, completion, reopening, dueFromPreset, dueLabel, dayKeyFrom } from '../../src/utils/tasks.js';
 
 const AREAS = [
   { id: 'new_sohag', name_ar: 'سوهاج الجديدة' },
@@ -296,4 +296,34 @@ test('editPatch carries the area the form was given, or clears it when left blan
   assert.equal(p.area, 'd5');
   const cleared = editPatch({ title: 'x', dueAt: '2026-11-14', priority: 'normal', kind: 'visit', note: '' });
   assert.equal(cleared.area, '');
+});
+
+test('resolveTaskArea resolves area from linked property, seller listing, lead inquiry, or text mention', () => {
+  const leads = new Map([
+    ['L1', { id: 'L1', name: 'أحمد', propertyId: 'P1' }],
+    ['L2', { id: 'L2', name: 'منى', phone: '01011111111' }],
+    ['L3', { id: 'L3', name: 'علي', details: { area: 'حي_شرق' } }],
+    ['L4', { id: 'L4', name: 'سارة' }]
+  ]);
+  const properties = [
+    { id: 'P1', title: 'شقة سوهاج الجديدة', areaKey: 'new_sohag' },
+    { id: 'P2', title: 'فيلا الكورنيش', areaKey: 'corniche', sourceLeadId: 'L2' }
+  ];
+  const getLead = (id) => leads.get(id);
+
+  // 1. Task without area but linked to lead with propertyId
+  const t1 = { id: 't1', leadId: 'L1' };
+  assert.equal(resolveTaskArea(t1, { getLead, properties }), 'new_sohag');
+
+  // 2. Task linked to owner whose property is in catalog
+  const t2 = { id: 't2', leadId: 'L2' };
+  assert.equal(resolveTaskArea(t2, { getLead, properties }), 'corniche');
+
+  // 3. Task linked to buyer whose details have area
+  const t3 = { id: 't3', leadId: 'L3' };
+  assert.equal(resolveTaskArea(t3, { getLead, properties }), 'east');
+
+  // 4. Task mentioning area in title
+  const t4 = { id: 't4', title: 'معاينة شقة الكورنيش' };
+  assert.equal(resolveTaskArea(t4, { getLead, properties, areas: [{ id: 'corniche', name_ar: 'الكورنيش' }] }), 'corniche');
 });
