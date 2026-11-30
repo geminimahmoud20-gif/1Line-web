@@ -1,22 +1,26 @@
-import { useEffect, useMemo, useState, useCallback } from 'react';
-import { CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone, MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert, MapPin, Map as MapIcon } from 'lucide-react';
+import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import {
+  CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone,
+  MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert,
+  AlertTriangle, Check, List, LayoutGrid, Flag, ArrowUp, ArrowDown, ExternalLink, Calendar
+} from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLazy';
 import {
-  PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS, buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, taskCounts, dayProgress, filterTasks,
+  PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS,
+  buildTask, editPatch, taskProblem, groupTasks, taskCounts, dayProgress, filterTasks,
   dueFromPreset, dayKeyFrom, snoozed, pushAllPatch, completion, reopening, dueLabel,
-  workload, isDelegated, assignedByMe, newAssignmentsFor, seenPatch, focusTasks, doneThisWeek, daysLate,
-  parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
+  workload, isDelegated, assignedByMe, newAssignmentsFor, seenPatch, focusTasks,
+  doneThisWeek, daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
 } from '../../utils/tasks';
 import { firstContactPatch } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
-import { getAreas } from '../../utils/areasData';
-import { shortAreaName } from '../../utils/areaLookup';
-import AreaOptions from '../common/AreaOptions';
 import { MyGoals } from './GoalsPanel';
 import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
-import { PageHeader, KpiRow, KpiTile } from '../ui';
+import Drawer from '../ui/Drawer';
+import Modal from '../ui/Modal';
+import { PageHeader } from '../ui';
 import './tasks-panel.css';
 
 const SECTIONS = [
@@ -28,231 +32,566 @@ const SECTIONS = [
 
 const dayOnly = (v) => String(v || '').slice(0, 10);
 const timeOnly = (v) => (String(v || '').length > 10 ? String(v).slice(11, 16) : '');
-/** A task's area as a short label, or the stored id when the area was since deleted */
-const areaLabel = (id, areas, isAr) => shortAreaName(areas.find((a) => a.id === id), areas, isAr) || id;
 
-/** Inline editor for one task: the words, the day and time, how urgent, what kind, a note, checklist and recurrence */
-function EditForm({ t, isAr, areas, onSave, onCancel }) {
-  const parsed = useMemo(() => parseTaskNote(t.note), [t.note]);
-  const [title, setTitle] = useState(t.title);
-  const [day, setDay] = useState(dayOnly(t.dueAt));
-  const [time, setTime] = useState(timeOnly(t.dueAt));
-  const [priority, setPriority] = useState(t.priority || 'normal');
-  const [kind, setKind] = useState(t.kind || 'other');
-  const [area, setArea] = useState(t.area || '');
-  const [plainNote, setPlainNote] = useState(parsed.plainNote);
+/**
+ * 1-Click Interactive Priority Picker
+ * Displays a sleek badge and opens a fast floating menu to switch priorities instantly.
+ */
+function PriorityPicker({ priority = 'normal', isAr = true, onSelect, disabled = false }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [open]);
+
+  const current = PRIORITIES.find((p) => p.id === priority) || PRIORITIES[1];
+
+  return (
+    <div className="tk-priority-picker" ref={ref}>
+      <button
+        type="button"
+        className={`tk-priority-badge is-${current.id}`}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!disabled) setOpen((v) => !v);
+        }}
+        title={isAr ? 'اضغط لتغيير الأولوية فوراً' : 'Click to change priority'}
+        aria-haspopup="true"
+        aria-expanded={open}
+      >
+        <span className="tk-priority-dot" />
+        <span className="tk-priority-label">{isAr ? current.ar : current.en}</span>
+        <ChevronDown size={11} className="tk-priority-arrow" aria-hidden="true" />
+      </button>
+
+      {open && (
+        <div className="tk-priority-menu" role="menu">
+          <div className="tk-priority-menu__title">{isAr ? 'تغيير الأولوية فوراً:' : 'Change Priority:'}</div>
+          {PRIORITIES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className={`tk-priority-option is-${p.id} ${p.id === priority ? 'is-active' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpen(false);
+                onSelect(p.id);
+              }}
+              role="menuitem"
+            >
+              <span className="tk-priority-dot" />
+              <span>{isAr ? p.ar : p.en}</span>
+              {p.id === priority && <Check size={14} className="tk-priority-check" aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Modern Task Detail Drawer
+ * Opens smoothly on the side to show full task context, client details, notes, subtasks and priority editor.
+ */
+function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, onUpdatePriority, onOpenLead, onCall, onWhatsApp, canDelete }) {
+  if (!task) return null;
+
+  const parsed = useMemo(() => parseTaskNote(task.note), [task.note]);
+  const [title, setTitle] = useState(task.title);
+  const [day, setDay] = useState(dayOnly(task.dueAt));
+  const [time, setTime] = useState(timeOnly(task.dueAt));
+  const [priority, setPriority] = useState(task.priority || 'normal');
+  const [kind, setKind] = useState(task.kind || 'other');
   const [recurrence, setRecurrence] = useState(parsed.recurrence || 'none');
+  const [plainNote, setPlainNote] = useState(parsed.plainNote);
   const [checklist, setChecklist] = useState(parsed.checklist || []);
   const [newSubtask, setNewSubtask] = useState('');
-  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setTitle(task.title);
+    setDay(dayOnly(task.dueAt));
+    setTime(timeOnly(task.dueAt));
+    setPriority(task.priority || 'normal');
+    setKind(task.kind || 'other');
+    setRecurrence(parsed.recurrence || 'none');
+    setPlainNote(parsed.plainNote);
+    setChecklist(parsed.checklist || []);
+  }, [task, parsed]);
 
   const handleAddSubtask = (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     if (!newSubtask.trim()) return;
     setChecklist([...checklist, { id: `chk-${Date.now()}`, done: false, text: newSubtask.trim() }]);
     setNewSubtask('');
+  };
+
+  const handleToggleSubtask = (idx) => {
+    setChecklist(checklist.map((item, i) => (i === idx ? { ...item, done: !item.done } : item)));
   };
 
   const handleRemoveSubtask = (idx) => {
     setChecklist(checklist.filter((_, i) => i !== idx));
   };
 
-  const submit = (e) => {
-    e.preventDefault();
-    const finalNote = formatTaskNote(plainNote, checklist, recurrence);
-    const patch = editPatch({ title, dueAt: day && time ? `${day}T${time}` : day, priority, kind, note: finalNote, area });
-    if (!patch) {
-      setProblem(taskProblem({ title, dueAt: day && time ? `${day}T${time}` : day, me: { uid: 'x' } }, isAr) || (isAr ? 'اكتب المهمة وحدد ميعادها' : 'A task needs a title and a day'));
-      return;
-    }
-    setProblem('');
-    onSave(patch);
+  const handleQuickPriority = (newPr) => {
+    setPriority(newPr);
+    onUpdatePriority?.(task.id, newPr);
   };
 
+  const handleSave = async () => {
+    setBusy(true);
+    const finalNote = formatTaskNote(plainNote, checklist, recurrence);
+    const patch = editPatch({
+      title,
+      dueAt: day && time ? `${day}T${time}` : day,
+      priority,
+      kind,
+      note: finalNote
+    });
+    if (patch) {
+      await onSave(task, patch);
+      onClose();
+    }
+    setBusy(false);
+  };
+
+  const hasPhone = Boolean(lead && (lead.phone || lead.whatsapp));
+
   return (
-    <form className="tk-edit" onSubmit={submit}>
-      {problem && <small role="alert" className="tk-problem">{problem}</small>}
-      <input className="tk-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140} aria-label={isAr ? 'المهمة' : 'Task'} />
-      <div className="tk-row-fields">
-        <input type="date" className="tk-input" value={day} min={dayKeyFrom()} onChange={(e) => setDay(e.target.value)} aria-label={isAr ? 'اليوم' : 'Day'} />
-        <input type="time" className="tk-input" value={time} onChange={(e) => setTime(e.target.value)} aria-label={isAr ? 'الساعة' : 'Time'} />
-        <select className="tk-input" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label={isAr ? 'الأولوية' : 'Priority'}>
-          {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{isAr ? p.ar : p.en}</option>)}
-        </select>
-        <select className="tk-input" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={isAr ? 'النوع' : 'Kind'}>
-          {KINDS.map((k) => <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>)}
-        </select>
-        <select className="tk-input" value={recurrence} onChange={(e) => setRecurrence(e.target.value)} aria-label={isAr ? 'التكرار' : 'Recurrence'}>
-          {RECURRENCE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{isAr ? r.ar : r.en}</option>)}
-        </select>
-        <select className="tk-input" value={area} onChange={(e) => setArea(e.target.value)} aria-label={isAr ? 'المنطقة' : 'Area'}>
-          <option value="">{isAr ? 'بدون منطقة' : 'No area'}</option>
-          <AreaOptions areas={areas} isAr={isAr} />
-        </select>
-      </div>
-      <textarea className="tk-input tk-textarea" rows={2} maxLength={1000} value={plainNote} onChange={(e) => setPlainNote(e.target.value)} placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note (optional)'} aria-label={isAr ? 'ملاحظة' : 'Note'} />
-
-      {/* Subtasks inside EditForm */}
-      <div className="tk-checklist">
-        <div className="tk-checklist__head">
-          <span>{isAr ? 'المهام الفرعية (Checklist):' : 'Subtasks:'}</span>
-          <span>{checklist.length}</span>
+    <Drawer
+      open={open}
+      onClose={onClose}
+      title={isAr ? 'تفاصيل المهمة' : 'Task Details'}
+      description={task.leadName ? `${isAr ? 'العميل:' : 'Client:'} ${task.leadName}` : undefined}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: '12px' }}>
+          {canDelete(task) && (
+            <button
+              type="button"
+              className="ui-btn ui-btn--ghost ui-btn--sm"
+              onClick={() => { onDelete(task); onClose(); }}
+              style={{ color: 'var(--ui-danger)' }}
+            >
+              <Trash2 size={14} aria-hidden="true" /> {isAr ? 'حذف المهمة' : 'Delete'}
+            </button>
+          )}
+          <div style={{ display: 'flex', gap: '8px', marginInlineStart: 'auto' }}>
+            <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={onClose}>
+              {isAr ? 'إلغاء' : 'Cancel'}
+            </button>
+            <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" disabled={busy} onClick={handleSave}>
+              {isAr ? 'حفظ التعديلات' : 'Save Changes'}
+            </button>
+          </div>
         </div>
-        {checklist.length > 0 && (
-          <ul className="tk-checklist__items">
-            {checklist.map((item, idx) => (
-              <li key={item.id || idx} className="tk-chk-item">
-                <span>• {item.text}</span>
-                <button type="button" className="ui-btn ui-btn--ghost ui-btn--xs" onClick={() => handleRemoveSubtask(idx)} aria-label={isAr ? 'حذف' : 'Remove'}>
-                  <X size={12} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="tk-chk-add">
+      }
+    >
+      <div className="tk-drawer-content">
+        {/* Title Field */}
+        <div className="tk-drawer-section">
+          <label className="tk-drawer-label">{isAr ? 'عنوان المهمة' : 'Task Title'}</label>
           <input
-            type="text"
-            value={newSubtask}
-            onChange={(e) => setNewSubtask(e.target.value)}
-            placeholder={isAr ? '+ أضف بنداً فرعياً...' : '+ Add subtask...'}
-            onKeyDown={(e) => { if (e.key === 'Enter') { handleAddSubtask(e); } }}
+            className="tk-drawer-title-input"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={140}
+            placeholder={isAr ? 'اكتب عنوان المهمة...' : 'Task title...'}
           />
-          <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={handleAddSubtask}>{isAr ? 'أضف' : 'Add'}</button>
+        </div>
+
+        {/* Priority Selector with 1-Click Buttons */}
+        <div className="tk-drawer-section">
+          <label className="tk-drawer-label">{isAr ? 'درجة الأولوية' : 'Priority Level'}</label>
+          <div className="tk-priority-group">
+            {PRIORITIES.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`tk-priority-btn is-${p.id} ${priority === p.id ? 'is-active' : ''}`}
+                onClick={() => handleQuickPriority(p.id)}
+              >
+                <span className="tk-priority-dot" />
+                <span>{isAr ? p.ar : p.en}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Client Context Box */}
+        {lead && (
+          <div className="tk-client-context">
+            <div className="tk-client-context__top">
+              <span className="tk-client-context__name">{lead.name || task.leadName}</span>
+              <button
+                type="button"
+                className="ui-btn ui-btn--ghost ui-btn--xs"
+                onClick={() => onOpenLead(lead.id)}
+                style={{ color: 'var(--ui-primary)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+              >
+                <ExternalLink size={12} /> {isAr ? 'فتح ملف العميل' : 'Open profile'}
+              </button>
+            </div>
+            <div className="tk-client-context__meta">
+              {lead.phone && <span>📞 {lead.phone}</span>}
+              {lead.area && <span>📍 {lead.area}</span>}
+              {lead.budget && <span>💰 {lead.budget}</span>}
+              {lead.status && <span>🏷️ {lead.status}</span>}
+            </div>
+            {hasPhone && (
+              <div className="tk-client-context__acts">
+                <a
+                  className="tk-action-btn is-call"
+                  href={`tel:${String(lead.phone || lead.whatsapp).replace(/[^0-9+]/g, '')}`}
+                  onClick={() => onCall(lead)}
+                  title={isAr ? 'اتصال بالعميل' : 'Call'}
+                >
+                  <Phone size={14} />
+                </a>
+                <button
+                  type="button"
+                  className="tk-action-btn is-wa"
+                  onClick={() => onWhatsApp(lead)}
+                  title={isAr ? 'مراسلة واتساب' : 'WhatsApp'}
+                >
+                  <MessageSquare size={14} />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Due Date & Time */}
+        <div className="tk-drawer-section">
+          <label className="tk-drawer-label">{isAr ? 'الميعاد والوقت' : 'Due Date & Time'}</label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <input
+              type="date"
+              className="tk-input"
+              value={day}
+              onChange={(e) => setDay(e.target.value)}
+              aria-label={isAr ? 'اليوم' : 'Day'}
+            />
+            <input
+              type="time"
+              className="tk-input"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              aria-label={isAr ? 'الساعة' : 'Time'}
+            />
+          </div>
+        </div>
+
+        {/* Kind & Recurrence */}
+        <div className="tk-drawer-section">
+          <label className="tk-drawer-label">{isAr ? 'النوع والتكرار' : 'Kind & Recurrence'}</label>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <select className="tk-input" value={kind} onChange={(e) => setKind(e.target.value)}>
+              {KINDS.map((k) => <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>)}
+            </select>
+            <select className="tk-input" value={recurrence} onChange={(e) => setRecurrence(e.target.value)}>
+              {RECURRENCE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{isAr ? r.ar : r.en}</option>)}
+            </select>
+          </div>
+        </div>
+
+        {/* Checklist Subtasks */}
+        <div className="tk-checklist">
+          <div className="tk-checklist__head">
+            <span>{isAr ? 'المهام الفرعية (Checklist)' : 'Subtasks'}</span>
+            <span>{checklist.filter((c) => c.done).length} / {checklist.length}</span>
+          </div>
+          {checklist.length > 0 && (
+            <ul className="tk-checklist__items">
+              {checklist.map((item, idx) => (
+                <li key={item.id || idx} className={`tk-chk-item ${item.done ? 'is-done' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={item.done}
+                    onChange={() => handleToggleSubtask(idx)}
+                    aria-label={item.text}
+                  />
+                  <span>{item.text}</span>
+                  <button type="button" onClick={() => handleRemoveSubtask(idx)} aria-label={isAr ? 'حذف' : 'Remove'}>
+                    <X size={12} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="tk-chk-add">
+            <input
+              type="text"
+              value={newSubtask}
+              onChange={(e) => setNewSubtask(e.target.value)}
+              placeholder={isAr ? '+ أضف بنداً فرعياً...' : '+ Add subtask...'}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleAddSubtask(e); }}
+            />
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={handleAddSubtask}>
+              {isAr ? 'أضف' : 'Add'}
+            </button>
+          </div>
+        </div>
+
+        {/* Notes */}
+        <div className="tk-drawer-section">
+          <label className="tk-drawer-label">{isAr ? 'الملاحظات' : 'Notes'}</label>
+          <textarea
+            className="tk-input tk-textarea"
+            rows={3}
+            maxLength={1000}
+            value={plainNote}
+            onChange={(e) => setPlainNote(e.target.value)}
+            placeholder={isAr ? 'اكتب ملاحظات تفصيلية للمهمة...' : 'Write notes...'}
+          />
         </div>
       </div>
-
-      <div className="tk-form-acts">
-        <button type="submit" className="ui-btn ui-btn--primary ui-btn--sm">{isAr ? 'حفظ' : 'Save'}</button>
-        <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={onCancel}>{isAr ? 'إلغاء' : 'Cancel'}</button>
-      </div>
-    </form>
+    </Drawer>
   );
 }
 
 /**
- * One task: tick it; call or WhatsApp the client from here; move it; open it to edit or delete.
- * `lead` is the client behind it (its phone stays out of the task itself).
+ * Modern Task Row (Card in List View)
  */
-function TaskRow({ t, lead, isAr, team, me, areas, onTick, onMove, onSave, onDelete, onOpenLead, onCall, onWhatsApp, canDelete, now }) {
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [moving, setMoving] = useState(false);
-  const kind = KINDS.find((k) => k.id === t.kind);
-  const pr = PRIORITIES.find((p) => p.id === t.priority);
+function TaskCard({
+  t, lead, isAr, team, me, onTick, onMove, onUpdatePriority, onOpenDetail, onCall, onWhatsApp,
+  isSelected, onToggleSelect, now
+}) {
+  const pr = PRIORITIES.find((p) => p.id === t.priority) || PRIORITIES[1];
   const done = t.status === 'done';
   const hasPhone = Boolean(lead && (lead.phone || lead.whatsapp));
-
+  const late = daysLate(t, now);
   const parsed = useMemo(() => parseTaskNote(t.note), [t.note]);
-  const rec = RECURRENCE_OPTIONS.find((r) => r.id === parsed.recurrence);
   const chkDone = parsed.checklist.filter((c) => c.done).length;
 
-  const handleToggleChecklist = (idx) => {
-    const nextChecklist = parsed.checklist.map((item, i) => (i === idx ? { ...item, done: !item.done } : item));
-    const nextNote = formatTaskNote(parsed.plainNote, nextChecklist, parsed.recurrence);
-    onSave(t, { note: nextNote });
-  };
-
   return (
-    <li className={`tk-row ${done ? 'is-done' : ''} ${t.priority === 'high' && !done ? 'is-high' : ''}`}>
-      <div className="tk-row__main">
-        <button type="button" className="tk-tick" onClick={() => onTick(t)} aria-label={done ? (isAr ? 'رجّعها مفتوحة' : 'Reopen') : (isAr ? 'تمّت' : 'Done')}>
-          {done ? <CheckCircle2 size={24} aria-hidden="true" /> : <Circle size={24} aria-hidden="true" />}
-        </button>
-        <button type="button" className="tk-body" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-          <strong className="tk-title">{t.title}</strong>
-          <span className="tk-meta">
-            <span className="tk-due"><Clock size={12} aria-hidden="true" /> {dueLabel(t, isAr, now)}</span>
-            {pr && t.priority !== 'normal' && <span className={`tk-pill is-${t.priority}`}>{isAr ? pr.ar : pr.en}</span>}
-            {kind && t.kind !== 'other' && <span className="tk-pill">{isAr ? kind.ar : kind.en}</span>}
-            {rec && rec.id !== 'none' && (
-              <span className="tk-pill is-rec" title={isAr ? `تكرار: ${rec.ar}` : `Repeats: ${rec.en}`}>
-                <Repeat size={11} aria-hidden="true" /> {isAr ? rec.ar : rec.en}
-              </span>
-            )}
-            {parsed.checklist.length > 0 && (
-              <span className="tk-pill" title={isAr ? 'المهام الفرعية' : 'Subtasks'}>
-                <ListChecks size={11} aria-hidden="true" /> {chkDone}/{parsed.checklist.length}
-              </span>
-            )}
-            {t.area && (
-              <span className="tk-pill is-area" title={isAr ? 'المنطقة' : 'Area'}>
-                <MapPin size={11} aria-hidden="true" /> {areaLabel(t.area, areas, isAr)}
-              </span>
-            )}
-            {team && t.assigneeName && <span className="tk-pill is-who">{t.assigneeName}</span>}
-            {isDelegated(t) && t.assigneeUid === me?.uid && <span className="tk-pill is-from"><Send size={11} aria-hidden="true" /> {isAr ? `من ${t.createdByName || 'زميل'}` : `From ${t.createdByName || 'a colleague'}`}</span>}
-            {isDelegated(t) && t.assigneeUid !== me?.uid && !done && (
-              <span className={`tk-pill ${t.seenAt ? 'is-seen' : 'is-unseen'}`} title={t.seenAt ? (isAr ? 'المسؤول فتح المهمة' : 'Opened by the assignee') : (isAr ? 'المسؤول لسه ما فتحهاش' : 'Not opened yet')}>
-                {t.seenAt ? <Eye size={11} aria-hidden="true" /> : <EyeOff size={11} aria-hidden="true" />} {t.seenAt ? (isAr ? 'اتشافت' : 'Seen') : (isAr ? 'لسه ما اتشافتش' : 'Not seen')}
-              </span>
-            )}
-            {t.leadName && <span className="tk-client">{t.leadName}</span>}
-          </span>
-        </button>
+    <li
+      className={`tk-card ${done ? 'is-done' : ''} ${isSelected ? 'is-selected' : ''}`}
+      onClick={() => onOpenDetail(t)}
+    >
+      {/* Checkbox for Bulk Actions */}
+      <div className="tk-card__select" onClick={(e) => e.stopPropagation()}>
+        <input
+          type="checkbox"
+          className="tk-checkbox"
+          checked={isSelected}
+          onChange={() => onToggleSelect(t.id)}
+          aria-label={isAr ? 'تحديد' : 'Select'}
+        />
       </div>
 
-      {/* Interactive Subtasks Checklist */}
-      {parsed.checklist.length > 0 && !done && (
-        <div className="tk-checklist" onClick={(e) => e.stopPropagation()}>
-          <div className="tk-checklist__head">
-            <span>{isAr ? 'المهام الفرعية' : 'Subtasks'}</span>
-            <span>{chkDone} / {parsed.checklist.length}</span>
-          </div>
-          <ul className="tk-checklist__items">
-            {parsed.checklist.map((item, idx) => (
-              <li key={item.id || idx} className={`tk-chk-item ${item.done ? 'is-done' : ''}`} onClick={() => handleToggleChecklist(idx)}>
-                <input type="checkbox" checked={item.done} onChange={() => handleToggleChecklist(idx)} aria-label={item.text} />
-                <span>{item.text}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {/* Done Tick Button */}
+      <button
+        type="button"
+        className="tk-card__tick"
+        onClick={(e) => { e.stopPropagation(); onTick(t); }}
+        aria-label={done ? (isAr ? 'إعادة فتح' : 'Reopen') : (isAr ? 'إنجاز' : 'Done')}
+      >
+        {done ? <CheckCircle2 size={22} /> : <Circle size={22} />}
+      </button>
 
-      {!done && (
-        <div className="tk-quick">
-          {hasPhone && (
-            <a className="tk-q tk-q--call" href={`tel:${String(lead.phone || lead.whatsapp).replace(/[^0-9+]/g, '')}`} onClick={() => onCall(lead)} aria-label={isAr ? `اتصل بـ ${t.leadName || 'العميل'}` : 'Call'}>
-              <Phone size={16} aria-hidden="true" /> {isAr ? 'اتصل' : 'Call'}
-            </a>
-          )}
-          {hasPhone && (
-            <button type="button" className="tk-q tk-q--wa" onClick={() => onWhatsApp(lead)} aria-label={isAr ? `واتساب ${t.leadName || 'العميل'}` : 'WhatsApp'}>
-              <MessageSquare size={16} aria-hidden="true" /> {isAr ? 'واتساب' : 'WhatsApp'}
-            </button>
-          )}
-          {t.leadId && <button type="button" className="tk-q" onClick={() => onOpenLead(t.leadId)}>{isAr ? 'افتح العميل' : 'Open client'}</button>}
-          <button type="button" className="tk-q" onClick={() => setMoving((v) => !v)} aria-expanded={moving}><CalendarClock size={16} aria-hidden="true" /> {isAr ? 'أجّل' : 'Move'}</button>
-        </div>
-      )}
+      {/* Main Content */}
+      <div className="tk-card__body">
+        <div className="tk-card__header-row">
+          <span className="tk-card__title">{t.title}</span>
 
-      {moving && !done && (
-        <div className="tk-chips tk-moving" role="group" aria-label={isAr ? 'أجّلها لـ' : 'Move to'}>
-          {SNOOZE_OPTIONS.map((o) => (
-            <button key={o.id} type="button" onClick={() => { setMoving(false); onMove(t, o.days); }}>{isAr ? o.ar : o.en}</button>
-          ))}
+          {/* 1-Click Interactive Priority Switcher */}
+          <PriorityPicker
+            priority={t.priority || 'normal'}
+            isAr={isAr}
+            onSelect={(newPr) => onUpdatePriority(t.id, newPr)}
+            disabled={done}
+          />
         </div>
-      )}
 
-      {open && (
-        <div className="tk-details">
-          {editing ? <EditForm t={t} isAr={isAr} areas={areas} onSave={(patch) => { setEditing(false); onSave(t, patch); }} onCancel={() => setEditing(false)} /> : (
-            <>
-              {parsed.plainNote ? <p className="tk-note">{parsed.plainNote}</p> : <p className="tk-note tk-note--empty">{isAr ? 'مفيش ملاحظة.' : 'No note.'}</p>}
-              <div className="tk-form-acts">
-                <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => setEditing(true)}><Pencil size={14} aria-hidden="true" /> {isAr ? 'تعديل' : 'Edit'}</button>
-                {canDelete(t) && <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => onDelete(t)}><Trash2 size={14} aria-hidden="true" /> {isAr ? 'حذف' : 'Delete'}</button>}
-              </div>
-            </>
+        <div className="tk-card__meta-row">
+          {/* Due Time */}
+          <span className={`tk-meta-pill is-due ${late ? 'is-due-late' : ''}`}>
+            <Clock size={11} aria-hidden="true" />
+            {late ? (isAr ? `متأخرة ${late === 1 ? 'يوم' : `${late} يوم`}` : `${late}d late`) : dueLabel(t, isAr, now)}
+          </span>
+
+          {/* Client Tag */}
+          {t.leadName && (
+            <span className="tk-meta-pill is-client">
+              👤 {t.leadName}
+            </span>
+          )}
+
+          {/* Subtasks Progress */}
+          {parsed.checklist.length > 0 && (
+            <span className="tk-meta-pill">
+              <ListChecks size={11} /> {chkDone}/{parsed.checklist.length}
+            </span>
+          )}
+
+          {/* Recurrence */}
+          {parsed.recurrence && parsed.recurrence !== 'none' && (
+            <span className="tk-meta-pill">
+              <Repeat size={11} />
+            </span>
+          )}
+
+          {/* Assignee if in Team View */}
+          {team && t.assigneeName && (
+            <span className="tk-meta-pill" style={{ background: 'var(--ui-primary-tint)', color: 'var(--ui-primary)' }}>
+              {t.assigneeName}
+            </span>
           )}
         </div>
-      )}
+      </div>
+
+      {/* Actions (Call, WhatsApp, Details) */}
+      <div className="tk-card__actions" onClick={(e) => e.stopPropagation()}>
+        {hasPhone && !done && (
+          <a
+            className="tk-action-btn is-call"
+            href={`tel:${String(lead.phone || lead.whatsapp).replace(/[^0-9+]/g, '')}`}
+            onClick={() => onCall(lead)}
+            title={isAr ? `اتصال بـ ${t.leadName || 'العميل'}` : 'Call'}
+          >
+            <Phone size={14} />
+          </a>
+        )}
+        {hasPhone && !done && (
+          <button
+            type="button"
+            className="tk-action-btn is-wa"
+            onClick={() => onWhatsApp(lead)}
+            title={isAr ? `واتساب ${t.leadName || 'العميل'}` : 'WhatsApp'}
+          >
+            <MessageSquare size={14} />
+          </button>
+        )}
+        {!done && (
+          <button
+            type="button"
+            className="tk-action-btn"
+            onClick={() => onMove(t, 1)}
+            title={isAr ? 'تأجيل ليوم غد' : 'Snooze to tomorrow'}
+          >
+            <CalendarClock size={14} />
+          </button>
+        )}
+      </div>
     </li>
   );
 }
 
-/** The quick-add form: starters, a title, when, how urgent, recurrence, and (for a manager) who */
+/**
+ * Priority Board (Kanban Columns by Priority)
+ * Offers direct visual overview and quick transitions between priority lanes.
+ */
+function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority, onOpenDetail, onCall, onWhatsApp, now }) {
+  const columns = [
+    { id: 'high', title: isAr ? 'عاجلة' : 'High Priority', dotColor: '#DC2626' },
+    { id: 'normal', title: isAr ? 'عادية' : 'Normal Priority', dotColor: '#0284C7' },
+    { id: 'low', title: isAr ? 'منخفضة' : 'Low Priority', dotColor: '#94A3B8' },
+    { id: 'done', title: isAr ? 'منجزة' : 'Done', dotColor: '#16A34A' }
+  ];
+
+  return (
+    <div className="tk-board">
+      {columns.map((col) => {
+        const colTasks = tasks.filter((t) => {
+          if (col.id === 'done') return t.status === 'done';
+          return t.status !== 'done' && (t.priority === col.id || (!t.priority && col.id === 'normal'));
+        });
+
+        return (
+          <div key={col.id} className={`tk-board-col is-${col.id}`}>
+            <div className="tk-board-col__head">
+              <span className="tk-board-col__title">
+                <span className="tk-priority-dot" style={{ background: col.dotColor }} />
+                {col.title}
+              </span>
+              <span className="tk-board-col__count">{colTasks.length}</span>
+            </div>
+
+            <div className="tk-board-stack">
+              {colTasks.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--ui-text-3)', fontSize: '12px' }}>
+                  {isAr ? 'لا توجد مهام' : 'No tasks'}
+                </div>
+              ) : (
+                colTasks.map((t) => {
+                  const lead = t.leadId ? getLead(t.leadId) : null;
+                  const hasPhone = Boolean(lead && (lead.phone || lead.whatsapp));
+
+                  return (
+                    <div
+                      key={t.id}
+                      className="tk-board-card"
+                      onClick={() => onOpenDetail(t)}
+                    >
+                      <div className="tk-board-card__top">
+                        <button
+                          type="button"
+                          className="tk-card__tick"
+                          onClick={(e) => { e.stopPropagation(); onTick(t); }}
+                          aria-label={isAr ? 'إنجاز' : 'Done'}
+                        >
+                          {t.status === 'done' ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+                        </button>
+                        <span className="tk-board-card__title" style={{ textDecoration: t.status === 'done' ? 'line-through' : 'none' }}>
+                          {t.title}
+                        </span>
+                      </div>
+
+                      {t.leadName && (
+                        <div style={{ fontSize: '11px', color: 'var(--ui-primary)', fontWeight: 600 }}>
+                          👤 {t.leadName}
+                        </div>
+                      )}
+
+                      <div className="tk-board-card__bottom" onClick={(e) => e.stopPropagation()}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <Clock size={11} /> {dueLabel(t, isAr, now)}
+                        </span>
+
+                        {t.status !== 'done' && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <PriorityPicker
+                              priority={t.priority || 'normal'}
+                              isAr={isAr}
+                              onSelect={(newPr) => onUpdatePriority(t.id, newPr)}
+                            />
+                            {hasPhone && (
+                              <button
+                                type="button"
+                                className="tk-action-btn is-call"
+                                style={{ width: 26, height: 26 }}
+                                onClick={() => onCall(lead)}
+                                title={isAr ? 'اتصال' : 'Call'}
+                              >
+                                <Phone size={12} />
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Task Creation Form (Exported for LeadTasks compatibility)
+ */
 export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAssigneeUid = '', lead = null, onAdded, triggerToast, compact = false }) {
   const [title, setTitle] = useState('');
   const [preset, setPreset] = useState('today');
@@ -282,29 +621,46 @@ export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAss
     const assignee = canAssign && assigneeUid ? members.find((m) => m.uid === assigneeUid) : null;
     const formattedNote = formatTaskNote(note, [], recurrence);
     const payload = buildTask({ title, note: formattedNote, dueAt: day && time ? `${day}T${time}` : day, priority, kind, lead, assignee, me });
-    if (!payload) { triggerToast?.(taskProblem({ title, dueAt: day && time ? `${day}T${time}` : day, assignee, me }, isAr) || (isAr ? 'اكتب المهمة الأول' : 'Write the task first'), 'error'); return; }
+    if (!payload) {
+      triggerToast?.(taskProblem({ title, dueAt: day && time ? `${day}T${time}` : day, assignee, me }, isAr) || (isAr ? 'اكتب المهمة الأول' : 'Write the task first'), 'error');
+      return;
+    }
     setBusy(true);
     const id = await addTask(payload);
     setBusy(false);
-    if (!id) { triggerToast?.(isAr ? 'المهمة ماتحفظتش، جرّب تاني' : 'The task was not saved', 'error'); return; }
+    if (!id) {
+      triggerToast?.(isAr ? 'المهمة ماتحفظتش، جرّب تاني' : 'The task was not saved', 'error');
+      return;
+    }
     setTitle(''); setTime(''); setPriority('normal'); setRecurrence('none'); setNote(''); setShowNote(false);
     if (compact) setOpen(false);
     triggerToast?.(payload.assigneeUid !== payload.createdBy
-      ? (isAr ? `اتكلّف ${payload.assigneeName || 'زميلك'} بالمهمة، وهتلاقي إنجازها في «كلّفت بيها»` : 'Assigned')
-      : (isAr ? 'اتضافت المهمة' : 'Task added'), 'success');
+      ? (isAr ? `اتكلّف ${payload.assigneeName || 'زميلك'} بالمهمة` : 'Assigned')
+      : (isAr ? 'تمت إضافة المهمة بنجاح' : 'Task added'), 'success');
     onAdded?.(id);
   };
 
   if (compact && !open) {
-    return <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm tk-add-toggle" onClick={() => setOpen(true)}><Plus size={14} aria-hidden="true" />{isAr ? 'أضف مهمة' : 'Add task'}</button>;
+    return (
+      <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => setOpen(true)}>
+        <Plus size={14} aria-hidden="true" />{isAr ? 'أضف مهمة' : 'Add task'}
+      </button>
+    );
   }
+
   return (
     <form className="tk-form" onSubmit={submit}>
       <div className="tk-chips tk-templates" role="group" aria-label={isAr ? 'مهام جاهزة' : 'Quick starts'}>
         {TEMPLATES.map((tpl) => <button key={tpl.id} type="button" onClick={() => applyTemplate(tpl)}>{tpl.ar}</button>)}
       </div>
-      <input className="tk-input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={140}
-        placeholder={lead ? (isAr ? `مهمة لـ ${lead.name || 'العميل'}: اتصل، ابعت الكتالوج…` : 'Task for this client') : (isAr ? 'اكتب المهمة: اتصل، جهّز العقد، صوّر الوحدة…' : 'Write the task')} aria-label={isAr ? 'المهمة' : 'Task'} />
+      <input
+        className="tk-input"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        maxLength={140}
+        placeholder={lead ? (isAr ? `مهمة لـ ${lead.name || 'العميل'}: اتصل، ابعت الكتالوج…` : 'Task for this client') : (isAr ? 'اكتب المهمة: اتصل، جهّز العقد، صوّر الوحدة…' : 'Write the task')}
+        aria-label={isAr ? 'المهمة' : 'Task'}
+      />
       <div className="tk-chips" role="group" aria-label={isAr ? 'الميعاد' : 'When'}>
         {DUE_PRESETS.map((p) => (
           <button key={p.id} type="button" className={preset === p.id ? 'is-on' : ''} aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}>{isAr ? p.ar : p.en}</button>
@@ -313,7 +669,7 @@ export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAss
       </div>
       <div className="tk-row-fields">
         {preset === 'custom' && <input type="date" className="tk-input" value={customDay} min={dayKeyFrom()} onChange={(e) => setCustomDay(e.target.value)} aria-label={isAr ? 'اليوم' : 'Day'} />}
-        <input type="time" className="tk-input" value={time} onChange={(e) => setTime(e.target.value)} aria-label={isAr ? 'الساعة (اختياري)' : 'Time (optional)'} />
+        <input type="time" className="tk-input" value={time} onChange={(e) => setTime(e.target.value)} aria-label={isAr ? 'الساعة' : 'Time'} />
         <select className="tk-input" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label={isAr ? 'الأولوية' : 'Priority'}>
           {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{isAr ? p.ar : p.en}</option>)}
         </select>
@@ -324,15 +680,17 @@ export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAss
           {RECURRENCE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{isAr ? r.ar : r.en}</option>)}
         </select>
         {canAssign && members.length > 0 && (
-          <select className="tk-input" value={assigneeUid} onChange={(e) => setAssigneeUid(e.target.value)} aria-label={isAr ? 'لمين' : 'Assign to'}>
+          <select className="tk-input" value={assigneeUid} onChange={(e) => setAssigneeUid(e.target.value)} aria-label={isAr ? 'المسؤول' : 'Assign to'}>
             <option value="">{isAr ? 'ليا أنا' : 'Me'}</option>
             {members.filter((m) => m.uid).map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>)}
           </select>
         )}
       </div>
-      {showNote
-        ? <textarea className="tk-input tk-textarea" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note (optional)'} aria-label={isAr ? 'ملاحظة' : 'Note'} />
-        : <button type="button" className="tk-link" onClick={() => setShowNote(true)}>{isAr ? '+ أضف ملاحظة' : '+ Add a note'}</button>}
+      {showNote ? (
+        <textarea className="tk-input tk-textarea" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note (optional)'} aria-label={isAr ? 'ملاحظة' : 'Note'} />
+      ) : (
+        <button type="button" className="tk-link" onClick={() => setShowNote(true)}>{isAr ? '+ أضف ملاحظة' : '+ Add note'}</button>
+      )}
       <div className="tk-form-acts">
         <button type="submit" className="ui-btn ui-btn--primary ui-btn--sm" disabled={busy}><Plus size={14} aria-hidden="true" />{isAr ? 'أضف' : 'Add'}</button>
         {compact && <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={() => setOpen(false)}>{isAr ? 'إلغاء' : 'Cancel'}</button>}
@@ -342,44 +700,68 @@ export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAss
 }
 
 /**
- * «مهامي»: today's work in one list across all clients: late first, then today by urgency, then what's coming.
- * Search and filter it, call or WhatsApp the client from a task, move or edit it; a manager can switch to the whole
- * team's tasks and push every late one to tomorrow. Ticking a task that belongs to a client writes it in his history.
+ * Main Tasks Panel Component
  */
-export default function TasksPanel({ leads = [], members = [], me, canManage = false, lang = 'ar', triggerToast, onOpenLead, onUpdateLead, onWhatsApp }) {
+export default function TasksPanel({
+  leads = [],
+  members = [],
+  me,
+  canManage = false,
+  lang = 'ar',
+  triggerToast,
+  onOpenLead,
+  onUpdateLead,
+  onWhatsApp
+}) {
   const isAr = lang === 'ar';
   const { tasks, ready } = useTasks();
-  const [view, setView] = useState('mine'); // 'mine' | 'assigned' (what I gave to colleagues) | 'team'
-  const scopeUid = view === 'mine' ? me?.uid : undefined;
-  const [showDone, setShowDone] = useState(false);
-  const [focus, setFocus] = useState('');
+
+  // View state
+  const [view, setView] = useState('mine'); // 'mine' | 'assigned' | 'team'
+  const [viewMode, setViewMode] = useState('list'); // 'list' | 'board'
+  const [priorityFilter, setPriorityFilter] = useState(''); // '' | 'high' | 'normal' | 'low'
+  const [statusFilter, setStatusFilter] = useState('open'); // 'open' | 'overdue' | 'today' | 'upcoming' | 'all'
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
-  const [priority, setPriority] = useState('');
   const [person, setPerson] = useState('');
-  const [area, setArea] = useState('');
-  // 'time': the usual متأخرة/النهارده/جاية sections. 'area': the same open tasks grouped by area,
-  // for planning a round of viewings or meetings by geography instead of by day.
-  const [viewMode, setViewMode] = useState('time');
-  const allAreas = useMemo(() => getAreas(), []);
-  // Re-read the clock every minute so a task slips into «متأخرة» on its own
+
+  // Modals & Drawers
+  const [activeTask, setActiveTask] = useState(null); // Task detail drawer
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [flowTask, setFlowTask] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [showAuxTools, setShowAuxTools] = useState(false);
+
+  // Time ticker
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(id); }, []);
-  const mine = useMemo(() => (view === 'team' ? tasks : view === 'assigned' ? assignedByMe(tasks, me?.uid) : tasks.filter((t) => t.assigneeUid === me?.uid)), [tasks, view, me?.uid]);
-  const shown = useMemo(() => filterTasks(mine, { q, kind, priority, area, areas: allAreas, assignee: view === 'mine' ? '' : person }), [mine, q, kind, priority, area, allAreas, person, view]);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const scopeUid = view === 'mine' ? me?.uid : undefined;
+  const mine = useMemo(() => {
+    if (view === 'team') return tasks;
+    if (view === 'assigned') return assignedByMe(tasks, me?.uid);
+    return tasks.filter((t) => t.assigneeUid === me?.uid);
+  }, [tasks, view, me?.uid]);
+
+  const shown = useMemo(() => {
+    return filterTasks(mine, {
+      q,
+      kind,
+      priority: priorityFilter,
+      assignee: view === 'mine' ? '' : person
+    });
+  }, [mine, q, kind, priorityFilter, person, view]);
+
   const groups = useMemo(() => groupTasks(shown, now), [shown, now]);
-  const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas), [shown, allAreas]);
   const counts = taskCounts(mine, scopeUid, now);
   const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
   const people = useMemo(() => (canManage ? workload(tasks, members, now) : []), [canManage, tasks, members, now]);
   const slaStatus = useMemo(() => checkSlaEscalations(tasks, leads, now), [tasks, leads, now]);
-  // Opening the list is how an assignee «sees» what a colleague gave them (the assigner reads it as seen)
-  const unseen = useMemo(() => newAssignmentsFor(tasks, me?.uid), [tasks, me?.uid]);
-  useEffect(() => {
-    if (view !== 'mine' || unseen.length === 0) return;
-    const patch = seenPatch();
-    unseen.forEach((t) => { updateTask(t.id, patch); });
-  }, [view, unseen]);
+
+  // Lead mapping & async fetcher
   const [extraLeads, setExtraLeads] = useState(new Map());
   const leadById = useMemo(() => new Map(leads.map((l) => [String(l.id), l])), [leads]);
   const getLead = useCallback((id) => {
@@ -387,7 +769,6 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
     return leadById.get(String(id)) || extraLeads.get(String(id)) || null;
   }, [leadById, extraLeads]);
 
-  // Background resolver for missing task leads (up to 15 leads)
   useEffect(() => {
     const missingIds = Array.from(
       new Set(
@@ -403,9 +784,7 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
       setExtraLeads((prev) => {
         const next = new Map(prev);
         results.forEach((res) => {
-          if (res.status === 'ok' && res.lead) {
-            next.set(String(res.lead.id), res.lead);
-          }
+          if (res.status === 'ok' && res.lead) next.set(String(res.lead.id), res.lead);
         });
         return next;
       });
@@ -413,9 +792,53 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
     return () => { cancelled = true; };
   }, [tasks, leadById, extraLeads]);
 
-  const filtering = Boolean(q || kind || priority || person || area);
+  // Priority Update Handler (1-Click or Drawer)
+  const handleUpdatePriority = async (taskId, newPriority) => {
+    const ok = await updateTask(taskId, {
+      priority: newPriority,
+      updatedAt: new Date().toISOString()
+    });
+    if (ok) {
+      const prObj = PRIORITIES.find((p) => p.id === newPriority);
+      triggerToast?.(isAr ? `تم تعديل الأولوية إلى: ${prObj?.ar || newPriority}` : 'Priority updated', 'success');
+      // If active in drawer, update state
+      if (activeTask && activeTask.id === taskId) {
+        setActiveTask((prev) => ({ ...prev, priority: newPriority }));
+      }
+    } else {
+      triggerToast?.(isAr ? 'تعذر تعديل الأولوية' : 'Could not update priority', 'error');
+    }
+  };
 
-  const [flowTask, setFlowTask] = useState(null);
+  // Bulk Selection Handlers
+  const handleToggleSelect = (taskId) => {
+    setSelectedIds((prev) => (prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]));
+  };
+
+  const handleBulkPriority = async (newPriority) => {
+    if (selectedIds.length === 0) return;
+    const updates = selectedIds.map((id) => updateTask(id, { priority: newPriority, updatedAt: new Date().toISOString() }));
+    const results = await Promise.all(updates);
+    if (results.every(Boolean)) {
+      triggerToast?.(isAr ? `تم تعيين أولوية ${selectedIds.length} مهام بنجاح` : 'Priorities updated', 'success');
+      setSelectedIds([]);
+    } else {
+      triggerToast?.(isAr ? 'حدث خطأ في تحديث بعض المهام' : 'Error updating some tasks', 'error');
+    }
+  };
+
+  const handleBulkSnooze = async (days = 1) => {
+    if (selectedIds.length === 0) return;
+    const tasksToSnooze = mine.filter((t) => selectedIds.includes(t.id));
+    const updates = tasksToSnooze.map((t) => updateTask(t.id, { dueAt: snoozed(t, days), updatedAt: new Date().toISOString() }));
+    const results = await Promise.all(updates);
+    if (results.every(Boolean)) {
+      triggerToast?.(isAr ? `تم تأجيل ${selectedIds.length} مهام` : 'Tasks snoozed', 'success');
+      setSelectedIds([]);
+    }
+  };
+
+  // Task Completion
   const tick = async (t) => {
     const done = t.status === 'done';
     const lead = t.leadId ? getLead(t.leadId) : null;
@@ -440,27 +863,39 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
           priority: t.priority,
           kind: t.kind,
           lead: t.leadId ? { id: t.leadId, name: t.leadName } : null,
-          area: t.area,
           assignee: { uid: t.assigneeUid, name: t.assigneeName },
           me
         });
-        if (nextPayload) {
-          addTask(nextPayload).then((newId) => {
-            if (newId) triggerToast?.(isAr ? 'تمت جدولة التكرار القادم تلقائياً' : 'Next recurring task scheduled', 'info');
-          });
-        }
+        if (nextPayload) addTask(nextPayload);
       }
-      triggerToast?.(isAr ? 'تم إنجاز المهمة' : 'Task completed', 'success');
+      triggerToast?.(isAr ? 'تم إنجاز المهمة بنجاح' : 'Task completed', 'success');
     }
   };
-  const move = async (t, days) => { if (!(await updateTask(t.id, { dueAt: snoozed(t, days), updatedAt: new Date().toISOString() }))) triggerToast?.(isAr ? 'ماتأجّلتش' : 'Not moved', 'error'); };
-  const save = async (t, patch) => { if (!(await updateTask(t.id, patch))) triggerToast?.(isAr ? 'التعديل ماتحفظش' : 'Not saved', 'error'); };
-  const remove = async (t) => { if (!(await removeTask(t.id))) triggerToast?.(isAr ? 'ماتحذفتش' : 'Not deleted', 'error'); };
-  const pushLate = async () => {
-    const results = await Promise.all(groups.overdue.map((t) => updateTask(t.id, pushAllPatch(t))));
-    triggerToast?.(results.every(Boolean) ? (isAr ? `اتأجّلت ${results.length} مهمة لبكرة` : 'Moved to tomorrow') : (isAr ? 'بعض المهام ماتأجّلتش' : 'Some were not moved'), results.every(Boolean) ? 'success' : 'error');
+
+  const move = async (t, days) => {
+    if (!(await updateTask(t.id, { dueAt: snoozed(t, days), updatedAt: new Date().toISOString() }))) {
+      triggerToast?.(isAr ? 'ماتأجّلتش' : 'Not moved', 'error');
+    }
   };
+
+  const save = async (t, patch) => {
+    if (!(await updateTask(t.id, patch))) {
+      triggerToast?.(isAr ? 'التعديل ماتحفظش' : 'Not saved', 'error');
+    } else {
+      triggerToast?.(isAr ? 'تم حفظ التعديلات' : 'Changes saved', 'success');
+    }
+  };
+
+  const remove = async (t) => {
+    if (!(await removeTask(t.id))) {
+      triggerToast?.(isAr ? 'ماتحذفتش' : 'Not deleted', 'error');
+    } else {
+      triggerToast?.(isAr ? 'تم حذف المهمة' : 'Task deleted', 'success');
+    }
+  };
+
   const canDelete = (t) => canManage || t.createdBy === me?.uid;
+
   const openLead = async (id) => {
     const l = getLead(id);
     if (l) {
@@ -472,251 +907,379 @@ export default function TasksPanel({ leads = [], members = [], me, canManage = f
     if (res.status === 'ok' && res.lead) {
       setExtraLeads((prev) => new Map(prev).set(String(id), res.lead));
       onOpenLead?.(res.lead);
-    } else if (res.status === 'denied') {
-      triggerToast?.(isAr ? 'غير مصرح بعرض عملاء هذا الفريق' : 'Access denied for this desk', 'error');
     } else {
-      triggerToast?.(isAr ? 'تعذر العثور على ملف العميل (ربما تم حذفه)' : 'Client not found or deleted', 'error');
+      triggerToast?.(isAr ? 'تعذر العثور على العميل' : 'Client not found', 'error');
     }
   };
-  // One tap to call counts as the first reply, like the call button on the clients list
+
   const call = (lead) => {
     auditContactUse(lead, 'call');
     const patch = firstContactPatch(lead);
     if (patch && onUpdateLead) onUpdateLead(lead.id, patch, lead.version);
   };
+
   const whatsapp = (lead) => { if (onWhatsApp) onWhatsApp(lead); };
 
-  const visibleSections = SECTIONS.filter((s) => (!focus || focus === s.id) && groups[s.id].length > 0);
-  const empty = viewMode === 'area'
-    ? areaGroups.groups.length === 0 && areaGroups.none.length === 0
-    : SECTIONS.every((s) => groups[s.id].length === 0);
-  const rowProps = { isAr, team: view !== 'mine', me, areas: allAreas, onTick: tick, onMove: move, onSave: save, onDelete: remove, onOpenLead: openLead, onCall: call, onWhatsApp: whatsapp, canDelete, now };
-  const upcomingCount = groupTasks(mine, now).upcoming.length;
-  const weekDone = doneThisWeek(mine, scopeUid, now);
-  const focusList = useMemo(() => focusTasks(mine, now, 3), [mine, now]);
+  const urgentTasksCount = useMemo(() => mine.filter((t) => t.status !== 'done' && t.priority === 'high').length, [mine]);
 
   return (
     <div className="crm-table-container tk-panel">
+      {/* Flow modal for call/visit completion */}
       {flowTask && getLead(flowTask.leadId) && (
-        <TaskDoneFlow key={flowTask.id} task={flowTask} lead={getLead(flowTask.leadId)} me={me} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} onClose={() => setFlowTask(null)} isManager={canManage} />
+        <TaskDoneFlow
+          key={flowTask.id}
+          task={flowTask}
+          lead={getLead(flowTask.leadId)}
+          me={me}
+          isAr={isAr}
+          onUpdateLead={onUpdateLead}
+          triggerToast={triggerToast}
+          onClose={() => setFlowTask(null)}
+          isManager={canManage}
+        />
       )}
-      <PageHeader
-        title={view === 'team' ? (isAr ? 'مهام الفريق' : 'Team tasks') : view === 'assigned' ? (isAr ? 'اللي كلّفت بيه' : 'Tasks I gave') : (isAr ? 'مهامي' : 'My tasks')}
-        description={counts.overdue > 0
-          ? (isAr ? `عندك ${counts.overdue} متأخرة. ابدأ بيها.` : `${counts.overdue} overdue. Start there.`)
-          : counts.today > 0 ? (isAr ? `${counts.today} مهمة النهارده.` : `${counts.today} tasks today.`) : (isAr ? 'مفيش حاجة مستعجلة النهارده.' : 'Nothing urgent today.')}
-        actions={canManage ? (
-          <div className="tk-seg" role="group" aria-label={isAr ? 'العرض' : 'View'}>
-            <button type="button" className={view === 'mine' ? 'is-on' : ''} aria-pressed={view === 'mine'} onClick={() => { setView('mine'); setPerson(''); }}>{isAr ? 'مهامي' : 'Mine'}</button>
-            <button type="button" className={view === 'assigned' ? 'is-on' : ''} aria-pressed={view === 'assigned'} onClick={() => { setView('assigned'); setPerson(''); }}><Send size={14} aria-hidden="true" /> {isAr ? 'كلّفت بيها' : 'I assigned'}</button>
-            <button type="button" className={view === 'team' ? 'is-on' : ''} aria-pressed={view === 'team'} onClick={() => setView('team')}><Users size={14} aria-hidden="true" /> {isAr ? 'كل الفريق' : 'Team'}</button>
-          </div>
-        ) : null}
+
+      {/* Task Detail Drawer */}
+      <TaskDetailDrawer
+        open={Boolean(activeTask)}
+        onClose={() => setActiveTask(null)}
+        task={activeTask}
+        lead={activeTask?.leadId ? getLead(activeTask.leadId) : null}
+        isAr={isAr}
+        onSave={save}
+        onDelete={remove}
+        onUpdatePriority={handleUpdatePriority}
+        onOpenLead={openLead}
+        onCall={call}
+        onWhatsApp={whatsapp}
+        canDelete={canDelete}
       />
 
-      {/* SLA Escalation Alert Banner */}
+      {/* Add Task Modal */}
+      <Modal
+        open={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        title={isAr ? 'إضافة مهمة جديدة' : 'Add New Task'}
+      >
+        <TaskForm
+          isAr={isAr}
+          me={me}
+          members={members}
+          canAssign={canManage}
+          triggerToast={triggerToast}
+          onAdded={() => setIsAddModalOpen(false)}
+        />
+      </Modal>
+
+      {/* Top Header & View Modes */}
+      <PageHeader
+        title={view === 'team' ? (isAr ? 'مهام الفريق' : 'Team tasks') : view === 'assigned' ? (isAr ? 'المهام التي كلّفت بها' : 'Tasks I assigned') : (isAr ? 'إدارة المهام اليومية' : 'My Tasks')}
+        description={isAr ? 'متابعة وإنجاز مهام المبيعات مع مرونة تامة في تحديد الأولويات' : 'Sales task management with 1-click priority switching'}
+        actions={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {canManage && (
+              <div className="tk-view-mode" role="group">
+                <button type="button" className={view === 'mine' ? 'is-active' : ''} onClick={() => setView('mine')}>{isAr ? 'مهامي' : 'Mine'}</button>
+                <button type="button" className={view === 'assigned' ? 'is-active' : ''} onClick={() => setView('assigned')}><Send size={13} /> {isAr ? 'كلّفت بيها' : 'Assigned'}</button>
+                <button type="button" className={view === 'team' ? 'is-active' : ''} onClick={() => setView('team')}><Users size={13} /> {isAr ? 'كل الفريق' : 'Team'}</button>
+              </div>
+            )}
+            <button
+              type="button"
+              className="ui-btn ui-btn--primary ui-btn--sm"
+              onClick={() => setIsAddModalOpen(true)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+            >
+              <Plus size={16} /> {isAr ? 'مهمة جديدة' : 'New Task'}
+            </button>
+          </div>
+        }
+      />
+
+      {/* SLA Alert Banner if critical */}
       {slaStatus.criticalCount > 0 && (
         <div style={{
-          background: 'linear-gradient(135deg, var(--crm-danger-soft) 0%, var(--crm-danger-soft) 100%)',
-          border: '1.5px solid var(--crm-danger)',
+          background: 'linear-gradient(135deg, #FEF2F2 0%, #FEE2E2 100%)',
+          border: '1.5px solid #EF4444',
           borderRadius: '12px',
-          padding: '14px 16px',
-          marginBottom: '16px',
+          padding: '12px 16px',
           display: 'flex',
-          flexDirection: 'column',
-          gap: '8px'
+          alignItems: 'center',
+          gap: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--crm-danger)' }}>
-            <ShieldAlert size={20} />
-            <strong style={{ fontSize: 'var(--crm-text-base)' }}>
-              {isAr ? `⚠️ تنبيه تصعيد إداري عاجل (SLA): ${slaStatus.criticalCount} مهام حرجة متأخرة تجاوزت المهلة المحددة` : `SLA Alert: ${slaStatus.criticalCount} critical tasks overdue`}
-            </strong>
-          </div>
-          <p style={{ margin: 0, fontSize: 'var(--crm-text-xs)', color: 'var(--crm-danger)' }}>
-            {isAr
-              ? 'يوجد مهام لصفقات كبرى (5+ مليون) أو مهام عاجلة جداً متأخرة لأكثر من 24 ساعة بدون تنفيذ وتتطلب متابعة أو تدخلاً إدارياً فورياً.'
-              : 'Tasks for high-value deals or urgent priority exceed the SLA limit.'}
-          </p>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
-            {slaStatus.escalatedTasks.slice(0, 3).map((t) => (
-              <span key={t.id} style={{
-                background: 'var(--crm-card)',
-                border: '1px solid var(--crm-danger-line)',
-                borderRadius: '6px',
-                padding: '4px 8px',
-                fontSize: 'var(--crm-text-xs)',
-                color: 'var(--crm-danger)',
-                fontWeight: 600
-              }}>
-                {t.title} ({t.assigneeName || 'المسؤول'}) · متأخرة {t.overdueHours} س
-              </span>
-            ))}
+          <ShieldAlert size={22} style={{ color: '#DC2626', flexShrink: 0 }} />
+          <div style={{ flex: 1, fontSize: '13px', color: '#991B1B' }}>
+            <strong>{isAr ? `تنبيه تصعيد إداري (SLA): ${slaStatus.criticalCount} مهام عاجلة متأخرة` : `SLA Alert: ${slaStatus.criticalCount} overdue critical tasks`}</strong>
           </div>
         </div>
       )}
 
-      {view !== 'mine' && people.length > 0 && (
-        <section className="tk-load" aria-label={isAr ? 'حمل الفريق' : 'Team workload'}>
-          {people.map((p) => (
-            <button key={p.uid} type="button" className={`tk-person ${person === p.uid ? 'is-on' : ''} ${p.overdue > 0 ? 'is-late' : ''}`} aria-pressed={person === p.uid} onClick={() => setPerson(person === p.uid ? '' : p.uid)}>
-              <span className="tk-person__name">{p.name || (isAr ? 'عضو' : 'Member')}</span>
-              <span className="tk-person__nums">
-                <b>{p.open}</b> {isAr ? 'مفتوحة' : 'open'}
-                {p.overdue > 0 && <em className="is-late">{p.overdue} {isAr ? 'متأخرة' : 'late'}</em>}
-                {p.today > 0 && <em>{p.today} {isAr ? 'النهارده' : 'today'}</em>}
-              </span>
-              <span className="tk-person__bar" aria-hidden="true"><i style={{ width: `${p.open + p.doneWeek ? Math.round((p.doneWeek / (p.open + p.doneWeek)) * 100) : 0}%` }} /></span>
-              <small>{isAr ? `${p.doneWeek} خلصت الأسبوع ده` : `${p.doneWeek} done this week`}{p.unseen > 0 ? (isAr ? ` · ${p.unseen} ما اتفتحتش` : ` · ${p.unseen} unseen`) : ''}</small>
+      {/* Modern Toolbar (View Switcher + Fast Filters) */}
+      <div className="tk-toolbar">
+        <div className="tk-toolbar__left">
+          {/* List vs Priority Board Switcher */}
+          <div className="tk-view-mode">
+            <button
+              type="button"
+              className={viewMode === 'list' ? 'is-active' : ''}
+              onClick={() => setViewMode('list')}
+            >
+              <List size={14} /> {isAr ? 'عرض القائمة' : 'List View'}
             </button>
-          ))}
-        </section>
-      )}
+            <button
+              type="button"
+              className={viewMode === 'board' ? 'is-active' : ''}
+              onClick={() => setViewMode('board')}
+            >
+              <LayoutGrid size={14} /> {isAr ? 'لوحة الأولويات' : 'Priority Board'}
+            </button>
+          </div>
 
-      <KpiRow label={isAr ? 'ملخص المهام' : 'Task summary'}>
-        <KpiTile
-          label={isAr ? 'متأخرة' : 'Overdue'}
-          value={counts.overdue}
-          tone={counts.overdue > 0 ? 'danger' : 'success'}
-          hint={counts.overdue > 0 ? (isAr ? 'اضغط تشوفها' : 'Tap to see') : (isAr ? 'مفيش تأخير' : 'None late')}
-          icon={<Clock size={16} />}
-          onClick={() => setFocus(focus === 'overdue' ? '' : 'overdue')}
-          className={focus === 'overdue' ? 'is-picked' : undefined}
-        />
-        <KpiTile
-          label={isAr ? 'النهارده' : 'Today'}
-          value={counts.today}
-          tone="info"
-          icon={<CalendarClock size={16} />}
-          onClick={() => setFocus(focus === 'today' ? '' : 'today')}
-          className={focus === 'today' ? 'is-picked' : undefined}
-        />
-        <KpiTile
-          label={isAr ? 'جاية' : 'Upcoming'}
-          value={upcomingCount}
-          tone="neutral"
-          icon={<ListChecks size={16} />}
-          onClick={() => setFocus(focus === 'upcoming' ? '' : 'upcoming')}
-          className={focus === 'upcoming' ? 'is-picked' : undefined}
-        />
-        <KpiTile
-          label={isAr ? 'خلصت النهارده' : 'Done today'}
-          value={progress.done}
-          tone="success"
-          hint={progress.total ? (isAr ? `من ${progress.total} مطلوبة` : `of ${progress.total} due`) : (isAr ? 'لسه ما خلصتش حاجة' : 'Nothing yet')}
-          icon={<CheckCircle2 size={16} />}
-        />
-        <KpiTile
-          label={isAr ? 'خلصت الأسبوع ده' : 'Done this week'}
-          value={weekDone}
-          tone="primary"
-          icon={<ListChecks size={16} />}
-        />
-      </KpiRow>
-
-      {/* The few to do first: late ones, then today's most urgent */}
-      {focusList.length > 0 && !focus && !filtering && (
-        <section className="tk-focus" aria-label={isAr ? 'ابدأ بيها' : 'Start with these'}>
-          <h2 className="tk-focus__title"><Zap size={15} aria-hidden="true" />{isAr ? 'ابدأ بيها دلوقتي' : 'Start with these'}</h2>
-          <ul className="tk-focus__list">
-            {focusList.map((t) => {
-              const lead = t.leadId ? getLead(t.leadId) : null;
-              const late = daysLate(t, now);
-              return (
-                <li key={t.id} className={`tk-focus__row${late ? ' is-late' : ''}`}>
-                  <button type="button" className="tk-tick" onClick={() => tick(t)} aria-label={isAr ? 'تمّت' : 'Done'}><Circle size={22} aria-hidden="true" /></button>
-                  <span className="tk-focus__text">
-                    <strong>{t.title}</strong>
-                    <span>{late ? (isAr ? `متأخرة ${late === 1 ? 'يوم' : `${late} يوم`}` : `${late}d late`) : dueLabel(t, isAr, now)}{t.leadName ? ` · ${t.leadName}` : ''}</span>
-                  </span>
-                  {lead && (lead.phone || lead.whatsapp) && (
-                    <a className="tk-q tk-q--call" href={`tel:${String(lead.phone || lead.whatsapp).replace(/[^0-9+]/g, '')}`} onClick={() => call(lead)} aria-label={isAr ? `اتصل بـ ${t.leadName || 'العميل'}` : 'Call'}>
-                      <Phone size={16} aria-hidden="true" />{isAr ? 'اتصل' : 'Call'}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      <MyGoals leads={leads} uid={me?.uid} lang={lang} />
-      <SilentLeads leads={leads} tasks={tasks} uid={view === 'mine' ? me?.uid : ''} me={me} isAr={isAr} onCall={call} onWhatsApp={whatsapp} onOpenLead={onOpenLead} triggerToast={triggerToast} />
-      <TaskForm isAr={isAr} me={me} members={members} canAssign={canManage} triggerToast={triggerToast} compact />
-
-      <div className="tk-filters">
-        <label className="tk-search">
-          <Search size={16} aria-hidden="true" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={isAr ? 'دوّر في المهام أو اسم العميل' : 'Search tasks or clients'} aria-label={isAr ? 'بحث' : 'Search'} />
-        </label>
-        <div className="tk-chips" role="group" aria-label={isAr ? 'النوع' : 'Kind'}>
-          <button type="button" className={!kind ? 'is-on' : ''} aria-pressed={!kind} onClick={() => setKind('')}>{isAr ? 'الكل' : 'All'}</button>
-          {KINDS.filter((k) => k.id !== 'other').map((k) => <button key={k.id} type="button" className={kind === k.id ? 'is-on' : ''} aria-pressed={kind === k.id} onClick={() => setKind(kind === k.id ? '' : k.id)}>{isAr ? k.ar : k.en}</button>)}
-          <button type="button" className={priority === 'high' ? 'is-on' : ''} aria-pressed={priority === 'high'} onClick={() => setPriority(priority === 'high' ? '' : 'high')}>{isAr ? 'العاجلة' : 'Urgent'}</button>
+          {/* Quick Priority Filter Pills */}
+          <div className="tk-filter-tabs">
+            <button
+              type="button"
+              className={`tk-filter-pill ${!priorityFilter ? 'is-active' : ''}`}
+              onClick={() => setPriorityFilter('')}
+            >
+              {isAr ? 'كل الأولويات' : 'All'}
+              <span className="tk-count-badge">{mine.filter((t) => t.status !== 'done').length}</span>
+            </button>
+            <button
+              type="button"
+              className={`tk-filter-pill is-danger-tab ${priorityFilter === 'high' ? 'is-active' : ''}`}
+              onClick={() => setPriorityFilter(priorityFilter === 'high' ? '' : 'high')}
+            >
+              <span className="tk-priority-dot" style={{ background: '#DC2626' }} />
+              {isAr ? 'عاجلة' : 'High'}
+              <span className="tk-count-badge">{urgentTasksCount}</span>
+            </button>
+            <button
+              type="button"
+              className={`tk-filter-pill ${priorityFilter === 'normal' ? 'is-active' : ''}`}
+              onClick={() => setPriorityFilter(priorityFilter === 'normal' ? '' : 'normal')}
+            >
+              <span className="tk-priority-dot" style={{ background: '#0284C7' }} />
+              {isAr ? 'عادية' : 'Normal'}
+            </button>
+            <button
+              type="button"
+              className={`tk-filter-pill ${priorityFilter === 'low' ? 'is-active' : ''}`}
+              onClick={() => setPriorityFilter(priorityFilter === 'low' ? '' : 'low')}
+            >
+              <span className="tk-priority-dot" style={{ background: '#94A3B8' }} />
+              {isAr ? 'منخفضة' : 'Low'}
+            </button>
+          </div>
         </div>
-        {view !== 'mine' && members.length > 0 && (
-          <select className="tk-input" value={person} onChange={(e) => setPerson(e.target.value)} aria-label={isAr ? 'الشخص' : 'Person'}>
-            <option value="">{isAr ? 'كل الفريق' : 'Everyone'}</option>
-            {members.filter((m) => m.uid).map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>)}
-          </select>
-        )}
-        <select className="tk-input" value={area} onChange={(e) => setArea(e.target.value)} aria-label={isAr ? 'المنطقة' : 'Area'}>
-          <option value="">{isAr ? 'كل المناطق' : 'All areas'}</option>
-          <AreaOptions areas={allAreas} isAr={isAr} />
-        </select>
-        <div className="tk-seg" role="group" aria-label={isAr ? 'رتّب بـ' : 'Group by'}>
-          <button type="button" className={viewMode === 'time' ? 'is-on' : ''} aria-pressed={viewMode === 'time'} onClick={() => setViewMode('time')}><CalendarClock size={14} aria-hidden="true" /> {isAr ? 'بالوقت' : 'By time'}</button>
-          <button type="button" className={viewMode === 'area' ? 'is-on' : ''} aria-pressed={viewMode === 'area'} onClick={() => setViewMode('area')}><MapIcon size={14} aria-hidden="true" /> {isAr ? 'بالمنطقة' : 'By area'}</button>
+
+        <div className="tk-toolbar__right">
+          {/* Search Box */}
+          <div className="tk-search-box">
+            <Search size={14} />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={isAr ? 'بحث في المهام أو العملاء...' : 'Search tasks...'}
+            />
+            {q && <button type="button" onClick={() => setQ('')} style={{ border: 0, background: 'none', cursor: 'pointer' }}><X size={12} /></button>}
+          </div>
         </div>
-        {(filtering || focus) && <button type="button" className="tk-link" onClick={() => { setQ(''); setKind(''); setPriority(''); setPerson(''); setArea(''); setFocus(''); }}><X size={14} aria-hidden="true" /> {isAr ? 'امسح الفلاتر' : 'Clear filters'}</button>}
       </div>
 
-      {!ready ? <p className="tk-empty">{isAr ? 'بيتحمّل…' : 'Loading…'}</p> : empty && (
-        <p className="tk-empty">{filtering ? (isAr ? 'مفيش مهام تطابق البحث.' : 'No tasks match.') : (isAr ? 'مفيش مهام مفتوحة. اكتب أول مهمة فوق، أو من درج أي عميل.' : 'No open tasks. Add one above, or from a client.')}</p>
-      )}
-
-      {viewMode === 'area' ? (
-        <>
-          {areaGroups.groups.map((g) => (
-            <section key={g.areaId} className="tk-section">
-              <h3><MapPin size={14} aria-hidden="true" /> {areaLabel(g.areaId, allAreas, isAr)} <span>{g.tasks.length}</span></h3>
-              <ul className="tk-list">
-                {g.tasks.map((t) => <TaskRow key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} {...rowProps} />)}
-              </ul>
-            </section>
-          ))}
-          {areaGroups.none.length > 0 && (
-            <section className="tk-section">
-              <h3>{isAr ? 'من غير منطقة' : 'No area'} <span>{areaGroups.none.length}</span></h3>
-              <ul className="tk-list">
-                {areaGroups.none.map((t) => <TaskRow key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} {...rowProps} />)}
-              </ul>
-            </section>
-          )}
-        </>
+      {/* Main Content: List View or Priority Board */}
+      {!ready ? (
+        <div style={{ textAlign: 'center', padding: '40px', color: 'var(--ui-text-3)' }}>
+          {isAr ? 'جاري تحميل المهام...' : 'Loading tasks...'}
+        </div>
+      ) : viewMode === 'board' ? (
+        /* ================= PRIORITY BOARD (KANBAN) ================= */
+        <TaskPriorityBoard
+          tasks={shown}
+          getLead={getLead}
+          isAr={isAr}
+          onTick={tick}
+          onUpdatePriority={handleUpdatePriority}
+          onOpenDetail={(t) => setActiveTask(t)}
+          onCall={call}
+          onWhatsApp={whatsapp}
+          now={now}
+        />
       ) : (
-        <>
-          {visibleSections.map((s) => (
-            <section key={s.id} className={`tk-section is-${s.tone}`}>
-              <h3>{isAr ? s.ar : s.en} <span>{groups[s.id].length}</span>
-                {s.id === 'overdue' && groups.overdue.length > 1 && <button type="button" className="tk-link tk-push" onClick={pushLate}>{isAr ? 'أجّل الكل لبكرة' : 'Move all to tomorrow'}</button>}
-              </h3>
-              <ul className="tk-list">
-                {groups[s.id].map((t) => <TaskRow key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} {...rowProps} />)}
-              </ul>
-            </section>
-          ))}
+        /* ================= MODERN LIST VIEW ================= */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {SECTIONS.map((sec) => {
+            const secTasks = groups[sec.id] || [];
+            if (secTasks.length === 0) return null;
 
-          {groups.done.length > 0 && !focus && (
-            <section className="tk-section">
-              <button type="button" className="tk-more" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone}>
-                <ChevronDown size={14} aria-hidden="true" /> {isAr ? `اتنفذت (${groups.done.length})` : `Done (${groups.done.length})`}
-              </button>
-              {showDone && <ul className="tk-list">{groups.done.map((t) => <TaskRow key={t.id} t={t} lead={null} {...rowProps} />)}</ul>}
-            </section>
+            return (
+              <section key={sec.id} className="tk-list-section">
+                <div className={`tk-section-header is-${sec.id}`}>
+                  <h3>
+                    <span>{isAr ? sec.ar : sec.en}</span>
+                    <span className="tk-section-badge">{secTasks.length}</span>
+                  </h3>
+                  {sec.id === 'overdue' && secTasks.length > 1 && (
+                    <button
+                      type="button"
+                      className="ui-btn ui-btn--ghost ui-btn--xs"
+                      onClick={async () => {
+                        const results = await Promise.all(secTasks.map((t) => updateTask(t.id, pushAllPatch(t))));
+                        triggerToast?.(isAr ? 'تم تأجيل المهام المتأخرة للغد' : 'Moved to tomorrow', 'success');
+                      }}
+                      style={{ color: 'var(--ui-primary)' }}
+                    >
+                      <CalendarClock size={12} /> {isAr ? 'تأجيل المتأخر للغد' : 'Postpone all'}
+                    </button>
+                  )}
+                </div>
+
+                <ul className="tk-cards-list">
+                  {secTasks.map((t) => (
+                    <TaskCard
+                      key={t.id}
+                      t={t}
+                      lead={t.leadId ? getLead(t.leadId) : null}
+                      isAr={isAr}
+                      team={view !== 'mine'}
+                      me={me}
+                      onTick={tick}
+                      onMove={move}
+                      onUpdatePriority={handleUpdatePriority}
+                      onOpenDetail={(item) => setActiveTask(item)}
+                      onCall={call}
+                      onWhatsApp={whatsapp}
+                      isSelected={selectedIds.includes(t.id)}
+                      onToggleSelect={handleToggleSelect}
+                      now={now}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+
+          {/* Completed Section (Collapsible) */}
+          {groups.done.length > 0 && (
+            <div style={{ marginTop: '12px' }}>
+              <div className="tk-section-header">
+                <h3>
+                  <span>{isAr ? 'المهام المنجزة' : 'Completed Tasks'}</span>
+                  <span className="tk-section-badge">{groups.done.length}</span>
+                </h3>
+              </div>
+              <ul className="tk-cards-list">
+                {groups.done.slice(0, 10).map((t) => (
+                  <TaskCard
+                    key={t.id}
+                    t={t}
+                    lead={t.leadId ? getLead(t.leadId) : null}
+                    isAr={isAr}
+                    team={view !== 'mine'}
+                    me={me}
+                    onTick={tick}
+                    onMove={move}
+                    onUpdatePriority={handleUpdatePriority}
+                    onOpenDetail={(item) => setActiveTask(item)}
+                    onCall={call}
+                    onWhatsApp={whatsapp}
+                    isSelected={selectedIds.includes(t.id)}
+                    onToggleSelect={handleToggleSelect}
+                    now={now}
+                  />
+                ))}
+              </ul>
+            </div>
           )}
-        </>
+
+          {shown.length === 0 && (
+            <div className="tk-empty">
+              {isAr ? 'لا توجد مهام تطابق البحث أو الفلاتر المحددة.' : 'No tasks match criteria.'}
+            </div>
+          )}
+        </div>
       )}
+
+      {/* Floating Bulk Action Bar */}
+      {selectedIds.length > 0 && (
+        <div className="tk-bulk-bar">
+          <span className="tk-bulk-count">
+            {isAr ? `تم تحديد ${selectedIds.length} مهام` : `${selectedIds.length} selected`}
+          </span>
+          <span className="tk-bulk-label">{isAr ? 'الأولوية:' : 'Priority:'}</span>
+          <div className="tk-bulk-actions">
+            <button
+              type="button"
+              className="tk-bulk-btn is-high"
+              onClick={() => handleBulkPriority('high')}
+            >
+              🔴 {isAr ? 'عاجلة' : 'High'}
+            </button>
+            <button
+              type="button"
+              className="tk-bulk-btn is-normal"
+              onClick={() => handleBulkPriority('normal')}
+            >
+              🔵 {isAr ? 'عادية' : 'Normal'}
+            </button>
+            <button
+              type="button"
+              className="tk-bulk-btn is-low"
+              onClick={() => handleBulkPriority('low')}
+            >
+              ⚪ {isAr ? 'منخفضة' : 'Low'}
+            </button>
+            <button
+              type="button"
+              className="tk-bulk-btn"
+              onClick={() => handleBulkSnooze(1)}
+            >
+              <CalendarClock size={13} /> {isAr ? 'تأجيل لبكرة' : 'Tomorrow'}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="tk-bulk-cancel"
+            onClick={() => setSelectedIds([])}
+            title={isAr ? 'إلغاء التحديد' : 'Cancel'}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {/* Auxiliary Tools: Goals and Silent Leads (Clean Collapsible Accordion at bottom) */}
+      <div className="tk-tools-accordion" style={{ marginTop: '24px' }}>
+        <button
+          type="button"
+          className="tk-tools-accordion__toggle"
+          onClick={() => setShowAuxTools((v) => !v)}
+          aria-expanded={showAuxTools}
+        >
+          <span>📊 {isAr ? 'أدوات مساعدة: أهداف الشهر والمتابعات المتأخرة' : 'Auxiliary Tools: Goals & Inactive Leads'}</span>
+          <ChevronDown
+            size={16}
+            style={{ transform: showAuxTools ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}
+          />
+        </button>
+        {showAuxTools && (
+          <div className="tk-tools-accordion__body">
+            <MyGoals leads={leads} uid={me?.uid} lang={lang} />
+            <SilentLeads
+              leads={leads}
+              tasks={tasks}
+              uid={view === 'mine' ? me?.uid : ''}
+              me={me}
+              isAr={isAr}
+              onCall={call}
+              onWhatsApp={whatsapp}
+              onOpenLead={onOpenLead}
+              triggerToast={triggerToast}
+            />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
