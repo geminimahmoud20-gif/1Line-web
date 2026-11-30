@@ -37,7 +37,7 @@ const timeOnly = (v) => (String(v || '').length > 10 ? String(v).slice(11, 16) :
  * 1-Click Interactive Priority Picker
  * Displays a sleek badge and opens a fast floating menu to switch priorities instantly.
  */
-function PriorityPicker({ priority = 'normal', isAr = true, onSelect, disabled = false }) {
+export function PriorityPicker({ priority = 'normal', isAr = true, onSelect, disabled = false }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -487,15 +487,31 @@ function TaskCard({
 
 /**
  * Priority Board (Kanban Columns by Priority)
- * Offers direct visual overview and quick transitions between priority lanes.
+ * Offers direct visual overview, quick transitions, and drag-and-drop between priority lanes.
  */
 function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority, onOpenDetail, onCall, onWhatsApp, now }) {
+  const [dragOverCol, setDragOverCol] = useState(null);
+
   const columns = [
     { id: 'high', title: isAr ? 'عاجلة' : 'High Priority', dotColor: '#DC2626' },
     { id: 'normal', title: isAr ? 'عادية' : 'Normal Priority', dotColor: '#0284C7' },
     { id: 'low', title: isAr ? 'منخفضة' : 'Low Priority', dotColor: '#94A3B8' },
     { id: 'done', title: isAr ? 'منجزة' : 'Done', dotColor: '#16A34A' }
   ];
+
+  const handleDropOnCol = (e, targetColId) => {
+    e.preventDefault();
+    setDragOverCol(null);
+    const taskId = e.dataTransfer.getData('text/plain');
+    if (!taskId) return;
+
+    if (targetColId === 'done') {
+      const target = tasks.find((t) => t.id === taskId);
+      if (target && target.status !== 'done') onTick(target);
+    } else {
+      onUpdatePriority(taskId, targetColId);
+    }
+  };
 
   return (
     <div className="tk-board">
@@ -505,8 +521,22 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
           return t.status !== 'done' && (t.priority === col.id || (!t.priority && col.id === 'normal'));
         });
 
+        const isOver = dragOverCol === col.id;
+
         return (
-          <div key={col.id} className={`tk-board-col is-${col.id}`}>
+          <div
+            key={col.id}
+            className={`tk-board-col is-${col.id} ${isOver ? 'is-drag-over' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              if (dragOverCol !== col.id) setDragOverCol(col.id);
+            }}
+            onDragLeave={() => {
+              if (dragOverCol === col.id) setDragOverCol(null);
+            }}
+            onDrop={(e) => handleDropOnCol(e, col.id)}
+          >
             <div className="tk-board-col__head">
               <span className="tk-board-col__title">
                 <span className="tk-priority-dot" style={{ background: col.dotColor }} />
@@ -518,7 +548,7 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
             <div className="tk-board-stack">
               {colTasks.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '24px 12px', color: 'var(--ui-text-3)', fontSize: '12px' }}>
-                  {isAr ? 'لا توجد مهام' : 'No tasks'}
+                  {isOver ? (isAr ? 'أفلت المهمة هنا' : 'Drop task here') : (isAr ? 'لا توجد مهام' : 'No tasks')}
                 </div>
               ) : (
                 colTasks.map((t) => {
@@ -529,6 +559,11 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
                     <div
                       key={t.id}
                       className="tk-board-card"
+                      draggable={t.status !== 'done'}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', t.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
                       onClick={() => onOpenDetail(t)}
                     >
                       <div className="tk-board-card__top">

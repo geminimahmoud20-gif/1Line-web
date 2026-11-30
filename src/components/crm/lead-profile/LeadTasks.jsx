@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Circle, ListChecks } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useTasks } from '../../../hooks/useTasks';
-import { TaskForm } from '../TasksPanel';
+import { TaskForm, PriorityPicker } from '../TasksPanel';
 import { bucketOf, dueLabel, buildTask, dueFromPreset } from '../../../utils/tasks';
 import { Badge } from '../../ui';
 import TaskDoneFlow from '../TaskDoneFlow';
 import { userDisplayName } from '../../../utils/assignees';
 import { isSellerLead } from '../../../utils/crmLeadViews';
-import { addTask } from '../../../firebaseLazy';
+import { addTask, updateTask } from '../../../firebaseLazy';
 
 /** The open tasks behind one client, and a quick way to add the next one */
 export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, title, members = [], canAssign = false, activeRole }) {
@@ -54,17 +54,56 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
         {open.length > 0 && <Badge tone="accent">{isAr ? `${open.length} مهام مجدولة` : `${open.length} tasks`}</Badge>}
       </div>
       {open.length > 0 && (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
           {open.map((t) => (
-            <li key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button type="button" onClick={() => done(t)} aria-label={isAr ? 'تمّت' : 'Done'} style={{ border: 0, background: 'none', cursor: 'pointer', color: 'var(--ui-text-3)', minWidth: 36, minHeight: 36 }}>
-                {bucketOf(t, now) === 'done' ? <CheckCircle2 size={20} aria-hidden="true" /> : <Circle size={20} aria-hidden="true" />}
+            <li
+              key={t.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 10px',
+                background: 'var(--ui-surface-2)',
+                border: '1px solid var(--ui-line)',
+                borderRadius: '8px'
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => done(t)}
+                aria-label={isAr ? 'تمّت' : 'Done'}
+                style={{
+                  border: 0,
+                  background: 'none',
+                  cursor: 'pointer',
+                  color: 'var(--ui-text-3)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: 0
+                }}
+              >
+                {bucketOf(t, now) === 'done' ? <CheckCircle2 size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
               </button>
-              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontSize: '13px', fontWeight: 500 }}>
                 {t.title}
-                {t.assigneeUid !== me.uid && <small style={{ display: 'block', color: 'var(--ui-text-3)' }}>{isAr ? `عند ${t.assigneeName || 'زميل'}${t.seenAt ? ' · شافها' : ' · لسه ما شافهاش'}` : `${t.assigneeName || 'Colleague'}${t.seenAt ? ' · seen' : ' · not seen yet'}`}</small>}
+                {t.assigneeUid !== me.uid && (
+                  <small style={{ display: 'block', color: 'var(--ui-text-3)', fontSize: '11px' }}>
+                    {isAr ? `عند ${t.assigneeName || 'زميل'}${t.seenAt ? ' · شافها' : ' · لسه ما شافهاش'}` : `${t.assigneeName || 'Colleague'}${t.seenAt ? ' · seen' : ' · not seen yet'}`}
+                  </small>
+                )}
               </span>
-              <small style={{ color: bucketOf(t, now) === 'overdue' ? 'var(--ui-danger)' : 'var(--ui-text-3)', whiteSpace: 'nowrap' }}>{dueLabel(t, isAr, now)}</small>
+              <PriorityPicker
+                priority={t.priority || 'normal'}
+                isAr={isAr}
+                onSelect={async (newPr) => {
+                  const ok = await updateTask(t.id, { priority: newPr, updatedAt: new Date().toISOString() });
+                  if (ok) triggerToast?.(isAr ? 'تم تعديل أولوية المهمة' : 'Priority updated', 'success');
+                }}
+              />
+              <small style={{ color: bucketOf(t, now) === 'overdue' ? 'var(--ui-danger)' : 'var(--ui-text-3)', whiteSpace: 'nowrap', fontSize: '11px' }}>
+                {dueLabel(t, isAr, now)}
+              </small>
             </li>
           ))}
         </ul>

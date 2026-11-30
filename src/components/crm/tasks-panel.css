@@ -547,8 +547,23 @@
   background: var(--ui-surface-2);
   padding: 12px;
   border-radius: 14px;
-  border: 1px solid var(--ui-line);
+  border: 1.5px solid var(--ui-line);
   min-height: 400px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.tk-board-col.is-drag-over {
+  background: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-surface-2));
+  border: 2px dashed var(--ui-primary);
+}
+
+.tk-board-card[draggable="true"] {
+  cursor: grab;
+  user-select: none;
+}
+
+.tk-board-card[draggable="true"]:active {
+  cursor: grabbing;
 }
 
 .tk-board-col__head {
