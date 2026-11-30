@@ -274,6 +274,40 @@
 .crm-nextstep__f select { min-height: 44px; border-radius: var(--radius-md, 10px); border: 1px solid var(--border); padding: 0 10px; background: var(--surface); color: inherit; }
 .crm-nextstep__err { color: var(--danger); margin: 0; font-size: var(--text-sm, 13px); }
 
+/* Next Step modal responsive footer */
+.crm-nextstep__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2, 8px);
+  width: 100%;
+  box-sizing: border-box;
+}
+.crm-nextstep__footer-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s-2, 8px);
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .crm-nextstep__footer {
+    flex-direction: column-reverse;
+    gap: 8px;
+    width: 100%;
+  }
+  .crm-nextstep__footer-actions {
+    width: 100%;
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+  .crm-nextstep__footer button,
+  .crm-nextstep__footer .ui-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 /* ── The client file in the same visual language as the cards ──
    Each block is a raised card with round corners; the colour edge carries the client's stage (the colours are
    defined in client-card.css), and the summary strip gets a tinted band so the first thing you see is who this is. */

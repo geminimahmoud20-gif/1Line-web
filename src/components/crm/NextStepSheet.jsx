@@ -7,6 +7,7 @@ import { boardStagesFor } from '../../utils/leadPipeline';
 import { PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import { addTask } from '../../firebaseLazy';
 import { MessageSquare, Phone, Calendar, Building, FileText } from 'lucide-react';
+import './lead-drawer.css';
 
 const CONTACT_CHANNELS = [
   { id: 'whatsapp', label_ar: 'واتساب', label_en: 'WhatsApp', icon: <MessageSquare size={14} /> },
@@ -196,32 +197,18 @@ export default function NextStepSheet({
       title={isAr ? 'تسجيل تواصل وتحديث مسار العميل' : 'Log Contact & Update Stage'}
       description={lead?.name ? `${isAr ? 'للعميل: ' : 'For: '}${lead.name}` : ''}
       footer={(
-        <div style={{
-          display: 'flex',
-          gap: '12px',
-          width: '100%',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap-reverse'
-        }}>
+        <div className="crm-nextstep__footer">
           <Button variant="ghost" type="button" onClick={handleClose} disabled={busy} style={{ whiteSpace: 'nowrap' }}>
             {isAr ? 'إلغاء' : 'Cancel'}
           </Button>
-          <div style={{
-            display: 'flex',
-            gap: '8px',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            justifyContent: 'flex-end',
-            maxWidth: '100%',
-            flex: 1
-          }}>
+          <div className="crm-nextstep__footer-actions">
             {!isLostStage && (
               <Button
                 variant="secondary"
                 type="button"
                 onClick={handleStageOnly}
                 disabled={busy}
+                title={isAr ? 'تغيير المرحلة بدون تسجيل خطوة قادمة' : 'Change stage without next step'}
                 style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
               >
                 {isAr ? 'نقل المرحلة فقط' : 'Stage only'}
@@ -232,12 +219,15 @@ export default function NextStepSheet({
               type="submit"
               form={formId}
               disabled={busy}
-              style={{ minWidth: 0, maxWidth: '100%' }}
+              title={isLostStage
+                ? (isAr ? 'تسجيل الخسارة ✖' : 'Confirm Loss')
+                : (isAr ? `حفظ ونقل إلى "${targetStageLabel}"` : `Save & Move to "${targetStageLabel}"`)}
+              style={{ minWidth: 0 }}
             >
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {isLostStage
-                  ? (isAr ? 'تأكيد تسجيل الخسارة والأرشفة ✖' : 'Confirm Deal Loss & Archive')
-                  : (isAr ? `حفظ الخطوة ونقل إلى "${targetStageLabel}" ${actionEmoji}` : `Save & Move to "${targetStageLabel}" ${actionEmoji}`)}
+                  ? (isAr ? 'تسجيل الخسارة ✖' : 'Confirm Loss')
+                  : (isAr ? `حفظ ونقل إلى "${targetStageLabel}" ${actionEmoji}` : `Save & Move to "${targetStageLabel}" ${actionEmoji}`)}
               </span>
             </Button>
           </div>
