@@ -2,19 +2,23 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Zap, Phone,
   MessageSquare, Search, Pencil, CalendarClock, X, Eye, EyeOff, Send, Repeat, ShieldAlert,
-  AlertTriangle, Check, List, LayoutGrid, Flag, ArrowUp, ArrowDown, ExternalLink, Calendar
+  AlertTriangle, Check, List, LayoutGrid, Flag, ArrowUp, ArrowDown, ExternalLink, Calendar,
+  MapPin, Map as MapIcon
 } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLazy';
 import {
   PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS,
-  buildTask, editPatch, taskProblem, groupTasks, taskCounts, dayProgress, filterTasks,
+  buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, taskCounts, dayProgress, filterTasks,
   dueFromPreset, dayKeyFrom, snoozed, pushAllPatch, completion, reopening, dueLabel,
   workload, isDelegated, assignedByMe, newAssignmentsFor, seenPatch, focusTasks,
   doneThisWeek, daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
 } from '../../utils/tasks';
 import { firstContactPatch } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
+import { getAreas } from '../../utils/areasData';
+import { shortAreaName } from '../../utils/areaLookup';
+import AreaOptions from '../common/AreaOptions';
 import { MyGoals } from './GoalsPanel';
 import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
@@ -32,6 +36,8 @@ const SECTIONS = [
 
 const dayOnly = (v) => String(v || '').slice(0, 10);
 const timeOnly = (v) => (String(v || '').length > 10 ? String(v).slice(11, 16) : '');
+const allAreas = getAreas();
+const areaLabel = (id, areas, isAr) => shortAreaName(areas.find((a) => a.id === id), areas, isAr) || id;
 
 /**
  * 1-Click Interactive Priority Picker
@@ -109,6 +115,7 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
   const [time, setTime] = useState(timeOnly(task.dueAt));
   const [priority, setPriority] = useState(task.priority || 'normal');
   const [kind, setKind] = useState(task.kind || 'other');
+  const [area, setArea] = useState(task.area || '');
   const [recurrence, setRecurrence] = useState(parsed.recurrence || 'none');
   const [plainNote, setPlainNote] = useState(parsed.plainNote);
   const [checklist, setChecklist] = useState(parsed.checklist || []);
@@ -121,6 +128,7 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
     setTime(timeOnly(task.dueAt));
     setPriority(task.priority || 'normal');
     setKind(task.kind || 'other');
+    setArea(task.area || '');
     setRecurrence(parsed.recurrence || 'none');
     setPlainNote(parsed.plainNote);
     setChecklist(parsed.checklist || []);
@@ -154,7 +162,8 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
       dueAt: day && time ? `${day}T${time}` : day,
       priority,
       kind,
-      note: finalNote
+      note: finalNote,
+      area
     });
     if (patch) {
       await onSave(task, patch);
@@ -302,6 +311,20 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
           </div>
         </div>
 
+        {/* Area / Geographical Location */}
+        <div className="tk-drawer-section">
+          <label className="tk-drawer-label">{isAr ? 'المنطقة الجغرافية' : 'Area / Location'}</label>
+          <select
+            className="tk-input"
+            value={area}
+            onChange={(e) => setArea(e.target.value)}
+            aria-label={isAr ? 'المنطقة' : 'Area'}
+          >
+            <option value="">{isAr ? 'بدون تحديد منطقة' : 'No area specified'}</option>
+            <AreaOptions areas={allAreas} isAr={isAr} />
+          </select>
+        </div>
+
         {/* Checklist Subtasks */}
         <div className="tk-checklist">
           <div className="tk-checklist__head">
@@ -425,6 +448,14 @@ function TaskCard({
             </span>
           )}
 
+          {/* Area Tag */}
+          {t.area && (
+            <span className="tk-meta-pill is-area">
+              <MapPin size={11} aria-hidden="true" />
+              {areaLabel(t.area, allAreas, isAr)}
+            </span>
+          )}
+
           {/* Subtasks Progress */}
           {parsed.checklist.length > 0 && (
             <span className="tk-meta-pill">
@@ -489,7 +520,7 @@ function TaskCard({
  * Priority Board (Kanban Columns by Priority)
  * Offers direct visual overview, quick transitions, and drag-and-drop between priority lanes.
  */
-function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority, onOpenDetail, onCall, onWhatsApp, now }) {
+function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority, onOpenDetail, onCall, onWhatsApp, onQuickAdd, now }) {
   const [dragOverCol, setDragOverCol] = useState(null);
 
   const columns = [
@@ -543,6 +574,17 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
                 {col.title}
               </span>
               <span className="tk-board-col__count">{colTasks.length}</span>
+              {col.id !== 'done' && (
+                <button
+                  type="button"
+                  className="tk-board-col__add-btn"
+                  onClick={() => onQuickAdd?.(col.id)}
+                  title={isAr ? `إضافة مهمة ${col.title}` : `Add ${col.title} task`}
+                  aria-label={isAr ? `إضافة مهمة ${col.title}` : `Add ${col.title} task`}
+                >
+                  <Plus size={13} />
+                </button>
+              )}
             </div>
 
             <div className="tk-board-stack">
@@ -583,6 +625,12 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
                       {t.leadName && (
                         <div style={{ fontSize: '11px', color: 'var(--ui-primary)', fontWeight: 600 }}>
                           👤 {t.leadName}
+                        </div>
+                      )}
+
+                      {t.area && (
+                        <div className="tk-board-card__area">
+                          <MapPin size={10} /> {areaLabel(t.area, allAreas, isAr)}
                         </div>
                       )}
 
@@ -627,19 +675,31 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
 /**
  * Task Creation Form (Exported for LeadTasks compatibility)
  */
-export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAssigneeUid = '', lead = null, onAdded, triggerToast, compact = false }) {
+export function TaskForm({
+  isAr, me, members = [], canAssign = false, defaultAssigneeUid = '', defaultPriority = 'normal', defaultArea = '',
+  lead = null, onAdded, triggerToast, compact = false
+}) {
   const [title, setTitle] = useState('');
   const [preset, setPreset] = useState('today');
   const [customDay, setCustomDay] = useState('');
   const [time, setTime] = useState('');
-  const [priority, setPriority] = useState('normal');
+  const [priority, setPriority] = useState(defaultPriority || 'normal');
   const [kind, setKind] = useState('call');
+  const [area, setArea] = useState(defaultArea || lead?.area || '');
   const [recurrence, setRecurrence] = useState('none');
   const [note, setNote] = useState('');
   const [showNote, setShowNote] = useState(false);
   const [assigneeUid, setAssigneeUid] = useState(defaultAssigneeUid || '');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(!compact);
+
+  useEffect(() => {
+    if (defaultPriority) setPriority(defaultPriority);
+  }, [defaultPriority]);
+
+  useEffect(() => {
+    if (defaultArea || lead?.area) setArea(defaultArea || lead?.area || '');
+  }, [defaultArea, lead?.area]);
 
   const applyTemplate = (tpl) => {
     const who = lead?.name ? ` — ${String(lead.name).split(' ').slice(0, 2).join(' ')}` : '';
@@ -655,7 +715,7 @@ export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAss
     const day = preset === 'custom' ? customDay : dueFromPreset(preset);
     const assignee = canAssign && assigneeUid ? members.find((m) => m.uid === assigneeUid) : null;
     const formattedNote = formatTaskNote(note, [], recurrence);
-    const payload = buildTask({ title, note: formattedNote, dueAt: day && time ? `${day}T${time}` : day, priority, kind, lead, assignee, me });
+    const payload = buildTask({ title, note: formattedNote, dueAt: day && time ? `${day}T${time}` : day, priority, kind, lead, area, assignee, me });
     if (!payload) {
       triggerToast?.(taskProblem({ title, dueAt: day && time ? `${day}T${time}` : day, assignee, me }, isAr) || (isAr ? 'اكتب المهمة الأول' : 'Write the task first'), 'error');
       return;
@@ -667,7 +727,7 @@ export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAss
       triggerToast?.(isAr ? 'المهمة ماتحفظتش، جرّب تاني' : 'The task was not saved', 'error');
       return;
     }
-    setTitle(''); setTime(''); setPriority('normal'); setRecurrence('none'); setNote(''); setShowNote(false);
+    setTitle(''); setTime(''); setPriority('normal'); setArea(''); setRecurrence('none'); setNote(''); setShowNote(false);
     if (compact) setOpen(false);
     triggerToast?.(payload.assigneeUid !== payload.createdBy
       ? (isAr ? `اتكلّف ${payload.assigneeName || 'زميلك'} بالمهمة` : 'Assigned')
@@ -711,6 +771,10 @@ export function TaskForm({ isAr, me, members = [], canAssign = false, defaultAss
         <select className="tk-input" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={isAr ? 'النوع' : 'Kind'}>
           {KINDS.map((k) => <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>)}
         </select>
+        <select className="tk-input" value={area} onChange={(e) => setArea(e.target.value)} aria-label={isAr ? 'المنطقة' : 'Area'}>
+          <option value="">{isAr ? 'المنطقة (اختياري)' : 'Area (optional)'}</option>
+          <AreaOptions areas={allAreas} isAr={isAr} />
+        </select>
         <select className="tk-input" value={recurrence} onChange={(e) => setRecurrence(e.target.value)} aria-label={isAr ? 'التكرار' : 'Recurrence'}>
           {RECURRENCE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{isAr ? r.ar : r.en}</option>)}
         </select>
@@ -753,12 +817,14 @@ export default function TasksPanel({
 
   // View state
   const [view, setView] = useState('mine'); // 'mine' | 'assigned' | 'team'
-  const [viewMode, setViewMode] = useState('list'); // 'list' | 'board'
+  const [viewMode, setViewMode] = useState('list'); // 'list' | 'board' | 'area'
   const [priorityFilter, setPriorityFilter] = useState(''); // '' | 'high' | 'normal' | 'low'
   const [statusFilter, setStatusFilter] = useState('open'); // 'open' | 'overdue' | 'today' | 'upcoming' | 'all'
   const [q, setQ] = useState('');
   const [kind, setKind] = useState('');
   const [person, setPerson] = useState('');
+  const [areaFilter, setAreaFilter] = useState('');
+  const [defaultAddPriority, setDefaultAddPriority] = useState('normal');
 
   // Modals & Drawers
   const [activeTask, setActiveTask] = useState(null); // Task detail drawer
@@ -786,13 +852,17 @@ export default function TasksPanel({
       q,
       kind,
       priority: priorityFilter,
-      assignee: view === 'mine' ? '' : person
+      assignee: view === 'mine' ? '' : person,
+      area: areaFilter,
+      areas: allAreas
     });
-  }, [mine, q, kind, priorityFilter, person, view]);
+  }, [mine, q, kind, priorityFilter, person, areaFilter, view]);
 
   const groups = useMemo(() => groupTasks(shown, now), [shown, now]);
+  const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas), [shown]);
   const counts = taskCounts(mine, scopeUid, now);
   const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
+  const progressPercent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
   const people = useMemo(() => (canManage ? workload(tasks, members, now) : []), [canManage, tasks, members, now]);
   const slaStatus = useMemo(() => checkSlaEscalations(tasks, leads, now), [tasks, leads, now]);
 
@@ -993,7 +1063,7 @@ export default function TasksPanel({
       {/* Add Task Modal */}
       <Modal
         open={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => { setIsAddModalOpen(false); setDefaultAddPriority('normal'); }}
         title={isAr ? 'إضافة مهمة جديدة' : 'Add New Task'}
       >
         <TaskForm
@@ -1001,8 +1071,9 @@ export default function TasksPanel({
           me={me}
           members={members}
           canAssign={canManage}
+          defaultPriority={defaultAddPriority}
           triggerToast={triggerToast}
-          onAdded={() => setIsAddModalOpen(false)}
+          onAdded={() => { setIsAddModalOpen(false); setDefaultAddPriority('normal'); }}
         />
       </Modal>
 
@@ -1022,7 +1093,7 @@ export default function TasksPanel({
             <button
               type="button"
               className="ui-btn ui-btn--primary ui-btn--sm"
-              onClick={() => setIsAddModalOpen(true)}
+              onClick={() => { setDefaultAddPriority('normal'); setIsAddModalOpen(true); }}
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <Plus size={16} /> {isAr ? 'مهمة جديدة' : 'New Task'}
@@ -1030,6 +1101,28 @@ export default function TasksPanel({
           </div>
         }
       />
+
+      {/* Daily Progress Motivator */}
+      {progress.total > 0 && (
+        <div className="tk-progress-bar-wrap">
+          <div className="tk-progress-bar-head">
+            <span>
+              {isAr ? '🎯 إنجاز مهام اليوم:' : '🎯 Today\'s Task Progress:'} {progress.done} {isAr ? 'من' : 'of'} {progress.total} {isAr ? 'مهمة' : 'tasks'} ({progressPercent}%)
+            </span>
+            {progress.done === progress.total && (
+              <span style={{ color: '#16A34A', fontSize: '12px', fontWeight: 700 }}>
+                {isAr ? '🎉 ممتاز! تم إنجاز كل مهام اليوم' : '🎉 Outstanding! All done for today'}
+              </span>
+            )}
+          </div>
+          <div className="tk-progress-bar-track">
+            <div
+              className={`tk-progress-bar-fill ${progress.done === progress.total ? 'is-complete' : ''}`}
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* SLA Alert Banner if critical */}
       {slaStatus.criticalCount > 0 && (
@@ -1052,7 +1145,7 @@ export default function TasksPanel({
       {/* Modern Toolbar (View Switcher + Fast Filters) */}
       <div className="tk-toolbar">
         <div className="tk-toolbar__left">
-          {/* List vs Priority Board Switcher */}
+          {/* List vs Priority Board vs Area Switcher */}
           <div className="tk-view-mode">
             <button
               type="button"
@@ -1067,6 +1160,13 @@ export default function TasksPanel({
               onClick={() => setViewMode('board')}
             >
               <LayoutGrid size={14} /> {isAr ? 'لوحة الأولويات' : 'Priority Board'}
+            </button>
+            <button
+              type="button"
+              className={viewMode === 'area' ? 'is-active' : ''}
+              onClick={() => setViewMode('area')}
+            >
+              <MapIcon size={14} /> {isAr ? 'بالمناطق' : 'By Area'}
             </button>
           </div>
 
@@ -1109,6 +1209,63 @@ export default function TasksPanel({
         </div>
 
         <div className="tk-toolbar__right">
+          {/* Dropdown Filters: Kind, Area, Member */}
+          <div className="tk-filter-selects">
+            <select
+              className="tk-select-filter"
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+              aria-label={isAr ? 'تصفية بالنوع' : 'Filter by kind'}
+            >
+              <option value="">{isAr ? 'كل الأنواع' : 'All kinds'}</option>
+              {KINDS.map((k) => (
+                <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>
+              ))}
+            </select>
+
+            <select
+              className="tk-select-filter"
+              value={areaFilter}
+              onChange={(e) => setAreaFilter(e.target.value)}
+              aria-label={isAr ? 'تصفية بالمنطقة' : 'Filter by area'}
+            >
+              <option value="">{isAr ? 'كل المناطق' : 'All areas'}</option>
+              <AreaOptions areas={allAreas} isAr={isAr} />
+            </select>
+
+            {view !== 'mine' && members.length > 0 && (
+              <select
+                className="tk-select-filter"
+                value={person}
+                onChange={(e) => setPerson(e.target.value)}
+                aria-label={isAr ? 'تصفية بالمسؤول' : 'Filter by assignee'}
+              >
+                <option value="">{isAr ? 'كل المسؤولين' : 'All assignees'}</option>
+                {members.filter((m) => m.uid).map((m) => (
+                  <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>
+                ))}
+              </select>
+            )}
+
+            {/* Clear Filters Button */}
+            {(q || kind || priorityFilter || areaFilter || person) && (
+              <button
+                type="button"
+                className="tk-clear-filters-btn"
+                onClick={() => {
+                  setQ('');
+                  setKind('');
+                  setPriorityFilter('');
+                  setAreaFilter('');
+                  setPerson('');
+                }}
+                title={isAr ? 'إلغاء كل الفلاتر' : 'Clear all filters'}
+              >
+                <X size={13} /> {isAr ? 'إلغاء الفلاتر' : 'Clear'}
+              </button>
+            )}
+          </div>
+
           {/* Search Box */}
           <div className="tk-search-box">
             <Search size={14} />
@@ -1123,7 +1280,7 @@ export default function TasksPanel({
         </div>
       </div>
 
-      {/* Main Content: List View or Priority Board */}
+      {/* Main Content: List View, Priority Board, or Area View */}
       {!ready ? (
         <div style={{ textAlign: 'center', padding: '40px', color: 'var(--ui-text-3)' }}>
           {isAr ? 'جاري تحميل المهام...' : 'Loading tasks...'}
@@ -1139,8 +1296,87 @@ export default function TasksPanel({
           onOpenDetail={(t) => setActiveTask(t)}
           onCall={call}
           onWhatsApp={whatsapp}
+          onQuickAdd={(priority) => {
+            setDefaultAddPriority(priority);
+            setIsAddModalOpen(true);
+          }}
           now={now}
         />
+      ) : viewMode === 'area' ? (
+        /* ================= GEOGRAPHICAL AREA VIEW ================= */
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {areaGroups.groups.map((g) => {
+            const areaName = areaLabel(g.areaId, allAreas, isAr);
+            return (
+              <section key={g.areaId} className="tk-list-section">
+                <div className="tk-section-header">
+                  <h3>
+                    <MapPin size={16} aria-hidden="true" style={{ color: 'var(--ui-primary)' }} />
+                    <span>{areaName}</span>
+                    <span className="tk-section-badge">{g.tasks.length}</span>
+                  </h3>
+                </div>
+                <ul className="tk-cards-list">
+                  {g.tasks.map((t) => (
+                    <TaskCard
+                      key={t.id}
+                      t={t}
+                      lead={t.leadId ? getLead(t.leadId) : null}
+                      isAr={isAr}
+                      team={view !== 'mine'}
+                      me={me}
+                      onTick={tick}
+                      onMove={move}
+                      onUpdatePriority={handleUpdatePriority}
+                      onOpenDetail={(item) => setActiveTask(item)}
+                      onCall={call}
+                      onWhatsApp={whatsapp}
+                      isSelected={selectedIds.includes(t.id)}
+                      onToggleSelect={handleToggleSelect}
+                      now={now}
+                    />
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+          {areaGroups.none.length > 0 && (
+            <section className="tk-list-section">
+              <div className="tk-section-header">
+                <h3>
+                  <span>{isAr ? 'من غير منطقة محددة' : 'No specified area'}</span>
+                  <span className="tk-section-badge">{areaGroups.none.length}</span>
+                </h3>
+              </div>
+              <ul className="tk-cards-list">
+                {areaGroups.none.map((t) => (
+                  <TaskCard
+                    key={t.id}
+                    t={t}
+                    lead={t.leadId ? getLead(t.leadId) : null}
+                    isAr={isAr}
+                    team={view !== 'mine'}
+                    me={me}
+                    onTick={tick}
+                    onMove={move}
+                    onUpdatePriority={handleUpdatePriority}
+                    onOpenDetail={(item) => setActiveTask(item)}
+                    onCall={call}
+                    onWhatsApp={whatsapp}
+                    isSelected={selectedIds.includes(t.id)}
+                    onToggleSelect={handleToggleSelect}
+                    now={now}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+          {shown.length === 0 && (
+            <div className="tk-empty">
+              {isAr ? 'لا توجد مهام تطابق البحث أو الفلاتر المحددة.' : 'No tasks match criteria.'}
+            </div>
+          )}
+        </div>
       ) : (
         /* ================= MODERN LIST VIEW ================= */
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
