@@ -14,7 +14,7 @@ import {
   workload, isDelegated, assignedByMe, newAssignmentsFor, seenPatch, focusTasks,
   doneThisWeek, daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
 } from '../../utils/tasks';
-import { firstContactPatch } from '../../utils/crmLeadViews';
+import { firstContactPatch, quickLeadSearch } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
 import { getAreas } from '../../utils/areasData';
 import { shortAreaName } from '../../utils/areaLookup';
@@ -795,7 +795,7 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
  */
 export function TaskForm({
   isAr, me, members = [], canAssign = false, defaultAssigneeUid = '', defaultPriority = 'normal', defaultArea = '',
-  lead = null, onAdded, triggerToast, compact = false
+  lead = null, leads = [], onAdded, triggerToast, compact = false
 }) {
   const [title, setTitle] = useState('');
   const [preset, setPreset] = useState('today');
@@ -810,6 +810,12 @@ export function TaskForm({
   const [assigneeUid, setAssigneeUid] = useState(defaultAssigneeUid || '');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(!compact);
+  // Only shown when the caller didn't already fix the task to one client (e.g. the general «مهامي»
+  // add-task form, not a client's own drawer): search a client by name or phone and link the task to them.
+  const [leadQuery, setLeadQuery] = useState('');
+  const [pickedLead, setPickedLead] = useState(null);
+  const effectiveLead = lead || pickedLead;
+  const leadResults = useMemo(() => (lead ? [] : quickLeadSearch(leads, leadQuery)), [lead, leads, leadQuery]);
 
   useEffect(() => {
     if (defaultPriority) setPriority(defaultPriority);
@@ -819,8 +825,16 @@ export function TaskForm({
     if (defaultArea || lead?.area) setArea(defaultArea || lead?.area || '');
   }, [defaultArea, lead?.area]);
 
+  // Picking a client fills the area from their file, same as a lead-context task - unless the area
+  // was already set some other way, in which case it is left as is
+  const pickLead = (l) => {
+    setPickedLead(l);
+    setLeadQuery('');
+    if (l.area && !area) setArea(l.area);
+  };
+
   const applyTemplate = (tpl) => {
-    const who = lead?.name ? ` — ${String(lead.name).split(' ').slice(0, 2).join(' ')}` : '';
+    const who = effectiveLead?.name ? ` — ${String(effectiveLead.name).split(' ').slice(0, 2).join(' ')}` : '';
     setTitle(`${tpl.ar}${who}`.slice(0, 140));
     setKind(tpl.kind);
     setPriority(tpl.priority);
@@ -833,7 +847,7 @@ export function TaskForm({
     const day = preset === 'custom' ? customDay : dueFromPreset(preset);
     const assignee = canAssign && assigneeUid ? members.find((m) => m.uid === assigneeUid) : null;
     const formattedNote = formatTaskNote(note, [], recurrence);
-    const payload = buildTask({ title, note: formattedNote, dueAt: day && time ? `${day}T${time}` : day, priority, kind, lead, area, assignee, me });
+    const payload = buildTask({ title, note: formattedNote, dueAt: day && time ? `${day}T${time}` : day, priority, kind, lead: effectiveLead, area, assignee, me });
     if (!payload) {
       triggerToast?.(taskProblem({ title, dueAt: day && time ? `${day}T${time}` : day, assignee, me }, isAr) || (isAr ? 'اكتب المهمة الأول' : 'Write the task first'), 'error');
       return;
@@ -846,6 +860,7 @@ export function TaskForm({
       return;
     }
     setTitle(''); setTime(''); setPriority('normal'); setArea(''); setRecurrence('none'); setNote(''); setShowNote(false);
+    if (!lead) { setPickedLead(null); setLeadQuery(''); }
     if (compact) setOpen(false);
     triggerToast?.(payload.assigneeUid !== payload.createdBy
       ? (isAr ? `اتكلّف ${payload.assigneeName || 'زميلك'} بالمهمة` : 'Assigned')
@@ -871,9 +886,43 @@ export function TaskForm({
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         maxLength={140}
-        placeholder={lead ? (isAr ? `مهمة لـ ${lead.name || 'العميل'}: اتصل، ابعت الكتالوج…` : 'Task for this client') : (isAr ? 'اكتب المهمة: اتصل، جهّز العقد، صوّر الوحدة…' : 'Write the task')}
+        placeholder={effectiveLead ? (isAr ? `مهمة لـ ${effectiveLead.name || 'العميل'}: اتصل، ابعت الكتالوج…` : 'Task for this client') : (isAr ? 'اكتب المهمة: اتصل، جهّز العقد، صوّر الوحدة…' : 'Write the task')}
         aria-label={isAr ? 'المهمة' : 'Task'}
       />
+      {!lead && leads.length > 0 && (
+        pickedLead ? (
+          <div className="tk-lead-picked">
+            <Users size={14} aria-hidden="true" />
+            <span>{pickedLead.name || (isAr ? 'عميل' : 'Client')}</span>
+            <button type="button" onClick={() => setPickedLead(null)} aria-label={isAr ? 'إلغاء ربط العميل' : 'Unlink client'}><X size={13} aria-hidden="true" /></button>
+          </div>
+        ) : (
+          <div className="tk-lead-search">
+            <label className="tk-lead-search__input">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="text"
+                value={leadQuery}
+                onChange={(e) => setLeadQuery(e.target.value)}
+                placeholder={isAr ? 'اربط بعميل (اختياري): اسم أو تليفون' : 'Link to a client (optional): name or phone'}
+                aria-label={isAr ? 'اربط بعميل' : 'Link to a client'}
+              />
+            </label>
+            {leadResults.length > 0 && (
+              <ul className="tk-lead-search__results">
+                {leadResults.map((l) => (
+                  <li key={l.id}>
+                    <button type="button" onClick={() => pickLead(l)}>
+                      <strong>{l.name}</strong>
+                      {l.phone && <span>{l.phone}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )
+      )}
       <div className="tk-chips" role="group" aria-label={isAr ? 'الميعاد' : 'When'}>
         {DUE_PRESETS.map((p) => (
           <button key={p.id} type="button" className={preset === p.id ? 'is-on' : ''} aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}>{isAr ? p.ar : p.en}</button>
@@ -1208,6 +1257,7 @@ export default function TasksPanel({
           me={me}
           members={members}
           canAssign={canManage}
+          leads={leads}
           defaultPriority={defaultAddPriority}
           triggerToast={triggerToast}
           onAdded={() => { setIsAddModalOpen(false); setDefaultAddPriority('normal'); }}

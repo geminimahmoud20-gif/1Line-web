@@ -576,6 +576,28 @@ export const phoneMatchesQuery = (value, queryDigits) => {
   return localDigits(String(value).replace(/\D/g, '')).includes(localDigits(queryDigits));
 };
 
+/**
+ * The first `limit` non-archived leads whose name or phone matches a typed query - for a small inline
+ * "link to a client" search box (e.g. adding a task from the general list), not the full leads page
+ * filter (filterLeads), which needs the page's own state (role, area, dates...).
+ */
+export function quickLeadSearch(leads = [], query = '', limit = 8) {
+  const q = normalizeArabicText(query);
+  const qDigits = q.replace(/\D/g, '');
+  if (!q) return [];
+  const out = [];
+  for (const l of leads) {
+    if (!l || l.isArchived) continue;
+    const nameMatch = normalizeArabicText(l.name).includes(q);
+    const phoneMatch = [l.phone, l.whatsapp, l.altPhone].some((p) => phoneMatchesQuery(p, qDigits));
+    if (nameMatch || phoneMatch) {
+      out.push(l);
+      if (out.length >= limit) break;
+    }
+  }
+  return out;
+}
+
 export function filterLeads(leads = [], opts = {}) {
   const {
     myDealsOnly = false, activeRole, agentName, leadFilter = 'all',

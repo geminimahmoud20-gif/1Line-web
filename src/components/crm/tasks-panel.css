@@ -252,6 +252,19 @@
   outline: none;
 }
 
+/* Linking a new task to a client from the general add-task form (one isn't already fixed by context) */
+.tk-lead-search { position: relative; }
+.tk-lead-search__input { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text-3); }
+.tk-lead-search__input input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font: inherit; color: var(--ui-text); }
+.tk-lead-search__results { position: absolute; z-index: 20; top: calc(100% + 4px); inset-inline: 0; margin: 0; padding: 6px; list-style: none; display: grid; gap: 2px; max-height: 220px; overflow-y: auto; background: var(--ui-surface); border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); box-shadow: 0 16px 40px -12px rgba(15, 23, 42, 0.25); }
+.tk-lead-search__results button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 8px; border: 0; border-radius: var(--ui-r-sm); background: none; font: inherit; color: var(--ui-text); text-align: start; cursor: pointer; }
+.tk-lead-search__results button:hover { background: var(--ui-surface-2); }
+.tk-lead-search__results button span { color: var(--ui-text-3); font-size: var(--ui-fs-2); }
+.tk-lead-picked { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--ui-primary); border-radius: var(--ui-r-md); background: var(--ui-primary-tint, var(--ui-surface-2)); color: var(--ui-text); }
+.tk-lead-picked span { flex: 1; font-weight: var(--ui-fw-semibold); }
+.tk-lead-picked button { border: 0; background: none; color: var(--ui-text-3); cursor: pointer; display: inline-flex; }
+.tk-lead-picked button:hover { color: var(--ui-danger); }
+
 .tk-filter-tabs {
   display: flex;
   flex-wrap: wrap;
