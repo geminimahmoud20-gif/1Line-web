@@ -14,6 +14,96 @@
   gap: var(--ui-s-4);
 }
 
+/* ---------------- Add/edit task form (the "مهمة جديدة" modal and a client's own quick-add) ----------------
+   These classes are the TaskForm/EditForm contract shared by this file's redesign and the older,
+   still-used parts of it - restored after the redesign dropped the rules while keeping the markup. */
+.tk-form {
+  display: grid;
+  gap: var(--ui-s-2);
+  padding: var(--ui-s-3);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+}
+
+.tk-input {
+  min-height: 42px;
+  padding: 0 var(--ui-s-3);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-fs-2);
+  min-width: 0;
+  width: 100%;
+}
+
+.tk-textarea {
+  min-height: 64px;
+  padding: var(--ui-s-2) var(--ui-s-3);
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.tk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-s-2);
+}
+
+.tk-chips button {
+  min-height: 36px;
+  padding: 0 var(--ui-s-3);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface);
+  color: var(--ui-text-2);
+  font: inherit;
+  font-size: var(--ui-fs-2);
+  cursor: pointer;
+}
+
+.tk-chips button.is-on {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+  border-color: var(--ui-primary);
+}
+
+.tk-row-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--ui-s-2);
+}
+
+.tk-form-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-s-2);
+}
+
+.tk-link {
+  padding: 0;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: var(--ui-primary-text, var(--ui-primary));
+  font: inherit;
+  font-weight: var(--ui-fw-semibold);
+  cursor: pointer;
+}
+
+/* A narrow phone has no room for a multi-column field grid: every field gets its own row instead of
+   the ~120px auto-fit columns wrapping unevenly (a select left dangling alone next to another) */
+@media (max-width: 480px) {
+  .tk-row-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ---------------- Page Header Actions ---------------- */
 .tk-header-actions {
   display: flex;
