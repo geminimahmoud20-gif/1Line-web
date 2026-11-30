@@ -3,6 +3,7 @@ import { CheckCircle2, Circle, ListChecks } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useTasks } from '../../../hooks/useTasks';
 import { TaskForm, PriorityPicker } from '../TasksPanel';
+import '../tasks-panel.css';
 import { bucketOf, dueLabel, buildTask, dueFromPreset } from '../../../utils/tasks';
 import { Badge } from '../../ui';
 import TaskDoneFlow from '../TaskDoneFlow';
@@ -85,10 +86,10 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
               >
                 {bucketOf(t, now) === 'done' ? <CheckCircle2 size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
               </button>
-              <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontSize: '13px', fontWeight: 500 }}>
+              <span className="tk-lt-title">
                 {t.title}
                 {t.assigneeUid !== me.uid && (
-                  <small style={{ display: 'block', color: 'var(--ui-text-3)', fontSize: '11px' }}>
+                  <small className="tk-lt-assignee">
                     {isAr ? `عند ${t.assigneeName || 'زميل'}${t.seenAt ? ' · شافها' : ' · لسه ما شافهاش'}` : `${t.assigneeName || 'Colleague'}${t.seenAt ? ' · seen' : ' · not seen yet'}`}
                   </small>
                 )}
@@ -101,7 +102,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
                   if (ok) triggerToast?.(isAr ? 'تم تعديل أولوية المهمة' : 'Priority updated', 'success');
                 }}
               />
-              <small style={{ color: bucketOf(t, now) === 'overdue' ? 'var(--ui-danger)' : 'var(--ui-text-3)', whiteSpace: 'nowrap', fontSize: '11px' }}>
+              <small className={`tk-lt-due ${bucketOf(t, now) === 'overdue' ? 'is-overdue' : ''}`}>
                 {dueLabel(t, isAr, now)}
               </small>
             </li>
