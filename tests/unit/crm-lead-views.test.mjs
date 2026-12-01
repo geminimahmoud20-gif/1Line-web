@@ -468,3 +468,18 @@ test('findDuplicateGroups detects email-only duplicate clients', async () => {
   assert.ok(phoneGroup);
   assert.deepEqual(phoneGroup.sort(), ['3', '4']);
 });
+
+test('quickLeadSearch: matches a client\'s name or phone, skips archived ones, caps the results', async () => {
+  const { quickLeadSearch } = await import('../../src/utils/crmLeadViews.js');
+  const leads = [
+    { id: '1', name: 'أحمد علي', phone: '01011112222' },
+    { id: '2', name: 'أحمد سيد', phone: '01099998888' },
+    { id: '3', name: 'سارة', phone: '01011110000', isArchived: true },
+    { id: '4', name: 'محمود', phone: '01155556666' }
+  ];
+  assert.deepEqual(quickLeadSearch(leads, 'احمد').map((l) => l.id), ['1', '2']);
+  assert.deepEqual(quickLeadSearch(leads, '01155556666').map((l) => l.id), ['4']);
+  assert.deepEqual(quickLeadSearch(leads, 'سارة'), []); // archived
+  assert.deepEqual(quickLeadSearch(leads, ''), []);
+  assert.equal(quickLeadSearch(leads, 'ا', 1).length, 1);
+});

@@ -21,6 +21,12 @@ export const KINDS = [
   { id: 'docs', ar: 'أوراق', en: 'Papers' },
   { id: 'other', ar: 'أخرى', en: 'Other' }
 ];
+
+/** A call, a WhatsApp message or a viewing is never about nobody - unlike papers or an office meeting
+ *  (which can be purely internal), these three always need a client linked to the task. */
+const LEAD_REQUIRED_KINDS = new Set(['call', 'whatsapp', 'visit']);
+export const kindNeedsLead = (kind) => LEAD_REQUIRED_KINDS.has(kind);
+
 export const DUE_PRESETS = [
   { id: 'today', ar: 'النهارده', en: 'Today', days: 0 },
   { id: 'tomorrow', ar: 'بكرة', en: 'Tomorrow', days: 1 },
