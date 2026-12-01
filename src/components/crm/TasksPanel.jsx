@@ -1031,7 +1031,10 @@ export default function TasksPanel({
   const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas, { getLead, properties: allProperties, areas: allAreas }), [shown, getLead, allProperties]);
   const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
   const progressPercent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
-  const slaStatus = useMemo(() => checkSlaEscalations(tasks, leads, now), [tasks, leads, now]);
+  // Scoped to `mine` (the active tab - مهامي/كلفت بيها/كل الفريق), same as every count around it
+  // (كل الأولويات, عاجلة...). Counting the whole team's `tasks` regardless of tab made this banner
+  // contradict the "عاجلة: 0" pill right under it whenever the viewer wasn't on the team-wide tab.
+  const slaStatus = useMemo(() => checkSlaEscalations(mine, leads, now), [mine, leads, now]);
 
   // Priority Update Handler (1-Click or Drawer)
   const handleUpdatePriority = async (taskId, newPriority) => {
