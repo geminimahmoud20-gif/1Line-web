@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Phone, MessageSquare, Building, ChevronRight, ChevronLeft, Trash2, AlertTriangle, CircleCheckBig, Sparkles, ShieldAlert } from 'lucide-react';
+import { Phone, MessageSquare, Building, ChevronRight, ChevronLeft, Trash2, AlertTriangle, CircleCheckBig, ShieldAlert } from 'lucide-react';
 import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { getAreas } from '../../utils/areasData';
 import { areaNameOf } from '../../utils/areaLookup';
@@ -856,19 +856,6 @@ export default function LeadQuickDrawer({
                   {isAr ? 'خسارة' : 'Lost'}
                 </button>
               </div>
-              <button
-                type="button"
-                className="crm-ld__flow-trigger-btn"
-                onClick={() => {
-                  setNextStepConfig({
-                    targetStage: nextStageFor(lead.status),
-                    channel: 'whatsapp'
-                  });
-                }}
-              >
-                <Sparkles size={15} />
-                <span>{isAr ? '⚡ تسجيل تواصل وتحديث المرحلة والحدث القادم' : '⚡ Log Contact, Stage & Next Event'}</span>
-              </button>
             </div>
           </section>
 
