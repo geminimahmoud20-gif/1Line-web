@@ -165,6 +165,22 @@
   color: var(--ui-danger);
 }
 
+.tk-lt-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--ui-text-3);
+  cursor: pointer;
+}
+
+.tk-lt-delete:hover {
+  color: var(--ui-danger);
+}
+
 /* ---------------- Top Toolbar & View Switcher ---------------- */
 .tk-toolbar {
   display: flex;

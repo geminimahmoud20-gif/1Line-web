@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Circle, ListChecks } from 'lucide-react';
+import { CheckCircle2, Circle, ListChecks, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useTasks } from '../../../hooks/useTasks';
 import { TaskForm, PriorityPicker } from '../TasksPanel';
@@ -9,7 +9,7 @@ import { Badge } from '../../ui';
 import TaskDoneFlow from '../TaskDoneFlow';
 import { userDisplayName } from '../../../utils/assignees';
 import { isSellerLead } from '../../../utils/crmLeadViews';
-import { addTask, updateTask } from '../../../firebaseLazy';
+import { addTask, updateTask, removeTask } from '../../../firebaseLazy';
 
 /** The open tasks behind one client, and a quick way to add the next one */
 export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, title, members = [], canAssign = false, activeRole }) {
@@ -29,6 +29,15 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
   const isSeller = isSellerLead(lead || {}) || lead?.type === 'seller';
 
   const done = (t) => setFlowTask(t);
+  const canDelete = (t) => canAssign || t.createdBy === me.uid;
+  const remove = async (t) => {
+    if (!window.confirm(isAr ? 'متأكد إنك عايز تحذف المهمة دي؟' : 'Delete this task?')) return;
+    if (!(await removeTask(t.id))) {
+      triggerToast?.(isAr ? 'ماتحذفتش' : 'Not deleted', 'error');
+    } else {
+      triggerToast?.(isAr ? 'تم حذف المهمة' : 'Task deleted', 'success');
+    }
+  };
 
   const handleQuickAdd = async (quickTitle, kind = 'call') => {
     const day = dueFromPreset('tomorrow');
@@ -105,6 +114,17 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
               <small className={`tk-lt-due ${bucketOf(t, now) === 'overdue' ? 'is-overdue' : ''}`}>
                 {dueLabel(t, isAr, now)}
               </small>
+              {canDelete(t) && (
+                <button
+                  type="button"
+                  className="tk-lt-delete"
+                  onClick={() => remove(t)}
+                  aria-label={isAr ? 'حذف المهمة' : 'Delete task'}
+                  title={isAr ? 'حذف المهمة' : 'Delete task'}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
