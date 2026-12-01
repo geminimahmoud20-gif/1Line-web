@@ -833,6 +833,9 @@
   align-items: center;
   gap: 12px;
   padding: 10px 18px;
+  /* Centered and capped so a long action row never grows into the corners - where a site-wide
+     floating widget (support chat bubble) sits - it scrolls inside instead (see .tk-bulk-actions). */
+  max-width: calc(100vw - 32px);
   background: var(--ui-n800);
   color: var(--ui-n0);
   border-radius: 999px;
@@ -846,6 +849,7 @@
 }
 
 .tk-bulk-count {
+  flex-shrink: 0;
   font-size: 13px;
   font-weight: 600;
   padding-inline-end: 12px;
@@ -853,7 +857,9 @@
 }
 
 .tk-bulk-label {
+  flex-shrink: 0;
   font-size: 12px;
+  white-space: nowrap;
   /* The bulk bar is a fixed-dark floating pill in both themes, so its muted text is a fixed light
      grey (--ui-n300) rather than the theme-aware --ui-text-3, which would go dark-on-dark in light mode */
   color: var(--ui-n300);
@@ -863,12 +869,22 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  /* min-width: 0 lets this flex child actually shrink below its content's width, so a long
+     action row scrolls inside the capped pill instead of forcing the whole bar to grow wider. */
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tk-bulk-actions::-webkit-scrollbar {
+  display: none;
 }
 
 .tk-bulk-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  flex-shrink: 0;
   min-height: 30px;
   padding: 0 10px;
   border-radius: 6px;
@@ -877,6 +893,7 @@
   color: var(--ui-n0);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
   transition: all 0.12s ease;
 }
@@ -892,6 +909,7 @@
 .tk-bulk-btn.is-danger:hover { background: var(--ui-danger-strong, var(--ui-danger)); filter: brightness(0.9); }
 
 .tk-bulk-cancel {
+  flex-shrink: 0;
   border: 0;
   background: transparent;
   color: var(--ui-n300);
