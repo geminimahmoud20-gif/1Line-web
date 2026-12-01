@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Compass, Building, Users, Megaphone, Banknote, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Compass, Building, Users, Megaphone, Banknote, TrendingUp, ChevronLeft, ChevronRight, Activity } from 'lucide-react';
 import { getActiveAccessConfig } from '../../services/accessConfig';
 import { useGoals } from '../../hooks/useGoals';
 import { loadMonthlySpend } from '../../firebaseLazy';
@@ -7,6 +7,7 @@ import { buildDecisionInsights } from '../../utils/decisionInsights';
 import { getAreas } from '../../utils/areasData';
 import { EmptyState, IconBadge } from '../ui';
 import DecisionSectionMap from './DecisionSectionMap';
+import GrowthSimulatorPanel from './GrowthSimulatorPanel';
 import './report-dash.css';
 
 const CATEGORY_ICON = { marketing: Megaphone, sales: TrendingUp, ops: Building, finance: Banknote, hr: Users };
@@ -49,6 +50,19 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
           'Every item here comes from a report already in this hub — same numbers, cross-linked to make the decision clear. The map shows how the sections connect, coloured by each one\'s current state.'
         )}
       </p>
+      {onJumpTab && (
+        <div className="rd-alert ui-tone-info">
+          <IconBadge icon={<Activity size={20} />} tone="info" />
+          <div className="rd-alert__body">
+            <strong>{L('محاكي النمو التفاعلي وحل الاختناقات', 'Interactive Growth & Bottleneck Simulator')}</strong>
+            <p>{L('عايز تعرف لو زوّدنا الميزانية أو الفريق أو حسّنا التحويل، الاختناق هيروح فين والنتيجة هتبقى إيه؟ جرّب المحاكي على بيانات النظام الحقيقية.', 'Test how changing budget, team capacity, or conversion shifts bottlenecks and 90-day revenue.')}</p>
+          </div>
+          <button type="button" className="rd-alert__go" onClick={() => onJumpTab('simulator')}>
+            {L('افتح المحاكي', 'Open Simulator')}
+            <Go size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <DecisionSectionMap insights={insights} lang={lang} onJumpTab={onJumpTab} />
       {insights.length === 0 ? (
         <EmptyState title={L('مفيش قرارات عاجلة دلوقتي', 'Nothing urgent right now')} description={L('كل الأقسام في وضع طبيعي حسب آخر بيانات.', 'Every section looks healthy on the latest data.')} />
@@ -76,6 +90,16 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
           })}
         </ul>
       )}
+
+      {/* Integrated Interactive Growth & Bottleneck Simulator */}
+      <GrowthSimulatorPanel
+        leads={leads}
+        properties={properties}
+        demands={demands}
+        members={members}
+        lang={lang}
+        onJumpTab={onJumpTab}
+      />
     </div>
   );
 }

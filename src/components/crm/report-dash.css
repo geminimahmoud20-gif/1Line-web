@@ -29,12 +29,44 @@
 .dsm-node__word { text-anchor: middle; fill: var(--tone); font-weight: var(--ui-fw-semibold); font-size: 11px; font-family: var(--ui-font); }
 
 /* Decision center: a list of cross-report alerts, each with a jump-to-tab action */
-.rd-list--insights { gap: var(--ui-s-3); }
-.rd-alert--insight { align-items: flex-start; }
+.rd-list--insights { gap: var(--ui-s-3); max-width: 980px; margin: 0 auto; width: 100%; }
+.rd-alert--insight {
+  align-items: center;
+  transition: all var(--ui-dur-2) var(--ui-ease-out);
+  box-shadow: 0 2px 8px -2px rgba(8, 18, 33, 0.04);
+}
+.rd-alert--insight:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px -3px rgba(8, 18, 33, 0.08);
+}
 .rd-alert__body { flex: 1; min-width: 0; }
-.rd-alert__go { border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 4px; color: var(--tone); font-weight: var(--ui-fw-bold); font-size: var(--ui-fs-2); white-space: nowrap; font-family: var(--ui-font); }
-.rd-alert__go:hover { text-decoration: underline; }
-.rd-alert__go:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); border-radius: var(--ui-r-sm); }
+.rd-alert__go {
+  border: 1px solid var(--tone);
+  background: var(--ui-surface);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tone);
+  font-weight: var(--ui-fw-bold);
+  font-size: var(--ui-fs-2);
+  white-space: nowrap;
+  font-family: var(--ui-font);
+  padding: 6px 14px;
+  border-radius: var(--ui-r-md);
+  box-shadow: var(--ui-sh-1);
+  transition: all var(--ui-dur-2) var(--ui-ease-out);
+  flex-shrink: 0;
+}
+.rd-alert__go:hover {
+  background: var(--tone);
+  color: var(--ui-n0);
+  transform: translateY(-1px);
+  box-shadow: var(--ui-sh-2);
+  text-decoration: none;
+}
+.rd-alert__go:active { transform: translateY(0); }
+.rd-alert__go:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); border-radius: var(--ui-r-md); }
 
 /* Rows: an icon or avatar, a title with a sub line, and something on the far side */
 .rd-list { list-style: none; margin: 0; padding: 0; display: grid; }

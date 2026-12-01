@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Users, Building, Target, ShieldAlert, Megaphone, Trophy, Calculator, ChevronLeft, ChevronRight, Banknote, LayoutDashboard, Plus, X, Bookmark, Printer, Hourglass, Network, Gauge, Compass } from 'lucide-react';
+import { Users, Building, Target, ShieldAlert, Megaphone, Trophy, Calculator, ChevronLeft, ChevronRight, Banknote, LayoutDashboard, Plus, X, Bookmark, Printer, Hourglass, Network, Gauge, Compass, Activity } from 'lucide-react';
 import { resolveRange, comparisonRange } from '../../utils/reportPeriods';
 import { loadViews, saveView, removeView } from '../../utils/reportViews';
 import PerformanceReportPanel from './PerformanceReportPanel';
@@ -15,6 +15,7 @@ import LostReportPanel from './LostReportPanel';
 import PropertyDeepReportsPanel from './PropertyDeepReportsPanel';
 import SupplyGapOpportunityPanel from './SupplyGapOpportunityPanel';
 import DecisionCenterPanel from './DecisionCenterPanel';
+import GrowthSimulatorPanel from './GrowthSimulatorPanel';
 import { getAreas } from '../../utils/areasData';
 import MoneyReportPanel from './MoneyReportPanel';
 import FlowReportPanel from './FlowReportPanel';
@@ -42,9 +43,10 @@ const BASE_TABS = [
 ];
 // Founder-only: cross-references every report above into one ranked list of decisions
 const DECISIONS_TAB = { id: 'decisions', icon: Compass, ar: 'مركز القرار', en: 'Decisions', q_ar: 'إيه أهم قرار محتاج آخده دلوقتي؟' };
+const SIMULATOR_TAB = { id: 'simulator', icon: Activity, ar: 'محاكي النمو', en: 'Growth Simulator', q_ar: 'فين الاختناق وإزاي نحله بتغيير المتغيرات؟' };
 // Old tab ids (a saved view from before) open their new home
 const LEGACY = { money: 'sales', portfolio: 'stock', demand: 'stock', calls: 'team', lost: 'risk' };
-const NO_RANGE = new Set(['goals', 'flow', 'org', 'kpi', 'decisions']);
+const NO_RANGE = new Set(['goals', 'flow', 'org', 'kpi', 'decisions', 'simulator']);
 
 // The reports that live on their own screens, one tap away
 const LINKS = [
@@ -72,7 +74,7 @@ export default function ReportsHub({
 }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
-  const TABS = useMemo(() => (isFounder ? [DECISIONS_TAB, ...BASE_TABS] : BASE_TABS), [isFounder]);
+  const TABS = useMemo(() => (isFounder ? [DECISIONS_TAB, SIMULATOR_TAB, ...BASE_TABS] : [...BASE_TABS, SIMULATOR_TAB]), [isFounder]);
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState('summary');
   const [preset, setPreset] = useState('30');
@@ -167,6 +169,7 @@ export default function ReportsHub({
       <div ref={bodyRef} className="pr-hub__body">
       <SectionBoundary name={`report:${tab}`} resetKey={tab} isAr={isAr}>
       {tab === 'decisions' && <DecisionCenterPanel leads={leads} properties={properties} demands={demands} members={members} lang={lang} onJumpTab={setTab} />}
+      {tab === 'simulator' && <GrowthSimulatorPanel leads={leads} properties={properties} demands={demands} members={members} lang={lang} onJumpTab={setTab} />}
       {tab === 'summary' && <ExecutiveSummaryPanel leads={leads} properties={properties} range={range} prevRange={prevRange} now={now} lang={lang} onOpenLead={onOpenLead} triggerToast={triggerToast} />}
       {tab === 'sales' && (
         <>

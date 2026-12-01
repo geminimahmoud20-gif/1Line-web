@@ -72,21 +72,37 @@ export function buildDecisionInsights({
   const insights = [];
   const push = (insight) => insights.push(insight);
 
-  // 1) Ops: areas with a critical or high supply deficit against live buyer demand
-  const deficits = detectAreaSupplyDeficits(properties, demands, areas).filter((d) => d.severity === 'critical' || d.severity === 'high');
-  deficits.slice(0, 3).forEach((d) => {
+  // 1) Ops: areas with a real supply deficit against live buyer demand
+  const allDeficits = detectAreaSupplyDeficits(properties, demands, areas);
+  const activeDeficits = allDeficits.filter((d) => d.buyerDemandsCount > 0 && (d.severity === 'critical' || d.severity === 'high'));
+  activeDeficits.slice(0, 3).forEach((d) => {
     push({
       id: `stock-deficit-${d.areaId}`,
       severity: d.severity === 'critical' ? 'critical' : 'warning',
       category: 'ops',
       title_ar: `عجز معروض في ${d.areaName}`,
       detail_ar: d.deficitReason,
-      action_ar: d.buyerDemandsCount > 0
-        ? 'وجّه فريق السورسينج للمنطقة دي قبل غيرها — في طلبات شراء مستنية'
-        : 'لو مفيش طلب شراء حالياً، مش أولوية — راجعها لو بدأ الطلب يزيد',
+      action_ar: `وجّه فريق السورسينج للمنطقة دي — في ${d.buyerDemandsCount} طلب شراء نشط بانتظار وحدات مناسبة`,
       tab: 'stock',
     });
   });
+
+  // If there are areas with zero supply AND zero buyer demand, consolidate into ONE calm info note
+  // to avoid repetitive alarm cards saying "مش أولوية"
+  const quietEmpty = allDeficits.filter((d) => d.activeSupply === 0 && d.buyerDemandsCount === 0);
+  if (quietEmpty.length > 0 && activeDeficits.length === 0 && (properties.length > 0 || demands.length > 0)) {
+    const names = quietEmpty.slice(0, 3).map((d) => d.areaName).join('، ');
+    const extra = quietEmpty.length > 3 ? ` ومناطق أخرى (+${quietEmpty.length - 3})` : '';
+    push({
+      id: 'stock-quiet-empty',
+      severity: 'info',
+      category: 'ops',
+      title_ar: `مناطق شاغرة بدون معروض ولا طلب حالي (${names}${extra})`,
+      detail_ar: `يوجد ${quietEmpty.length} منطقة لا يتوفر بها معروض بالموقع حالياً، مع عدم وجود طلبات شراء مسجلة عليها.`,
+      action_ar: 'لا تتطلب إجراءً عاجلاً — راجع خطة تغطية المناطق عند التوسع أو بدء ورود طلبات عملاء عليها',
+      tab: 'stock',
+    });
+  }
 
   // 2) Sales: the pipeline stage holding the most late clients
   const flow = flowReport(leads, { now });

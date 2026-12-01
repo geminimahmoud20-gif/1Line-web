@@ -1,0 +1,519 @@
+/* Interactive Growth & Bottleneck Simulator — 100% design tokens (--ui-*) */
+.gs {
+  display: grid;
+  gap: var(--ui-s-4);
+  font-family: var(--ui-font);
+}
+
+/* Header & Live Baseline Banner */
+.gs-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-3);
+  padding: var(--ui-s-4);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-sh-1);
+}
+
+.gs-hero__info {
+  display: grid;
+  gap: 4px;
+}
+
+.gs-hero__title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  font-size: var(--ui-fs-5, 1.15rem);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.gs-hero__sub {
+  margin: 0;
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+}
+
+.gs-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-s-2);
+}
+
+/* Top KPI Delta Strip */
+.gs-kpis {
+  display: grid;
+  gap: var(--ui-s-3);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 960px) {
+  .gs-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .gs-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.gs-kpi {
+  padding: var(--ui-s-3) var(--ui-s-4);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-sh-1);
+  display: grid;
+  gap: 6px;
+}
+
+.gs-kpi__label {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+  font-weight: var(--ui-fw-semibold);
+}
+
+.gs-kpi__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  flex-wrap: wrap;
+}
+
+.gs-kpi__val {
+  font-size: var(--ui-fs-5, 1.25rem);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-kpi__delta {
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-bold);
+  padding: 2px 8px;
+  border-radius: var(--ui-r-full);
+  background: var(--tone-tint);
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-kpi__base {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 6-Stage Interactive Pipeline Bottleneck Flow */
+.gs-flow-card {
+  padding: var(--ui-s-4);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-sh-1);
+  display: grid;
+  gap: var(--ui-s-3);
+}
+
+.gs-flow-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  flex-wrap: wrap;
+}
+
+.gs-flow-head h3 {
+  margin: 0;
+  font-size: var(--ui-fs-4);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.gs-flow-grid {
+  display: grid;
+  gap: var(--ui-s-2);
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+@media (max-width: 1120px) {
+  .gs-flow-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .gs-flow-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.gs-stage {
+  text-align: start;
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  border: 1.5px solid var(--tone, var(--ui-line));
+  background: var(--tone-tint, var(--ui-surface));
+  display: grid;
+  gap: 6px;
+  cursor: pointer;
+  font-family: var(--ui-font);
+  transition: transform var(--ui-dur-2) var(--ui-ease-out), box-shadow var(--ui-dur-2) var(--ui-ease-out);
+}
+
+.gs-stage:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ui-sh-2);
+}
+
+.gs-stage.is-selected {
+  box-shadow: var(--ui-sh-focus);
+}
+
+.gs-stage__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.gs-stage__badge {
+  font-size: 0.7rem;
+  font-weight: var(--ui-fw-bold);
+  padding: 2px 7px;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface);
+  color: var(--tone);
+  border: 1px solid var(--tone);
+}
+
+.gs-stage__name {
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.gs-stage__metric {
+  font-size: var(--ui-fs-3);
+  font-weight: var(--ui-fw-bold);
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-stage__sub {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-2);
+  line-height: 1.4;
+}
+
+/* Main 2-Column Workspace: Controls vs Diagnosis & Solutions */
+.gs-workspace {
+  display: grid;
+  gap: var(--ui-s-4);
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .gs-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.gs-card {
+  padding: var(--ui-s-4);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-sh-1);
+  display: grid;
+  gap: var(--ui-s-3);
+}
+
+.gs-card__title {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  font-size: var(--ui-fs-4);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+/* Slider Groups */
+.gs-group {
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg, var(--ui-surface));
+  display: grid;
+  gap: var(--ui-s-3);
+  transition: border-color var(--ui-dur-2) var(--ui-ease-out);
+}
+
+.gs-group.is-highlighted {
+  border-color: var(--ui-accent, var(--tone));
+  box-shadow: var(--ui-sh-1);
+}
+
+.gs-group__head {
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gs-slider-row {
+  display: grid;
+  gap: 6px;
+}
+
+.gs-slider-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  font-size: var(--ui-fs-2);
+}
+
+.gs-slider-top label {
+  color: var(--ui-text-2);
+  font-weight: var(--ui-fw-semibold);
+}
+
+.gs-slider-val {
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-range {
+  width: 100%;
+  accent-color: var(--ui-accent);
+  cursor: pointer;
+}
+
+/* Solution Cards */
+.gs-solutions {
+  display: grid;
+  gap: var(--ui-s-3);
+}
+
+.gs-sol {
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-bg, var(--ui-surface));
+  display: grid;
+  gap: 8px;
+}
+
+.gs-sol__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  flex-wrap: wrap;
+}
+
+.gs-sol__title {
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.gs-sol__desc {
+  margin: 0;
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-2);
+  line-height: 1.5;
+}
+
+.gs-sol__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+}
+
+.gs-sol__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-s-2);
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 90-Day Projection Table */
+.gs-proj-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-fs-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.gs-proj-table th,
+.gs-proj-table td {
+  padding: var(--ui-s-2) var(--ui-s-3);
+  border-bottom: 1px solid var(--ui-line);
+  text-align: start;
+}
+
+.gs-proj-table th {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+  font-weight: var(--ui-fw-semibold);
+}
+
+/* Interactive 2.5D Isometric Growth Map (100% design tokens, zero hardcoded hex) */
+.gs-flow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-s-2);
+}
+
+.iso-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: var(--ui-r-md);
+  background: var(--ui-bg, var(--ui-surface));
+  border: 1px solid var(--ui-line);
+}
+
+.iso-svg {
+  width: 100%;
+  min-width: 620px;
+  max-height: 390px;
+  height: auto;
+  display: block;
+}
+
+.iso-grid-dot {
+  fill: var(--ui-line-strong, var(--ui-line));
+}
+
+.iso-edge {
+  stroke: var(--tone, var(--ui-accent));
+  stroke-width: 2.2;
+  stroke-dasharray: 6 5;
+  opacity: 0.75;
+  animation: isoFlowDash 18s linear infinite;
+}
+
+@keyframes isoFlowDash {
+  to {
+    stroke-dashoffset: -220;
+  }
+}
+
+.iso-node.is-clickable {
+  cursor: pointer;
+}
+
+.iso-node.is-clickable:hover .iso-shape {
+  transform: translateY(-4px);
+}
+
+.iso-shape {
+  transition: transform var(--ui-dur-2) var(--ui-ease-out);
+}
+
+.iso-shadow {
+  fill: var(--ui-text);
+  opacity: 0.1;
+}
+
+.iso-face {
+  stroke: var(--ui-surface);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.iso-face--top {
+  fill: color-mix(in srgb, var(--tone, var(--ui-accent)) 28%, var(--ui-surface));
+}
+
+.iso-face--left {
+  fill: var(--tone, var(--ui-accent));
+}
+
+.iso-face--right {
+  fill: color-mix(in srgb, var(--tone, var(--ui-accent)) 78%, var(--ui-text));
+}
+
+.iso-shape.is-selected .iso-face {
+  stroke: var(--ui-text);
+  stroke-width: 1.8;
+}
+
+.iso-dots circle {
+  fill: var(--tone, var(--ui-accent));
+}
+
+.iso-icon {
+  font-size: 16px;
+  pointer-events: none;
+}
+
+.iso-label {
+  font-family: var(--ui-font);
+  font-size: 11px;
+  font-weight: var(--ui-fw-bold);
+  fill: var(--ui-text);
+  pointer-events: none;
+}
+
+.iso-pill {
+  fill: var(--ui-surface);
+  stroke: var(--tone, var(--ui-line));
+  stroke-width: 1.3;
+}
+
+.iso-pill.is-bottleneck {
+  fill: var(--tone);
+}
+
+.iso-pill-text {
+  font-family: var(--ui-font);
+  font-size: 10px;
+  font-weight: var(--ui-fw-bold);
+  fill: var(--tone, var(--ui-text));
+  pointer-events: none;
+}
+
+.iso-pill-text.is-bottleneck {
+  fill: var(--ui-surface);
+}
+
+.iso-pulse {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  opacity: 0.55;
+  animation: isoPulseRing 2s ease-out infinite;
+}
+
+@keyframes isoPulseRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
