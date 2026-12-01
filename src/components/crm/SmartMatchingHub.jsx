@@ -166,6 +166,7 @@ export default function SmartMatchingHub({ leads = [], properties = [], onUpdate
           onClose={() => setVisitFor(null)}
           lead={visitFor}
           properties={properties}
+          onSaveReport={onUpdateLead}
           onScheduleVisit={(leadId, visitDetails) => {
             // Booking the visit is the outcome «تم تحديد موعد معاينة» (utils/stageGate), which the stage lock asks for
             const visitLead = leads.find((l) => String(l.id) === String(leadId));

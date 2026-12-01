@@ -19,8 +19,10 @@ export default function SiteVisitModal({
   lead,
   properties = [],
   onScheduleVisit,
+  onSaveReport = null,
   lang = 'ar',
-  triggerToast
+  triggerToast,
+  currentUser = null
 }) {
   const defaultPropId = lead?.details?.targetPropertyId || (properties.length > 0 ? properties[0].id : '');
   const [modalMode, setModalMode] = useState('schedule'); // 'schedule' | 'inspection'
@@ -39,7 +41,7 @@ export default function SiteVisitModal({
   if (!isOpen || !lead) return null;
 
   const isAr = lang === 'ar';
-  const selectedProperty = properties.find(p => p.id === selectedPropertyId) || properties[0] || {};
+  const selectedProperty = properties.find(p => p.id === selectedPropertyId) || properties[0] || null;
 
   if (modalMode === 'inspection') {
     return (
@@ -49,20 +51,23 @@ export default function SiteVisitModal({
         lead={lead}
         property={selectedProperty}
         properties={properties}
-        onSaveReport={onScheduleVisit}
+        onSaveReport={onSaveReport || onScheduleVisit}
         lang={lang}
         triggerToast={triggerToast}
+        currentUser={currentUser}
       />
     );
   }
+
+  const activeProp = selectedProperty || {};
 
   const handleConfirmSchedule = (e) => {
     e.preventDefault();
 
     const visitDetails = {
       propertyId: selectedPropertyId,
-      propertyTitle: isAr ? selectedProperty.title_ar : selectedProperty.title_en,
-      propertyLocation: isAr ? selectedProperty.locationName_ar : selectedProperty.locationName_en,
+      propertyTitle: isAr ? activeProp.title_ar : activeProp.title_en,
+      propertyLocation: isAr ? activeProp.locationName_ar : activeProp.locationName_en,
       visitDate,
       visitTime,
       agentName,
@@ -77,8 +82,8 @@ export default function SiteVisitModal({
 
     // Auto-generate WhatsApp confirmation message
     const cleanPhone = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
-    const propTitle = isAr ? selectedProperty.title_ar : selectedProperty.title_en;
-    const propLoc = isAr ? selectedProperty.locationName_ar : selectedProperty.locationName_en;
+    const propTitle = isAr ? activeProp.title_ar : activeProp.title_en;
+    const propLoc = isAr ? activeProp.locationName_ar : activeProp.locationName_en;
     
     const waText = isAr
       ? `🏛️ *تأكيد موعد معاينة عقارية - شركة 1Line للحلول العقارية*\n\n` +
@@ -125,24 +130,22 @@ export default function SiteVisitModal({
         </div>
 
         {/* Tab switcher: Schedule vs Field Inspection Form */}
-        <div style={{ display: 'flex', gap: '8px', padding: '12px 20px 0', borderBottom: '1px solid var(--crm-line)', background: 'var(--crm-bg)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '12px 20px', borderBottom: '1px solid var(--crm-line)', background: 'var(--crm-subtle)' }}>
           <button
             type="button"
             className={`fi-pill ${modalMode === 'schedule' ? 'is-active' : ''}`}
             onClick={() => setModalMode('schedule')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <Calendar size={14} />
-            <span>{isAr ? '📅 حجز وتأكيد موعد المعاينة' : 'Schedule Visit'}</span>
+            <span>{isAr ? 'حجز وتأكيد موعد المعاينة' : 'Schedule Visit'}</span>
           </button>
           <button
             type="button"
             className={`fi-pill ${modalMode === 'inspection' ? 'is-active' : ''}`}
             onClick={() => setModalMode('inspection')}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <FileText size={14} />
-            <span>{isAr ? '📋 استمارة الفحص الميداني والتثمين' : 'Inspection & Valuation'}</span>
+            <span>{isAr ? 'استمارة الفحص الميداني والتثمين' : 'Inspection & Valuation'}</span>
           </button>
         </div>
 

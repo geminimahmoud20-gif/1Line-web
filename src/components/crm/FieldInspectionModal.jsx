@@ -10,7 +10,6 @@ import {
   Flame,
   ShieldCheck,
   Scale,
-  FileText,
   Share2,
   Navigation,
   Trash2,
@@ -18,6 +17,7 @@ import {
   AlertTriangle,
   Building,
   Coins,
+  Clock,
   Loader2
 } from 'lucide-react';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
@@ -27,6 +27,26 @@ import { areaNameOf } from '../../utils/areaLookup';
 import { getAreas } from '../../data/propertiesData';
 import { userDisplayName } from '../../utils/assignees';
 import './field-inspection.css';
+
+function findLinkedProperty(lead, property, properties) {
+  if (property && (property.id || property.areaKey || property.title_ar)) return property;
+  if (!lead || !Array.isArray(properties) || properties.length === 0) return null;
+  const details = lead.details || {};
+  const targetId = lead.propertyId || lead.targetPropertyId || lead.convertedPropertyId ||
+    lead.viewingPropertyId || lead.listingId || details.targetPropertyId ||
+    details.propertyId || details.listingId || details.propertyCode;
+
+  if (targetId) {
+    const byId = properties.find((p) =>
+      String(p.id) === String(targetId) ||
+      (p.unitCode && String(p.unitCode).toLowerCase() === String(targetId).toLowerCase()) ||
+      (p.propertyCode && String(p.propertyCode).toLowerCase() === String(targetId).toLowerCase())
+    );
+    if (byId) return byId;
+  }
+
+  return properties.find((p) => String(p.sourceLeadId) === String(lead.id)) || null;
+}
 
 export default function FieldInspectionModal({
   isOpen,
@@ -42,6 +62,7 @@ export default function FieldInspectionModal({
   const isAr = lang === 'ar';
   const existingReport = lead?.siteVisitReport || lead?.siteVisit?.report || null;
   const details = lead?.details || {};
+  const resolvedProperty = findLinkedProperty(lead, property, properties);
 
   // Form State
   const [activeTab, setActiveTab] = useState('inspection'); // 'inspection' | 'valuation' | 'photos'
@@ -50,16 +71,23 @@ export default function FieldInspectionModal({
   const [locatingGps, setLocatingGps] = useState(false);
 
   // 1. Basic Unit Facts
-  const [unitType, setUnitType] = useState(() => existingReport?.unitType || details.propertyType || lead?.propertyType || property?.type || 'apartment');
-  const [floor, setFloor] = useState(() => existingReport?.floor ?? (details.floor || property?.floor || ''));
-  const [size, setSize] = useState(() => existingReport?.size ?? (details.size || property?.size || ''));
-  const [rooms, setRooms] = useState(() => existingReport?.rooms ?? (details.rooms || property?.bedrooms || ''));
-  const [bathrooms, setBathrooms] = useState(() => existingReport?.bathrooms ?? (details.bathrooms || property?.bathrooms || ''));
+  const [unitType, setUnitType] = useState(() => existingReport?.unitType || details.propertyType || lead?.propertyType || resolvedProperty?.type || 'apartment');
+  const [floor, setFloor] = useState(() => existingReport?.floor ?? (details.floor || resolvedProperty?.floor || ''));
+  const [size, setSize] = useState(() => existingReport?.size ?? (details.size || resolvedProperty?.size || ''));
+  const [rooms, setRooms] = useState(() => existingReport?.rooms ?? (details.rooms || resolvedProperty?.bedrooms || ''));
+  const [bathrooms, setBathrooms] = useState(() => existingReport?.bathrooms ?? (details.bathrooms || resolvedProperty?.bathrooms || ''));
   const [streetWidth, setStreetWidth] = useState(() => existingReport?.streetWidth || 'medium'); // 'narrow' (<8m) | 'medium' (10-15m) | 'wide' (20m+)
   const [locationNotes, setLocationNotes] = useState(() => existingReport?.locationNotes || '');
 
   // 2. GPS Geolocation
-  const [gps, setGps] = useState(() => existingReport?.gps || property?.coordinates || { lat: null, lng: null, accuracy: null });
+  const [gps, setGps] = useState(() => {
+    const raw = existingReport?.gps || resolvedProperty?.coordinates || {};
+    const lat = Number(raw?.lat);
+    const lng = Number(raw?.lng);
+    return Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)
+      ? { lat, lng, accuracy: raw?.accuracy ?? null, timestamp: raw?.timestamp || null }
+      : { lat: null, lng: null, accuracy: null };
+  });
 
   // 3. Utilities & Infrastructure Audit
   const [electricity, setElectricity] = useState(() => existingReport?.electricity || {
@@ -79,20 +107,20 @@ export default function FieldInspectionModal({
   const [buildingEntrance, setBuildingEntrance] = useState(() => existingReport?.buildingEntrance || 'marble'); // 'marble' | 'finished' | 'unfinished'
 
   // 4. Structural & Finishing Condition
-  const [finishingLevel, setFinishingLevel] = useState(() => existingReport?.finishingLevel || details.finishing || 'super_lux'); // 'super_lux' | 'lux' | 'semi_finished' | 'red_brick'
+  const [finishingLevel, setFinishingLevel] = useState(() => existingReport?.finishingLevel || details.finishing || resolvedProperty?.finishing || 'super_lux'); // 'super_lux' | 'lux' | 'semi_finished' | 'red_brick'
   const [wallsCondition, setWallsCondition] = useState(() => existingReport?.wallsCondition || 'sound'); // 'sound' | 'hairline_cracks' | 'structural_cracks' | 'moisture'
-  const [orientation, _setOrientation] = useState(() => existingReport?.orientation || 'maritime'); // 'maritime' (بحري) | 'southern' (قبلي) | 'eastern' | 'western'
-  const [viewQuality, _setViewQuality] = useState(() => existingReport?.viewQuality || 'panoramic'); // 'panoramic' | 'street' | 'internal'
+  const [orientation, setOrientation] = useState(() => existingReport?.orientation || 'maritime'); // 'maritime' | 'southern' | 'eastern' | 'western'
+  const [viewQuality, setViewQuality] = useState(() => existingReport?.viewQuality || 'panoramic'); // 'panoramic' | 'street' | 'internal'
 
   // 5. Legal Clearance & Reconciliation
   const [deedType, setDeedType] = useState(() => existingReport?.deedType || 'registered'); // 'registered' | 'court_validity' | 'authority_allocation' | 'poa'
-  const [reconciliation, setReconciliation] = useState(() => existingReport?.reconciliation || 'approved'); // 'approved' (نموذج 10) | 'in_progress' | 'exempt' | 'unlicensed'
+  const [reconciliation, setReconciliation] = useState(() => existingReport?.reconciliation || 'approved'); // 'approved' | 'in_progress' | 'exempt' | 'unlicensed'
   const [financialClearance, setFinancialClearance] = useState(() => existingReport?.financialClearance || 'clear'); // 'clear' | 'installments' | 'dispute'
 
   // 6. Valuation & Pricing
-  const [askingPrice, setAskingPrice] = useState(() => existingReport?.askingPrice ?? (details.askingPrice || details.expectedPrice || property?.price || ''));
+  const [askingPrice, setAskingPrice] = useState(() => existingReport?.askingPrice ?? (details.askingPrice || details.expectedPrice || resolvedProperty?.price || ''));
   const [recommendedPrice, setRecommendedPrice] = useState(() => existingReport?.recommendedPrice ?? '');
-  const [liquidityRating, setLiquidityRating] = useState(() => existingReport?.liquidityRating || 'medium'); // 'high' (<30d) | 'medium' (1-3mo) | 'slow' (>3mo)
+  const [liquidityRating, setLiquidityRating] = useState(() => existingReport?.liquidityRating || 'medium'); // 'high' | 'medium' | 'slow'
   const [agentNotes, setAgentNotes] = useState(() => existingReport?.agentNotes || lead?.notes || '');
 
   // 7. Photos
@@ -104,7 +132,7 @@ export default function FieldInspectionModal({
 
   // Resolve Area & Reference Market Benchmark
   const areas = getAreas();
-  const areaKey = property?.areaKey || details.area || lead.area || '';
+  const areaKey = resolvedProperty?.areaKey || resolvedProperty?.area || details.area || lead.area || '';
   const areaDisplayName = areaNameOf(areaKey, areas, isAr) || (isAr ? 'سوهاج' : 'Sohag');
 
   const refPrice = resolveReferencePrice(
@@ -117,6 +145,7 @@ export default function FieldInspectionModal({
   const numSize = Number(size) || 0;
   const askingPerSqm = numSize > 0 && numAsking > 0 ? Math.round(numAsking / numSize) : 0;
   const benchmarkPerSqm = refPrice?.perSqm || 0;
+  const hasGps = Number.isFinite(Number(gps?.lat)) && Number.isFinite(Number(gps?.lng)) && (gps.lat !== null && gps.lng !== null);
 
   // Valuation Status
   let valuationTone = 'neutral';
@@ -214,7 +243,7 @@ export default function FieldInspectionModal({
 
     return {
       leadId: lead.id,
-      propertyId: property?.id || details.targetPropertyId || null,
+      propertyId: resolvedProperty?.id || details.targetPropertyId || null,
       inspectedAt: nowIso,
       inspector,
       areaKey,
@@ -292,7 +321,7 @@ export default function FieldInspectionModal({
       }
 
       triggerToast?.(
-        isAr ? 'تم حفظ واعتماد تقرير الفحص الميداني والتثمين واجتياز شروط مرحلة المعاينة ✅' : 'Field inspection report saved & Gate 2 satisfied!',
+        isAr ? 'تم حفظ واعتماد تقرير الفحص الميداني والتثمين واجتياز شروط مرحلة المعاينة' : 'Field inspection report saved & Gate 2 satisfied!',
         'success'
       );
       onClose();
@@ -308,19 +337,31 @@ export default function FieldInspectionModal({
   const handleShareWhatsApp = () => {
     const report = compileReportData();
     const cleanPhone = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
+    const orientLabel = orientation === 'maritime'
+      ? 'بحري صريح'
+      : orientation === 'eastern'
+        ? 'شرقي'
+        : orientation === 'western'
+          ? 'غربي'
+          : 'قبلي';
+    const viewLabel = viewQuality === 'panoramic'
+      ? 'إطلالة مفتوحة / بانوراما'
+      : viewQuality === 'street'
+        ? 'على شارع'
+        : 'داخلي / منور';
 
     const lines = [
       `🏛️ *تقرير الفحص والمعاينة الميدانية والتثمين — 1Line OS*`,
       `📅 *التاريخ:* ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}`,
       `👤 *العميل:* ${lead.name}`,
       `📍 *المنطقة:* ${areaDisplayName} ${locationNotes ? `(${locationNotes})` : ''}`,
-      gps.lat && gps.lng ? `🗺️ *إحداثيات GPS:* https://maps.google.com/?q=${gps.lat},${gps.lng}` : '',
+      hasGps ? `🗺️ *إحداثيات GPS:* https://maps.google.com/?q=${gps.lat},${gps.lng}` : '',
       `───────────────`,
       `🏢 *مواصفات الوحدة:*`,
-      `• النوع: ${unitType === 'apartment' ? 'شقة' : unitType === 'villa' ? 'فيلا' : 'وحدة'} | الدور: ${floor || '—'} | المساحة: ${size || '—'}م²`,
+      `• النوع: ${unitType === 'apartment' ? 'شقة' : unitType === 'villa' ? 'فيلا' : unitType === 'duplex' ? 'دوبلكس' : unitType === 'commercial' ? 'محل تجاري' : unitType === 'office' ? 'مكتب/عيادة' : 'أرض'} | الدور: ${floor || '—'} | المساحة: ${size || '—'} م²`,
       `• الغرف: ${rooms || '—'} | الحمامات: ${bathrooms || '—'}`,
-      `• الشارع: ${streetWidth === 'wide' ? 'رئيسي واسع (20+ م)' : streetWidth === 'medium' ? 'متوسط (10-15 م)' : 'جانبي (<8 م)'}`,
-      `• الواجهة والتهوية: ${orientation === 'maritime' ? 'بحري صريح' : orientation === 'western' ? 'غربي' : 'شرقي/قبلي'}`,
+      `• الشارع: ${streetWidth === 'wide' ? 'رئيسي واسع (20 م فأكثر)' : streetWidth === 'medium' ? 'متوسط (10-15 م)' : 'ضيق (أقل من 8 م)'}`,
+      `• الواجهة والإطلالة: ${orientLabel} — ${viewLabel}`,
       `───────────────`,
       `⚡ *فحص المرافق والبنية التحتية:*`,
       `• الكهرباء: ${electricity.meterType === 'card' ? 'عداد كارت مسبق الدفع' : electricity.meterType === 'classic' ? 'عداد قديم' : 'مقايسة'}${electricity.meterNumber ? ` (رقم: ${electricity.meterNumber})` : ''}`,
@@ -328,19 +369,19 @@ export default function FieldInspectionModal({
       `• الغاز الطبيعي: ${naturalGas === 'connected' ? 'شغال بالوحدة' : naturalGas === 'building' ? 'واصل للعمارة' : 'غير متوفر'}`,
       `• الصرف الصحي: ${sewage === 'network' ? 'شبكة عمومية' : 'بيارة'}`,
       `• المصعد: ${elevator === 'working' ? 'أسانسير شغال ومفحوص' : elevator === 'installing' ? 'جاري التركيب' : 'لا يوجد'}`,
-      `• المدخل والواجهة: ${buildingEntrance === 'marble' ? 'مدخل رخام فاخر' : 'تشطيب عادي'}`,
+      `• المدخل والواجهة: ${buildingEntrance === 'marble' ? 'مدخل رخام فاخر' : buildingEntrance === 'finished' ? 'تشطيب عادي' : 'طوب / غير مشطب'}`,
       `───────────────`,
       `⚖️ *الفحص القانوني:*`,
-      `• سند الملكية: ${deedType === 'registered' ? 'عقد مسجل شهر عقاري' : deedType === 'authority_allocation' ? 'تخصيص جهاز سوهاج الجديدة' : 'صحة ونفاذ / توقيع'}`,
-      `• التصالح (نموذج 10): ${reconciliation === 'approved' ? 'يوجد نموذج 10 نهائي' : reconciliation === 'exempt' ? 'مرخص بدون مخالفات' : 'جاري / قيد الفحص'}`,
-      `• الموقف المالي: ${financialClearance === 'clear' ? 'خالص الثمن بدون أي مستحقات' : 'يوجد التزامات أو أقساط'}`,
+      `• سند الملكية: ${deedType === 'registered' ? 'عقد مسجل شهر عقاري' : deedType === 'authority_allocation' ? 'تخصيص جهاز سوهاج الجديدة' : deedType === 'poa' ? 'توكيل رسمي بيع للنفس' : 'صحة ونفاذ / توقيع'}`,
+      `• التصالح (نموذج 10): ${reconciliation === 'approved' ? 'يوجد نموذج 10 نهائي' : reconciliation === 'exempt' ? 'مرخص بدون مخالفات' : reconciliation === 'in_progress' ? 'جاري السداد (نموذج 3)' : 'بدون تصالح'}`,
+      `• الموقف المالي: ${financialClearance === 'clear' ? 'خالص الثمن بدون أي مستحقات' : financialClearance === 'installments' ? 'يوجد أقساط متبقية' : 'يوجد نزاع أو ورثة'}`,
       `───────────────`,
       `💰 *التثمين المالي ومؤشر السوق:*`,
-      `• السعر المطلوب: ${Number(askingPrice).toLocaleString('en-US')} ج.م`,
-      `• سعر المتر الفعلي: ${askingPerSqm.toLocaleString('en-US')} ج.م/م²`,
+      `• السعر المطلوب: ${numAsking > 0 ? `${numAsking.toLocaleString('en-US')} ج.م` : 'غير محدد'}`,
+      askingPerSqm > 0 ? `• سعر المتر الفعلي: ${askingPerSqm.toLocaleString('en-US')} ج.م/م²` : '',
       benchmarkPerSqm > 0 ? `• متوسط سعر المتر العادل بالمنطقة: ${benchmarkPerSqm.toLocaleString('en-US')} ج.م/م²` : '',
       `• تقييم التسعير: ${valuationText}`,
-      `• سرعة السيولة والبيع: ${liquidityRating === 'high' ? 'سريعة جداً (< 30 يوم)' : liquidityRating === 'medium' ? 'متوسطة (1-3 شهور)' : 'فرصة استثمارية طويلة'}`,
+      `• سرعة السيولة والبيع: ${liquidityRating === 'high' ? 'سريعة جداً (أقل من 30 يوم)' : liquidityRating === 'medium' ? 'متوسطة (1-3 شهور)' : 'استثمار طويل (أكثر من 3 شهور)'}`,
       report.recommendedPrice ? `• السعر المقترح من 1Line: ${Number(report.recommendedPrice).toLocaleString('en-US')} ج.م` : '',
       agentNotes ? `\n📝 *ملاحظات المستشار الميداني:*\n${agentNotes}` : '',
       `\n✅ تقرير معتمد من المستشار: *${report.inspector}* — 1Line Real Estate`
@@ -354,6 +395,8 @@ export default function FieldInspectionModal({
     }
   };
 
+  const propCode = resolvedProperty?.unitCode || resolvedProperty?.propertyCode || details?.propertyCode || '';
+
   return (
     <div className="field-inspection-backdrop" onClick={onClose}>
       <div className="field-inspection-card" onClick={(e) => e.stopPropagation()} dir={isAr ? 'rtl' : 'ltr'}>
@@ -363,10 +406,10 @@ export default function FieldInspectionModal({
             <div className="field-inspection-icon-badge">
               <Building size={20} />
             </div>
-            <div>
+            <div className="field-inspection-title-text">
               <h2>{isAr ? 'استمارة الفحص الميداني والتثمين العقاري' : 'Field Inspection & Valuation Form'}</h2>
               <p>
-                {lead.name} • {areaDisplayName} {property?.unitCode ? `(${property.unitCode})` : ''}
+                {lead.name} • {areaDisplayName} {propCode ? `(${propCode})` : ''}
               </p>
             </div>
           </div>
@@ -399,9 +442,8 @@ export default function FieldInspectionModal({
             onClick={() => setActiveTab('photos')}
           >
             <Camera size={16} />
-            <span>
-              {isAr ? 'صور المعاينة' : 'Inspection Photos'} ({photos.length})
-            </span>
+            <span>{isAr ? 'صور المعاينة' : 'Inspection Photos'}</span>
+            <span className="fi-tab-count">{photos.length}</span>
           </button>
         </div>
 
@@ -414,7 +456,7 @@ export default function FieldInspectionModal({
               <div className="fi-section">
                 <div className="fi-section-header">
                   <div className="fi-section-title">
-                    <MapPin size={18} className="text-gold" />
+                    <MapPin size={18} className="fi-icon--accent" />
                     <span>{isAr ? 'إحداثيات الـ GPS والموقع الفعلي' : 'GPS Coordinates & Location'}</span>
                   </div>
                   <button
@@ -424,15 +466,15 @@ export default function FieldInspectionModal({
                     disabled={locatingGps}
                   >
                     {locatingGps ? <Loader2 size={15} className="fi-spin" /> : <Navigation size={15} />}
-                    <span>{locatingGps ? (isAr ? 'جاري التحديد...' : 'Locating...') : (isAr ? 'تثبيت اللوكيشن الفعلي 📍' : 'Pin GPS Location')}</span>
+                    <span>{locatingGps ? (isAr ? 'جاري التحديد...' : 'Locating...') : (isAr ? 'تثبيت اللوكيشن الفعلي' : 'Pin GPS Location')}</span>
                   </button>
                 </div>
 
-                {gps.lat && gps.lng ? (
+                {hasGps ? (
                   <div className="fi-gps-badge">
-                    <CheckCircle2 size={16} className="text-emerald" />
+                    <CheckCircle2 size={16} className="fi-icon--positive" />
                     <span className="fi-gps-coords">
-                      {gps.lat.toFixed(5)}, {gps.lng.toFixed(5)} {gps.accuracy ? `(±${gps.accuracy}م)` : ''}
+                      {Number(gps.lat).toFixed(5)}, {Number(gps.lng).toFixed(5)} {gps.accuracy ? `(±${gps.accuracy}م)` : ''}
                     </span>
                     <a
                       href={`https://maps.google.com/?q=${gps.lat},${gps.lng}`}
@@ -452,7 +494,7 @@ export default function FieldInspectionModal({
                   </p>
                 )}
 
-                <div className="fi-grid-2" style={{ marginTop: '10px' }}>
+                <div className="fi-grid-2">
                   <div className="fi-field">
                     <label>{isAr ? 'عرض الشارع المؤدي للعقار' : 'Street Width'}</label>
                     <div className="fi-pills-row">
@@ -461,21 +503,21 @@ export default function FieldInspectionModal({
                         className={`fi-pill ${streetWidth === 'wide' ? 'is-active' : ''}`}
                         onClick={() => setStreetWidth('wide')}
                       >
-                        {isAr ? 'رئيسي (20+ م)' : 'Wide (20m+)'}
+                        {isAr ? 'رئيسي (20 م فأكثر)' : 'Wide (20m+)'}
                       </button>
                       <button
                         type="button"
                         className={`fi-pill ${streetWidth === 'medium' ? 'is-active' : ''}`}
                         onClick={() => setStreetWidth('medium')}
                       >
-                        {isAr ? 'متوسط (10-15 م)' : 'Medium (10-15m)'}
+                        {isAr ? 'متوسط (10 – 15 م)' : 'Medium (10-15m)'}
                       </button>
                       <button
                         type="button"
                         className={`fi-pill ${streetWidth === 'narrow' ? 'is-active-warning' : ''}`}
                         onClick={() => setStreetWidth('narrow')}
                       >
-                        {isAr ? 'ضيق (< 8 م)' : 'Narrow (< 8m)'}
+                        {isAr ? 'ضيق (أقل من 8 م)' : 'Narrow (< 8m)'}
                       </button>
                     </div>
                   </div>
@@ -497,7 +539,7 @@ export default function FieldInspectionModal({
               <div className="fi-section">
                 <div className="fi-section-header">
                   <div className="fi-section-title">
-                    <Building size={18} className="text-gold" />
+                    <Building size={18} className="fi-icon--accent" />
                     <span>{isAr ? 'بيانات ومواصفات الوحدة' : 'Unit Specifications'}</span>
                   </div>
                 </div>
@@ -542,7 +584,7 @@ export default function FieldInspectionModal({
                   </div>
                 </div>
 
-                <div className="fi-grid-2" style={{ marginTop: '8px' }}>
+                <div className="fi-grid-2">
                   <div className="fi-field">
                     <label>{isAr ? 'عدد الغرف' : 'Bedrooms'}</label>
                     <input
@@ -565,48 +607,92 @@ export default function FieldInspectionModal({
                     />
                   </div>
                 </div>
+
+                <div className="fi-grid-2">
+                  <div className="fi-field">
+                    <label>{isAr ? 'الاتجاه والتهوية' : 'Orientation'}</label>
+                    <select
+                      className="fi-select"
+                      value={orientation}
+                      onChange={(e) => setOrientation(e.target.value)}
+                    >
+                      <option value="maritime">{isAr ? 'بحري صريح' : 'North / Maritime'}</option>
+                      <option value="eastern">{isAr ? 'شرقي' : 'Eastern'}</option>
+                      <option value="western">{isAr ? 'غربي' : 'Western'}</option>
+                      <option value="southern">{isAr ? 'قبلي' : 'Southern'}</option>
+                    </select>
+                  </div>
+
+                  <div className="fi-field">
+                    <label>{isAr ? 'الإطلالة' : 'View'}</label>
+                    <select
+                      className="fi-select"
+                      value={viewQuality}
+                      onChange={(e) => setViewQuality(e.target.value)}
+                    >
+                      <option value="panoramic">{isAr ? 'مفتوحة / بانوراما' : 'Open / Panoramic'}</option>
+                      <option value="street">{isAr ? 'على الشارع' : 'Street View'}</option>
+                      <option value="internal">{isAr ? 'داخلي / منور' : 'Internal'}</option>
+                    </select>
+                  </div>
+                </div>
               </div>
 
               {/* Utilities Audit Checklist */}
               <div className="fi-section">
                 <div className="fi-section-header">
                   <div className="fi-section-title">
-                    <Zap size={18} className="text-gold" />
+                    <Zap size={18} className="fi-icon--accent" />
                     <span>{isAr ? 'فحص شبكات المرافق والبنية التحتية' : 'Utilities Audit'}</span>
                   </div>
                 </div>
 
-                <div className="fi-field">
-                  <label>{isAr ? 'الكهرباء والعداد' : 'Electricity & Meter'}</label>
-                  <div className="fi-pills-row">
-                    <button
-                      type="button"
-                      className={`fi-pill ${electricity.meterType === 'card' ? 'is-active' : ''}`}
-                      onClick={() => setElectricity({ ...electricity, meterType: 'card' })}
-                    >
-                      {isAr ? 'عداد كارت مسبق الدفع' : 'Prepaid Card'}
-                    </button>
-                    <button
-                      type="button"
-                      className={`fi-pill ${electricity.meterType === 'classic' ? 'is-active' : ''}`}
-                      onClick={() => setElectricity({ ...electricity, meterType: 'classic' })}
-                    >
-                      {isAr ? 'عداد قديم (فاتورة)' : 'Classic Meter'}
-                    </button>
-                    <button
-                      type="button"
-                      className={`fi-pill ${electricity.meterType === 'uninstalled' ? 'is-active-warning' : ''}`}
-                      onClick={() => setElectricity({ ...electricity, meterType: 'uninstalled' })}
-                    >
-                      {isAr ? 'مقايسة لم تدخل' : 'No Meter'}
-                    </button>
+                <div className="fi-grid-2">
+                  <div className="fi-field">
+                    <label>{isAr ? 'الكهرباء والعداد' : 'Electricity & Meter'}</label>
+                    <div className="fi-pills-row">
+                      <button
+                        type="button"
+                        className={`fi-pill ${electricity.meterType === 'card' ? 'is-active' : ''}`}
+                        onClick={() => setElectricity({ ...electricity, meterType: 'card' })}
+                      >
+                        {isAr ? 'عداد كارت مسبق الدفع' : 'Prepaid Card'}
+                      </button>
+                      <button
+                        type="button"
+                        className={`fi-pill ${electricity.meterType === 'classic' ? 'is-active' : ''}`}
+                        onClick={() => setElectricity({ ...electricity, meterType: 'classic' })}
+                      >
+                        {isAr ? 'عداد قديم (فاتورة)' : 'Classic Meter'}
+                      </button>
+                      <button
+                        type="button"
+                        className={`fi-pill ${electricity.meterType === 'uninstalled' ? 'is-active-warning' : ''}`}
+                        onClick={() => setElectricity({ ...electricity, meterType: 'uninstalled' })}
+                      >
+                        {isAr ? 'مقايسة لم تدخل' : 'No Meter'}
+                      </button>
+                    </div>
                   </div>
+
+                  {electricity.meterType !== 'uninstalled' && (
+                    <div className="fi-field">
+                      <label>{isAr ? 'رقم عداد الكهرباء (اختياري)' : 'Meter Number (optional)'}</label>
+                      <input
+                        type="text"
+                        className="fi-input"
+                        value={electricity.meterNumber || ''}
+                        onChange={(e) => setElectricity({ ...electricity, meterNumber: e.target.value })}
+                        placeholder={isAr ? 'مثال: 4021895' : 'Meter ID'}
+                      />
+                    </div>
+                  )}
                 </div>
 
-                <div className="fi-grid-2" style={{ marginTop: '8px' }}>
+                <div className="fi-grid-2">
                   <div className="fi-field">
                     <label>
-                      <Droplet size={14} className="text-blue" />
+                      <Droplet size={14} className="fi-icon--water" />
                       <span>{isAr ? 'المياه' : 'Water'}</span>
                     </label>
                     <div className="fi-pills-row">
@@ -629,7 +715,7 @@ export default function FieldInspectionModal({
 
                   <div className="fi-field">
                     <label>
-                      <Flame size={14} className="text-orange" />
+                      <Flame size={14} className="fi-icon--gas" />
                       <span>{isAr ? 'الغاز الطبيعي' : 'Natural Gas'}</span>
                     </label>
                     <div className="fi-pills-row">
@@ -658,7 +744,7 @@ export default function FieldInspectionModal({
                   </div>
                 </div>
 
-                <div className="fi-grid-3" style={{ marginTop: '8px' }}>
+                <div className="fi-grid-3">
                   <div className="fi-field">
                     <label>{isAr ? 'المصعد (الأسانسير)' : 'Elevator'}</label>
                     <select
@@ -703,7 +789,7 @@ export default function FieldInspectionModal({
               <div className="fi-section">
                 <div className="fi-section-header">
                   <div className="fi-section-title">
-                    <ShieldCheck size={18} className="text-gold" />
+                    <ShieldCheck size={18} className="fi-icon--accent" />
                     <span>{isAr ? 'الحالة الإنشائية والسند القانوني' : 'Structure & Legal Audit'}</span>
                   </div>
                 </div>
@@ -738,7 +824,7 @@ export default function FieldInspectionModal({
                   </div>
                 </div>
 
-                <div className="fi-grid-3" style={{ marginTop: '8px' }}>
+                <div className="fi-grid-3">
                   <div className="fi-field">
                     <label>{isAr ? 'سند الملكية' : 'Deed Status'}</label>
                     <select
@@ -816,10 +902,10 @@ export default function FieldInspectionModal({
                 </div>
               </div>
 
-              <div className="fi-section" style={{ marginTop: '16px' }}>
+              <div className="fi-section">
                 <div className="fi-section-header">
                   <div className="fi-section-title">
-                    <Coins size={18} className="text-gold" />
+                    <Coins size={18} className="fi-icon--accent" />
                     <span>{isAr ? 'أرقام التسعير والسيولة' : 'Pricing & Liquidity Score'}</span>
                   </div>
                 </div>
@@ -832,7 +918,7 @@ export default function FieldInspectionModal({
                       className="fi-input"
                       value={askingPrice}
                       onChange={(e) => setAskingPrice(e.target.value)}
-                      placeholder="1,500,000"
+                      placeholder="1500000"
                     />
                   </div>
 
@@ -843,12 +929,12 @@ export default function FieldInspectionModal({
                       className="fi-input"
                       value={recommendedPrice}
                       onChange={(e) => setRecommendedPrice(e.target.value)}
-                      placeholder={benchmarkPerSqm && numSize ? (benchmarkPerSqm * numSize).toLocaleString('en-US') : '1,400,000'}
+                      placeholder={benchmarkPerSqm && numSize ? String(benchmarkPerSqm * numSize) : '1400000'}
                     />
                   </div>
                 </div>
 
-                <div className="fi-field" style={{ marginTop: '10px' }}>
+                <div className="fi-field">
                   <label>{isAr ? 'سرعة السيولة المتوقعة للوحدة بهذا السعر' : 'Expected Liquidity Speed'}</label>
                   <div className="fi-pills-row">
                     <button
@@ -856,26 +942,29 @@ export default function FieldInspectionModal({
                       className={`fi-pill ${liquidityRating === 'high' ? 'is-active' : ''}`}
                       onClick={() => setLiquidityRating('high')}
                     >
-                      {isAr ? '⚡ سريعة جداً (< 30 يوم)' : 'Fast (< 30 days)'}
+                      <Zap size={13} />
+                      <span>{isAr ? 'سريعة جداً (أقل من 30 يوم)' : 'Fast (< 30 days)'}</span>
                     </button>
                     <button
                       type="button"
                       className={`fi-pill ${liquidityRating === 'medium' ? 'is-active' : ''}`}
                       onClick={() => setLiquidityRating('medium')}
                     >
-                      {isAr ? '⚖️ متوسطة (1-3 شهور)' : 'Medium (1-3 mos)'}
+                      <Scale size={13} />
+                      <span>{isAr ? 'متوسطة (1 – 3 شهور)' : 'Medium (1-3 mos)'}</span>
                     </button>
                     <button
                       type="button"
                       className={`fi-pill ${liquidityRating === 'slow' ? 'is-active-warning' : ''}`}
                       onClick={() => setLiquidityRating('slow')}
                     >
-                      {isAr ? '⏳ استثمار طويل (> 3 شهور)' : 'Slow (> 3 mos)'}
+                      <Clock size={13} />
+                      <span>{isAr ? 'طويلة المدى (أكثر من 3 شهور)' : 'Slow (> 3 mos)'}</span>
                     </button>
                   </div>
                 </div>
 
-                <div className="fi-field" style={{ marginTop: '10px' }}>
+                <div className="fi-field">
                   <label>{isAr ? 'ملاحظات المستشار العقاري الميداني' : 'Agent Field Notes'}</label>
                   <textarea
                     className="fi-textarea"
@@ -894,13 +983,13 @@ export default function FieldInspectionModal({
             <div className="fi-section">
               <div className="fi-section-header">
                 <div className="fi-section-title">
-                  <Camera size={18} className="text-gold" />
+                  <Camera size={18} className="fi-icon--accent" />
                   <span>{isAr ? 'صور الفحص والمعاينة الميدانية' : 'Field Inspection Photos'}</span>
                 </div>
                 <div className="fi-photo-actions">
                   <label className="fi-upload-btn" htmlFor={cameraInputId}>
                     <Camera size={15} />
-                    <span>{isAr ? 'فتح الكاميرا 📸' : 'Camera'}</span>
+                    <span>{isAr ? 'فتح الكاميرا' : 'Camera'}</span>
                   </label>
                   <input
                     id={cameraInputId}
@@ -931,14 +1020,14 @@ export default function FieldInspectionModal({
 
               {compressingPhotos && (
                 <div className="fi-compress-alert">
-                  <Loader2 size={16} className="fi-spin text-gold" />
+                  <Loader2 size={16} className="fi-spin fi-icon--accent" />
                   <span>{isAr ? 'جاري ضغط الصور بدقة عالية لتناسب شبكة الموبايل...' : 'Compressing photos...'}</span>
                 </div>
               )}
 
               {photos.length === 0 ? (
                 <div className="fi-photos-empty">
-                  <Camera size={36} className="text-muted" />
+                  <Camera size={36} className="fi-icon--muted" />
                   <p>{isAr ? 'لم يتم إضافة صور للمعاينة بعد.' : 'No photos taken yet.'}</p>
                   <span>{isAr ? 'التقط صوراً للغرف، الواجهة، المدخل، وعيوب الدهانات إن وجدت.' : 'Take photos of rooms, entrance, and facade.'}</span>
                 </div>
@@ -953,7 +1042,7 @@ export default function FieldInspectionModal({
                         onClick={() => handleRemovePhoto(p.id)}
                         aria-label={isAr ? 'حذف' : 'Remove'}
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={13} />
                       </button>
                       <span className="fi-photo-badge">{p.sizeKb ? `${p.sizeKb}KB` : `#${idx + 1}`}</span>
                     </div>
@@ -973,7 +1062,7 @@ export default function FieldInspectionModal({
             title={isAr ? 'مشاركة التقرير عبر الواتساب' : 'Share report via WhatsApp'}
           >
             <Share2 size={16} />
-            <span>{isAr ? 'مشاركة تقرير واتساب 📲' : 'Share WhatsApp'}</span>
+            <span>{isAr ? 'مشاركة تقرير واتساب' : 'Share WhatsApp'}</span>
           </button>
 
           <div className="fi-footer-main-actions">
@@ -992,8 +1081,8 @@ export default function FieldInspectionModal({
               onClick={handleSave}
               disabled={saving || compressingPhotos}
             >
-              {saving ? <Loader2 size={16} className="fi-spin" /> : <FileText size={16} />}
-              <span>{saving ? (isAr ? 'جاري الاعتماد...' : 'Saving...') : (isAr ? 'اعتماد التقرير الميداني ✅' : 'Approve & Save')}</span>
+              {saving ? <Loader2 size={16} className="fi-spin" /> : <CheckCircle2 size={16} />}
+              <span>{saving ? (isAr ? 'جاري الاعتماد...' : 'Saving...') : (isAr ? 'اعتماد التقرير الميداني' : 'Approve & Save')}</span>
             </button>
           </div>
         </div>

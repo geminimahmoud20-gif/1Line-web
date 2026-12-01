@@ -1,80 +1,201 @@
 /* src/components/crm/field-inspection.css */
-/* 1Line OS - Mobile Field Inspection & Valuation Report Styling */
+/* 1Line OS — Field Inspection & Valuation Report Modal Styling */
 
 .field-inspection-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 28, 54, 0.75);
+  background: color-mix(in srgb, var(--crm-surface-ink-deep, var(--ui-navy)) 74%, transparent);
   backdrop-filter: blur(6px);
-  /* Always opened from inside the client drawer (--ui-z-drawer: 11000 on the CRM page),
-     so it must sit above it, not in the old 10000-10500 "below drawers" band. */
+  -webkit-backdrop-filter: blur(6px);
+  /* Opened inside LeadQuickDrawer (--ui-z-drawer: 11000 in CRM), so sit at modal layer above drawers */
   z-index: var(--ui-z-modal, 10000);
   display: flex;
   justify-content: center;
-  align-items: flex-end; /* Mobile bottom sheet style */
+  align-items: flex-end;
   animation: fieldFadeIn 0.2s ease-out;
 }
 
 @media (min-width: 640px) {
   .field-inspection-backdrop {
     align-items: center;
-    padding: 20px;
+    padding: var(--ui-s-5, 20px);
   }
 }
 
 .field-inspection-card {
   background: var(--crm-card);
+  color: var(--crm-ink);
+  font-family: var(--crm-font, var(--ui-font));
+  font-variant-numeric: tabular-nums;
+  text-align: start;
   width: 100%;
-  max-width: 680px;
+  max-width: 720px;
   max-height: 92vh;
   border-radius: 20px 20px 0 0;
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--ui-sh-3);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(212, 175, 55, 0.3);
+  border: 1px solid var(--crm-line-strong);
   animation: fieldSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (min-width: 640px) {
   .field-inspection-card {
-    border-radius: 16px;
+    border-radius: var(--ui-r-lg, 16px);
     max-height: 88vh;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
   }
 }
 
+/* Always-dark architectural navy header for high-contrast brand authority */
 .field-inspection-header {
-  background: linear-gradient(135deg, var(--crm-ink) 0%, var(--crm-navy-light) 100%);
-  color: var(--crm-card);
+  background: linear-gradient(135deg, var(--crm-surface-ink-deep, var(--ui-navy)) 0%, var(--ui-navy-hover) 100%);
+  color: var(--crm-on-dark);
   padding: 16px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 2px solid var(--crm-accent);
+  gap: 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--crm-gold-on-dark) 35%, transparent);
   flex-shrink: 0;
 }
 
 .field-inspection-title-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  min-width: 0;
+}
+
+.field-inspection-title-text {
+  min-width: 0;
+}
+
+.crm-layout .field-inspection-card .field-inspection-header h2,
+.field-inspection-card .field-inspection-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--crm-on-dark);
+  letter-spacing: 0;
+}
+
+.crm-layout .field-inspection-card .field-inspection-header p,
+.field-inspection-card .field-inspection-header p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--crm-on-dark-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .field-inspection-icon-badge {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: rgba(212, 175, 55, 0.15);
-  border: 1px solid var(--crm-accent);
-  color: var(--crm-accent);
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--crm-gold-on-dark) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--crm-gold-on-dark) 45%, transparent);
+  color: var(--crm-gold-on-dark);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
+.fi-btn-close {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  background: color-mix(in srgb, var(--crm-on-dark) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--crm-on-dark) 18%, transparent);
+  color: var(--crm-on-dark);
+  border-radius: 9px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.fi-btn-close:hover {
+  background: color-mix(in srgb, var(--crm-on-dark) 20%, transparent);
+  border-color: color-mix(in srgb, var(--crm-on-dark) 32%, transparent);
+}
+
+/* Tabs Navigation — Crisp surface strip with clear active state in light & dark mode */
+.fi-tabs {
+  display: flex;
+  align-items: stretch;
+  background: var(--crm-card);
+  border-bottom: 1px solid var(--crm-line);
+  padding: 0 16px;
+  gap: 6px;
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.fi-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 14px;
+  color: var(--crm-muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2.5px solid transparent;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.fi-tab:hover {
+  color: var(--crm-ink);
+  background: var(--crm-subtle);
+}
+
+.fi-tab.is-active {
+  color: var(--crm-ink);
+  font-weight: 700;
+  border-bottom-color: var(--crm-accent);
+}
+
+.fi-tab.is-active svg {
+  color: var(--crm-accent-text);
+}
+
+:is(.dark-theme, [data-theme="dark"]) .fi-tab.is-active svg {
+  color: var(--crm-gold-on-dark);
+}
+
+.fi-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--ui-r-full, 999px);
+  background: var(--crm-subtle);
+  color: var(--crm-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fi-tab.is-active .fi-tab-count {
+  background: var(--crm-accent-soft);
+  color: var(--crm-accent-text);
+}
+
+/* Scrollable Modal Body */
 .field-inspection-body {
-  padding: 16px 20px;
+  padding: 18px 20px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   display: flex;
@@ -86,29 +207,42 @@
 .fi-section {
   background: var(--crm-card);
   border: 1px solid var(--crm-line);
-  border-radius: 12px;
-  padding: 14px 16px;
+  border-radius: var(--ui-r-lg, 14px);
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  gap: 14px;
+  box-shadow: var(--ui-sh-1);
 }
 
 .fi-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--crm-subtle);
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--crm-line);
 }
 
 .fi-section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--crm-ink);
+  line-height: 1.35;
+}
+
+.fi-icon--accent { color: var(--crm-accent-text); flex-shrink: 0; }
+.fi-icon--water { color: var(--crm-info); flex-shrink: 0; }
+.fi-icon--gas { color: var(--crm-warn); flex-shrink: 0; }
+.fi-icon--positive { color: var(--crm-positive); flex-shrink: 0; }
+.fi-icon--muted { color: var(--crm-muted); flex-shrink: 0; }
+
+:is(.dark-theme, [data-theme="dark"]) .fi-icon--accent {
+  color: var(--crm-gold-on-dark);
 }
 
 .fi-grid-2 {
@@ -126,7 +260,7 @@
 .fi-grid-3 {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 12px;
 }
 
 @media (min-width: 520px) {
@@ -139,295 +273,186 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 
 .fi-field label {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
   font-weight: 600;
-  color: var(--crm-muted);
+  color: var(--crm-body);
+  line-height: 1.4;
 }
 
-.fi-field select,
-.fi-field input,
-.fi-field textarea {
+/* Uniform Inputs & Selects — overrides global 52px select rule in index.css */
+.field-inspection-card .fi-input,
+.field-inspection-card select.fi-select {
   width: 100%;
-  padding: 8px 12px;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 12px !important;
   border: 1px solid var(--crm-line-strong);
-  border-radius: 8px;
-  font-size: 13px;
-  background: var(--crm-card);
-  color: var(--crm-ink);
+  border-radius: var(--ui-r-md, 10px);
+  font-family: inherit;
+  font-size: 13.5px !important;
+  font-weight: 500;
+  line-height: 1.4 !important;
+  text-align: start;
+  background-color: var(--crm-card) !important;
+  color: var(--crm-ink) !important;
+  box-sizing: border-box;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.fi-field select:focus,
-.fi-field input:focus,
-.fi-field textarea:focus {
+:is(.dark-theme, [data-theme="dark"]) .field-inspection-card .fi-input,
+:is(.dark-theme, [data-theme="dark"]) .field-inspection-card select.fi-select,
+:is(.dark-theme, [data-theme="dark"]) .field-inspection-card .fi-textarea {
+  background-color: var(--crm-subtle) !important;
+  border-color: var(--crm-line-strong);
+  color: var(--crm-ink) !important;
+}
+
+.field-inspection-card .fi-textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--crm-line-strong);
+  border-radius: var(--ui-r-md, 10px);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.55;
+  text-align: start;
+  background-color: var(--crm-card);
+  color: var(--crm-ink);
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 84px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field-inspection-card :is(.fi-input, .fi-select, .fi-textarea)::placeholder {
+  color: var(--crm-faint);
+  opacity: 0.9;
+}
+
+.field-inspection-card :is(.fi-input, .fi-select, .fi-textarea):focus {
   outline: none;
   border-color: var(--crm-accent);
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--crm-accent) 18%, transparent);
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .field-inspection-card .fi-input,
+  .field-inspection-card select.fi-select {
+    font-size: 16px !important;
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+  .field-inspection-card .fi-textarea {
+    font-size: 16px;
+    min-height: 92px;
+  }
 }
 
 /* Toggle Pill Buttons */
 .fi-pills-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
 }
 
 .fi-pill {
-  padding: 6px 12px;
-  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: var(--ui-r-full, 999px);
   border: 1px solid var(--crm-line-strong);
-  background: var(--crm-canvas);
-  color: var(--crm-muted);
-  font-size: 12px;
+  background: var(--crm-subtle);
+  color: var(--crm-body);
+  font-family: inherit;
+  font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.3;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
+.fi-pill:hover:not(.is-active):not(.is-active-warning):not(.is-active-danger) {
+  border-color: var(--crm-accent);
+  color: var(--crm-ink);
+  background: var(--crm-card);
+}
+
 .fi-pill.is-active {
-  background: var(--crm-ink);
-  color: var(--crm-accent);
-  border-color: var(--crm-ink);
-  box-shadow: 0 2px 4px rgba(11, 28, 54, 0.15);
+  background: var(--crm-surface-ink, var(--ui-navy));
+  color: var(--crm-on-dark);
+  border-color: var(--crm-surface-ink, var(--ui-navy));
+  box-shadow: var(--ui-sh-1);
+}
+
+:is(.dark-theme, [data-theme="dark"]) .fi-pill.is-active {
+  background: var(--crm-accent-soft);
+  color: var(--crm-gold-on-dark);
+  border-color: var(--crm-accent);
+  box-shadow: none;
 }
 
 .fi-pill.is-active-warning {
-  background: var(--crm-warn);
-  color: var(--crm-card);
+  background: var(--crm-warn-soft);
+  color: var(--crm-warn);
   border-color: var(--crm-warn);
+  font-weight: 700;
 }
 
 .fi-pill.is-active-danger {
-  background: var(--crm-danger);
-  color: var(--crm-card);
+  background: var(--crm-danger-soft);
+  color: var(--crm-danger);
   border-color: var(--crm-danger);
+  font-weight: 700;
 }
 
 /* Valuation Scorecard */
 .fi-val-card {
-  background: linear-gradient(135deg, rgba(212, 175, 55, 0.08) 0%, rgba(11, 28, 54, 0.04) 100%);
-  border: 1.5px solid var(--crm-accent);
-  border-radius: 12px;
-  padding: 14px 16px;
+  background: linear-gradient(135deg, var(--crm-accent-soft) 0%, var(--crm-card) 100%);
+  border: 1px solid var(--crm-accent);
+  border-radius: var(--ui-r-lg, 14px);
+  padding: 16px 18px;
+}
+
+.fi-val-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--crm-surface-ink, var(--ui-navy));
+  color: var(--crm-gold-on-dark);
+  font-size: 11.5px;
+  font-weight: 700;
+  border-radius: var(--ui-r-sm, 6px);
+  margin-bottom: 10px;
 }
 
 .fi-val-stat {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 6px 0;
-  font-size: 13px;
-}
-
-.fi-val-stat strong {
-  font-size: 15px;
-  color: var(--crm-ink);
-}
-
-/* Photo Upload Tiles */
-.fi-photos-container {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-  gap: 10px;
-}
-
-.fi-photo-tile {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--crm-line-strong);
-}
-
-.fi-photo-tile img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.fi-photo-remove {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  background: rgba(220, 38, 38, 0.85);
-  color: var(--crm-card);
-  border: none;
-  border-radius: 50%;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.fi-photo-add-btn {
-  width: 100%;
-  aspect-ratio: 1;
-  border: 2px dashed var(--crm-line-strong);
-  border-radius: 8px;
-  background: var(--crm-canvas);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  color: var(--crm-muted);
-  cursor: pointer;
-  font-size: 11px;
-  font-weight: 600;
-  transition: all 0.15s ease;
-}
-
-.fi-photo-add-btn:hover {
-  border-color: var(--crm-accent);
-  color: var(--crm-accent);
-  background: rgba(212, 175, 55, 0.05);
-}
-
-/* Tabs Navigation */
-.fi-tabs {
-  display: flex;
-  background: var(--crm-ink);
-  border-bottom: 1px solid rgba(212, 175, 55, 0.2);
-  padding: 0 16px;
+  align-items: baseline;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-}
-
-.fi-tab {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-  color: var(--crm-muted);
-  background: transparent;
-  border: none;
-  border-bottom: 3px solid transparent;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.2s ease;
-}
-
-.fi-tab:hover {
-  color: var(--crm-card);
-}
-
-.fi-tab.is-active {
-  color: var(--crm-accent);
-  border-bottom-color: var(--crm-accent);
-}
-
-/* GPS & Navigation Elements */
-.fi-gps-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: rgba(212, 175, 55, 0.12);
-  border: 1px solid var(--crm-accent);
-  color: var(--crm-ink);
-  font-size: 12px;
-  font-weight: 700;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.fi-gps-btn:hover:not(:disabled) {
-  background: var(--crm-accent);
-  color: var(--crm-ink);
-}
-
-.fi-gps-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.fi-gps-badge {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--crm-positive-soft);
-  border: 1px solid var(--crm-positive-line);
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--crm-positive);
-}
-
-.fi-gps-coords {
-  font-family: var(--font-ar), sans-serif;
-  direction: ltr;
-}
-
-.fi-gps-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: auto;
-  color: var(--crm-positive);
-  text-decoration: underline;
-  font-size: 11px;
-}
-
-.fi-hint {
-  font-size: 12px;
-  color: var(--crm-muted);
-  margin: 0;
-  line-height: 1.5;
-}
-
-/* Form inputs & selects */
-.fi-input, .fi-select, .fi-textarea {
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--crm-line-strong);
-  border-radius: 8px;
-  font-size: 13px;
-  background: var(--crm-card);
-  color: var(--crm-ink);
-  box-sizing: border-box;
-}
-
-.fi-input:focus, .fi-select:focus, .fi-textarea:focus {
-  outline: none;
-  border-color: var(--crm-accent);
-  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
-}
-
-.fi-textarea {
-  resize: vertical;
-}
-
-/* Valuation Scorecard details */
-.fi-val-badge {
-  display: inline-block;
-  padding: 3px 10px;
-  background: var(--crm-ink);
-  color: var(--crm-accent);
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 6px;
-  margin-bottom: 8px;
+  padding: 4px 0 8px;
 }
 
 .fi-val-num {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 800;
   color: var(--crm-ink);
-  font-family: var(--font-ar), sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .fi-val-unit {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--crm-muted);
   font-weight: 600;
 }
@@ -435,17 +460,19 @@
 .fi-benchmark-row {
   display: flex;
   justify-content: space-between;
-  padding: 10px 0;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 0;
   margin-top: 8px;
-  border-top: 1px dashed rgba(212, 175, 55, 0.4);
-  border-bottom: 1px dashed rgba(212, 175, 55, 0.4);
-  font-size: 12px;
+  border-top: 1px dashed var(--crm-line-strong);
+  border-bottom: 1px dashed var(--crm-line-strong);
+  font-size: 12.5px;
 }
 
 .fi-benchmark-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .fi-benchmark-item span {
@@ -454,17 +481,18 @@
 
 .fi-benchmark-item strong {
   color: var(--crm-ink);
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .fi-val-status {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 12px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--ui-r-md, 10px);
+  font-size: 12.5px;
   font-weight: 700;
 }
 
@@ -492,9 +520,79 @@
   border: 1px solid var(--crm-line);
 }
 
-/* Photo actions & empty state */
+/* GPS & Navigation Elements */
+.fi-gps-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  background: var(--crm-accent-soft);
+  border: 1px solid var(--crm-accent);
+  color: var(--crm-accent-text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+:is(.dark-theme, [data-theme="dark"]) .fi-gps-btn {
+  color: var(--crm-gold-on-dark);
+}
+
+.fi-gps-btn:hover:not(:disabled) {
+  background: var(--crm-surface-ink, var(--ui-navy));
+  border-color: var(--crm-surface-ink, var(--ui-navy));
+  color: var(--crm-gold-on-dark);
+}
+
+.fi-gps-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fi-gps-badge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 12px;
+  background: var(--crm-positive-soft);
+  border: 1px solid var(--crm-positive-line);
+  border-radius: var(--ui-r-md, 10px);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--crm-positive);
+}
+
+.fi-gps-coords {
+  direction: ltr;
+  font-variant-numeric: tabular-nums;
+}
+
+.fi-gps-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline-start: auto;
+  color: var(--crm-positive);
+  text-decoration: underline;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fi-hint {
+  font-size: 12.5px;
+  color: var(--crm-muted);
+  margin: 0;
+  line-height: 1.55;
+}
+
+/* Photo Upload Tiles & Actions */
 .fi-photo-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -502,14 +600,19 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  background: var(--crm-ink);
-  color: var(--crm-accent);
-  font-size: 12px;
+  padding: 7px 14px;
+  background: var(--crm-surface-ink, var(--ui-navy));
+  color: var(--crm-on-dark);
+  border: 1px solid color-mix(in srgb, var(--crm-gold-on-dark) 45%, transparent);
+  font-size: 12.5px;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: 9px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.fi-upload-btn svg {
+  color: var(--crm-gold-on-dark);
 }
 
 .fi-upload-btn--secondary {
@@ -518,15 +621,20 @@
   border: 1px solid var(--crm-line-strong);
 }
 
+.fi-upload-btn--secondary svg {
+  color: var(--crm-body);
+}
+
 .fi-compress-alert {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 9px 12px;
   background: var(--crm-warn-soft);
   border: 1px solid var(--crm-warn-line);
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: var(--ui-r-md, 10px);
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--crm-warn);
 }
 
@@ -535,9 +643,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 30px 16px;
+  padding: 34px 18px;
   background: var(--crm-canvas);
-  border: 2px dashed var(--crm-line);
+  border: 1.5px dashed var(--crm-line-strong);
   border-radius: 12px;
   text-align: center;
   gap: 6px;
@@ -547,94 +655,174 @@
   margin: 0;
   font-size: 14px;
   font-weight: 700;
-  color: var(--crm-body);
+  color: var(--crm-ink);
 }
 
 .fi-photos-empty span {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--crm-muted);
+}
+
+.fi-photos-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+
+.fi-photo-tile {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--ui-r-md, 10px);
+  overflow: hidden;
+  border: 1px solid var(--crm-line-strong);
+  background: var(--crm-subtle);
+}
+
+.fi-photo-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fi-photo-remove {
+  position: absolute;
+  top: 5px;
+  inset-inline-end: 5px;
+  background: var(--crm-danger);
+  color: var(--crm-on-dark);
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .fi-photo-badge {
   position: absolute;
-  bottom: 4px;
-  right: 4px;
-  background: rgba(11, 28, 54, 0.85);
-  color: var(--crm-card);
+  bottom: 5px;
+  inset-inline-start: 5px;
+  background: color-mix(in srgb, var(--crm-surface-ink-deep, var(--ui-navy)) 86%, transparent);
+  color: var(--crm-on-dark);
   padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 10px;
+  border-radius: 5px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 
-/* Modal Footer Buttons */
+/* Modal Footer & High-Contrast Actions */
+.field-inspection-footer {
+  background: var(--crm-card);
+  border-top: 1px solid var(--crm-line);
+  padding: 14px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
 .fi-btn-whatsapp {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  background: rgb(37, 211, 102);
-  color: var(--crm-card);
+  gap: 7px;
+  padding: 10px 16px;
+  background: var(--brand-whatsapp-solid);
+  color: var(--crm-on-dark);
   border: none;
-  border-radius: 10px;
+  border-radius: var(--ui-r-md, 10px);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: opacity 0.15s ease;
+  transition: background-color 0.15s ease, transform 0.15s ease;
 }
 
 .fi-btn-whatsapp:hover {
-  opacity: 0.9;
+  background: color-mix(in srgb, var(--brand-whatsapp-solid) 82%, var(--crm-surface-ink-deep, var(--ui-navy)));
 }
 
 .fi-footer-main-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
-  margin-right: auto;
+  margin-inline-start: auto;
 }
 
 .fi-btn-secondary {
   padding: 10px 16px;
-  background: var(--crm-subtle);
-  color: var(--crm-muted);
+  background: var(--crm-card);
+  color: var(--crm-body);
   border: 1px solid var(--crm-line-strong);
-  border-radius: 10px;
+  border-radius: var(--ui-r-md, 10px);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.fi-btn-secondary:hover:not(:disabled) {
+  background: var(--crm-subtle);
+  color: var(--crm-ink);
 }
 
 .fi-btn-primary {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   padding: 10px 18px;
-  background: linear-gradient(135deg, var(--crm-ink) 0%, var(--crm-navy-light) 100%);
-  color: var(--crm-accent);
-  border: 1px solid var(--crm-accent);
-  border-radius: 10px;
+  background: linear-gradient(135deg, var(--crm-surface-ink-deep, var(--ui-navy)) 0%, var(--ui-navy-hover) 100%);
+  color: var(--crm-on-dark);
+  border: 1px solid color-mix(in srgb, var(--crm-gold-on-dark) 55%, transparent);
+  border-radius: var(--ui-r-md, 10px);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(11, 28, 54, 0.2);
-  transition: all 0.15s ease;
+  box-shadow: var(--ui-sh-2);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.fi-btn-primary svg {
+  color: var(--crm-gold-on-dark);
 }
 
 .fi-btn-primary:hover:not(:disabled) {
-  background: var(--crm-accent);
-  color: var(--crm-ink);
+  border-color: var(--crm-gold-on-dark);
+  box-shadow: var(--ui-sh-3);
 }
 
-.fi-btn-close {
-  background: rgba(255, 255, 255, 0.1);
-  border: none;
-  color: var(--crm-card);
-  border-radius: 8px;
-  padding: 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.fi-btn-primary:disabled,
+.fi-btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 520px) {
+  .field-inspection-footer {
+    padding: 12px 14px;
+  }
+  .fi-btn-whatsapp {
+    width: 100%;
+    justify-content: center;
+  }
+  .fi-footer-main-actions {
+    width: 100%;
+    margin-inline-start: 0;
+  }
+  .fi-footer-main-actions .fi-btn-secondary {
+    flex: 1;
+    justify-content: center;
+  }
+  .fi-footer-main-actions .fi-btn-primary {
+    flex: 2;
+    justify-content: center;
+  }
 }
 
 .fi-spin {
@@ -644,18 +832,6 @@
 @keyframes fiSpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
-}
-
-.field-inspection-footer {
-  background: var(--crm-card);
-  border-top: 1px solid var(--crm-line);
-  padding: 12px 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
 }
 
 @keyframes fieldSlideUp {

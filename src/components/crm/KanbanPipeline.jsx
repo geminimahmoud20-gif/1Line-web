@@ -1378,8 +1378,10 @@ export default function KanbanPipeline({
           lead={schedulingVisitLead}
           properties={properties}
           onScheduleVisit={handleScheduleVisit}
+          onSaveReport={onUpdateLead}
           lang={lang}
           triggerToast={triggerToast}
+          currentUser={currentUser}
         />
       )}
 
