@@ -888,6 +888,8 @@
 .tk-bulk-btn.is-high:hover { background: var(--ui-danger); }
 .tk-bulk-btn.is-normal:hover { background: var(--ui-info); }
 .tk-bulk-btn.is-low:hover { background: var(--ui-n500); }
+.tk-bulk-btn.is-danger { background: var(--ui-danger); }
+.tk-bulk-btn.is-danger:hover { background: var(--ui-danger-strong, var(--ui-danger)); filter: brightness(0.9); }
 
 .tk-bulk-cancel {
   border: 0;

@@ -1079,6 +1079,30 @@ export default function TasksPanel({
     }
   };
 
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    const selectedTasks = mine.filter((t) => selectedIds.includes(t.id));
+    const deletable = selectedTasks.filter((t) => canManage || t.createdBy === me?.uid);
+    const skipped = selectedTasks.length - deletable.length;
+    if (deletable.length === 0) {
+      triggerToast?.(isAr ? 'معندكش صلاحية تحذف المهام دي' : "You can't delete these tasks", 'error');
+      return;
+    }
+    if (!window.confirm(isAr ? `متأكد إنك عايز تحذف ${deletable.length} مهمة؟` : `Delete ${deletable.length} tasks?`)) return;
+    const results = await Promise.all(deletable.map((t) => removeTask(t.id)));
+    if (results.every(Boolean)) {
+      triggerToast?.(
+        skipped > 0
+          ? (isAr ? `اتحذفت ${deletable.length} مهمة، و${skipped} مش بتاعتك فضلت زي ما هي` : `${deletable.length} deleted, ${skipped} skipped (not yours)`)
+          : (isAr ? `تم حذف ${deletable.length} مهمة` : `${deletable.length} tasks deleted`),
+        'success'
+      );
+      setSelectedIds([]);
+    } else {
+      triggerToast?.(isAr ? 'حصل خطأ وبعض المهام ماتحذفتش' : 'Error deleting some tasks', 'error');
+    }
+  };
+
   // Task Completion
   const tick = async (t) => {
     const done = t.status === 'done';
@@ -1636,6 +1660,13 @@ export default function TasksPanel({
               onClick={() => handleBulkSnooze(1)}
             >
               <CalendarClock size={13} /> {isAr ? 'تأجيل لبكرة' : 'Tomorrow'}
+            </button>
+            <button
+              type="button"
+              className="tk-bulk-btn is-danger"
+              onClick={handleBulkDelete}
+            >
+              <Trash2 size={13} /> {isAr ? 'حذف' : 'Delete'}
             </button>
           </div>
           <button
