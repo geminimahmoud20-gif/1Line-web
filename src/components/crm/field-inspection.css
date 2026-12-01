@@ -6,7 +6,9 @@
   inset: 0;
   background: rgba(11, 28, 54, 0.75);
   backdrop-filter: blur(6px);
-  z-index: 10000;
+  /* Always opened from inside the client drawer (--ui-z-drawer: 11000 on the CRM page),
+     so it must sit above it, not in the old 10000-10500 "below drawers" band. */
+  z-index: var(--ui-z-modal, 10000);
   display: flex;
   justify-content: center;
   align-items: flex-end; /* Mobile bottom sheet style */
