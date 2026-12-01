@@ -5,7 +5,6 @@ import {
   Banknote,
   Building,
   CheckCircle2,
-  Compass,
   Eye,
   Layers,
   Megaphone,
