@@ -115,6 +115,23 @@ test('findUnconvertedSellerLeads excludes already converted and rejected leads, 
   assert.ok(candidates[0].readinessScore >= 80);
 });
 
+test('findUnconvertedSellerLeads does not mistake a buyer lead for a seller (both forms store details.propertyType)', () => {
+  const leads = [
+    {
+      id: 'lead-buyer-1',
+      name: 'م اشرف محمد حسين',
+      phone: '01019754902',
+      type: 'buyer',
+      landingPage: '/buy',
+      details: { propertyType: 'apartment', area: 'center_akhmeem', budget: '3-3.5m', paymentMethod: 'cash', timeframe: 'immediate' }
+    }
+  ];
+
+  const candidates = findUnconvertedSellerLeads(leads, [], MOCK_AREAS);
+
+  assert.equal(candidates.length, 0);
+});
+
 test('matchSellerLeadsToSupplyDeficits cross-matches candidate leads with shortage areas', () => {
   const properties = [
     { id: 'p1', areaKey: 'sohag_east', status: 'published', type: 'apartment' }

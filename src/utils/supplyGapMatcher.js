@@ -171,12 +171,16 @@ export function findUnconvertedSellerLeads(leads = [], properties = [], areas = 
       continue;
     }
 
-    // Check if seller lead
-    const isSeller = lead.type === 'seller'
+    // Check if seller lead. A buyer lead (BuyWizard) also carries details.propertyType
+    // (the kind of unit they're after), so that field alone can't tell seller from buyer -
+    // only fields the seller intake form (SellWizard) actually asks for can.
+    const isSeller = lead.type !== 'buyer' && (
+      lead.type === 'seller'
       || lead.landingPage === '/sell'
       || lead.landingPage === '/valuation'
       || lead.source?.toLowerCase()?.includes('seller')
-      || (lead.details && (lead.details.askingPrice || lead.details.propertyType || lead.details.size));
+      || (lead.details && (lead.details.askingPrice || lead.details.expectedPrice || lead.details.size || lead.details.finishing || lead.details.finishingLabelAr || lead.details.images))
+    );
 
     if (!isSeller) continue;
 
