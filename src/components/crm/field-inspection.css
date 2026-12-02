@@ -289,30 +289,44 @@
   background: rgba(212, 175, 55, 0.05);
 }
 
-/* Tabs Navigation */
+/* Tabs Navigation - a fixed 3-column grid, so all tabs (including "صور المعاينة") are always
+   visible without scrolling, instead of the old horizontally-scrolling row that hid the last
+   tab off the edge of narrow phone screens with no visual hint it could scroll. */
 .fi-tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   background: var(--crm-ink);
   border-bottom: 1px solid rgba(212, 175, 55, 0.2);
-  padding: 0 16px;
-  gap: 8px;
-  overflow-x: auto;
+  padding: 0 4px;
+  gap: 2px;
 }
 
 .fi-tab {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 4px;
   color: var(--crm-muted);
   background: transparent;
   border: none;
   border-bottom: 3px solid transparent;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
   transition: all 0.2s ease;
+}
+
+@media (min-width: 560px) {
+  .fi-tab {
+    flex-direction: row;
+    font-size: 13px;
+    padding: 12px 10px;
+  }
 }
 
 .fi-tab:hover {
