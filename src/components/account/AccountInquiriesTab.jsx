@@ -1,6 +1,6 @@
 import { STAGE_CONFIG, getAreaDisplayName, getLeadTypeDisplayName, getPropertyTypeDisplayName } from '../../pages/ClientAccountPageData';
 import { Link } from 'react-router-dom';
-import { Building, Sparkles, FileText, MapPin, ExternalLink, MessageSquare, Calendar, Clock, Car, Tag, Ruler, Coins } from 'lucide-react';
+import { Building, Home, Sparkles, FileText, MapPin, ExternalLink, MessageSquare, Calendar, Clock, Car, Tag, Ruler, Coins } from 'lucide-react';
 import './AccountInquiriesTab.app.css';
 
 export default function AccountInquiriesTab({
@@ -150,15 +150,20 @@ export default function AccountInquiriesTab({
                   <div key={lead.id} className="client-lead-card">
                     <div className="lead-card-top">
                       <div className="lead-type-tag">
-                        <Sparkles size={13} className="text-gold" />
+                        {isSeller ? <Home size={13} className="text-gold" /> : <Sparkles size={13} className="text-gold" />}
                         <span>{typeLabel}</span>
                       </div>
-                      <span 
+                      <span
                         className="lead-stage-pill"
                         style={{ color: stage.color, background: stage.bg }}
                       >
                         {isAr ? stage.ar : stage.en}
                       </span>
+                    </div>
+                    {/* So the client can tell near-identical requests apart, and reference one by code */}
+                    <div className="lead-card-ref">
+                      <span>{[propTypeLabel, areaName].filter(Boolean).join(' · ') || (isAr ? 'طلب عام' : 'General inquiry')}</span>
+                      <span className="text-muted" dir="ltr">#{lead.id}</span>
                     </div>
 
                     <div className="lead-card-body">
@@ -205,6 +210,7 @@ export default function AccountInquiriesTab({
                         </div>
                       ) : lead.notes ? (
                         <div className="lead-notes-snippet">
+                          <span className="lead-notes-label">{isAr ? 'تفاصيل إضافية' : 'Additional details'}</span>
                           <p>{lead.notes}</p>
                         </div>
                       ) : null}
