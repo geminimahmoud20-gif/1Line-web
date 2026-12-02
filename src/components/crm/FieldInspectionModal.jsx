@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
 import { compressImage } from '../../utils/imageUploadService';
+import { uploadCmsMedia } from '../../firebaseLazy';
 import { resolveReferencePrice } from '../../utils/pricingEvaluation';
 import { areaNameOf } from '../../utils/areaLookup';
 import { getAreas } from '../../data/propertiesData';
@@ -171,32 +172,50 @@ export default function FieldInspectionModal({
     );
   };
 
-  // Photo Handling with client-side canvas compression
+  // Photo handling: compress client-side, then upload to Vercel Blob (uploadCmsMedia) and keep
+  // only the hosted URL. Embedding a base64 copy of each photo straight in the lead document (the
+  // old behaviour) silently lost the report once a couple of photos pushed it over Firestore's
+  // 1 MiB per-document limit - the same class of bug fixed for CMS hero videos (see cmsMedia.js).
   const handlePhotoUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
 
     setCompressingPhotos(true);
     try {
-      const compressedList = [];
+      const uploaded = [];
+      let failed = 0;
       for (const f of files) {
         try {
           const comp = await compressImage(f, { maxWidth: 1400, quality: 0.82 });
-          compressedList.push({
-            id: 'photo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-            url: comp.dataUrl,
-            sizeKb: comp.sizeKb,
-            name: f.name
-          });
+          const safeName = (f.name || 'photo.jpg').normalize('NFKD').replace(/[^\w.-]+/g, '-').slice(-60) || 'photo.jpg';
+          const id = 'photo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+          const compressedFile = new File([comp.blob], safeName, { type: comp.blob.type });
+          const path = `lead-files/${String(lead?.id || 'unknown').replace(/[^\w-]/g, '_')}/inspection-${id}-${safeName}`;
+          const result = await uploadCmsMedia(compressedFile, 'leadfile', undefined, undefined, { path });
+          if (!result?.ok) {
+            failed += 1;
+            console.warn('Inspection photo upload failed:', result?.reason);
+            continue;
+          }
+          uploaded.push({ id, url: result.url, sizeKb: comp.sizeKb, name: f.name });
         } catch (err) {
-          console.warn('Failed to compress inspection photo:', err);
+          failed += 1;
+          console.warn('Failed to compress/upload inspection photo:', err);
         }
       }
-      setPhotos((prev) => [...prev, ...compressedList]);
-      triggerToast?.(
-        isAr ? `تم ضغط وحفظ ${compressedList.length} صورة بنجاح جاهزة للمعاينة` : `${compressedList.length} photos added`,
-        'success'
-      );
+      if (uploaded.length > 0) setPhotos((prev) => [...prev, ...uploaded]);
+      if (uploaded.length > 0) {
+        triggerToast?.(
+          isAr ? `تم رفع ${uploaded.length} صورة بنجاح` : `${uploaded.length} photos uploaded`,
+          'success'
+        );
+      }
+      if (failed > 0) {
+        triggerToast?.(
+          isAr ? `${failed} صورة ماترفعتش، جرّب تاني` : `${failed} photo(s) failed to upload`,
+          'error'
+        );
+      }
     } finally {
       setCompressingPhotos(false);
       e.target.value = '';
