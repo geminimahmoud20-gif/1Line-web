@@ -4,8 +4,8 @@
 .field-inspection-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(11, 28, 54, 0.75);
-  backdrop-filter: blur(6px);
+  background: rgba(11, 28, 54, 0.82);
+  backdrop-filter: blur(10px);
   /* Always opened from inside the client drawer (--ui-z-drawer: 11000 on the CRM page),
      so it must sit above it, not in the old 10000-10500 "below drawers" band. */
   z-index: var(--ui-z-modal, 10000);
@@ -64,6 +64,7 @@
 .field-inspection-icon-badge {
   width: 38px;
   height: 38px;
+  flex-shrink: 0;
   border-radius: 10px;
   background: rgba(212, 175, 55, 0.15);
   border: 1px solid var(--crm-accent);
@@ -71,6 +72,40 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* The site-wide h1-h6 reset (index.css) sizes h2 for page hero sections (2.25-3rem) and colors it
+   with --text-primary, which is dark in light mode - both wrong for this compact header title
+   sitting on a dark navy gradient. Without this override the title rendered oversized and
+   near-invisible (dark text on a dark background), overflowing the header's fixed height. */
+.field-inspection-title-wrap {
+  min-width: 0;
+}
+
+.field-inspection-title-wrap > div:last-child {
+  min-width: 0;
+}
+
+.field-inspection-title-wrap h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: inherit;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-inspection-title-wrap p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(248, 250, 252, 0.75);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .field-inspection-body {
@@ -605,9 +640,11 @@
   display: flex;
   gap: 8px;
   margin-right: auto;
+  width: 100%;
 }
 
 .fi-btn-secondary {
+  flex: 1;
   padding: 10px 16px;
   background: var(--crm-subtle);
   color: var(--crm-muted);
@@ -616,11 +653,14 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .fi-btn-primary {
+  flex: 2;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 10px 18px;
   background: linear-gradient(135deg, var(--crm-ink) 0%, var(--crm-navy-light) 100%);
@@ -632,6 +672,7 @@
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(11, 28, 54, 0.2);
   transition: all 0.15s ease;
+  white-space: nowrap;
 }
 
 .fi-btn-primary:hover:not(:disabled) {
