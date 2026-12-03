@@ -205,3 +205,44 @@ test('buildPrepopulatedPropertyFromLead creates clean deterministic draft withou
   assert.ok(!draft.title_ar.includes('area_mvruggdx'));
   assert.equal(draft.title_ar, 'عرض بيع: شقة سكنية 120م² في أخميم');
 });
+
+test('buildPrepopulatedPropertyFromLead merges the field inspection report\'s photos with the client\'s own, and prefers its verified size/floor/rooms/price', () => {
+  const lead = {
+    id: 'lead-888',
+    name: 'كريم عادل',
+    phone: '01000000001',
+    type: 'seller',
+    details: {
+      propertyType: 'apartment',
+      area: 'area_mvruggdx',
+      askingPrice: '1,500,000', // the client's own guess, before anyone visited
+      size: '100',
+      rooms: '3',
+      floor: '1',
+      images: ['https://example.com/client-photo.jpg']
+    },
+    // What the agent actually found on site - more trustworthy than the client's self-report
+    siteVisitReport: {
+      size: 120,
+      rooms: 4,
+      floor: '2',
+      agentNotes: 'الوحدة في حالة ممتازة، تشطيب سوبر لوكس حديث',
+      valuation: { askingPrice: 1500000, recommendedPrice: 1750000 },
+      photos: [{ id: 'p1', url: 'https://blob.vercel-storage.com/inspection-1.jpg' }]
+    }
+  };
+
+  const draft = buildPrepopulatedPropertyFromLead(lead, MOCK_AREAS);
+
+  // Both the client's own photo and the agent's inspection photo end up in the gallery
+  assert.deepEqual(draft.images, [
+    'https://example.com/client-photo.jpg',
+    'https://blob.vercel-storage.com/inspection-1.jpg'
+  ]);
+  // The verified on-site numbers win over the client's earlier self-report
+  assert.equal(draft.size, 120);
+  assert.equal(draft.bedrooms, 4);
+  assert.equal(draft.floor, '2');
+  assert.equal(draft.price, 1750000);
+  assert.equal(draft.description_ar, 'الوحدة في حالة ممتازة، تشطيب سوبر لوكس حديث');
+});
