@@ -306,25 +306,34 @@ export function buildPrepopulatedPropertyFromLead(lead, areas = []) {
   if (!lead) return null;
 
   const details = lead.details || {};
-  const priceVal = parseMoney(details.askingPrice)
+  // A field inspection (FieldInspectionModal) is the agent's own verified-on-site measurement and
+  // valuation - more trustworthy than what the client self-reported before anyone visited the unit,
+  // so its numbers (and its photos) win over `details` wherever the report actually has them.
+  const report = lead.siteVisitReport || lead.siteVisit?.report || null;
+
+  const priceVal = parseMoney(report?.valuation?.recommendedPrice)
+    || parseMoney(report?.valuation?.askingPrice)
+    || parseMoney(details.askingPrice)
     || parseMoney(details.expectedPrice)
     || parseMoney(details.price)
     || parseMoney(details.estimatedAvg)
     || parseMoney(lead.budget)
     || 0;
 
-  const typeVal = details.propertyType || lead.propertyType || 'apartment';
+  const typeVal = report?.unitType || details.propertyType || lead.propertyType || 'apartment';
   const typeLabelAr = getPropertyTypeLabel(typeVal, true);
   const typeLabelEn = getPropertyTypeLabel(typeVal, false);
 
   const cleanAreaName = resolveCleanAreaName(details.area || lead.area, areas, details);
   const areaVal = formArea(details.area || lead.area, areas) || areaFromText(cleanAreaName, areas);
 
-  const sizeVal = parseInt(details.size, 10) || 0;
-  const roomsVal = parseInt(details.rooms, 10) || 0;
-  const floorVal = details.floor || '';
+  const sizeVal = parseInt(report?.size, 10) || parseInt(details.size, 10) || 0;
+  const roomsVal = parseInt(report?.rooms, 10) || parseInt(details.rooms, 10) || 0;
+  const floorVal = report?.floor || details.floor || '';
   const finishVal = details.finishingLabelAr || details.finishing || '';
-  const imagesVal = Array.isArray(details.images) && details.images.length > 0 ? details.images.filter(Boolean) : [];
+  const clientImages = Array.isArray(details.images) ? details.images.filter(Boolean) : [];
+  const inspectionImages = Array.isArray(report?.photos) ? report.photos.map((p) => p?.url).filter(Boolean) : [];
+  const imagesVal = [...new Set([...clientImages, ...inspectionImages])];
 
   const building = details.features ? buildingFromSellerFeatures(details.features) : null;
   const cleanBuilding = building && Object.keys(building).length > 0 ? building : null;
@@ -343,7 +352,7 @@ export function buildPrepopulatedPropertyFromLead(lead, areas = []) {
     images: imagesVal,
     building: cleanBuilding,
     features_ar: Array.isArray(details.featuresAr) ? details.featuresAr : [],
-    description_ar: lead.notes || (details.legalSummaryAr ? `الموقف القانوني: ${details.legalSummaryAr}` : ''),
+    description_ar: report?.agentNotes || lead.notes || (details.legalSummaryAr ? `الموقف القانوني: ${details.legalSummaryAr}` : ''),
     description_en: '',
     status: 'hidden',
     featured: false,
