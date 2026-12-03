@@ -18,6 +18,8 @@
   font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold);
 }
 .crm-props__notice > span { flex: 1 1 260px; }
+/* A failed read is worse than the legacy-data notice above (data is missing, not just stale) */
+.crm-props__notice--danger { background: var(--ui-danger-tint, #FEE2E2); color: var(--ui-danger, #B91C1C); }
 .crm-props__chips { display: flex; gap: var(--ui-s-2); overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 .crm-props__chips::-webkit-scrollbar { display: none; }
 .crm-props__chips .ui-chip { flex-shrink: 0; }
