@@ -57,14 +57,28 @@
 .crm-ld__stage-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .crm-ld__stages { display: flex; flex-direction: column; gap: 8px; }
 .crm-ld__stages-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 2px 0; }
+/* 5 equal columns leave ~35px of text room per chip on a phone - too narrow for even the short
+   stage labels ("مؤهل", "تم البيع"...) on one line, so they used to get cut mid-word ("مؤ...",
+   "تم ال..."). Stacked (number above text, 2-line wrap) on mobile instead of forced to one line;
+   back to the tighter row layout once there's enough width for it to actually fit. */
 .crm-ld__stage-chip {
-  min-width: 0; width: 100%; display: flex; align-items: center; justify-content: center; gap: 4px;
-  padding: 8px 4px; border-radius: 8px; border: 1px solid var(--ui-line);
-  background: var(--ui-surface-2); color: var(--ui-text-2); font-family: inherit; font-size: 11.5px;
-  font-weight: 600; cursor: pointer; white-space: nowrap; transition: all 0.15s ease;
+  min-width: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 2px; border-radius: 8px; border: 1px solid var(--ui-line);
+  background: var(--ui-surface-2); color: var(--ui-text-2); font-family: inherit; font-size: 10.5px;
+  font-weight: 600; cursor: pointer; transition: all 0.15s ease;
 }
 .crm-ld__stage-chip span:last-child {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  overflow: hidden; white-space: normal; text-align: center; line-height: 1.15;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+
+@media (min-width: 480px) {
+  .crm-ld__stage-chip {
+    flex-direction: row; gap: 4px; padding: 8px 4px; font-size: 11.5px;
+  }
+  .crm-ld__stage-chip span:last-child {
+    white-space: nowrap; text-overflow: ellipsis; display: block; -webkit-line-clamp: initial;
+  }
 }
 .crm-ld__stage-chip:hover { border-color: var(--ui-primary); background: var(--ui-surface); color: var(--ui-primary); }
 .crm-ld__stage-chip.is-current {
@@ -194,8 +208,15 @@
   line-height: 1.5;
 }
 .crm-ld__desc-item { white-space: nowrap; }
+/* The separator used to be its own flex item (a lone "·" span); on a narrow screen flex-wrap could
+   place it on its own line, stranded, once the next item didn't fit beside it. Rendered as a
+   ::before on the item itself instead, so the dot and its text always wrap together as one unit. */
+.crm-ld__desc-item:not(:first-child)::before {
+  content: '·';
+  margin-inline-end: 6px;
+  color: var(--ui-text-3);
+}
 .crm-ld__desc-owner { color: var(--ui-text); font-weight: var(--ui-fw-medium, 500); }
-.crm-ld__desc-dot { color: var(--ui-text-3); }
 .crm-ld__fold { padding: 0; gap: 0; }
 .crm-ld__fold-sum { display: flex; align-items: center; gap: var(--ui-s-2); padding: var(--ui-s-3) var(--ui-s-4); cursor: pointer; list-style: none; font-size: var(--ui-fs-3); font-weight: var(--ui-fw-bold); color: var(--ui-text); min-height: 44px; }
 .crm-ld__fold-sum::-webkit-details-marker { display: none; }

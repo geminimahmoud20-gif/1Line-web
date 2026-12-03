@@ -621,27 +621,18 @@ export default function LeadQuickDrawer({
           <span className="crm-ld__desc" title={headerLine}>
             <span className="crm-ld__desc-item">{sourceText(lead.source)}</span>
             {hasRealPhone && (
-              <>
-                <span className="crm-ld__desc-dot">·</span>
-                <span className="crm-ld__desc-item crm-ld__desc-phone" dir="ltr">
-                  <Phone size={11} aria-hidden="true" style={{ verticalAlign: 'middle', marginInlineEnd: '3px' }} />
-                  <PhoneText leadId={lead.id} value={phoneText === '—' ? '' : phoneText} surface="drawer-head" isAr={isAr} />
-                </span>
-              </>
+              <span className="crm-ld__desc-item crm-ld__desc-phone" dir="ltr">
+                <Phone size={11} aria-hidden="true" style={{ verticalAlign: 'middle', marginInlineEnd: '3px' }} />
+                <PhoneText leadId={lead.id} value={phoneText === '—' ? '' : phoneText} surface="drawer-head" isAr={isAr} />
+              </span>
             )}
             {cleanHolder && (
-              <>
-                <span className="crm-ld__desc-dot">·</span>
-                <span className="crm-ld__desc-item crm-ld__desc-owner">
-                  {isAr ? `المسؤول: ${cleanHolder}` : `Owner: ${cleanHolder}`}
-                </span>
-              </>
+              <span className="crm-ld__desc-item crm-ld__desc-owner">
+                {isAr ? `المسؤول: ${cleanHolder}` : `Owner: ${cleanHolder}`}
+              </span>
             )}
             {lead.autoAssigned && (
-              <>
-                <span className="crm-ld__desc-dot">·</span>
-                <span className="crm-ld__desc-item">{isAr ? 'توزيع تلقائي' : 'auto-assigned'}</span>
-              </>
+              <span className="crm-ld__desc-item">{isAr ? 'توزيع تلقائي' : 'auto-assigned'}</span>
             )}
           </span>
         ) : null}
