@@ -320,6 +320,9 @@ export function PropertiesProvider({ children }) {
   const applyPublicDemandsRef = useRef(null);
   // Listing ids the live listener says the database holds (null until it has answered)
   const [cloudPropertyIds, setCloudPropertyIds] = useState(null);
+  // Set when the CRM's full live listener is denied (e.g. stale/missing staff permissions): the
+  // screen keeps showing whatever it had cached instead of every unit, with nothing to say why.
+  const [catalogLiveError, setCatalogLiveError] = useState(false);
   const requestLiveCatalog = useCallback(() => setLiveCatalog(true), []);
   useEffect(() => {
     // pruneDemos: once the database holds real items of this kind, the bundled samples go away.
@@ -361,9 +364,10 @@ export function PropertiesProvider({ children }) {
     const goLive = (siteOnly = false) => {
       unsubs = [
         subscribeToCatalog('properties', (docs) => {
+          setCatalogLiveError(false);
           applyProperties(docs);
           if (Array.isArray(docs)) setCloudPropertyIds(new Set(docs.filter((d) => !d.deleted).map((d) => String(d.id))));
-        }, { siteOnly }),
+        }, { siteOnly, onError: () => { if (!siteOnly) setCatalogLiveError(true); } }),
         subscribeToCatalog('projects', applyProjects),
         // The site settings travel with the cached catalog; without it (CRM, local dev) read them directly
         subscribeToSettings(SITE_SETTINGS_KEY, applySiteSettings)
@@ -1060,6 +1064,7 @@ export function PropertiesProvider({ children }) {
     properties,
     unsyncedProperties,
     cloudPropertyIds,
+    catalogLiveError,
     retryPropertySync,
     discardLocalProperty,
     requestLiveCatalog,

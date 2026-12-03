@@ -170,7 +170,7 @@ export default function PropertyManagerPanel({
   const [showMoreFilters, setShowMoreFilters] = useState(false);
   const [selected, setSelected] = useState(() => new Set());
   const confirm = useConfirm();
-  const { unsyncedProperties = {}, cloudPropertyIds, retryPropertySync, discardLocalProperty, handleUpdateLead } = useProperties();
+  const { unsyncedProperties = {}, cloudPropertyIds, catalogLiveError, retryPropertySync, discardLocalProperty, handleUpdateLead } = useProperties();
   // Photos stored inside a listing (refused upload) → Blob, then save: the listing gets small
   // enough for the database without anyone retyping it or picking the photos again
   const [uploadingInline, setUploadingInline] = useState(null); // { id, done, total }
@@ -1204,6 +1204,19 @@ export default function PropertyManagerPanel({
         />
       ) : (
         <>
+          {catalogLiveError && (
+            <div role="status" className="crm-props__notice crm-props__notice--danger">
+              <AlertTriangle size={16} aria-hidden="true" />
+              <span>
+                {isAr
+                  ? 'تعذر تحميل كل الوحدات من قاعدة البيانات (صلاحية الحساب غير كافية أو الاتصال مقطوع) — القائمة الحالية غير مكتملة.'
+                  : 'Could not load every listing from the database (insufficient account permission, or a lost connection) — this list is incomplete.'}
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => window.location.reload()}>
+                {isAr ? 'إعادة المحاولة' : 'Retry'}
+              </Button>
+            </div>
+          )}
           {legacyCount > 0 && issueFilter !== 'legacy' && (
             <div role="status" className="crm-props__notice">
               <AlertTriangle size={16} aria-hidden="true" />

@@ -54,7 +54,7 @@ export const SITE_STATUSES = ['published', 'under_negotiation', 'reserved', 'dep
  * Live listener on the catalog. `siteOnly` (visitors, when /api/catalog is unreachable) asks only
  * for listings on the site, the query the rules let a visitor run; the CRM reads everything.
  */
-export const subscribeToCatalog = (collectionName, callback, { siteOnly = false } = {}) => {
+export const subscribeToCatalog = (collectionName, callback, { siteOnly = false, onError } = {}) => {
   if (!CATALOG_COLLECTIONS.has(collectionName) || !isFirebaseConfigured() || !db) return null;
   try {
     const source = siteOnly && collectionName === 'properties'
@@ -63,10 +63,15 @@ export const subscribeToCatalog = (collectionName, callback, { siteOnly = false 
     return onSnapshot(source, (snapshot) => {
       callback(snapshot.docs.map((d) => ({ ...d.data(), id: d.data().id ?? d.id })));
     }, (err) => {
+      // A denied read here fails silent otherwise: the CRM just keeps showing whatever it had
+      // cached (the public, published-only subset), with nothing telling staff the live list of
+      // everything (drafts, under review, archived...) never actually loaded.
       console.warn(`Firebase subscribeToCatalog [${collectionName}] warning:`, err);
+      onError?.(err);
     });
   } catch (error) {
     console.error(`Firebase subscribeToCatalog [${collectionName}] error:`, error);
+    onError?.(error);
     return null;
   }
 };
