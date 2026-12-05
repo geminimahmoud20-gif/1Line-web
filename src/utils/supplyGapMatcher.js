@@ -362,3 +362,37 @@ export function buildPrepopulatedPropertyFromLead(lead, areas = []) {
     listedBy: 'owner'
   };
 }
+
+// Listing statuses that mean "not live yet" - safe to fill in with a later inspection's photos/notes.
+// Matches the draft check already used elsewhere in the panel (PropertyManagerPanel's hide/show toggle);
+// 'draft' is a legacy value some older records still carry, never the value this file itself writes
+// (it always writes 'hidden'), so it has to be checked too, not just 'hidden'.
+const UNPUBLISHED_STATUSES = new Set(['hidden', 'draft']);
+
+/**
+ * A lead can already have a listing (created before its field inspection was done - the normal order
+ * when the listing goes up first and gets inspected later) by the time "حوّله لعقار" is pressed again.
+ * Reopening that listing unchanged would leave the inspection's photos/notes stuck on the lead forever,
+ * with no way to pull them in short of re-entering them by hand. If the listing is still unpublished,
+ * this fills in whatever it's still missing - new inspection photos not already in its gallery, and a
+ * description if none was ever written - leaving everything else (price, size, status...) untouched.
+ * A published listing is returned as-is: reshuffling its gallery should be a deliberate edit, not implicit.
+ */
+export function mergeInspectionDataIntoListing(existingProperty, lead, areas = []) {
+  if (!existingProperty) return existingProperty;
+  if (!UNPUBLISHED_STATUSES.has(existingProperty.status)) return existingProperty;
+
+  const prepopulated = buildPrepopulatedPropertyFromLead(lead, areas);
+  const existingImages = Array.isArray(existingProperty.images) ? existingProperty.images : [];
+  const newImages = (Array.isArray(prepopulated?.images) ? prepopulated.images : [])
+    .filter((url) => !existingImages.includes(url));
+  const needsDescription = !existingProperty.description_ar && prepopulated?.description_ar;
+
+  if (newImages.length === 0 && !needsDescription) return existingProperty;
+
+  return {
+    ...existingProperty,
+    images: [...existingImages, ...newImages],
+    description_ar: existingProperty.description_ar || prepopulated?.description_ar || ''
+  };
+}

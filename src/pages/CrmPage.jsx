@@ -61,7 +61,7 @@ import { permsOfRole, PERM_IDS, LEGACY_DESK, canAssignTasks } from '../utils/acc
 import { verifyAdminCredentials, checkRateLimit, recordFailedAttempt, resetFailedAttempts } from '../utils/securityShield';
 import { getAreas } from '../utils/areasData';
 import { findExistingLeadListing } from '../utils/listingDedupe';
-import { buildPrepopulatedPropertyFromLead } from '../utils/supplyGapMatcher';
+import { buildPrepopulatedPropertyFromLead, mergeInspectionDataIntoListing } from '../utils/supplyGapMatcher';
 import { userDisplayName } from '../utils/assignees';
 import { setActorName } from '../utils/actorName';
 import './CrmPage.app.css';
@@ -513,24 +513,7 @@ export default function CrmPage({
       ...(Array.isArray(lead.details?.listingIds) ? lead.details.listingIds : [])
     ]);
     if (existing) {
-      // The listing is still a draft (never published): a field inspection often finishes after the
-      // draft was first created, so pull in anything the draft is still missing - new photos from the
-      // report, and a description if none was ever written - instead of reopening it unchanged and
-      // leaving the inspection's photos/notes stuck on the lead forever.
-      let toOpen = existing;
-      if (existing.status === 'hidden') {
-        const prepopulated = buildPrepopulatedPropertyFromLead(lead, getAreas());
-        const existingImages = Array.isArray(existing.images) ? existing.images : [];
-        const newImages = (Array.isArray(prepopulated?.images) ? prepopulated.images : [])
-          .filter((url) => !existingImages.includes(url));
-        if (newImages.length > 0 || (!existing.description_ar && prepopulated?.description_ar)) {
-          toOpen = {
-            ...existing,
-            images: [...existingImages, ...newImages],
-            description_ar: existing.description_ar || prepopulated?.description_ar || ''
-          };
-        }
-      }
+      const toOpen = mergeInspectionDataIntoListing(existing, lead, getAreas());
       setExternalPropertyData({ ...toOpen, _openExisting: true });
       setActiveTab('properties');
       if (triggerToast) {
