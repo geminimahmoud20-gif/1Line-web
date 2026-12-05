@@ -28,6 +28,7 @@ import { checkFormSpamProtection } from '../utils/securityShield';
 import { formatCurrencyPrice, getPriceBenchmark, isMultiUnitOrBuilding } from '../utils/currencyAndBenchmark';
 import { evaluateListingPricing } from '../utils/pricingEvaluation';
 import BookingConfirmationModal from '../components/common/BookingConfirmationModal';
+import UnitInquiryModal from '../components/common/UnitInquiryModal';
 import SubmitOfferModal from '../components/properties/SubmitOfferModal';
 import { saveLead } from '../firebaseLazy';
 import { useClientAuth } from '../context/ClientAuthContext';
@@ -84,6 +85,9 @@ export default function PropertyDetailPage({
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const [bookingConfirmationOpen, setBookingConfirmationOpen] = useState(false);
   const [confirmedBookingData, setConfirmedBookingData] = useState(null);
+  // Gate before WhatsApp/call actually open: captures the visitor's data as a real lead first
+  const [inquiryGate, setInquiryGate] = useState(null); // { channel: 'whatsapp' | 'call', url } | null
+  const openInquiryGate = (channel, url) => setInquiryGate({ channel, url });
   // Real counter only (no invented baseline)
   const [, setViewsCount] = useState(() => (id ? getPropertyViews(id) || 0 : 0));
 
@@ -408,14 +412,14 @@ export default function PropertyDetailPage({
         )
       )}
       <div className="pd-price-ctas">
-        <a href={getWhatsAppUrl(waText)} target="_blank" rel="noopener noreferrer" className="pd-cta-wa">
+        <button type="button" onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))} className="pd-cta-wa">
           <MessageSquare size={16} aria-hidden="true" />
           <span>{isAr ? 'استفسر واتساب' : 'Ask on WhatsApp'}</span>
-        </a>
-        <a href={getPhoneCallUrl()} className="pd-cta-visit">
+        </button>
+        <button type="button" onClick={() => openInquiryGate('call', getPhoneCallUrl())} className="pd-cta-visit">
           <Phone size={16} aria-hidden="true" />
           <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
-        </a>
+        </button>
       </div>
     </div>
 
@@ -441,9 +445,9 @@ export default function PropertyDetailPage({
           {offer.extended && <span className="pd-offer-extended">{isAr ? 'تم تمديد العرض' : 'Offer extended'}</span>}
         </div>
         {offerTerms && <p className="pd-offer-terms"><strong>{isAr ? 'الشروط: ' : 'Terms: '}</strong>{offerTerms}</p>}
-        <a href={getWhatsAppUrl(waText)} target="_blank" rel="noopener noreferrer" className="pd-offer-cta">
+        <button type="button" onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))} className="pd-offer-cta">
           {isAr ? 'احجز بسعر العرض' : 'Book at the offer price'}
-        </a>
+        </button>
       </div>
     )}
     </>
@@ -892,14 +896,14 @@ export default function PropertyDetailPage({
                 <strong><bdi>{(offer ? offerPriceData : priceData).primary}</bdi> <span>{priceData.symbol}</span></strong>
               </div>
               <div className="pd-price-ctas">
-                <a href={getWhatsAppUrl(waText)} target="_blank" rel="noopener noreferrer" className="pd-cta-wa">
+                <button type="button" onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))} className="pd-cta-wa">
                   <MessageSquare size={16} aria-hidden="true" />
                   <span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
-                </a>
-                <a href={getPhoneCallUrl()} className="pd-cta-visit">
+                </button>
+                <button type="button" onClick={() => openInquiryGate('call', getPhoneCallUrl())} className="pd-cta-visit">
                   <Phone size={16} aria-hidden="true" />
                   <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
-                </a>
+                </button>
               </div>
             </div>
           </div>
@@ -959,6 +963,18 @@ export default function PropertyDetailPage({
           lang={lang}
         />
 
+        {/* 💬 Quick inquiry gate: turns a WhatsApp/call tap on this unit into a real CRM lead first */}
+        <UnitInquiryModal
+          isOpen={!!inquiryGate}
+          onClose={() => setInquiryGate(null)}
+          property={property}
+          isAr={isAr}
+          channel={inquiryGate?.channel}
+          proceedUrl={inquiryGate?.url}
+          onSubmitInquiry={onAddNewLead}
+          triggerToast={triggerToast}
+        />
+
         {/* 🤝 Counter-Offer / Negotiation Modal */}
         <SubmitOfferModal
           isOpen={showOfferModal}
@@ -1016,19 +1032,18 @@ export default function PropertyDetailPage({
               </>
             )}
 
-            <a
-              href={getWhatsAppUrl(waText)}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))}
               className="btn btn-whatsapp-mini"
               aria-label={isAr ? 'استفسار عبر واتساب' : 'Ask on WhatsApp'}
             >
               <MessageSquare size={16} aria-hidden="true" />
-            </a>
+            </button>
 
-            <a href={getPhoneCallUrl()} className="btn btn-call-mini" aria-label={isAr ? 'اتصال هاتفي' : 'Call'}>
+            <button type="button" onClick={() => openInquiryGate('call', getPhoneCallUrl())} className="btn btn-call-mini" aria-label={isAr ? 'اتصال هاتفي' : 'Call'}>
               <Phone size={16} aria-hidden="true" />
-            </a>
+            </button>
           </div>
         </div>
       </div>

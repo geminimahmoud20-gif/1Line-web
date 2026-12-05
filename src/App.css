@@ -1727,14 +1727,18 @@
 .pd-offer-terms { margin: 10px 0 0; font-size: 0.84rem; line-height: 1.7; }
 .pd-offer-cta {
   display: block;
+  width: 100%;
   margin-top: 12px;
   padding: 11px 14px;
+  border: 0;
   border-radius: 12px;
   text-align: center;
+  font: inherit;
   font-weight: 800;
   color: #FFF7ED;
   background: #C2410C;
   text-decoration: none;
+  cursor: pointer;
 }
 .pd-offer-cta:hover { background: #9A3412; }
 .dark-theme .pd-offer-box, :root[data-theme="dark"] .pd-offer-box { background: rgba(194, 65, 12, 0.12); color: #FFEDD5; border-color: rgba(251, 146, 60, 0.4); }
