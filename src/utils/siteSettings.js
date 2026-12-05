@@ -55,7 +55,11 @@ export const DEFAULT_SITE_SETTINGS = Object.freeze({
   testimonials: Object.freeze([]),
   seo: Object.freeze({}),
   tracking: Object.freeze({}),
-  reviews: Object.freeze({})
+  reviews: Object.freeze({}),
+  // Live counts shown as trust stats on the homepage (how many listings/buyer demands are active).
+  // Both on by default; a manager can hide either without touching the functional "X عقار متاح" count
+  // on the properties listing page itself, which always shows regardless of this setting.
+  display: Object.freeze({ showPropertiesCount: true, showDemandsCount: true })
 });
 
 const str = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -142,7 +146,13 @@ export function normalizeSiteSettings(raw) {
   const googleUrl = safeHttpsUrl(r.googleUrl, GOOGLE_REVIEW_HOSTS);
   const reviews = googleUrl ? { googleUrl } : {};
 
-  return { contact, social, faq, testimonials, seo, tracking, reviews };
+  const d = src.display && typeof src.display === 'object' ? src.display : {};
+  const display = {
+    showPropertiesCount: d.showPropertiesCount !== false,
+    showDemandsCount: d.showDemandsCount !== false
+  };
+
+  return { contact, social, faq, testimonials, seo, tracking, reviews, display };
 }
 
 // ---- store ----

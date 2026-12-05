@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2, ArrowUp, ArrowDown, Save, Mail, Share2, CircleHelp, Quote, Search, Megaphone } from 'lucide-react';
+import { Plus, Trash2, ArrowUp, ArrowDown, Save, Mail, Share2, CircleHelp, Quote, Search, Megaphone, Eye, EyeOff, BarChart3 } from 'lucide-react';
 import { PageHeader, Tabs, Card, CardHeader, Input, Textarea, Select, Button, IconButton, EmptyState, useConfirm } from '../ui';
 import { saveSettings, loadSettings } from '../../firebaseLazy';
 import {
@@ -26,7 +26,8 @@ const toForm = (s) => ({
   testimonials: s.testimonials.map((t) => ({ ...t })),
   seo: Object.fromEntries(SEO_PAGES.map((p) => [p.path, { title_ar: '', description_ar: '', title_en: '', description_en: '', ...(s.seo[p.path] || {}) }])),
   tracking: { metaPixelId: s.tracking?.metaPixelId || '' },
-  reviews: { googleUrl: s.reviews?.googleUrl || '' }
+  reviews: { googleUrl: s.reviews?.googleUrl || '' },
+  display: { showPropertiesCount: s.display?.showPropertiesCount !== false, showDemandsCount: s.display?.showDemandsCount !== false }
 });
 
 const move = (list, i, dir) => {
@@ -123,7 +124,8 @@ export default function SiteSettingsPanel({ lang = 'ar', triggerToast }) {
           { id: 'faq', label: L('الأسئلة الشائعة', 'FAQ'), icon: <CircleHelp size={16} aria-hidden="true" />, count: form.faq.length || null },
           { id: 'testimonials', label: L('آراء العملاء', 'Testimonials'), icon: <Quote size={16} aria-hidden="true" />, count: form.testimonials.length || null },
           { id: 'seo', label: L('جوجل', 'Google'), icon: <Search size={16} aria-hidden="true" /> },
-          { id: 'ads', label: L('الإعلانات', 'Ads'), icon: <Megaphone size={16} aria-hidden="true" /> }
+          { id: 'ads', label: L('الإعلانات', 'Ads'), icon: <Megaphone size={16} aria-hidden="true" /> },
+          { id: 'display', label: L('العرض', 'Display'), icon: <BarChart3 size={16} aria-hidden="true" /> }
         ]}
       />
 
@@ -209,6 +211,45 @@ export default function SiteSettingsPanel({ lang = 'ar', triggerToast }) {
                 'Find it in Meta Events Manager → Data sources → your Pixel (a long number). Leave blank to turn it off. Events sent: PageView, ViewContent (listing opened), Search, AddToWishlist, Contact (WhatsApp/call), Schedule (visit request), Lead (request sent).'
               )}
             </p>
+          </Card>
+        )}
+
+        {tab === 'display' && (
+          <Card>
+            <CardHeader
+              title={L('إحصائيات الصفحة الرئيسية', 'Homepage stats')}
+              description={L('عداد العقارات والطلبات اللي بيظهر كدليل ثقة للزوار في الصفحة الرئيسية. إخفاؤه هنا ما يأثرش على عدد النتائج الوظيفي في صفحة العقارات نفسها.', 'The trust-stat counts shown to visitors on the homepage. Hiding them here does not affect the functional results count on the properties listing page itself.')}
+            />
+            <div className="crm-ss__display-row">
+              <div>
+                <strong>{L('عدد العقارات المعروضة', 'Properties count')}</strong>
+                <p>{L('«X عقار متاح على المنصة» في قسم الثقة بالصفحة الرئيسية.', '"X properties available" in the homepage trust section.')}</p>
+              </div>
+              <Button
+                variant={form.display.showPropertiesCount ? 'secondary' : 'primary'}
+                size="sm"
+                icon={form.display.showPropertiesCount ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+                aria-pressed={form.display.showPropertiesCount}
+                onClick={() => set('display', 'showPropertiesCount', !form.display.showPropertiesCount)}
+              >
+                {form.display.showPropertiesCount ? L('ظاهر للزوار', 'Shown to visitors') : L('مخفي عن الزوار', 'Hidden from visitors')}
+              </Button>
+            </div>
+            <div className="crm-ss__display-row">
+              <div>
+                <strong>{L('عدد طلبات الشراء', 'Buyer demands count')}</strong>
+                <p>{L('«X طلب شراء كاش مسجل الآن» في نفس القسم.', '"X registered buyer demands active" in the same section.')}</p>
+              </div>
+              <Button
+                variant={form.display.showDemandsCount ? 'secondary' : 'primary'}
+                size="sm"
+                icon={form.display.showDemandsCount ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+                aria-pressed={form.display.showDemandsCount}
+                onClick={() => set('display', 'showDemandsCount', !form.display.showDemandsCount)}
+              >
+                {form.display.showDemandsCount ? L('ظاهر للزوار', 'Shown to visitors') : L('مخفي عن الزوار', 'Hidden from visitors')}
+              </Button>
+            </div>
           </Card>
         )}
 

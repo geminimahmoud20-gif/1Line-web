@@ -18,6 +18,7 @@ import HomeOffers from '../components/home/HomeOffers';
 import HomeHero from '../components/home/HomeHero';
 import HomeMarketplace from '../components/home/HomeMarketplace';
 import { blockedByApproval } from '../utils/publishApproval';
+import { useSiteSettings } from '../utils/siteSettings';
 
 // Below the fold: their own chunks, fetched right after the hero renders instead of in the entry bundle
 const FamilyLegacySection = lazy(() => import('../components/family/FamilyLegacySection'));
@@ -42,6 +43,7 @@ export default function HomePage({
 
   // Dynamic Corporate & Hero Stats Settings from CMS
   const [founderSettings, setFounderSettings] = useState(() => getFounderSettings());
+  const siteSettings = useSiteSettings();
 
   // 🎬 Cinematic Hero Video State & Controls (Multi-clip Short Video Engine)
   const isDataSaver = typeof navigator !== 'undefined' && navigator.connection
@@ -211,6 +213,10 @@ export default function HomePage({
     (p) => !p.isDeleted && p.status !== 'trash' && p.status !== 'hidden' && p.status !== 'draft' && !blockedByApproval(p)
   );
   const activePublished = publishedProperties;
+
+  // Bundled sample listings (isDemo) fill the homepage while the real catalogue loads; they are
+  // never counted in the "X عقار متاح" trust stat, the same rule realDemands already follows below.
+  const realPropertiesCount = useMemo(() => activePublished.filter(isRealItem).length, [activePublished]);
 
   // In-Tab Quick District Filter for Marketplace Properties
   const filteredMarketplaceProps = useMemo(() => {
@@ -400,7 +406,13 @@ export default function HomePage({
                   <dd>{lang === 'ar' ? 'عمولة تسويق أو وساطة على البائع' : 'brokerage fee to the seller'}</dd>
                 </div>
               )}
-              {realDemands.length > 0 && (
+              {siteSettings.display.showPropertiesCount && realPropertiesCount > 0 && (
+                <div>
+                  <dt><bdi>{realPropertiesCount}</bdi></dt>
+                  <dd>{lang === 'ar' ? 'عقار متاح على المنصة' : 'properties available'}</dd>
+                </div>
+              )}
+              {siteSettings.display.showDemandsCount && realDemands.length > 0 && (
                 <div>
                   <dt><bdi>{realDemands.length}</bdi></dt>
                   <dd>{lang === 'ar' ? 'طلب شراء كاش مسجل الآن' : 'registered buyer demands active'}</dd>
