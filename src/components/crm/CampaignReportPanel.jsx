@@ -16,6 +16,7 @@ import './campaign-report.css';
 const SPEND_KEY = 'crm_campaign_spend_v1';
 const readSpend = () => { try { return JSON.parse(localStorage.getItem(SPEND_KEY) || '{}') || {}; } catch { return {}; } };
 const fmt = (n) => (n ? Number(n).toLocaleString('en-US') : '—');
+const fmtRatio = (n) => (n ? `×${n}` : '—');
 
 /** «سمّي الحملة»: the Arabic name shown everywhere instead of the slug (one tap to edit, saved for the whole team) */
 function CampaignNameEditor({ slug, L }) {
@@ -310,6 +311,8 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
             <div><b>{totals.closed}</b><span>{L('اتقفل', 'Closed')}</span></div>
             <div><b>{fmt(totals.costPerLead)}</b><span>{L('تكلفة العميل (ج.م)', 'Cost / lead')}</span></div>
             <div><b>{fmt(totals.costPerVisit)}</b><span>{L('تكلفة المعاينة (ج.م)', 'Cost / visit')}</span></div>
+            <div><b>{fmtRatio(totals.returnPerEgp)}</b><span>{L('العائد لكل جنيه مصروف', 'Return per EGP spent')}</span></div>
+            {totals.wonCommission > 0 && <div><b>{fmt(totals.wonCommission)}</b><span>{L('عمولة اتقفلت (ج.م)', 'Commission won (EGP)')}</span></div>}
           </div>
 
           {kinds.length > 0 && (
@@ -361,6 +364,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
                   </label>
                   <div><span>{L('تكلفة العميل', 'Cost / lead')}</span><b>{fmt(r.costPerLead)}</b></div>
                   <div><span>{L('تكلفة المعاينة', 'Cost / visit')}</span><b>{fmt(r.costPerVisit)}</b></div>
+                  <div><span>{L('العائد', 'Return')}</span><b>{fmtRatio(r.returnPerEgp)}</b></div>
                 </div>
               </li>
             ))}

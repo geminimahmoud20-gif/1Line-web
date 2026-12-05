@@ -18,15 +18,14 @@
 .cr-nums dt { font-size: 0.78rem; color: var(--ui-text-3); }
 .cr-nums dd { margin: 0; font-weight: 800; }
 .cr-nums small { font-weight: 400; color: var(--ui-text-3); }
-.cr-money { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.cr-money { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.cr-money label { grid-column: 1 / -1; }
 .cr-money b { display: block; min-height: 38px; line-height: 38px; }
 .cr-money span { display: block; font-size: 0.78rem; color: var(--ui-text-3); }
 .cr-money input { width: 100%; min-height: 38px; padding: 0 8px; border: 1px solid var(--ui-line-strong); border-radius: 8px; font: inherit; background: transparent; color: inherit; }
 .cr-note { margin: 12px 0 0; color: var(--ui-text-3); font-size: 0.85rem; line-height: 1.7; }
 @media (max-width: 820px) {
   .cr-row { grid-template-columns: 1fr; }
-  .cr-money { grid-template-columns: 1fr 1fr; }
-  .cr-money label { grid-column: 1 / -1; }
   .cr-totals > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .cr-seg { flex: 1 1 100%; }
   .cr-seg button { flex: 1; padding: 0 8px; }
