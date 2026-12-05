@@ -10,6 +10,20 @@ test('no document → today\'s contact details, nothing else shown', () => {
   assert.deepEqual(s.faq, []);
   assert.deepEqual(s.testimonials, []);
   assert.deepEqual(s.seo, {});
+  assert.deepEqual(s.display, { showPropertiesCount: true, showDemandsCount: true });
+});
+
+test('display toggles default to shown, and only turn off on an explicit false', () => {
+  assert.deepEqual(normalizeSiteSettings({}).display, { showPropertiesCount: true, showDemandsCount: true });
+  assert.deepEqual(
+    normalizeSiteSettings({ display: { showPropertiesCount: false } }).display,
+    { showPropertiesCount: false, showDemandsCount: true }
+  );
+  // A junk value (not literally `false`) still counts as "shown" - only an explicit false hides it
+  assert.deepEqual(
+    normalizeSiteSettings({ display: { showDemandsCount: 'no', showPropertiesCount: 0 } }).display,
+    { showPropertiesCount: true, showDemandsCount: true }
+  );
 });
 
 test('links must be https and, for a network, on that network', () => {
