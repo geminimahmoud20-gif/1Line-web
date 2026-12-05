@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Megaphone, Copy, Link2, RefreshCw } from 'lucide-react';
 import { campaignReport, campaignTotals, typeSummary, PERIODS } from '../../utils/campaignReport';
+import { sumDays, dayRange } from '../../utils/analyticsSummary';
 import { LOST_REASONS } from '../../utils/crmLeadViews';
-import { loadCampaignSpend, saveCampaignSpend, loadCampaignLinks, saveCampaignLinks, pullMetaSpend, subscribeToContactIntents } from '../../firebaseLazy';
+import { loadCampaignSpend, saveCampaignSpend, loadCampaignLinks, saveCampaignLinks, pullMetaSpend, subscribeToContactIntents, loadAnalyticsDays } from '../../firebaseLazy';
 import { EmptyState } from '../ui';
 import { campaignLabel } from '../../utils/crmLabels';
 import { customCampaignName, withCampaignName, setCampaignNames } from '../../utils/campaignNames';
@@ -129,10 +130,34 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
     campaign: i.campaign, content: i.content || '', source: i.source || '', status: i.status || 'open',
     at: i.createdAt?.toMillis ? i.createdAt.toMillis() : (Date.parse(i.createdAt || '') || 0)
   })), [intents]);
-  const rows = useMemo(
+  const baseRows = useMemo(
     () => campaignReport(leads, { by, days: PERIODS.find((p) => p.id === period)?.days || 0, spend, taps }),
     [leads, by, period, spend, taps]
   );
+
+  // Site traffic per campaign (analytics_daily, the same source VisitorIntelligencePanel reads): how many
+  // sessions a campaign actually brought in, not just the leads it converted. Only tracked by utm_campaign,
+  // not utm_content, so this is only meaningful grouped "by campaign". A denied/failed read just leaves
+  // every campaign at 0 traffic instead of blocking the rest of the report.
+  const [sessionsByCampaign, setSessionsByCampaign] = useState({});
+  useEffect(() => {
+    if (by !== 'campaign') return undefined;
+    let alive = true;
+    const days = PERIODS.find((p) => p.id === period)?.days || 0;
+    const fromDay = days > 0 ? dayRange(days)[0] : '2000-01-01';
+    loadAnalyticsDays(fromDay).then((res) => {
+      if (!alive || !res?.ok) return;
+      setSessionsByCampaign(sumDays(res.data).totals.campaigns || {});
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [by, period]);
+
+  const rows = useMemo(() => baseRows.map((r) => {
+    if (by !== 'campaign') return { ...r, sessions: null, sessionToLeadRate: 0 };
+    const sessions = sessionsByCampaign[r.campaign] || 0;
+    return { ...r, sessions, sessionToLeadRate: sessions ? Math.round((r.leads / sessions) * 1000) / 10 : 0 };
+  }), [baseRows, by, sessionsByCampaign]);
+  const totalSessions = useMemo(() => (by === 'campaign' ? Object.values(sessionsByCampaign).reduce((a, b) => a + b, 0) : 0), [by, sessionsByCampaign]);
   const totals = useMemo(() => campaignTotals(rows), [rows]);
   const kinds = useMemo(() => typeSummary(rows), [rows]);
 
@@ -305,6 +330,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
       ) : (
         <>
           <div className="cr-totals">
+            {by === 'campaign' && <div><b>{fmt(totalSessions)}</b><span>{L('زيارات الموقع (كل الحملات المتتبّعة)', 'Site visits (every tracked campaign)')}</span></div>}
             <div><b>{totals.contacts}</b><span>{L('ضغطة تواصل (لسه من غير فورم)', 'Contact taps (no form yet)')}</span></div>
             <div><b>{totals.leads}</b><span>{L('عميل', 'Leads')}{totals.requests > totals.leads ? <small> {L(`(من ${totals.requests} طلب)`, `(from ${totals.requests} requests)`)}</small> : null}</span></div>
             <div><b>{totals.visits}</b><span>{L('وصل لمعاينة', 'Reached a visit')}</span></div>
@@ -350,6 +376,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
                   {r.avgDaysToVisit > 0 && <small>{L(`متوسط ${r.avgDaysToVisit} يوم لحد المعاينة`, `Avg ${r.avgDaysToVisit} days to a visit`)}</small>}
                 </div>
                 <dl className="cr-nums">
+                  {r.sessions !== null && <div><dt>{L('زيارات الموقع', 'Site visits')}</dt><dd>{r.sessions}{r.sessions ? <small> ({r.sessionToLeadRate}%)</small> : null}</dd></div>}
                   <div><dt>{L('تواصل', 'Taps')}</dt><dd>{r.contacts || 0}</dd></div>
                   <div><dt>{L('عملاء', 'Leads')}</dt><dd>{r.leads}</dd></div>
                   <div><dt>{L('اتكلّم', 'Contacted')}</dt><dd>{r.contacted}</dd></div>
@@ -370,6 +397,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
             ))}
           </ul>
           <p className="cr-note">{L('«تواصل» = كام زائر جه من الإعلان وداس واتساب أو رقم تليفون. «عملاء» = اللي سجّلوا بياناتهم (فورم أو حساب) أو اتربطوا من صندوق الوارد.', '“Taps” = visitors from the ad who tapped WhatsApp or a phone number; “Leads” = people whose details were recorded.')}</p>
+          {by === 'campaign' && <p className="cr-note">{L('«زيارات الموقع» = كل زيارة بدخلت بلينك فيه utm_campaign لهذه الحملة (حتى اللي ما سجّلش أو تواصلش)، والنسبة جنبها = كام زيارة من كل 100 خلّفت عميل. البيانات دي متتبّعة بالحملة بس، مش بالإعلان/الفيديو.', '"Site visits" = every visit through a link carrying this campaign\'s utm_campaign, even ones that never contacted or registered; the % is how many of every 100 visits became a lead. Tracked by campaign only, not by individual ad.')}</p>}
           <p className="cr-note">{shared === false
             ? L('المصروف متحفظ على الجهاز ده بس دلوقتي (مقدرناش نوصل للمخزن المشترك). الأرقام من العملاء المسجّلين في الـ CRM.', 'Spend is saved on this device only right now. Counts come from the leads in the CRM.')
             : L('المصروف بيتحفظ ويظهر لكل المديرين. الأرقام من العملاء المسجّلين في الـ CRM.', 'Spend is shared with the other managers. Counts come from the leads in the CRM.')}</p>
