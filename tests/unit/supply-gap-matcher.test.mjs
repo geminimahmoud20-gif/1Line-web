@@ -5,6 +5,7 @@ import {
   findUnconvertedSellerLeads,
   matchSellerLeadsToSupplyDeficits,
   buildPrepopulatedPropertyFromLead,
+  mergeInspectionDataIntoListing,
   resolveCleanAreaName
 } from '../../src/utils/supplyGapMatcher.js';
 
@@ -245,4 +246,61 @@ test('buildPrepopulatedPropertyFromLead merges the field inspection report\'s ph
   assert.equal(draft.floor, '2');
   assert.equal(draft.price, 1750000);
   assert.equal(draft.description_ar, 'الوحدة في حالة ممتازة، تشطيب سوبر لوكس حديث');
+});
+
+test('mergeInspectionDataIntoListing fills an unpublished draft\'s missing photos/description from the inspection', () => {
+  const lead = {
+    id: 'lead-999',
+    name: 'سامح فتحي',
+    details: { area: 'sohag_east' },
+    siteVisitReport: {
+      agentNotes: 'تشطيب ممتاز وموقع مميز',
+      photos: [
+        { id: 'p1', url: 'https://blob.vercel-storage.com/already-there.jpg' },
+        { id: 'p2', url: 'https://blob.vercel-storage.com/brand-new.jpg' }
+      ]
+    }
+  };
+
+  // The draft was created (e.g. a plain "add listing") before the inspection, with one photo already
+  // in it (coincidentally the same URL the report also carries) and no description yet.
+  const draft = {
+    id: 'prop-1',
+    status: 'hidden',
+    images: ['https://blob.vercel-storage.com/already-there.jpg'],
+    description_ar: ''
+  };
+
+  const merged = mergeInspectionDataIntoListing(draft, lead, MOCK_AREAS);
+  assert.deepEqual(merged.images, [
+    'https://blob.vercel-storage.com/already-there.jpg',
+    'https://blob.vercel-storage.com/brand-new.jpg'
+  ]);
+  assert.equal(merged.description_ar, 'تشطيب ممتاز وموقع مميز');
+
+  // Status spelled the legacy way ('draft' instead of 'hidden') still counts as unpublished
+  const legacyDraft = { ...draft, status: 'draft' };
+  const mergedLegacy = mergeInspectionDataIntoListing(legacyDraft, lead, MOCK_AREAS);
+  assert.ok(mergedLegacy.images.includes('https://blob.vercel-storage.com/brand-new.jpg'));
+});
+
+test('mergeInspectionDataIntoListing never touches a published listing', () => {
+  const lead = {
+    id: 'lead-999',
+    siteVisitReport: { agentNotes: 'ملاحظة جديدة', photos: [{ id: 'p1', url: 'https://blob.vercel-storage.com/new.jpg' }] }
+  };
+  const published = { id: 'prop-2', status: 'published', images: [], description_ar: '' };
+  const result = mergeInspectionDataIntoListing(published, lead, MOCK_AREAS);
+  assert.strictEqual(result, published);
+});
+
+test('mergeInspectionDataIntoListing keeps an existing description and does not duplicate photos already present', () => {
+  const lead = {
+    id: 'lead-999',
+    siteVisitReport: { agentNotes: 'ملاحظة التقرير', photos: [{ id: 'p1', url: 'https://blob.vercel-storage.com/a.jpg' }] }
+  };
+  const draft = { id: 'prop-3', status: 'hidden', images: ['https://blob.vercel-storage.com/a.jpg'], description_ar: 'وصف اتكتب الأول' };
+  const result = mergeInspectionDataIntoListing(draft, lead, MOCK_AREAS);
+  // Nothing new to add -> the same object comes back untouched
+  assert.strictEqual(result, draft);
 });
