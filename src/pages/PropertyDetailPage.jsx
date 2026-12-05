@@ -238,6 +238,9 @@ export default function PropertyDetailPage({
   const waText = offer
     ? `مرحباً 1Line، أريد الاستفادة من عرض الكاش على كود العقار: ${property.id.toUpperCase()} (${title}) بسعر ${offer.price.toLocaleString('en-US')} ج.م`
     : `مرحباً 1Line، أريد الاستفسار عن كود العقار: ${property.id.toUpperCase()} (${title})`;
+  // Every WhatsApp/call CTA on this page opens the same inquiry gate before proceeding
+  const openWhatsAppGate = () => openInquiryGate('whatsapp', getWhatsAppUrl(waText));
+  const openCallGate = () => openInquiryGate('call', getPhoneCallUrl());
   const facts = keyFacts(property, isAr);
   const familyInfo = getFamilyInfo(property);
   // Licence line only from the reviewed legal record (CRM → الموقف القانوني)
@@ -412,11 +415,11 @@ export default function PropertyDetailPage({
         )
       )}
       <div className="pd-price-ctas">
-        <button type="button" onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))} className="pd-cta-wa">
+        <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa">
           <MessageSquare size={16} aria-hidden="true" />
           <span>{isAr ? 'استفسر واتساب' : 'Ask on WhatsApp'}</span>
         </button>
-        <button type="button" onClick={() => openInquiryGate('call', getPhoneCallUrl())} className="pd-cta-visit">
+        <button type="button" onClick={openCallGate} className="pd-cta-visit">
           <Phone size={16} aria-hidden="true" />
           <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
         </button>
@@ -445,7 +448,7 @@ export default function PropertyDetailPage({
           {offer.extended && <span className="pd-offer-extended">{isAr ? 'تم تمديد العرض' : 'Offer extended'}</span>}
         </div>
         {offerTerms && <p className="pd-offer-terms"><strong>{isAr ? 'الشروط: ' : 'Terms: '}</strong>{offerTerms}</p>}
-        <button type="button" onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))} className="pd-offer-cta">
+        <button type="button" onClick={openWhatsAppGate} className="pd-offer-cta">
           {isAr ? 'احجز بسعر العرض' : 'Book at the offer price'}
         </button>
       </div>
@@ -896,11 +899,11 @@ export default function PropertyDetailPage({
                 <strong><bdi>{(offer ? offerPriceData : priceData).primary}</bdi> <span>{priceData.symbol}</span></strong>
               </div>
               <div className="pd-price-ctas">
-                <button type="button" onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))} className="pd-cta-wa">
+                <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa">
                   <MessageSquare size={16} aria-hidden="true" />
                   <span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
                 </button>
-                <button type="button" onClick={() => openInquiryGate('call', getPhoneCallUrl())} className="pd-cta-visit">
+                <button type="button" onClick={openCallGate} className="pd-cta-visit">
                   <Phone size={16} aria-hidden="true" />
                   <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
                 </button>
@@ -1034,14 +1037,14 @@ export default function PropertyDetailPage({
 
             <button
               type="button"
-              onClick={() => openInquiryGate('whatsapp', getWhatsAppUrl(waText))}
+              onClick={openWhatsAppGate}
               className="btn btn-whatsapp-mini"
               aria-label={isAr ? 'استفسار عبر واتساب' : 'Ask on WhatsApp'}
             >
               <MessageSquare size={16} aria-hidden="true" />
             </button>
 
-            <button type="button" onClick={() => openInquiryGate('call', getPhoneCallUrl())} className="btn btn-call-mini" aria-label={isAr ? 'اتصال هاتفي' : 'Call'}>
+            <button type="button" onClick={openCallGate} className="btn btn-call-mini" aria-label={isAr ? 'اتصال هاتفي' : 'Call'}>
               <Phone size={16} aria-hidden="true" />
             </button>
           </div>
