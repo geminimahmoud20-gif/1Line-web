@@ -299,8 +299,16 @@ export default function PropertyManagerPanel({
   if (externalNewPropertyData && externalNewPropertyData !== prevExternalData) {
     setPrevExternalData(externalNewPropertyData);
     if (externalNewPropertyData._openExisting && externalNewPropertyData.id) {
+      // The caller may have merged in photos/a description the field inspection added since this draft
+      // was first created (CrmPage.handleConvertToProperty); keep those over the stored copy, which
+      // can't have them yet, while everything else still comes from the live document.
       const liveProp = properties.find((p) => String(p.id) === String(externalNewPropertyData.id)) || externalNewPropertyData;
-      const initial = buildEditFormState(liveProp);
+      const merged = {
+        ...liveProp,
+        images: externalNewPropertyData.images ?? liveProp.images,
+        description_ar: liveProp.description_ar || externalNewPropertyData.description_ar || ''
+      };
+      const initial = buildEditFormState(merged);
       setEditingPropertyId(liveProp.id);
       setEditingSnapshot({ ...initial, _baseUpdatedAt: liveProp.updatedAt || '' });
       setForm(initial);

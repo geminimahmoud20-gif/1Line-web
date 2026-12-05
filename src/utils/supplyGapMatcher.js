@@ -352,7 +352,7 @@ export function buildPrepopulatedPropertyFromLead(lead, areas = []) {
     images: imagesVal,
     building: cleanBuilding,
     features_ar: Array.isArray(details.featuresAr) ? details.featuresAr : [],
-    description_ar: report?.agentNotes || lead.notes || (details.legalSummaryAr ? `الموقف القانوني: ${details.legalSummaryAr}` : ''),
+    description_ar: report?.agentNotes || report?.locationNotes || lead.notes || (details.legalSummaryAr ? `الموقف القانوني: ${details.legalSummaryAr}` : ''),
     description_en: '',
     status: 'hidden',
     featured: false,
