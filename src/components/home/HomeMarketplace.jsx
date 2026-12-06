@@ -28,8 +28,11 @@ export default function HomeMarketplace({
   onToggleFavorite,
   realDemands,
   setMarketplaceAreaFilter,
-  setMarketplaceTab
+  setMarketplaceTab,
+  siteSettings
 }) {
+  const showPropertiesCount = siteSettings?.display?.showPropertiesCount !== false;
+  const showDemandsCount = siteSettings?.display?.showDemandsCount !== false;
   // getHomepageSlots already returns a count that makes full rows (6, 4, 3, 2 or 1); the grid
   // picks its columns from that count so there is never an empty gap next to the last card
   const homeProps = displayProperties || [];
@@ -60,8 +63,8 @@ export default function HomeMarketplace({
         {/* Interactive Switcher Tabs (Ultra High Contrast Navy & Gold) */}
         <div className="hx-seg" role="tablist" aria-label={lang === 'ar' ? 'نوع العرض' : 'Listing view'}>
           {[
-            { id: 'properties', icon: Building, ar: 'العقارات المعروضة', en: 'Properties', count: activePublished.length },
-            { id: 'demands', icon: Users, ar: 'طلبات المشترين الكاش', en: 'Cash buyer demands', count: realDemands.length }
+            { id: 'properties', icon: Building, ar: 'العقارات المعروضة', en: 'Properties', count: showPropertiesCount ? activePublished.length : 0 },
+            { id: 'demands', icon: Users, ar: 'طلبات المشترين الكاش', en: 'Cash buyer demands', count: showDemandsCount ? realDemands.length : 0 }
           ].map(({ id, icon: Icon, ar, en, count }) => (
             <button
               key={id}
@@ -141,7 +144,11 @@ export default function HomeMarketplace({
           {/* Clean, Refined Navigation Action */}
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: '28px' }}>
             <Link to="/properties" className="btn btn-outline" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 24px', fontWeight: 'bold' }}>
-              <span>{lang === 'ar' ? `استعراض كل العقارات المتاحة (${activePublished.length} عقار)` : `Explore All Properties (${activePublished.length})`}</span>
+              <span>
+                {showPropertiesCount
+                  ? (lang === 'ar' ? `استعراض كل العقارات المتاحة (${activePublished.length} عقار)` : `Explore All Properties (${activePublished.length})`)
+                  : (lang === 'ar' ? 'استعراض كل العقارات المتاحة' : 'Explore All Properties')}
+              </span>
               {lang === 'ar' ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </Link>
           </div>
