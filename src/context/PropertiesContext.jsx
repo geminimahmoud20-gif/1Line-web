@@ -39,6 +39,7 @@ import { sanitizeObject, normalizePhoneNumber } from '../utils/securityShield';
 import { withoutContactFields } from '../utils/leadContactFields';
 import { identifyVisitor, getCurrentSessionJourney, getAttributionData, getFirstTouch } from '../utils/visitorTracker';
 import { routeLeadAutomatically } from '../utils/leadRoutingEngine';
+import { foldIncomingLead } from '../utils/dedupePlan';
 import { isRecordArray, readStoredJson, rememberMyDemand } from '../utils/browserStorage';
 import { normalizeAreaKey } from '../utils/areasData';
 import { statusStamp } from '../utils/propertyStatus';
@@ -563,10 +564,10 @@ export function PropertiesProvider({ children }) {
     // which previously left finalLead null and skipped the cloud save).
     const buildNextLeads = (prev) => {
       let finalLead;
-      // Every request is its own lead, so a viewing request stays a viewing request and a broker
-      // sign-up lands under brokers even when the phone is already known. A known phone only
-      // flags the new lead as a returning client and links the earlier one; the CRM's duplicate
-      // view is where staff merge people.
+      let archivedOther = null;
+      // A known phone with another OPEN request folds into it automatically (utils/dedupePlan.js:
+      // foldIncomingLead) — the same safe merge staff already trigger by hand («دمج كل المكرر»),
+      // just applied the moment the duplicate appears, instead of waiting for someone to notice.
       const previous = incomingPhone
         ? prev.find((l) => normalizePhoneNumber(l.phone || l.whatsapp) === incomingPhone)
         : null;
@@ -618,12 +619,32 @@ export function PropertiesProvider({ children }) {
       // 🤖 Automated Lead Routing & Round-Robin Load Balance
       const newLead = routeLeadAutomatically(rawNewLead, prev);
 
+      const fold = foldIncomingLead(previous, newLead, nowIso);
+      if (fold) {
+        // A fresh file won't need routing beyond what it inherited; only route if it's still
+        // Unassigned after the merge (e.g. neither side had an owner yet)
+        const merged = (!fold.lead.assignedTo || fold.lead.assignedTo === 'Unassigned')
+          ? routeLeadAutomatically(fold.lead, prev)
+          : fold.lead;
+
+        finalLead = merged;
+        if (!fold.archivedOtherId) {
+          // The existing file absorbed this request; nothing new to insert
+          const updated = prev.map((l) => (l.id === merged.id ? merged : l));
+          return { updated, finalLead, archivedOther: null };
+        }
+        // This request became the kept file; the older one is archived under it (never deleted)
+        archivedOther = { id: fold.archivedOtherId, isArchived: true, mergedInto: String(merged.id), archivedAt: nowIso };
+        const updated = [merged, ...prev.map((l) => (l.id === fold.archivedOtherId ? { ...l, ...archivedOther } : l))];
+        return { updated, finalLead, archivedOther };
+      }
+
       finalLead = newLead;
       const updated = [newLead, ...prev];
-      return { updated, finalLead };
+      return { updated, finalLead, archivedOther };
     };
 
-    const { updated: nextLeads, finalLead } = buildNextLeads(leadsRef.current);
+    const { updated: nextLeads, finalLead, archivedOther } = buildNextLeads(leadsRef.current);
     if (finalLead) track('lead_submitted', { form: String(sourceLabel || finalLead.source || 'website').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) || 'website', leadId: finalLead.id });
     leadsRef.current = nextLeads;
     setLeads(nextLeads);
@@ -642,6 +663,12 @@ export function PropertiesProvider({ children }) {
             console.error('Firebase save lead error:', err);
             enqueuePendingLead(finalLead);
           });
+        // The rare case where this request itself became the kept file: the older one it absorbed
+        // still has its own cloud document, which needs the same archive flags written onto it
+        if (archivedOther) {
+          const { id: otherId, ...otherFields } = archivedOther;
+          updateLeadField(otherId, otherFields).catch((err) => console.error('Firebase archive merged-duplicate error:', err));
+        }
       }
     }
 
