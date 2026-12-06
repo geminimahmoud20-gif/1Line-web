@@ -66,6 +66,25 @@
 .dark-theme .detail-sidebar-col .pd-book-toggle small,
 .dark-theme .detail-sidebar-col .sidebar-deposit-banner .deposit-banner-left span span { color: #9AA6B8; }
 
+/* Section tabs: fill the bar instead of clumping to one side with dead space past them, and look
+   like buttons even when not the active one (a flat background only shows up as "pressed", not
+   as "pressable") */
+.detail-section-tabs-bar .section-tab-btn {
+  flex: 1 1 0;
+  justify-content: center;
+  background: rgba(11, 27, 50, 0.04);
+  border: 1px solid rgba(11, 27, 50, 0.08);
+}
+.detail-section-tabs-bar .section-tab-btn:hover { background: rgba(11, 27, 50, 0.08); }
+.detail-section-tabs-bar .section-tab-btn.active { border-color: transparent; }
+.dark-theme .detail-section-tabs-bar .section-tab-btn,
+[data-theme="dark"] .detail-section-tabs-bar .section-tab-btn {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.dark-theme .detail-section-tabs-bar .section-tab-btn:hover,
+[data-theme="dark"] .detail-section-tabs-bar .section-tab-btn:hover { background: rgba(255, 255, 255, 0.08); }
+
 /* Legal line reads in full */
 .pd-legal-glance small { white-space: normal; overflow: visible; text-overflow: clip; }
 
@@ -137,6 +156,10 @@ html:not(.dark-theme) .property-detail-hero-stage .crumb-current { color: #0B1B3
 html:not(.dark-theme) .property-detail-hero-stage .pd-demo-banner { color: #4C1D95; background: #F5F3FF; border-color: #C4B5FD; }
 
 html:not(.dark-theme) .property-detail-hero-stage .pd-badge { color: #334155; background: #FFFFFF; border-color: rgba(11, 27, 50, 0.12); }
+/* "متاح" is a solid fill, not an outline, so it reads as the primary status pill rather than
+   blending into the lighter "مراجَع ومعتمد" trust badge next to it */
+html:not(.dark-theme) .property-detail-hero-stage .pd-badge--avail.is-available { color: #FFFFFF; background: #0E9F6E; border-color: transparent; }
+html:not(.dark-theme) .property-detail-hero-stage .pd-badge--avail.is-available .pd-badge-dot { background: #FFFFFF; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
 html:not(.dark-theme) .property-detail-hero-stage .pd-badge--verified { color: #047857; background: #ECFDF5; border-color: #A7F3D0; }
 html:not(.dark-theme) .property-detail-hero-stage .pd-badge--in-review { color: #92400E; background: #FFFBEB; border-color: #FDE68A; }
 html:not(.dark-theme) .property-detail-hero-stage .pd-badge--avail.is-sold { color: #991B1B; background: #FEF2F2; border-color: #FECACA; }
@@ -246,8 +269,10 @@ html:not(.dark-theme) .property-detail-hero-stage .media-tab-btn:hover { color: 
 .property-detail-hero-stage .detail-header-block { margin-bottom: 4px; }
 .pd-keyfacts small { color: #8A94A6; font-size: 0.74rem; font-weight: 600; }
 
-/* Unit code: a quiet line beside the location, not another badge */
-html .property-detail-hero-stage .detail-location-text .code-copy-pill-btn {
+/* Unit code: its own quiet line under the address/maps row, not another badge, and never mixed
+   with the Arabic address + Google Maps pill on one crowded, mixed-direction line */
+.detail-code-row { margin-top: 2px; }
+html .property-detail-hero-stage .detail-code-row .code-copy-pill-btn {
   background: transparent !important;
   border: 0 !important;
   padding: 2px 4px !important;
@@ -256,7 +281,7 @@ html .property-detail-hero-stage .detail-location-text .code-copy-pill-btn {
   font-weight: 600 !important;
   box-shadow: none !important;
 }
-html .property-detail-hero-stage .detail-location-text .code-copy-pill-btn:hover { color: #7C5E30 !important; }
+html .property-detail-hero-stage .detail-code-row .code-copy-pill-btn:hover { color: #7C5E30 !important; }
 
 /* Price card: payment chip beside the label, two actions under the price */
 .pd-price-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

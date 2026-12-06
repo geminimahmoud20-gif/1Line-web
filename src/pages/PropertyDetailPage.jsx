@@ -552,9 +552,13 @@ export default function PropertyDetailPage({
                       <span>{isAr ? 'عرض على خرائط Google' : 'Open in Google Maps'}</span>
                     </a>
                   )}
-                  <button 
-                    type="button" 
-                    className="code-copy-pill-btn" 
+                </div>
+                {/* The unit code on its own quiet line, away from the address/maps row so Arabic
+                    and the code's Latin letters + digits don't crowd into one mixed-direction line */}
+                <div className="detail-code-row">
+                  <button
+                    type="button"
+                    className="code-copy-pill-btn"
                     onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(property.id.toUpperCase());
@@ -711,7 +715,7 @@ export default function PropertyDetailPage({
               >
                 <span className="xs-remote-cta-icon"><Video size={18} aria-hidden="true" /></span>
                 <span className="xs-remote-cta-text">
-                  <strong>{isAr ? 'طلب معاينة الغربة' : 'Book a remote inspection'}</strong>
+                  <strong>{isAr ? 'معاينة فيديو مباشر (للمغتربين / عن بُعد)' : 'Live video tour (for expats / remote)'}</strong>
                   <small>{isAr ? 'فيديو حي / شارع وجيران' : 'Live video · street'}</small>
                 </span>
               </button>
