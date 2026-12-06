@@ -28,7 +28,6 @@ import { checkFormSpamProtection } from '../utils/securityShield';
 import { formatCurrencyPrice, getPriceBenchmark, isMultiUnitOrBuilding } from '../utils/currencyAndBenchmark';
 import { evaluateListingPricing } from '../utils/pricingEvaluation';
 import BookingConfirmationModal from '../components/common/BookingConfirmationModal';
-import UnitInquiryModal from '../components/common/UnitInquiryModal';
 import SubmitOfferModal from '../components/properties/SubmitOfferModal';
 import { saveLead } from '../firebaseLazy';
 import { useClientAuth } from '../context/ClientAuthContext';
@@ -85,9 +84,6 @@ export default function PropertyDetailPage({
   const [storyModalOpen, setStoryModalOpen] = useState(false);
   const [bookingConfirmationOpen, setBookingConfirmationOpen] = useState(false);
   const [confirmedBookingData, setConfirmedBookingData] = useState(null);
-  // Gate before WhatsApp/call actually open: captures the visitor's data as a real lead first
-  const [inquiryGate, setInquiryGate] = useState(null); // { channel: 'whatsapp' | 'call', url } | null
-  const openInquiryGate = (channel, url) => setInquiryGate({ channel, url });
   // Real counter only (no invented baseline)
   const [, setViewsCount] = useState(() => (id ? getPropertyViews(id) || 0 : 0));
 
@@ -151,7 +147,7 @@ export default function PropertyDetailPage({
   // Reading time / scroll depth for the visitor analytics
   usePropertyEngagement(property);
 
-  const { clientUser, isClientAuthenticated } = useClientAuth();
+  const { clientUser, isClientAuthenticated, requireClientAuth } = useClientAuth();
 
   // Booking Form State - auto-populated for verified clients
   const [bookingForm, setBookingForm] = useState({
@@ -238,9 +234,36 @@ export default function PropertyDetailPage({
   const waText = offer
     ? `مرحباً 1Line، أريد الاستفادة من عرض الكاش على كود العقار: ${property.id.toUpperCase()} (${title}) بسعر ${offer.price.toLocaleString('en-US')} ج.م`
     : `مرحباً 1Line، أريد الاستفسار عن كود العقار: ${property.id.toUpperCase()} (${title})`;
-  // Every WhatsApp/call CTA on this page opens the same inquiry gate before proceeding
-  const openWhatsAppGate = () => openInquiryGate('whatsapp', getWhatsAppUrl(waText));
-  const openCallGate = () => openInquiryGate('call', getPhoneCallUrl());
+  // A signed-in client goes straight to WhatsApp/the call, like before this unit had a gate at all.
+  // A visitor with no account is asked to activate one first (the site's existing one-click
+  // sign-up — name + WhatsApp, already used to gate favourites/compare/downloads) and lands on
+  // WhatsApp/the call right after, so the tap becomes a real, attributed account instead of only
+  // the silent "contact_intents" row a staff member has to notice in the Inbox.
+  const logUnitContact = (channel) => {
+    if (typeof onAddNewLead !== 'function' || !clientUser) return;
+    onAddNewLead({
+      name: clientUser.name || '',
+      phone: clientUser.whatsapp || clientUser.phone || '',
+      whatsapp: clientUser.whatsapp || clientUser.phone || '',
+      propertyId: property.id,
+      propertyTitle: title,
+      propertyPrice: property.price,
+      area: property.areaKey || '',
+      propertyType: property.type || 'residential',
+      type: 'inquiry',
+      source: channel === 'whatsapp' ? 'استفسار واتساب عن وحدة (صفحة العقار)' : 'استفسار مكالمة عن وحدة (صفحة العقار)',
+      notes: `مهتم بالوحدة: ${title} (كود ${String(property.id).toUpperCase()}) وفتح ${channel === 'whatsapp' ? 'واتساب' : 'مكالمة'} من صفحة العقار.`,
+      createdAt: new Date().toISOString()
+    }).catch(() => {});
+  };
+  const openWhatsAppGate = () => requireClientAuth(() => {
+    logUnitContact('whatsapp');
+    window.open(getWhatsAppUrl(waText), '_blank', 'noopener,noreferrer');
+  }, 'contact', title);
+  const openCallGate = () => requireClientAuth(() => {
+    logUnitContact('call');
+    window.location.href = getPhoneCallUrl();
+  }, 'contact', title);
   const facts = keyFacts(property, isAr);
   const familyInfo = getFamilyInfo(property);
   // Licence line only from the reviewed legal record (CRM → الموقف القانوني)
@@ -964,18 +987,6 @@ export default function PropertyDetailPage({
           bookingData={confirmedBookingData}
           property={property}
           lang={lang}
-        />
-
-        {/* 💬 Quick inquiry gate: turns a WhatsApp/call tap on this unit into a real CRM lead first */}
-        <UnitInquiryModal
-          isOpen={!!inquiryGate}
-          onClose={() => setInquiryGate(null)}
-          property={property}
-          isAr={isAr}
-          channel={inquiryGate?.channel}
-          proceedUrl={inquiryGate?.url}
-          onSubmitInquiry={onAddNewLead}
-          triggerToast={triggerToast}
         />
 
         {/* 🤝 Counter-Offer / Negotiation Modal */}

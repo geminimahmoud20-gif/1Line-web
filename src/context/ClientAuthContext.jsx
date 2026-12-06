@@ -122,6 +122,10 @@ export function ClientAuthProvider({
       reason = isAr
         ? `${propertyTitle ? `لتحميل "${propertyTitle}"` : 'لتحميل الملفات والصور'} سجّل حسابك مرة واحدة، وبعدها التحميل بيبدأ على طول.`
         : 'Register once to download files and images; the download starts right after.';
+    } else if (actionType === 'contact') {
+      reason = isAr
+        ? `${propertyTitle ? `للتواصل بخصوص "${propertyTitle}"` : 'للتواصل معنا'} فعّل حسابك مرة واحدة بس، وهيفتحلك واتساب أو المكالمة على طول بعدها.`
+        : 'Activate your account once, and WhatsApp or the call opens right after.';
     } else {
       reason = isAr
         ? 'يرجى تسجيل وتأكيد بيانات حسابك للوصول لهذه الخدمة.'
