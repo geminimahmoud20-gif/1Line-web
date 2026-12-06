@@ -306,6 +306,7 @@ export default function HomePage({
         realDemands={realDemands}
         setMarketplaceAreaFilter={setMarketplaceAreaFilter}
         setMarketplaceTab={setMarketplaceTab}
+        siteSettings={siteSettings}
       />
 
       {/* 🔥 Limited-time offers (CRM → العقارات → العرض), after the listings so a visitor sees properties first; renders nothing when no offer is running */}
