@@ -338,8 +338,13 @@ export function buildPrepopulatedPropertyFromLead(lead, areas = []) {
   const building = details.features ? buildingFromSellerFeatures(details.features) : null;
   const cleanBuilding = building && Object.keys(building).length > 0 ? building : null;
 
+  // Leads are already saved as `lead-<timestamp>` (PropertiesContext.jsx) - stripping that prefix
+  // before adding this one keeps the property code readable (PROP-<timestamp>, not PROP-LEAD-LEAD-…
+  // once shown to the client uppercased, as happens everywhere the app displays a listing's code).
+  const leadIdSuffix = String(lead.id || '').replace(/^lead-/i, '');
+
   return {
-    suggestedId: `prop-lead-${lead.id}`,
+    suggestedId: `prop-${leadIdSuffix}`,
     title_ar: `عرض بيع: ${typeLabelAr} ${sizeVal ? `${sizeVal}م² ` : ''}في ${cleanAreaName}`,
     title_en: `Owner listing: ${typeLabelEn} ${sizeVal ? `${sizeVal} sqm` : ''}`,
     type: typeVal,

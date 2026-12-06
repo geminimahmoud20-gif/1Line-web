@@ -190,7 +190,7 @@ test('buildPrepopulatedPropertyFromLead creates clean deterministic draft withou
 
   const draft = buildPrepopulatedPropertyFromLead(lead, MOCK_AREAS);
 
-  assert.equal(draft.suggestedId, 'prop-lead-lead-777');
+  assert.equal(draft.suggestedId, 'prop-777');
   assert.equal(draft.type, 'apartment');
   assert.equal(draft.price, 1750000);
   assert.equal(draft.size, 120);
@@ -205,6 +205,18 @@ test('buildPrepopulatedPropertyFromLead creates clean deterministic draft withou
   assert.ok(draft.title_ar.includes('أخميم'));
   assert.ok(!draft.title_ar.includes('area_mvruggdx'));
   assert.equal(draft.title_ar, 'عرض بيع: شقة سكنية 120م² في أخميم');
+});
+
+test('buildPrepopulatedPropertyFromLead never doubles the "lead" prefix in the property code shown to clients', () => {
+  // Every lead is saved as `lead-<timestamp>` (PropertiesContext.jsx); the property code built from
+  // it must not carry that prefix twice, since the app shows it to clients uppercased as-is
+  // (`property.id.toUpperCase()`) - PROP-LEAD-LEAD-1794868096272 is the bug this guards against.
+  const leadWithPrefix = { id: 'lead-1794868096272', name: 'test', details: {} };
+  assert.equal(buildPrepopulatedPropertyFromLead(leadWithPrefix).suggestedId, 'prop-1794868096272');
+
+  // A lead id with no "lead-" prefix (e.g. a bare Firestore doc id) still gets one, unchanged
+  const leadWithoutPrefix = { id: 'xZ9kq2', name: 'test', details: {} };
+  assert.equal(buildPrepopulatedPropertyFromLead(leadWithoutPrefix).suggestedId, 'prop-xZ9kq2');
 });
 
 test('buildPrepopulatedPropertyFromLead merges the field inspection report\'s photos with the client\'s own, and prefers its verified size/floor/rooms/price', () => {

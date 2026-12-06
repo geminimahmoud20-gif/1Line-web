@@ -67,7 +67,7 @@ test('Complete Supply Gap Auto-Matching and Conversion Lifecycle', () => {
   const candidate = akhmeemDeficit.matchingLeads[0];
   const prepopulatedDraft = buildPrepopulatedPropertyFromLead(candidate.leadRef, TEST_AREAS);
 
-  assert.equal(prepopulatedDraft.suggestedId, 'prop-lead-lead-seller-akhmeem-1');
+  assert.equal(prepopulatedDraft.suggestedId, 'prop-seller-akhmeem-1');
   assert.equal(prepopulatedDraft.price, 1750000);
   assert.equal(prepopulatedDraft.size, 120);
   assert.equal(prepopulatedDraft.bedrooms, 4);
@@ -90,7 +90,7 @@ test('Complete Supply Gap Auto-Matching and Conversion Lifecycle', () => {
   // Verify that subsequent conversion attempt of the same lead opens existing instead of duplicating!
   const existingListing = findExistingLeadListing(properties, 'lead-seller-akhmeem-1');
   assert.ok(existingListing);
-  assert.equal(existingListing.id, 'prop-lead-lead-seller-akhmeem-1');
+  assert.equal(existingListing.id, 'prop-seller-akhmeem-1');
 
   // Step 6: Re-run matching engine after conversion
   const afterPublishMatch = matchSellerLeadsToSupplyDeficits(properties, leads, demands, TEST_AREAS);
