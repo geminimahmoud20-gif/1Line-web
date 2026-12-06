@@ -147,7 +147,7 @@ export default function PropertyDetailPage({
   // Reading time / scroll depth for the visitor analytics
   usePropertyEngagement(property);
 
-  const { clientUser, isClientAuthenticated } = useClientAuth();
+  const { clientUser, isClientAuthenticated, requireClientAuth } = useClientAuth();
 
   // Booking Form State - auto-populated for verified clients
   const [bookingForm, setBookingForm] = useState({
@@ -234,6 +234,36 @@ export default function PropertyDetailPage({
   const waText = offer
     ? `مرحباً 1Line، أريد الاستفادة من عرض الكاش على كود العقار: ${property.id.toUpperCase()} (${title}) بسعر ${offer.price.toLocaleString('en-US')} ج.م`
     : `مرحباً 1Line، أريد الاستفسار عن كود العقار: ${property.id.toUpperCase()} (${title})`;
+  // A signed-in client goes straight to WhatsApp/the call, like before this unit had a gate at all.
+  // A visitor with no account is asked to activate one first (the site's existing one-click
+  // sign-up — name + WhatsApp, already used to gate favourites/compare/downloads) and lands on
+  // WhatsApp/the call right after, so the tap becomes a real, attributed account instead of only
+  // the silent "contact_intents" row a staff member has to notice in the Inbox.
+  const logUnitContact = (channel) => {
+    if (typeof onAddNewLead !== 'function' || !clientUser) return;
+    onAddNewLead({
+      name: clientUser.name || '',
+      phone: clientUser.whatsapp || clientUser.phone || '',
+      whatsapp: clientUser.whatsapp || clientUser.phone || '',
+      propertyId: property.id,
+      propertyTitle: title,
+      propertyPrice: property.price,
+      area: property.areaKey || '',
+      propertyType: property.type || 'residential',
+      type: 'inquiry',
+      source: channel === 'whatsapp' ? 'استفسار واتساب عن وحدة (صفحة العقار)' : 'استفسار مكالمة عن وحدة (صفحة العقار)',
+      notes: `مهتم بالوحدة: ${title} (كود ${String(property.id).toUpperCase()}) وفتح ${channel === 'whatsapp' ? 'واتساب' : 'مكالمة'} من صفحة العقار.`,
+      createdAt: new Date().toISOString()
+    }).catch(() => {});
+  };
+  const openWhatsAppGate = () => requireClientAuth(() => {
+    logUnitContact('whatsapp');
+    window.open(getWhatsAppUrl(waText), '_blank', 'noopener,noreferrer');
+  }, 'contact', title);
+  const openCallGate = () => requireClientAuth(() => {
+    logUnitContact('call');
+    window.location.href = getPhoneCallUrl();
+  }, 'contact', title);
   const facts = keyFacts(property, isAr);
   const familyInfo = getFamilyInfo(property);
   // Licence line only from the reviewed legal record (CRM → الموقف القانوني)
@@ -408,14 +438,14 @@ export default function PropertyDetailPage({
         )
       )}
       <div className="pd-price-ctas">
-        <a href={getWhatsAppUrl(waText)} target="_blank" rel="noopener noreferrer" className="pd-cta-wa">
+        <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa">
           <MessageSquare size={16} aria-hidden="true" />
           <span>{isAr ? 'استفسر واتساب' : 'Ask on WhatsApp'}</span>
-        </a>
-        <a href={getPhoneCallUrl()} className="pd-cta-visit">
+        </button>
+        <button type="button" onClick={openCallGate} className="pd-cta-visit">
           <Phone size={16} aria-hidden="true" />
           <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
-        </a>
+        </button>
       </div>
     </div>
 
@@ -441,9 +471,9 @@ export default function PropertyDetailPage({
           {offer.extended && <span className="pd-offer-extended">{isAr ? 'تم تمديد العرض' : 'Offer extended'}</span>}
         </div>
         {offerTerms && <p className="pd-offer-terms"><strong>{isAr ? 'الشروط: ' : 'Terms: '}</strong>{offerTerms}</p>}
-        <a href={getWhatsAppUrl(waText)} target="_blank" rel="noopener noreferrer" className="pd-offer-cta">
+        <button type="button" onClick={openWhatsAppGate} className="pd-offer-cta">
           {isAr ? 'احجز بسعر العرض' : 'Book at the offer price'}
-        </a>
+        </button>
       </div>
     )}
     </>
@@ -892,14 +922,14 @@ export default function PropertyDetailPage({
                 <strong><bdi>{(offer ? offerPriceData : priceData).primary}</bdi> <span>{priceData.symbol}</span></strong>
               </div>
               <div className="pd-price-ctas">
-                <a href={getWhatsAppUrl(waText)} target="_blank" rel="noopener noreferrer" className="pd-cta-wa">
+                <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa">
                   <MessageSquare size={16} aria-hidden="true" />
                   <span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
-                </a>
-                <a href={getPhoneCallUrl()} className="pd-cta-visit">
+                </button>
+                <button type="button" onClick={openCallGate} className="pd-cta-visit">
                   <Phone size={16} aria-hidden="true" />
                   <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
-                </a>
+                </button>
               </div>
             </div>
           </div>
@@ -1016,19 +1046,18 @@ export default function PropertyDetailPage({
               </>
             )}
 
-            <a
-              href={getWhatsAppUrl(waText)}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={openWhatsAppGate}
               className="btn btn-whatsapp-mini"
               aria-label={isAr ? 'استفسار عبر واتساب' : 'Ask on WhatsApp'}
             >
               <MessageSquare size={16} aria-hidden="true" />
-            </a>
+            </button>
 
-            <a href={getPhoneCallUrl()} className="btn btn-call-mini" aria-label={isAr ? 'اتصال هاتفي' : 'Call'}>
+            <button type="button" onClick={openCallGate} className="btn btn-call-mini" aria-label={isAr ? 'اتصال هاتفي' : 'Call'}>
               <Phone size={16} aria-hidden="true" />
-            </a>
+            </button>
           </div>
         </div>
       </div>
