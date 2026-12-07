@@ -316,12 +316,13 @@ service cloud.firestore {
       }
       allow read: if isStaff();
       allow create, update: if canEditListings()
-        && request.resource.data.keys().hasOnly(['notes', 'updatedAt', 'updatedBy', 'exclusive', 'exclusiveFrom', 'exclusiveUntil'])
+        && request.resource.data.keys().hasOnly(['notes', 'updatedAt', 'updatedBy', 'exclusive', 'exclusiveFrom', 'exclusiveUntil', 'assignedAgent'])
         && (!('notes' in request.resource.data) || (request.resource.data.notes is string && request.resource.data.notes.size() <= 3000))
         && (!('exclusive' in request.resource.data) || request.resource.data.exclusive is bool)
         && dayField(request.resource.data, 'exclusiveFrom')
         && dayField(request.resource.data, 'exclusiveUntil')
         && boundedText(request.resource.data, 'updatedBy', 80)
+        && boundedText(request.resource.data, 'assignedAgent', 128)
         && request.resource.data.get('updatedAt', 0) is int;
       allow delete: if canEditListings();
     }

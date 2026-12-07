@@ -524,7 +524,7 @@ export function buildMergedLead(primary, others = [], nowIso = new Date().toISOS
   if (assigned) fields.assignedTo = assigned;
   if (created.length) fields.createdAt = new Date(Math.min(...created)).toISOString();
   if (firstContacts.length) fields.firstContactedAt = new Date(Math.min(...firstContacts)).toISOString();
-  ['temperature', 'budget', 'propertyType', 'area', 'type', 'source', 'cityOrExpat', 'nextFollowUpAt']
+  ['temperature', 'budget', 'propertyType', 'area', 'type', 'source', 'cityOrExpat', 'nextFollowUpAt', 'propertyId', 'propertyTitle', 'propertyPrice']
     .forEach((f) => { const v = pick(f); if (v !== undefined) fields[f] = v; });
   return fields;
 }

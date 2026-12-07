@@ -25,6 +25,7 @@ import ThumbBackfillCard from './ThumbBackfillCard';
 // Accurate GPS Coordinates map for Sohag Districts
 import PropertyFormModal from './PropertyFormModal';
 import { loadPropertyPrivateFull, loadExclusiveMap, savePropertyPrivate } from '../../services/propertyPrivate';
+import useTeamMembers from '../../hooks/useTeamMembers';
 import { isPayloadTooLarge } from '../../services/catalog';
 import { exclusiveStatus, todayKey } from '../../utils/exclusivity';
 import PropertyTableRow from './PropertyTableRow';
@@ -121,7 +122,9 @@ const DEFAULT_FORM_STATE = {
   privateNotes: '',
   exclusive: false,
   exclusiveFrom: '',
-  exclusiveUntil: ''
+  exclusiveUntil: '',
+  // Who to route an interest in this unit to automatically (property_private, staff only)
+  assignedAgent: ''
 };
 
 export default function PropertyManagerPanel({
@@ -146,6 +149,7 @@ export default function PropertyManagerPanel({
   canApprove = false,
   onConvertToProperty = null
 }) {
+  const teamMembers = useTeamMembers(leads);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingPropertyId, setEditingPropertyId] = useState(null);
   const [typeFilter, setTypeFilter] = useState('all');
@@ -327,7 +331,7 @@ export default function PropertyManagerPanel({
     if (externalNewPropertyData) {
       if (externalNewPropertyData._openExisting && externalNewPropertyData.id) {
         loadPropertyPrivateFull(externalNewPropertyData.id).then((priv) => {
-          if (priv) setForm((f) => (String(f.id) === String(externalNewPropertyData.id) && f.privateNotes === null ? { ...f, privateNotes: priv.notes, exclusive: priv.exclusive, exclusiveFrom: priv.exclusiveFrom, exclusiveUntil: priv.exclusiveUntil } : f));
+          if (priv) setForm((f) => (String(f.id) === String(externalNewPropertyData.id) && f.privateNotes === null ? { ...f, privateNotes: priv.notes, exclusive: priv.exclusive, exclusiveFrom: priv.exclusiveFrom, exclusiveUntil: priv.exclusiveUntil, assignedAgent: priv.assignedAgent || '' } : f));
         });
       }
       onClearExternalData?.();
@@ -396,7 +400,7 @@ export default function PropertyManagerPanel({
     setShowAddModal(true);
     // the notes live in their own protected document: fill them in once loaded
     loadPropertyPrivateFull(prop.id).then((priv) => {
-      if (priv) setForm((f) => (f.id === prop.id && f.privateNotes === null ? { ...f, privateNotes: priv.notes, exclusive: priv.exclusive, exclusiveFrom: priv.exclusiveFrom, exclusiveUntil: priv.exclusiveUntil } : f));
+      if (priv) setForm((f) => (f.id === prop.id && f.privateNotes === null ? { ...f, privateNotes: priv.notes, exclusive: priv.exclusive, exclusiveFrom: priv.exclusiveFrom, exclusiveUntil: priv.exclusiveUntil, assignedAgent: priv.assignedAgent || '' } : f));
     });
   };
 
@@ -710,7 +714,7 @@ export default function PropertyManagerPanel({
 
     // Cleanse sector-specific attributes (land, shops, offices, farms and factories have 0 bedrooms)
     const isLand = isLandType(form.type);
-    const { contactName, contactPhone, privateNotes, exclusive, exclusiveFrom, exclusiveUntil, suggestedId, _openExisting, _allowMultipleForLead, ...formFields } = form;
+    const { contactName, contactPhone, privateNotes, exclusive, exclusiveFrom, exclusiveUntil, assignedAgent, suggestedId, _openExisting, _allowMultipleForLead, ...formFields } = form;
     const cleanForm = {
       ...formFields,
       ...paymentFields(form),
@@ -750,9 +754,9 @@ export default function PropertyManagerPanel({
       }
 
       const savePrivateDoc = (targetId) => {
-        if (privateNotes !== null && (editingPropertyId || String(privateNotes || '').trim() || exclusive)) {
+        if (privateNotes !== null && (editingPropertyId || String(privateNotes || '').trim() || exclusive || assignedAgent)) {
           const terms = { exclusive, exclusiveFrom, exclusiveUntil };
-          savePropertyPrivate(targetId, privateNotes, terms).then((ok) => {
+          savePropertyPrivate(targetId, privateNotes, terms, assignedAgent).then((ok) => {
             if (!ok) { triggerToast(isAr ? 'الملاحظات الداخلية وبيانات الحصرية ما اتحفظوش. جرّب تاني من تعديل الوحدة.' : "The internal notes and exclusivity weren't saved. Try again from edit.", 'error'); return; }
             setExclusiveMap((m) => {
               const next = new Map(m || []);
@@ -1487,6 +1491,7 @@ export default function PropertyManagerPanel({
           onDiscardDraft={handleDiscardDraft}
           setShowMapPicker={setShowMapPicker}
           uploadProgressText={uploadProgressText}
+          teamMembers={teamMembers}
         />
       )}
 
