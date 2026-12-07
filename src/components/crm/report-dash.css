@@ -27,6 +27,11 @@
 .dsm-node__value { text-anchor: middle; fill: var(--tone); font-weight: var(--ui-fw-bold); font-size: 20px; font-family: var(--ui-font); }
 .dsm-node__label { text-anchor: middle; fill: var(--ui-text); font-weight: var(--ui-fw-semibold); font-size: 13px; font-family: var(--ui-font); }
 .dsm-node__word { text-anchor: middle; fill: var(--tone); font-weight: var(--ui-fw-semibold); font-size: 11px; font-family: var(--ui-font); }
+/* Safari lays out SVG <text> as LTR by default and ignores the wrapping dir="rtl" div for bidi
+   reordering, so Arabic labels render with their letters out of order. Setting direction
+   explicitly on the text itself (not just an ancestor) is what gets Safari to reorder correctly. */
+.dsm[dir='rtl'] .dsm-node__label,
+.dsm[dir='rtl'] .dsm-node__word { direction: rtl; unicode-bidi: plaintext; }
 
 /* Decision center: a list of cross-report alerts, each with a jump-to-tab action */
 .rd-list--insights { gap: var(--ui-s-3); }
