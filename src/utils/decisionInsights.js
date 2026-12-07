@@ -242,7 +242,11 @@ export function buildDecisionInsights({
   // monthly target) vs its actual capacity (headcount × output per head) — the gap is a genuine
   // staffing/budget shortfall, not a KPI miss.
   const deptRows = departmentGaps(ops?.departments || {}, properties);
-  deptRows.filter((r) => r.gap > 0).forEach((r) => {
+  // Only once someone has actually set the department up (picked staff, a budget, or a target) —
+  // otherwise "nobody's assigned yet" would read as a staffing crisis on day one, before anyone has
+  // had the chance to configure anything.
+  const configuredDeptRows = deptRows.filter((r) => r.configured);
+  configuredDeptRows.filter((r) => r.gap > 0).forEach((r) => {
     push({
       id: `dept-gap-${r.id}`,
       severity: r.capacity === 0 ? 'critical' : 'warning',
@@ -253,7 +257,7 @@ export function buildDecisionInsights({
       tab: 'marketing',
     });
   });
-  const shortfall = totalHeadcountShortfall(deptRows);
+  const shortfall = totalHeadcountShortfall(configuredDeptRows);
   if (shortfall > 0) {
     push({
       id: 'hr-dept-shortfall',

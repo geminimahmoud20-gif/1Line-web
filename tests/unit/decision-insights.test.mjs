@@ -122,15 +122,23 @@ test('an idle system (no data) produces no insights', () => {
   assert.deepEqual(buildDecisionInsights({ now: NOW }), []);
 });
 
-test('flags a marketing department short on capacity against its real demand', () => {
+test('flags a marketing department short on capacity against its real demand, once it has actually been set up', () => {
   const properties = [{ id: 'p1', status: 'published', images: [] }]; // zero photos → photography demand 1
-  const ops = { departments: { photography: { memberUids: [], capacityPerHead: 0 } } };
+  // A budget was set for photography, but nobody's assigned to it yet (configured, zero capacity)
+  const ops = { departments: { photography: { memberUids: [], capacityPerHead: 0, monthlyBudget: 2000 } } };
   const insights = buildDecisionInsights({ properties, ops, now: NOW });
   const found = insights.find((i) => i.id === 'dept-gap-photography');
   assert.ok(found, 'expected a department gap insight');
   assert.equal(found.severity, 'critical'); // zero capacity at all
   assert.equal(found.category, 'marketing');
   assert.equal(found.tab, 'marketing');
+});
+
+test('an untouched department never reads as a staffing crisis before anyone has configured it', () => {
+  const properties = [{ id: 'p1', status: 'published', images: [] }, { id: 'p2', status: 'published', images: [] }]; // real photography demand, but nobody's set anything up
+  const insights = buildDecisionInsights({ properties, ops: { departments: {} }, now: NOW });
+  assert.equal(insights.find((i) => i.id === 'dept-gap-photography'), undefined);
+  assert.equal(insights.find((i) => i.id === 'hr-dept-shortfall'), undefined);
 });
 
 test('flags an HR headcount shortfall once departments add up to needing more people', () => {
