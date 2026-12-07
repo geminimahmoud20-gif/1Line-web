@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { planDuplicateMerges, pickKeeper, requestLine } from '../../src/utils/dedupePlan.js';
+import { planDuplicateMerges, pickKeeper, requestLine, foldIncomingLead } from '../../src/utils/dedupePlan.js';
 
 const L = (id, o = {}) => ({ id, name: 'محب عادل', phone: '01228919435', status: 'new', createdAt: `2026-11-1${id.slice(-1)}T10:00:00Z`, type: 'buyer', ...o });
 
@@ -42,4 +42,32 @@ test('a phone typed two ways is still the same person', () => {
 test('the history line says when and what', () => {
   assert.match(requestLine(L('a1')), /2026-11-11/);
   assert.match(requestLine(L('a1')), /شراء/);
+});
+
+test('foldIncomingLead: a new request from a known, open phone folds into the existing file', () => {
+  const previous = L('a1', { status: 'site_visit', assignedTo: 'agent_east' });
+  const incoming = L('a2', { status: 'new' });
+  const fold = foldIncomingLead(previous, incoming);
+  assert.ok(fold);
+  assert.equal(fold.lead.id, 'a1');
+  assert.equal(fold.lead.status, 'site_visit'); // the further-along stage is kept, not reset to new
+  assert.equal(fold.lead.requestCount, 2);
+  assert.equal(fold.archivedOtherId, null); // nothing else needs archiving: a2 was never saved
+  assert.ok(fold.lead.activityLogs.some((l) => l.requestId === 'a2'));
+});
+
+test('foldIncomingLead: nothing to fold with no previous lead, or a closed/lost/unresponsive one', () => {
+  assert.equal(foldIncomingLead(null, L('a1')), null);
+  assert.equal(foldIncomingLead(L('a1', { status: 'closed' }), L('a2')), null);
+  assert.equal(foldIncomingLead(L('a1', { status: 'lost' }), L('a2')), null);
+  assert.equal(foldIncomingLead(L('a1', { status: 'inactive' }), L('a2')), null);
+});
+
+test('foldIncomingLead: when the incoming request outranks the old one, it becomes the kept file', () => {
+  // The old lead has no owner and is still at "new"; the incoming one already has an owner
+  const previous = L('a1', { status: 'new' });
+  const incoming = L('a2', { status: 'new', ownerUid: 'u', ownerName: 'محمود' });
+  const fold = foldIncomingLead(previous, incoming);
+  assert.equal(fold.lead.id, 'a2');
+  assert.equal(fold.archivedOtherId, 'a1'); // the caller must archive a1's own existing document
 });

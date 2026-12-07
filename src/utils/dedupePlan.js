@@ -64,3 +64,27 @@ export function planDuplicateMerges(leads = [], nowIso = new Date().toISOString(
   }
   return plans;
 }
+
+/**
+ * Auto-merge on arrival: a new request (`incoming`, not yet saved anywhere) for the same phone as
+ * an open lead (`previous`) folds into it right away, the same way «دمج كل المكرر» above would —
+ * instead of leaving two un-merged cards for someone to notice later. A closed/lost/unresponsive
+ * `previous` is left alone: a new request after that is a fresh matter, not a continuation.
+ * Returns null when there is nothing to fold (no `previous`, or it's closed). Otherwise
+ * { lead, archivedOtherId }: `lead` is what the caller should save as the kept record; when
+ * `incoming` turned out to be the keeper, `archivedOtherId` names `previous`'s own id, which still
+ * needs the archive flags written onto its existing document — null when `previous` absorbed it
+ * (the common case), since nothing new needs to be created for `incoming` at all.
+ */
+export function foldIncomingLead(previous, incoming, nowIso = new Date().toISOString()) {
+  if (!previous || CLOSED.includes(previous.status)) return null;
+  const keep = pickKeeper([previous, incoming]);
+  const other = keep.id === previous.id ? incoming : previous;
+  const merged = { ...keep, ...buildMergedLead(keep, [other], nowIso) };
+  merged.activityLogs = [
+    { timestamp: nowIso, action: requestLine(other), kind: 'request', requestId: String(other.id) },
+    ...merged.activityLogs
+  ].slice(0, 100);
+  merged.requestCount = Math.max(1, Number(keep.requestCount) || 1) + 1;
+  return { lead: merged, archivedOtherId: keep.id === previous.id ? null : previous.id };
+}
