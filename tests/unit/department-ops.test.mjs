@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { departmentGaps, totalHeadcountShortfall, budgetVsSpend, sharedMemberConflicts, MARKETING_DEPARTMENTS } from '../../src/utils/departmentOps.js';
+import { departmentGaps, totalHeadcountShortfall, budgetVsSpend, sharedMemberConflicts, MARKETING_DEPARTMENTS, FIELD_MAX } from '../../src/utils/departmentOps.js';
 
 const prop = (over = {}) => ({ id: 'p1', status: 'published', description_ar: 'وصف', virtualTour: true, images: ['a.jpg'], ...over });
 
@@ -78,6 +78,15 @@ test('budget vs spend only ever looks at media buying: the rest have no real-spe
   assert.equal(budgetVsSpend([], { meta: 999999, other: 0 }).over, false); // no media-buying budget set: nothing to compare against
   // photography's huge budget never counts, however large, because it has nothing to compare against
   assert.equal(budgetVsSpend([{ id: 'photography', monthlyBudget: 999999 }], { meta: 100, other: 0 }).over, false);
+});
+
+test('a stray extra zero in a manual field is capped, not trusted outright', () => {
+  const ops = { social_media: { memberUids: ['u1'], capacityPerHead: 999999, monthlyTarget: 999999, monthlyBudget: 999999999 } };
+  const rows = departmentGaps(ops, []);
+  const social = rows.find((r) => r.id === 'social_media');
+  assert.equal(social.capacityPerHead, FIELD_MAX.capacityPerHead);
+  assert.equal(social.demand, FIELD_MAX.monthlyTarget);
+  assert.equal(social.monthlyBudget, FIELD_MAX.monthlyBudget);
 });
 
 test('shared member conflicts: flags anyone counted as full capacity in more than one department', () => {

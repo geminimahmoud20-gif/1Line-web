@@ -37,6 +37,13 @@ export const DEFAULT_CAPACITY_PER_HEAD = {
   brand_management: 5,
 };
 
+// A bound on each manual field, not a validation of truth: nothing here can confirm a typed-in
+// target or budget is realistic, but it stops a stray extra zero (2,000 vs 20,000) from quietly
+// skewing every gap and budget comparison that reads it — enforced here, not only in the editor
+// UI, so it holds for any value however it was written (console, a script, an older client).
+export const FIELD_MAX = { capacityPerHead: 500, monthlyTarget: 10000, monthlyBudget: 5000000 };
+const bounded = (v, max) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : 0; };
+
 /** How many live listings still need this auto-tracked department's work right now. */
 function autoDemand(deptId, liveProperties) {
   if (deptId === 'photography') return liveProperties.filter((p) => photoCount(p) === 0).length;
@@ -59,10 +66,10 @@ export function departmentGaps(ops = {}, properties = []) {
     const cfg = ops[dept.id] || {};
     const memberUids = Array.isArray(cfg.memberUids) ? [...new Set(cfg.memberUids.filter(Boolean))] : [];
     const headcount = memberUids.length;
-    const capacityPerHead = Number(cfg.capacityPerHead) || DEFAULT_CAPACITY_PER_HEAD[dept.id] || 0;
+    const capacityPerHead = bounded(cfg.capacityPerHead, FIELD_MAX.capacityPerHead) || DEFAULT_CAPACITY_PER_HEAD[dept.id] || 0;
     const capacity = headcount * capacityPerHead;
-    const demand = dept.demand === 'auto' ? autoDemand(dept.id, live) : (Number(cfg.monthlyTarget) || 0);
-    const monthlyBudget = Number(cfg.monthlyBudget) || 0;
+    const demand = dept.demand === 'auto' ? autoDemand(dept.id, live) : bounded(cfg.monthlyTarget, FIELD_MAX.monthlyTarget);
+    const monthlyBudget = bounded(cfg.monthlyBudget, FIELD_MAX.monthlyBudget);
     return {
       ...dept,
       memberUids,

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { MARKETING_DEPARTMENTS, DEFAULT_CAPACITY_PER_HEAD } from '../../utils/departmentOps';
+import { MARKETING_DEPARTMENTS, DEFAULT_CAPACITY_PER_HEAD, FIELD_MAX } from '../../utils/departmentOps';
 import useTeamMembers from '../../hooks/useTeamMembers';
 import { Button } from '../ui';
 
-const NUM = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
+const NUM = (v, max = Infinity) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0; };
 
 /**
  * A manager's input for the pipeline's real numbers — but headcount is never typed in: it comes
@@ -19,7 +19,7 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
   const [busy, setBusy] = useState(false);
 
   const setField = (deptId, field, value) => {
-    setDrafts((d) => ({ ...d, [deptId]: { ...d[deptId], [field]: value === '' ? '' : NUM(value) } }));
+    setDrafts((d) => ({ ...d, [deptId]: { ...d[deptId], [field]: value === '' ? '' : NUM(value, FIELD_MAX[field]) } }));
   };
   const toggleMember = (deptId, uid) => {
     setDrafts((d) => {
@@ -34,9 +34,9 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
     const clean = Object.fromEntries(
       Object.entries(drafts).map(([id, cfg]) => [id, {
         memberUids: Array.isArray(cfg?.memberUids) ? cfg.memberUids.filter(Boolean) : [],
-        capacityPerHead: NUM(cfg?.capacityPerHead),
-        monthlyTarget: NUM(cfg?.monthlyTarget),
-        monthlyBudget: NUM(cfg?.monthlyBudget),
+        capacityPerHead: NUM(cfg?.capacityPerHead, FIELD_MAX.capacityPerHead),
+        monthlyTarget: NUM(cfg?.monthlyTarget, FIELD_MAX.monthlyTarget),
+        monthlyBudget: NUM(cfg?.monthlyBudget, FIELD_MAX.monthlyBudget),
       }])
     );
     const ok = await onSave(clean);
@@ -88,6 +88,7 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
                     <input
                       className="ui-input rd-input"
                       inputMode="numeric"
+                      max={FIELD_MAX.capacityPerHead}
                       placeholder={String(DEFAULT_CAPACITY_PER_HEAD[dept.id] || '')}
                       value={cfg.capacityPerHead ?? ''}
                       onChange={(e) => setField(dept.id, 'capacityPerHead', e.target.value)}
@@ -95,10 +96,10 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
                   </td>
                   <td>
                     {dept.demand === 'manual'
-                      ? <input className="ui-input rd-input" inputMode="numeric" value={cfg.monthlyTarget ?? ''} onChange={(e) => setField(dept.id, 'monthlyTarget', e.target.value)} />
+                      ? <input className="ui-input rd-input" inputMode="numeric" max={FIELD_MAX.monthlyTarget} value={cfg.monthlyTarget ?? ''} onChange={(e) => setField(dept.id, 'monthlyTarget', e.target.value)} />
                       : <small>{L('من المخزون أوتوماتيك', 'Auto, from stock')}</small>}
                   </td>
-                  <td><input className="ui-input rd-input" inputMode="numeric" value={cfg.monthlyBudget ?? ''} onChange={(e) => setField(dept.id, 'monthlyBudget', e.target.value)} /></td>
+                  <td><input className="ui-input rd-input" inputMode="numeric" max={FIELD_MAX.monthlyBudget} value={cfg.monthlyBudget ?? ''} onChange={(e) => setField(dept.id, 'monthlyBudget', e.target.value)} /></td>
                 </tr>
               );
             })}
