@@ -19,13 +19,19 @@
    finance/HR funding them in the middle, sales as the single output on top. A tilted isometric
    board (perspective + rotateX) carries the "downstream → upstream" direction the flat section map
    used to only imply with a pentagon of equal-looking nodes. */
-.dpm { padding: var(--ui-s-4) var(--ui-s-2) var(--ui-s-2); }
+.dpm { position: relative; padding: var(--ui-s-4) var(--ui-s-2) var(--ui-s-2); }
 .dpm-board {
-  display: grid; gap: var(--ui-s-3);
+  position: relative; display: grid; gap: 56px;
   transform: perspective(1400px) rotateX(28deg);
   transform-style: preserve-3d;
   transform-origin: top center;
 }
+/* The connecting lines: a flat, untransformed overlay sized to match the tilted board (see
+   DecisionPipelineMap.jsx's comment on why it can't live inside .dpm-board itself). Each path is
+   a real curve from a card's own measured centre to where it merges upward, coloured by that
+   card's current state — a glance at the colours threading up already tells the story. */
+.dpm-lines { position: absolute; pointer-events: none; overflow: visible; }
+.dpm-lines path { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: 0.55; }
 .dpm-tier { display: grid; gap: var(--ui-s-2); }
 /* Each tier sits at its own depth on the tilted board, closest (inputs) to furthest (the single
    output at the top) — this staggered translateZ is what actually reads as depth; a uniform
@@ -53,11 +59,7 @@
 .dpm-card--category { min-width: 128px; }
 .dpm-row--fuel .dpm-card, .dpm-row--output .dpm-card { min-width: 150px; padding: var(--ui-s-4); }
 
-/* Three dots climbing upward between tiers: a plain, unmistakable "flows into" cue (ref: factory → warehouse → delivery) */
-.dpm-arrow { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 2px 0; }
-.dpm-arrow span { width: 0; height: 0; border-inline: 7px solid transparent; border-bottom: 10px solid var(--ui-line-strong, rgba(20, 43, 73, 0.3)); }
-
-@media (max-width: 640px) { .dpm-board { transform: none; } .dpm-card { min-width: 84px; } }
+@media (max-width: 640px) { .dpm-board { transform: none; gap: var(--ui-s-5); } .dpm-card { min-width: 84px; } .dpm-lines { display: none; } }
 
 /* Decision center: a list of cross-report alerts, each with a jump-to-tab action */
 .rd-list--insights { gap: var(--ui-s-3); }
@@ -101,6 +103,12 @@ button.rd-row:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .rd-table tfoot td, .rd-table tfoot th { font-weight: var(--ui-fw-bold); color: var(--ui-text); background: var(--ui-surface-2); border-bottom: 0; }
 .rd-table small { color: var(--ui-text-3); }
 .rd-table-wrap { overflow-x: auto; margin: 0 calc(var(--ui-s-4) * -1); padding: 0 var(--ui-s-4); }
+
+/* Department ops editor: who's assigned per department, as a small dropdown checklist (headcount is their count, never typed) */
+.rd-dept-staff summary { cursor: pointer; font-size: var(--ui-fs-2); color: var(--ui-primary-text); font-weight: var(--ui-fw-semibold); list-style: none; white-space: nowrap; }
+.rd-dept-staff summary::-webkit-details-marker { display: none; }
+.rd-dept-staff__list { display: grid; gap: 4px; margin-top: 6px; padding: var(--ui-s-2); max-height: 180px; overflow-y: auto; background: var(--ui-surface-2); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); min-width: 160px; }
+.rd-dept-staff__list label { display: flex; align-items: center; gap: 8px; font-size: var(--ui-fs-1); color: var(--ui-text); white-space: nowrap; }
 
 /* Org chart */
 .rd-org { display: grid; gap: var(--ui-s-4); }

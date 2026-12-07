@@ -1,9 +1,16 @@
 // «عجلة التسويق والتشغيل»: كل تقسيمة في التسويق (تصوير، محتوى، مونتاج، ميديا باينج، صفحات، سوشيال
 // ميديا، براند) مربوطة بثلاث أرقام: قد إيه مطلوب منها فعلاً (الطلب)، قد إيه قادرة تنتج بالعدد
 // والموظفين الموجودين (الكباسيتي)، وقد إيه مرصود لها (الميزانية) — عشان نقدر نقول بالظبط فين العجز،
-// مش بس إن "التسويق محتاج حاجة". الطلب لتقسيمات التصوير/المحتوى/المونتاج بييجي أوتوماتيك من حالة
-// المخزون الحقيقية (مفيش تتبع يدوي لازم)؛ الباقي (ميديا باينج، صفحات، سوشيال، براند) مفيهوش رقم
-// مخزون طبيعي يقيسه، فبييجي من هدف شهري الفريق بيحدده بنفسه (department_ops/current).
+// مش بس إن "التسويق محتاج حاجة".
+//
+// أوتوماتيك، من غير إدخال يدوي:
+//  - الطلب لتقسيمات التصوير/المحتوى/المونتاج: من حالة المخزون الحقيقية.
+//  - العدد (headcount): بيتحسب من عدد الموظفين المعيّنين فعلاً على القسم ده (memberUids) — مش رقم
+//    بيتكتب، ده بينتج من "مين شغال في القسم ده" الحقيقي.
+//  - طاقة الفرد (capacityPerHead): قيمة افتراضية معقولة لكل قسم (DEFAULT_CAPACITY_PER_HEAD)، قابلة
+//    للتعديل لو حد عايز يدقّقها، لكن مش شرط تتكتب.
+// يدوي لسه (مفيهوش رقم طبيعي يقيسه): الهدف الشهري لتقسيمات (ميديا باينج، صفحات، سوشيال، براند)،
+// والميزانية الشهرية لكل قسم.
 import { photoCount } from './listingReview.js';
 
 const LIVE_STATUSES = new Set(['published', 'under_negotiation']);
@@ -19,6 +26,17 @@ export const MARKETING_DEPARTMENTS = [
   { id: 'brand_management', label_ar: 'العلامة التجارية', label_en: 'Brand management', demand: 'manual' },
 ];
 
+/** Units one person can produce a month, when nobody has overridden it — a starting assumption, not a measurement. */
+export const DEFAULT_CAPACITY_PER_HEAD = {
+  photography: 15,
+  content_creation: 25,
+  video_editing: 8,
+  media_buying: 8,
+  page_management: 10,
+  social_media: 20,
+  brand_management: 5,
+};
+
 /** How many live listings still need this auto-tracked department's work right now. */
 function autoDemand(deptId, liveProperties) {
   if (deptId === 'photography') return liveProperties.filter((p) => photoCount(p) === 0).length;
@@ -30,27 +48,32 @@ function autoDemand(deptId, liveProperties) {
 /**
  * One row per marketing department: demand (units of work needed now), capacity (headcount ×
  * output per head), the gap between them (positive = short-staffed), and budget. `ops` is
- * department_ops/current's saved `departments` map (`{ [deptId]: { headcount, capacityPerHead,
+ * department_ops/current's saved `departments` map (`{ [deptId]: { memberUids, capacityPerHead,
  * monthlyTarget, monthlyBudget } }`) — may be partial or empty before anyone configures it.
+ * headcount is never typed in: it is the length of `memberUids`, the team members actually
+ * assigned to that department.
  */
 export function departmentGaps(ops = {}, properties = []) {
   const live = properties.filter(isLive);
   return MARKETING_DEPARTMENTS.map((dept) => {
     const cfg = ops[dept.id] || {};
-    const headcount = Number(cfg.headcount) || 0;
-    const capacityPerHead = Number(cfg.capacityPerHead) || 0;
+    const memberUids = Array.isArray(cfg.memberUids) ? [...new Set(cfg.memberUids.filter(Boolean))] : [];
+    const headcount = memberUids.length;
+    const capacityPerHead = Number(cfg.capacityPerHead) || DEFAULT_CAPACITY_PER_HEAD[dept.id] || 0;
     const capacity = headcount * capacityPerHead;
     const demand = dept.demand === 'auto' ? autoDemand(dept.id, live) : (Number(cfg.monthlyTarget) || 0);
     const monthlyBudget = Number(cfg.monthlyBudget) || 0;
     return {
       ...dept,
+      memberUids,
       headcount,
       capacityPerHead,
+      capacityIsDefault: !Number(cfg.capacityPerHead),
       capacity,
       demand,
       gap: demand - capacity,
       monthlyBudget,
-      configured: Boolean(cfg.headcount || cfg.monthlyBudget || cfg.monthlyTarget),
+      configured: Boolean(memberUids.length || cfg.monthlyBudget || cfg.monthlyTarget),
     };
   });
 }

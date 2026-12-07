@@ -124,7 +124,7 @@ test('an idle system (no data) produces no insights', () => {
 
 test('flags a marketing department short on capacity against its real demand', () => {
   const properties = [{ id: 'p1', status: 'published', images: [] }]; // zero photos → photography demand 1
-  const ops = { departments: { photography: { headcount: 0, capacityPerHead: 0 } } };
+  const ops = { departments: { photography: { memberUids: [], capacityPerHead: 0 } } };
   const insights = buildDecisionInsights({ properties, ops, now: NOW });
   const found = insights.find((i) => i.id === 'dept-gap-photography');
   assert.ok(found, 'expected a department gap insight');
@@ -135,8 +135,8 @@ test('flags a marketing department short on capacity against its real demand', (
 
 test('flags an HR headcount shortfall once departments add up to needing more people', () => {
   const ops = { departments: {
-    media_buying: { monthlyTarget: 20, headcount: 1, capacityPerHead: 5 }, // short 15 → 3 more heads
-    social_media: { monthlyTarget: 12, headcount: 1, capacityPerHead: 10 }, // short 2 → 1 more head
+    media_buying: { monthlyTarget: 20, memberUids: ['u1'], capacityPerHead: 5 }, // short 15 → 3 more heads
+    social_media: { monthlyTarget: 12, memberUids: ['u2'], capacityPerHead: 10 }, // short 2 → 1 more head
   } };
   const insights = buildDecisionInsights({ ops, now: NOW });
   const found = insights.find((i) => i.id === 'hr-dept-shortfall');

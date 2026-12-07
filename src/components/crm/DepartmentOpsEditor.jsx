@@ -1,29 +1,39 @@
 import { useState } from 'react';
-import { MARKETING_DEPARTMENTS } from '../../utils/departmentOps';
+import { MARKETING_DEPARTMENTS, DEFAULT_CAPACITY_PER_HEAD } from '../../utils/departmentOps';
+import useTeamMembers from '../../hooks/useTeamMembers';
 import { Button } from '../ui';
 
 const NUM = (v) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : 0; };
 
 /**
- * A manager's input for the pipeline's real numbers: headcount, output per head, budget, and (for
- * departments with no natural stock-driven demand) a monthly target — this is what turns the
- * pipeline map from a picture into real gap math (utils/departmentOps.js).
+ * A manager's input for the pipeline's real numbers — but headcount is never typed in: it comes
+ * from who is actually picked for each department below, so it can never drift from reality the
+ * way a manually-kept count would. Only what genuinely has no other source stays manual: the
+ * budget, and (for departments with no stock-driven demand) a monthly target.
  */
 export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerToast }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
+  const members = useTeamMembers();
   const [drafts, setDrafts] = useState(() => ({ ...(ops?.departments || {}) }));
   const [busy, setBusy] = useState(false);
 
   const setField = (deptId, field, value) => {
     setDrafts((d) => ({ ...d, [deptId]: { ...d[deptId], [field]: value === '' ? '' : NUM(value) } }));
   };
+  const toggleMember = (deptId, uid) => {
+    setDrafts((d) => {
+      const current = Array.isArray(d[deptId]?.memberUids) ? d[deptId].memberUids : [];
+      const next = current.includes(uid) ? current.filter((u) => u !== uid) : [...current, uid];
+      return { ...d, [deptId]: { ...d[deptId], memberUids: next } };
+    });
+  };
 
   const handleSave = async () => {
     setBusy(true);
     const clean = Object.fromEntries(
       Object.entries(drafts).map(([id, cfg]) => [id, {
-        headcount: NUM(cfg?.headcount),
+        memberUids: Array.isArray(cfg?.memberUids) ? cfg.memberUids.filter(Boolean) : [],
         capacityPerHead: NUM(cfg?.capacityPerHead),
         monthlyTarget: NUM(cfg?.monthlyTarget),
         monthlyBudget: NUM(cfg?.monthlyBudget),
@@ -37,14 +47,17 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
   return (
     <details className="rd-card">
       <summary className="rd-card__title" style={{ cursor: 'pointer' }}>
-        {L('تعديل بيانات الأقسام (العدد والطاقة والميزانية)', 'Edit department data (headcount, capacity, budget)')}
+        {L('تعديل بيانات الأقسام (مين شغال فين، الهدف والميزانية)', 'Edit department data (who works where, target and budget)')}
       </summary>
+      <p className="rd-card__sub">
+        {L('العدد مش بيتكتب: هو عدد الموظفين اللي تختارهم تحت لكل قسم. طاقة الفرد قيمة افتراضية معقولة، تقدر تعدّلها لو عندك رقم أدق.', 'Headcount isn\'t typed in: it\'s whoever you pick below for each department. Output per head starts from a reasonable default you can refine.')}
+      </p>
       <div className="rd-table-wrap">
         <table className="rd-table">
           <thead>
             <tr>
               <th>{L('القسم', 'Department')}</th>
-              <th>{L('عدد الموظفين', 'Headcount')}</th>
+              <th>{L('الموظفين', 'Staff')}</th>
               <th>{L('إنتاج الفرد شهريًا', 'Output per head / month')}</th>
               <th>{L('الهدف الشهري', 'Monthly target')}</th>
               <th>{L('الميزانية الشهرية', 'Monthly budget')}</th>
@@ -53,11 +66,33 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
           <tbody>
             {MARKETING_DEPARTMENTS.map((dept) => {
               const cfg = drafts[dept.id] || {};
+              const memberUids = Array.isArray(cfg.memberUids) ? cfg.memberUids : [];
               return (
                 <tr key={dept.id}>
                   <th scope="row">{isAr ? dept.label_ar : dept.label_en}</th>
-                  <td><input className="ui-input rd-input" inputMode="numeric" value={cfg.headcount ?? ''} onChange={(e) => setField(dept.id, 'headcount', e.target.value)} /></td>
-                  <td><input className="ui-input rd-input" inputMode="numeric" value={cfg.capacityPerHead ?? ''} onChange={(e) => setField(dept.id, 'capacityPerHead', e.target.value)} /></td>
+                  <td>
+                    <details className="rd-dept-staff">
+                      <summary>{memberUids.length ? L(`${memberUids.length} موظف ▾`, `${memberUids.length} staff ▾`) : L('محدش لسه ▾', 'Nobody yet ▾')}</summary>
+                      <div className="rd-dept-staff__list">
+                        {members.length === 0 && <small>{L('مفيش فريق متاح', 'No team loaded')}</small>}
+                        {members.map((m) => (
+                          <label key={m.uid}>
+                            <input type="checkbox" checked={memberUids.includes(m.uid)} onChange={() => toggleMember(dept.id, m.uid)} />
+                            {m.name}
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                  </td>
+                  <td>
+                    <input
+                      className="ui-input rd-input"
+                      inputMode="numeric"
+                      placeholder={String(DEFAULT_CAPACITY_PER_HEAD[dept.id] || '')}
+                      value={cfg.capacityPerHead ?? ''}
+                      onChange={(e) => setField(dept.id, 'capacityPerHead', e.target.value)}
+                    />
+                  </td>
                   <td>
                     {dept.demand === 'manual'
                       ? <input className="ui-input rd-input" inputMode="numeric" value={cfg.monthlyTarget ?? ''} onChange={(e) => setField(dept.id, 'monthlyTarget', e.target.value)} />

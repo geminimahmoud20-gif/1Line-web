@@ -801,7 +801,7 @@ test('crm_goals: one document, only the known fields, and not deletable', async 
 });
 
 // ── Department ops (marketing sub-functions: headcount, capacity, budget) ──
-const deptOps = (over = {}) => ({ departments: { photography: { headcount: 2, capacityPerHead: 15, monthlyBudget: 3000 } }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
+const deptOps = (over = {}) => ({ departments: { photography: { memberUids: ['u1', 'u2'], capacityPerHead: 15, monthlyBudget: 3000 } }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
 
 test('department_ops: a manager sets them, staff read them, nobody else writes', async () => {
   await assertSucceeds(setDoc(doc(as('sales_manager'), 'department_ops/current'), deptOps()));

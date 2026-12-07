@@ -34,13 +34,31 @@ test('content and video demand come from missing description / virtual tour on l
 });
 
 test('a manual department (no stock signal) uses the configured monthly target as demand', () => {
-  const ops = { social_media: { monthlyTarget: 20, headcount: 1, capacityPerHead: 12, monthlyBudget: 5000 } };
+  const ops = { social_media: { monthlyTarget: 20, memberUids: ['u1'], capacityPerHead: 12, monthlyBudget: 5000 } };
   const rows = departmentGaps(ops, []);
   const social = rows.find((r) => r.id === 'social_media');
+  assert.equal(social.headcount, 1);
   assert.equal(social.demand, 20);
   assert.equal(social.capacity, 12);
   assert.equal(social.gap, 8);
   assert.equal(social.configured, true);
+});
+
+test('headcount is never typed in: it is the count of distinct members actually assigned to the department', () => {
+  const ops = { photography: { memberUids: ['u1', 'u2', 'u1'] } }; // a duplicate UID is still one person
+  const rows = departmentGaps(ops, []);
+  assert.equal(rows.find((r) => r.id === 'photography').headcount, 2);
+});
+
+test('output per head falls back to a sensible default until someone overrides it', () => {
+  const rows = departmentGaps({ photography: { memberUids: ['u1'] } }, []);
+  const photo = rows.find((r) => r.id === 'photography');
+  assert.equal(photo.capacityPerHead, 15); // DEFAULT_CAPACITY_PER_HEAD.photography
+  assert.equal(photo.capacityIsDefault, true);
+  const overridden = departmentGaps({ photography: { memberUids: ['u1'], capacityPerHead: 30 } }, []);
+  const photo2 = overridden.find((r) => r.id === 'photography');
+  assert.equal(photo2.capacityPerHead, 30);
+  assert.equal(photo2.capacityIsDefault, false);
 });
 
 test('headcount shortfall sums the extra heads each short department still needs', () => {
