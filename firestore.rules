@@ -512,8 +512,9 @@ service cloud.firestore {
       function isMember(d) { return request.auth.uid in d.members; }
       function validNewChat(d) {
         return d.keys().hasOnly(chatKeys())
-          && d.kind in ['dm', 'group']
-          && d.members is list && d.members.size() >= 2 && d.members.size() <= 30
+          && d.kind in ['dm', 'group', 'self']
+          && d.members is list && d.members.size() <= 30
+          && (d.kind == 'self' ? d.members.size() == 1 : d.members.size() >= 2)
           && request.auth.uid in d.members
           && d.createdBy == request.auth.uid
           && d.createdAt is int
@@ -521,7 +522,9 @@ service cloud.firestore {
           && d.get('title', '') is string && d.get('title', '').size() <= 60
           && (d.kind == 'dm'
               ? (d.members.size() == 2 && d.members[0] < d.members[1] && chatId == 'dm_' + d.members[0] + '_' + d.members[1])
-              : d.get('title', '').size() > 0)
+              : d.kind == 'self'
+                ? (d.members[0] == request.auth.uid && chatId == 'self_' + request.auth.uid)
+                : d.get('title', '').size() > 0)
           && d.get('reads', {}) is map;
       }
       allow read: if isStaff() && isMember(resource.data);

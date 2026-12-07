@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Hash, Lock, MessageSquarePlus, Send, Users, ChevronRight, ChevronLeft, X } from 'lucide-react';
+import { Hash, Lock, MessageSquarePlus, NotebookPen, Send, Users, ChevronRight, ChevronLeft, X } from 'lucide-react';
 import NotesThread from './NotesThread';
 import { Avatar } from '../ui';
 import { TEAM_THREAD_ID } from '../../utils/teamNotes';
 import { useTeamDirectory } from '../../hooks/useTeamDirectory';
 import { usePrivateChats } from '../../hooks/usePrivateChats';
 import { subscribeToMessages, openChat, sendChatMessage, markChatRead } from '../../firebaseLazy';
-import { chatTitle, isUnread, memberNames, MESSAGE_MAX, TITLE_MAX, GROUP_MAX } from '../../utils/privateChat';
+import { chatTitle, isUnread, memberNames, selfChatId, MESSAGE_MAX, TITLE_MAX, GROUP_MAX } from '../../utils/privateChat';
 import './team-chat.css';
 
 const GENERAL = 'general';
@@ -117,17 +117,29 @@ function ChatThread({ chat, self, people, isAr, onBack }) {
     <section className="tc-thread" aria-label={title}>
       <header className="tc-thread__head">
         <button type="button" className="tc-icon tc-back" onClick={onBack} aria-label={L('رجوع للمحادثات', 'Back to chats')}><BackIcon size={20} aria-hidden="true" /></button>
-        {chat.kind === 'group' ? <span className="tc-group-ico" aria-hidden="true"><Users size={18} /></span> : <Avatar name={title} />}
+        {chat.kind === 'group' ? <span className="tc-group-ico" aria-hidden="true"><Users size={18} /></span>
+          : chat.kind === 'self' ? <span className="tc-group-ico" aria-hidden="true"><NotebookPen size={18} /></span>
+          : <Avatar name={title} />}
         <div className="tc-thread__who">
           <strong>{title}</strong>
-          <small><Lock size={11} aria-hidden="true" /> {chat.kind === 'group' ? `${L('مجموعة خاصة', 'Private group')}${names ? ` · ${names}` : ''}` : L('محادثة خاصة: ما حدش غيركم بيشوفها', 'Private: only you two see this')}</small>
+          <small>
+            <Lock size={11} aria-hidden="true" />
+            {' '}
+            {chat.kind === 'group'
+              ? `${L('مجموعة خاصة', 'Private group')}${names ? ` · ${names}` : ''}`
+              : chat.kind === 'self'
+                ? L('خاصة بيك بس: محدش تاني بيشوفها، ولا حتى المدير', 'Private to you: nobody else sees this, not even your manager')
+                : L('محادثة خاصة: ما حدش غيركم بيشوفها', 'Private: only you two see this')}
+          </small>
         </div>
       </header>
 
       <div className="tc-msgs" role="log" aria-live="polite">
         {failed && <p className="tc-note is-bad">{L('ماقدرناش نحمّل الرسائل. جرّب تفتح الصفحة تاني.', 'Could not load the messages.')}</p>}
         {messages === null && !failed && <p className="tc-note">{L('بيتحمّل…', 'Loading…')}</p>}
-        {messages?.length === 0 && !failed && <p className="tc-note">{L('ابدأ المحادثة بأول رسالة.', 'Say hello.')}</p>}
+        {messages?.length === 0 && !failed && (
+          <p className="tc-note">{chat.kind === 'self' ? L('مفيش ملاحظات لسه. اكتب أول حاجة.', 'No notes yet. Write your first one.') : L('ابدأ المحادثة بأول رسالة.', 'Say hello.')}</p>
+        )}
         {(messages || []).map((m, i, all) => {
           const mine = m.authorUid === self.uid;
           const first = i === 0 || all[i - 1].authorUid !== m.authorUid;
@@ -152,8 +164,8 @@ function ChatThread({ chat, self, people, isAr, onBack }) {
           onKeyDown={onKey}
           rows={1}
           maxLength={MESSAGE_MAX}
-          placeholder={L('اكتب رسالة…', 'Write a message…')}
-          aria-label={L('اكتب رسالة', 'Write a message')}
+          placeholder={chat.kind === 'self' ? L('اكتب ملاحظة لنفسك…', 'Write yourself a note…') : L('اكتب رسالة…', 'Write a message…')}
+          aria-label={chat.kind === 'self' ? L('اكتب ملاحظة', 'Write a note') : L('اكتب رسالة', 'Write a message')}
         />
         <button type="button" className="tc-send" onClick={send} disabled={!text.trim() || busy} aria-label={L('إرسال', 'Send')}>
           <Send size={18} aria-hidden="true" />
@@ -176,6 +188,8 @@ export default function TeamChatPanel({ lang = 'ar', compact = false }) {
   const [listOpen, setListOpen] = useState(true); // phones: the list or the thread, not both
   const [creating, setCreating] = useState(false);
   const current = chats.find((c) => c.id === active);
+  const notesId = self ? selfChatId(self.uid) : null;
+  const notesChat = chats.find((c) => c.id === notesId);
 
   const open = (id) => { setActive(id); setListOpen(false); };
   const create = async (uids, title) => {
@@ -184,6 +198,14 @@ export default function TeamChatPanel({ lang = 'ar', compact = false }) {
     setCreating(false);
     open(id);
     return true;
+  };
+  // "ملاحظاتي" is created the first time it's opened (nothing to show until then); afterwards it's
+  // just another conversation in `chats`, so this only runs once per person
+  const openNotes = async () => {
+    if (!self) return;
+    if (notesChat) { open(notesId); return; }
+    const id = await openChat({ me: self.uid, others: [] });
+    if (id) open(id);
   };
 
   return (
@@ -202,7 +224,16 @@ export default function TeamChatPanel({ lang = 'ar', compact = false }) {
               <span className="tc-item__text"><strong>{L('الفريق كله', 'Whole team')}</strong><small>{L('عام: كل الفريق بيشوفه', 'Public to the team')}</small></span>
             </button>
           </li>
-          {chats.map((c) => {
+          <li>
+            <button type="button" className={`tc-item ${notesId && active === notesId ? 'is-on' : ''}`} onClick={openNotes} disabled={!self}>
+              <span className="tc-item__ico" aria-hidden="true"><NotebookPen size={18} /></span>
+              <span className="tc-item__text">
+                <strong>{L('ملاحظاتي', 'My notes')}</strong>
+                <small>{notesChat?.lastMessageText || L('خاصة بيك بس', 'Private to you')}</small>
+              </span>
+            </button>
+          </li>
+          {chats.filter((c) => c.id !== notesId).map((c) => {
             const title = chatTitle(c, self?.uid, people, isAr);
             const unread = isUnread(c, self?.uid);
             return (

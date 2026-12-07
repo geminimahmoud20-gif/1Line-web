@@ -11,6 +11,9 @@ export const GROUP_MAX = 30;
 /** The one conversation between two people: the same id whoever opens it first */
 export const dmId = (a, b) => `dm_${[String(a), String(b)].sort().join('_')}`;
 
+/** A person's own private notes thread: one per person, same id every time */
+export const selfChatId = (uid) => `self_${String(uid)}`;
+
 const squash = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
 export const previewOf = (text) => {
   const t = squash(text);
@@ -24,7 +27,12 @@ export const previewOf = (text) => {
 export function buildChat({ me, others = [], title = '', now = Date.now() } = {}) {
   const uid = String(me || '');
   const rest = [...new Set(others.map(String).filter((u) => u && u !== uid))];
-  if (!uid || rest.length === 0 || rest.length + 1 > GROUP_MAX) return null;
+  if (!uid) return null;
+  // No one else picked: this person's own private notes thread, not a conversation with anyone
+  if (rest.length === 0) {
+    return { id: selfChatId(uid), data: { kind: 'self', members: [uid], createdBy: uid, createdAt: now, lastMessageAt: 0, reads: { [uid]: now } } };
+  }
+  if (rest.length + 1 > GROUP_MAX) return null;
   const members = [uid, ...rest].sort();
   if (rest.length === 1) {
     return { id: dmId(uid, rest[0]), data: { kind: 'dm', members, createdBy: uid, createdAt: now, lastMessageAt: 0, reads: { [uid]: now } } };
@@ -53,6 +61,7 @@ export const sortChats = (chats = []) => [...chats].sort((a, b) => (Number(b.las
 
 /** The name a conversation shows: the colleague's for a dm, the group's title otherwise */
 export function chatTitle(chat, uid, people = [], isAr = true) {
+  if (chat?.kind === 'self') return isAr ? 'ملاحظاتي' : 'My notes';
   if (chat?.kind === 'group') return chat.title || (isAr ? 'مجموعة' : 'Group');
   const other = (chat?.members || []).find((m) => m !== uid);
   return people.find((p) => p.uid === other)?.name || (isAr ? 'زميل' : 'Colleague');
