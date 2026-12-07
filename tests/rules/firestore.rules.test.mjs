@@ -994,6 +994,28 @@ test('chats: a private conversation is read and written by its members only, not
   await assertFails(getDoc(doc(as('finance'), 'chats/g1')));
 });
 
+test('chats: a "self" thread (private notes) is only ever this one person, never anyone else', async () => {
+  const agent = as('sales_agent'); // uid u-sales_agent
+  const other = as('agent_east');
+  const notes = { kind: 'self', members: ['u-sales_agent'], createdBy: 'u-sales_agent', createdAt: 1, lastMessageAt: 0, reads: { 'u-sales_agent': 1 } };
+  // only your own id, at your own id's document
+  await assertFails(setDoc(doc(agent, 'chats/self_u-sales_manager'), { ...notes, members: ['u-sales_manager'] }));
+  await assertFails(setDoc(doc(other, 'chats/self_u-sales_agent'), notes)); // not as someone else
+  await assertFails(setDoc(doc(agent, 'chats/self_u-sales_agent'), { ...notes, members: ['u-sales_agent', 'u-sales_manager'] })); // one member only
+  await assertSucceeds(setDoc(doc(agent, 'chats/self_u-sales_agent'), notes));
+
+  // nobody else reads it, not even the manager or the admin
+  await assertSucceeds(getDoc(doc(agent, 'chats/self_u-sales_agent')));
+  await assertFails(getDoc(doc(other, 'chats/self_u-sales_agent')));
+  await assertFails(getDoc(doc(as('sales_manager'), 'chats/self_u-sales_agent')));
+  await assertFails(getDoc(doc(asAdmin(), 'chats/self_u-sales_agent')));
+
+  // a note to yourself, same rules as any other message
+  const msg = { text: 'فكرة لمتابعة بكرة', authorUid: 'u-sales_agent', authorName: 'أحمد', createdAt: 2 };
+  await assertSucceeds(setDoc(doc(agent, 'chats/self_u-sales_agent/messages/m1'), msg));
+  await assertFails(setDoc(doc(other, 'chats/self_u-sales_agent/messages/m2'), { ...msg, authorUid: 'u-agent_east' }));
+});
+
 test('crm_tasks: the person a task was given to can mark it seen; nobody else\'s task, and nothing but the known fields', async () => {
   const mgr = as('sales_manager');
   await assertSucceeds(setDoc(doc(mgr, 'crm_tasks/g1'), task({ assigneeUid: 'u-sales_agent', createdBy: 'u-sales_manager', createdByName: 'مدير' })));
