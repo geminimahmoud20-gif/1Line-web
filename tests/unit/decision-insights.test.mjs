@@ -122,6 +122,40 @@ test('an idle system (no data) produces no insights', () => {
   assert.deepEqual(buildDecisionInsights({ now: NOW }), []);
 });
 
+test('flags a marketing department short on capacity against its real demand', () => {
+  const properties = [{ id: 'p1', status: 'published', images: [] }]; // zero photos → photography demand 1
+  const ops = { departments: { photography: { headcount: 0, capacityPerHead: 0 } } };
+  const insights = buildDecisionInsights({ properties, ops, now: NOW });
+  const found = insights.find((i) => i.id === 'dept-gap-photography');
+  assert.ok(found, 'expected a department gap insight');
+  assert.equal(found.severity, 'critical'); // zero capacity at all
+  assert.equal(found.category, 'marketing');
+  assert.equal(found.tab, 'marketing');
+});
+
+test('flags an HR headcount shortfall once departments add up to needing more people', () => {
+  const ops = { departments: {
+    media_buying: { monthlyTarget: 20, headcount: 1, capacityPerHead: 5 }, // short 15 → 3 more heads
+    social_media: { monthlyTarget: 12, headcount: 1, capacityPerHead: 10 }, // short 2 → 1 more head
+  } };
+  const insights = buildDecisionInsights({ ops, now: NOW });
+  const found = insights.find((i) => i.id === 'hr-dept-shortfall');
+  assert.ok(found);
+  assert.match(found.title_ar, /4/);
+  assert.equal(found.severity, 'critical');
+  assert.equal(found.category, 'hr');
+});
+
+test('flags marketing spend overrunning its planned budget', () => {
+  const ops = { departments: { social_media: { monthlyBudget: 10000 } } };
+  const spend = { meta: 14000, other: 1000 };
+  const insights = buildDecisionInsights({ ops, spend, now: NOW });
+  const found = insights.find((i) => i.id === 'finance-budget-over');
+  assert.ok(found);
+  assert.equal(found.category, 'finance');
+  assert.equal(found.severity, 'critical'); // 50% over
+});
+
 test('sortInsights puts critical first, then warning, then info', () => {
   const sorted = sortInsights([
     { id: 'c', severity: 'info' },

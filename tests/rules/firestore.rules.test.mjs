@@ -800,6 +800,29 @@ test('crm_goals: one document, only the known fields, and not deletable', async 
   await assertFails(deleteDoc(doc(mgr, 'crm_goals/current')));
 });
 
+// ── Department ops (marketing sub-functions: headcount, capacity, budget) ──
+const deptOps = (over = {}) => ({ departments: { photography: { headcount: 2, capacityPerHead: 15, monthlyBudget: 3000 } }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
+
+test('department_ops: a manager sets them, staff read them, nobody else writes', async () => {
+  await assertSucceeds(setDoc(doc(as('sales_manager'), 'department_ops/current'), deptOps()));
+  await assertSucceeds(getDoc(doc(as('sales_agent'), 'department_ops/current')));
+  await assertSucceeds(getDoc(doc(as('viewer'), 'department_ops/current')));
+  await assertFails(setDoc(doc(as('sales_agent'), 'department_ops/current'), deptOps()));
+  await assertFails(setDoc(doc(as('viewer'), 'department_ops/current'), deptOps()));
+  await assertFails(getDoc(doc(guest(), 'department_ops/current')));
+  await assertFails(setDoc(doc(guest(), 'department_ops/current'), deptOps()));
+});
+
+test('department_ops: one document, only the known fields, up to 20 departments, and not deletable', async () => {
+  const mgr = as('sales_manager');
+  await assertFails(setDoc(doc(mgr, 'department_ops/other'), deptOps()));
+  await assertFails(setDoc(doc(mgr, 'department_ops/current'), deptOps({ note: 'x' })));
+  await assertFails(setDoc(doc(mgr, 'department_ops/current'), deptOps({ departments: 'many' })));
+  await assertFails(setDoc(doc(mgr, 'department_ops/current'), deptOps({ departments: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`d${i}`, { headcount: 1 }])) })));
+  await assertSucceeds(setDoc(doc(mgr, 'department_ops/current'), deptOps()));
+  await assertFails(deleteDoc(doc(mgr, 'department_ops/current')));
+});
+
 const noteDoc = (uid, over = {}) => ({
   entityType: 'lead', entityId: 'a', entityName: 'A', text: 'كلموه النهارده', mentions: [], authorUid: uid, authorName: 'م', createdAt: '2026-11-14T10:00:00.000Z', ...over
 });

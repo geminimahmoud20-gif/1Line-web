@@ -610,6 +610,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 🧭 7e. DEPARTMENT OPS (department_ops/current): headcount, output-per-head, monthly target and
+    // budget for each marketing sub-function (photography, content, video, media buying, pages,
+    // social, brand) — powers «مركز القرار»'s gap math. Staff read; a lead manager sets it. One
+    // document, numbers only, up to 20 departments.
+    match /department_ops/{docId} {
+      allow read: if isStaff();
+      allow create, update: if docId == 'current' && hasPerm('ld.manage')
+        && request.resource.data.keys().hasOnly(['departments', 'updatedAt', 'updatedBy'])
+        && request.resource.data.departments is map
+        && request.resource.data.departments.size() <= 20;
+      allow delete: if false;
+    }
+
     // 📢 8. SPONSORED ADS & CAMPAIGNS
     match /advertisements/{adId} {
       allow read: if true;
