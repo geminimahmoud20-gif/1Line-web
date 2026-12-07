@@ -15,23 +15,51 @@
 .rd-alert strong { font-size: var(--ui-fs-4); }
 .rd-alert p { margin: 2px 0 0; font-size: var(--ui-fs-2); color: var(--ui-text-2); }
 
-/* Decision center: the section map (nodes = reports, coloured by their worst finding right now) */
-.dsm { display: flex; justify-content: center; padding: var(--ui-s-4) var(--ui-s-2); margin-top: var(--ui-s-1); overflow: visible; }
-.dsm-svg { width: 100%; max-width: 440px; height: auto; overflow: visible; }
-.dsm-edges line { stroke: var(--ui-line-strong, rgba(20, 43, 73, 0.18)); stroke-width: 2; stroke-dasharray: 4 3; }
-.dsm-node circle { fill: var(--tone-tint); stroke: var(--tone); stroke-width: 2.5; transition: all var(--ui-dur-2) var(--ui-ease-out); filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.05)); }
-.dsm-node[role='button'] { cursor: pointer; }
-.dsm-node[role='button']:hover circle, .dsm-node[role='button']:focus-visible circle { stroke-width: 3.5; }
-.dsm-node:focus-visible { outline: none; }
-.dsm-node:focus-visible circle { filter: drop-shadow(0 0 0 3px var(--tone)); }
-.dsm-node__value { text-anchor: middle; fill: var(--tone); font-weight: var(--ui-fw-bold); font-size: 20px; font-family: var(--ui-font); }
-.dsm-node__label { text-anchor: middle; fill: var(--ui-text); font-weight: var(--ui-fw-semibold); font-size: 13px; font-family: var(--ui-font); }
-.dsm-node__word { text-anchor: middle; fill: var(--tone); font-weight: var(--ui-fw-semibold); font-size: 11px; font-family: var(--ui-font); }
-/* Safari lays out SVG <text> as LTR by default and ignores the wrapping dir="rtl" div for bidi
-   reordering, so Arabic labels render with their letters out of order. Setting direction
-   explicitly on the text itself (not just an ancestor) is what gets Safari to reorder correctly. */
-.dsm[dir='rtl'] .dsm-node__label,
-.dsm[dir='rtl'] .dsm-node__word { direction: rtl; unicode-bidi: plaintext; }
+/* Decision center: the pipeline map — inputs (stock + every marketing function) at the bottom,
+   finance/HR funding them in the middle, sales as the single output on top. A tilted isometric
+   board (perspective + rotateX) carries the "downstream → upstream" direction the flat section map
+   used to only imply with a pentagon of equal-looking nodes. */
+.dpm { position: relative; padding: var(--ui-s-4) var(--ui-s-2) var(--ui-s-2); }
+.dpm-board {
+  position: relative; display: grid; gap: 56px;
+  transform: perspective(1400px) rotateX(28deg);
+  transform-style: preserve-3d;
+  transform-origin: top center;
+}
+/* The connecting lines: a flat, untransformed overlay sized to match the tilted board (see
+   DecisionPipelineMap.jsx's comment on why it can't live inside .dpm-board itself). Each path is
+   a real curve from a card's own measured centre to where it merges upward, coloured by that
+   card's current state — a glance at the colours threading up already tells the story. */
+.dpm-lines { position: absolute; pointer-events: none; overflow: visible; }
+.dpm-lines path { fill: none; stroke-width: 2.5; stroke-linecap: round; opacity: 0.55; }
+.dpm-tier { display: grid; gap: var(--ui-s-2); }
+/* Each tier sits at its own depth on the tilted board, closest (inputs) to furthest (the single
+   output at the top) — this staggered translateZ is what actually reads as depth; a uniform
+   rotateX alone looks like a flat plane just tipped back. */
+.dpm-tier--inputs { transform: translateZ(60px); }
+.dpm-tier--fuel { transform: translateZ(10px) scale(0.96); }
+.dpm-tier--output { transform: translateZ(-40px) scale(0.9); }
+.dpm-tier__label { margin: 0; text-align: center; font-size: var(--ui-fs-1); color: var(--ui-text-3); font-weight: var(--ui-fw-semibold); }
+.dpm-row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--ui-s-2); }
+.dpm-row--fuel, .dpm-row--output { gap: var(--ui-s-4); }
+
+.dpm-card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 96px; padding: var(--ui-s-3) var(--ui-s-2);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 14%, var(--ui-surface)) 0%, var(--ui-surface) 70%);
+  border: 1px solid var(--tone); border-radius: var(--ui-r-lg);
+  box-shadow: 0 10px 18px -8px color-mix(in srgb, var(--tone) 45%, transparent), inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
+  cursor: pointer; font-family: var(--ui-font); transition: transform var(--ui-dur-2) var(--ui-ease-out), box-shadow var(--ui-dur-2) var(--ui-ease-out);
+}
+.dpm-card:hover, .dpm-card:focus-visible { transform: translateY(-3px); box-shadow: 0 16px 24px -10px color-mix(in srgb, var(--tone) 55%, transparent); outline: none; }
+.dpm-card__badge { font-size: var(--ui-fs-5); font-weight: var(--ui-fw-bold); color: var(--tone); line-height: 1; }
+.dpm-card__title { font-size: var(--ui-fs-2); color: var(--ui-text); text-align: center; }
+.dpm-card__sub, .dpm-card__stat { font-size: 11px; color: var(--ui-text-3); text-align: center; }
+.dpm-card__word { margin-top: 2px; font-size: 11px; font-weight: var(--ui-fw-semibold); color: var(--tone); }
+.dpm-card--category { min-width: 128px; }
+.dpm-row--fuel .dpm-card, .dpm-row--output .dpm-card { min-width: 150px; padding: var(--ui-s-4); }
+
+@media (max-width: 640px) { .dpm-board { transform: none; gap: var(--ui-s-5); } .dpm-card { min-width: 84px; } .dpm-lines { display: none; } }
 
 /* Decision center: a list of cross-report alerts, each with a jump-to-tab action */
 .rd-list--insights { gap: var(--ui-s-3); }
@@ -75,6 +103,12 @@ button.rd-row:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .rd-table tfoot td, .rd-table tfoot th { font-weight: var(--ui-fw-bold); color: var(--ui-text); background: var(--ui-surface-2); border-bottom: 0; }
 .rd-table small { color: var(--ui-text-3); }
 .rd-table-wrap { overflow-x: auto; margin: 0 calc(var(--ui-s-4) * -1); padding: 0 var(--ui-s-4); }
+
+/* Department ops editor: who's assigned per department, as a small dropdown checklist (headcount is their count, never typed) */
+.rd-dept-staff summary { cursor: pointer; font-size: var(--ui-fs-2); color: var(--ui-primary-text); font-weight: var(--ui-fw-semibold); list-style: none; white-space: nowrap; }
+.rd-dept-staff summary::-webkit-details-marker { display: none; }
+.rd-dept-staff__list { display: grid; gap: 4px; margin-top: 6px; padding: var(--ui-s-2); max-height: 180px; overflow-y: auto; background: var(--ui-surface-2); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); min-width: 160px; }
+.rd-dept-staff__list label { display: flex; align-items: center; gap: 8px; font-size: var(--ui-fs-1); color: var(--ui-text); white-space: nowrap; }
 
 /* Org chart */
 .rd-org { display: grid; gap: var(--ui-s-4); }

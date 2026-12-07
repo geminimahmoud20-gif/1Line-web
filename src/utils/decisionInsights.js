@@ -15,6 +15,7 @@ import { findDuplicateListingPairs } from './listingDedupe.js';
 import { getOfferListings } from './propertyOffers.js';
 import { STAGE_LABELS } from './performanceReport.js';
 import { commissionForecast } from './commission.js';
+import { departmentGaps, totalHeadcountShortfall, budgetVsSpend, sharedMemberConflicts } from './departmentOps.js';
 
 const SEVERITY_RANK = { critical: 0, warning: 1, info: 2 };
 export const sortInsights = (list) => [...list].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
@@ -67,6 +68,7 @@ export function buildDecisionInsights({
   capacity = {},
   spend = {},
   areas = [],
+  ops = {},
   now = Date.now(),
 } = {}) {
   const insights = [];
@@ -233,6 +235,69 @@ export function buildDecisionInsights({
       detail_ar: `${pct}% من الصفقات المفتوحة (${commission.missingValue} من ${totalOpenValued}) من غير قيمة صفقة مسجّلة — توقع العمولة بتاعهم مش داخل في تقرير الفلوس.`,
       action_ar: 'اطلب من الفريق يسجّل قيمة الصفقة لكل عميل في مرحلة متقدمة',
       tab: 'sales',
+    });
+  }
+
+  // 8) Department pipeline: each marketing sub-function's real demand (from live stock, or a set
+  // monthly target) vs its actual capacity (headcount × output per head) — the gap is a genuine
+  // staffing/budget shortfall, not a KPI miss.
+  const deptRows = departmentGaps(ops?.departments || {}, properties);
+  // Only once someone has actually set the department up (picked staff, a budget, or a target) —
+  // otherwise "nobody's assigned yet" would read as a staffing crisis on day one, before anyone has
+  // had the chance to configure anything.
+  const configuredDeptRows = deptRows.filter((r) => r.configured);
+  configuredDeptRows.filter((r) => r.gap > 0).forEach((r) => {
+    push({
+      id: `dept-gap-${r.id}`,
+      severity: r.capacity === 0 ? 'critical' : 'warning',
+      category: 'marketing',
+      title_ar: `${r.label_ar}: عجز ${r.gap} وحدة عن الطاقة الحالية`,
+      detail_ar: `المطلوب ${r.demand} وحدة الشهر ده، والطاقة الحالية (${r.headcount} موظف × ${r.capacityPerHead || 0}) بتنتج ${r.capacity} بس.`
+        + (r.capacityIsDefault ? ' (طاقة الفرد هنا افتراض تقديري لسه محدش دقّقه، مش رقم متقاس.)' : ''),
+      action_ar: r.headcount === 0 ? 'القسم ده من غير حد مسؤول عنه خالص — حدد موظف أو زوّد العدد' : 'زوّد العدد أو الطاقة لكل موظف في القسم ده',
+      tab: 'marketing',
+    });
+  });
+  const shortfall = totalHeadcountShortfall(configuredDeptRows);
+  if (shortfall > 0) {
+    push({
+      id: 'hr-dept-shortfall',
+      severity: shortfall >= 3 ? 'critical' : 'warning',
+      category: 'hr',
+      title_ar: `محتاجين ${shortfall} موظف إضافي في التسويق`,
+      detail_ar: 'بجمع العجز في كل تقسيمات التسويق، ده أقل عدد موظفين جداد يقفل الفجوة دلوقتي.',
+      action_ar: 'راجع توزيع العدد على تقسيمات التسويق في تبويب مركز القرار',
+      tab: 'org',
+    });
+  }
+  // A person picked for two departments at once has their one month of work counted as full
+  // capacity in both — flag it instead of letting it quietly inflate every gap above.
+  const conflicts = sharedMemberConflicts(deptRows, members);
+  conflicts.forEach((c) => {
+    const deptNames = c.departments.map((d) => d.label_ar).join(' و');
+    push({
+      id: `hr-shared-member-${c.uid}`,
+      severity: 'warning',
+      category: 'hr',
+      title_ar: `${c.name} معدود بكامل طاقته في أكتر من قسم`,
+      detail_ar: `${c.name} متحسوب موظف كامل الوقت في: ${deptNames} — الأرقام فوق بتفترض إنه شغال بكامل طاقته في كل قسم في نفس الوقت، وده مش ممكن فعليًا.`,
+      action_ar: 'حدد نسبة وقته لكل قسم بدل ما يتحسب كامل في الاتنين',
+      tab: 'org',
+    });
+  });
+  // Only media buying has a real counterpart to compare against (actual ad spend) — see
+  // budgetVsSpend's own comment for why the other departments' budgets aren't part of this.
+  const budget = budgetVsSpend(deptRows, spend);
+  if (budget.over) {
+    const pctOver = Math.round(((budget.actual - budget.planned) / budget.planned) * 100);
+    push({
+      id: 'finance-budget-over',
+      severity: pctOver >= 30 ? 'critical' : 'warning',
+      category: 'finance',
+      title_ar: `المصروف الإعلاني الفعلي تخطى ميزانية الميديا باينج بـ${pctOver}%`,
+      detail_ar: `المرصود ${budget.planned.toLocaleString('ar-EG')} ج.م، والمصروف الفعلي ${budget.actual.toLocaleString('ar-EG')} ج.م.`,
+      action_ar: 'راجع ميزانية الميديا باينج أو وقف الصرف الزايد',
+      tab: 'marketing',
     });
   }
 

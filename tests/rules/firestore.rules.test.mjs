@@ -800,6 +800,52 @@ test('crm_goals: one document, only the known fields, and not deletable', async 
   await assertFails(deleteDoc(doc(mgr, 'crm_goals/current')));
 });
 
+// ── Department ops (marketing sub-functions: headcount, capacity, budget) ──
+const deptOps = (over = {}) => ({ departments: { photography: { memberUids: ['u1', 'u2'], capacityPerHead: 15, monthlyBudget: 3000 } }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
+
+test('department_ops: a manager sets them, staff read them, nobody else writes', async () => {
+  await assertSucceeds(setDoc(doc(as('sales_manager'), 'department_ops/current'), deptOps()));
+  await assertSucceeds(getDoc(doc(as('sales_agent'), 'department_ops/current')));
+  await assertSucceeds(getDoc(doc(as('viewer'), 'department_ops/current')));
+  await assertFails(setDoc(doc(as('sales_agent'), 'department_ops/current'), deptOps()));
+  await assertFails(setDoc(doc(as('viewer'), 'department_ops/current'), deptOps()));
+  await assertFails(getDoc(doc(guest(), 'department_ops/current')));
+  await assertFails(setDoc(doc(guest(), 'department_ops/current'), deptOps()));
+});
+
+test('department_ops: one document, only the known fields, up to 20 departments, and not deletable', async () => {
+  const mgr = as('sales_manager');
+  await assertFails(setDoc(doc(mgr, 'department_ops/other'), deptOps()));
+  await assertFails(setDoc(doc(mgr, 'department_ops/current'), deptOps({ note: 'x' })));
+  await assertFails(setDoc(doc(mgr, 'department_ops/current'), deptOps({ departments: 'many' })));
+  await assertFails(setDoc(doc(mgr, 'department_ops/current'), deptOps({ departments: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`d${i}`, { headcount: 1 }])) })));
+  await assertSucceeds(setDoc(doc(mgr, 'department_ops/current'), deptOps()));
+  await assertFails(deleteDoc(doc(mgr, 'department_ops/current')));
+});
+
+// ── Decision snapshots (daily reading of the pipeline's key numbers) ──
+const snapshot = (over = {}) => ({ dateKey: '2026-12-07', shortfall: 2, mediaBudgetPlanned: 5000, mediaBudgetActual: 6000, deptGaps: { photography: 3 }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
+
+test('decision_snapshots: a manager writes them, staff read them, nobody else writes', async () => {
+  await assertSucceeds(setDoc(doc(as('sales_manager'), 'decision_snapshots/2026-12-07'), snapshot()));
+  await assertSucceeds(getDoc(doc(as('sales_agent'), 'decision_snapshots/2026-12-07')));
+  await assertSucceeds(getDoc(doc(as('viewer'), 'decision_snapshots/2026-12-07')));
+  await assertFails(setDoc(doc(as('sales_agent'), 'decision_snapshots/2026-12-07'), snapshot()));
+  await assertFails(setDoc(doc(as('viewer'), 'decision_snapshots/2026-12-07'), snapshot()));
+  await assertFails(getDoc(doc(guest(), 'decision_snapshots/2026-12-07')));
+  await assertFails(setDoc(doc(guest(), 'decision_snapshots/2026-12-07'), snapshot()));
+});
+
+test('decision_snapshots: the doc id must match its own dateKey, only known fields, up to 20 department gaps, and not deletable', async () => {
+  const mgr = as('sales_manager');
+  await assertFails(setDoc(doc(mgr, 'decision_snapshots/2026-12-08'), snapshot())); // dateKey says 12-07, doc id is 12-08
+  await assertFails(setDoc(doc(mgr, 'decision_snapshots/2026-12-07'), snapshot({ note: 'x' })));
+  await assertFails(setDoc(doc(mgr, 'decision_snapshots/2026-12-07'), snapshot({ deptGaps: 'many' })));
+  await assertFails(setDoc(doc(mgr, 'decision_snapshots/2026-12-07'), snapshot({ deptGaps: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`d${i}`, 1])) })));
+  await assertSucceeds(setDoc(doc(mgr, 'decision_snapshots/2026-12-07'), snapshot()));
+  await assertFails(deleteDoc(doc(mgr, 'decision_snapshots/2026-12-07')));
+});
+
 const noteDoc = (uid, over = {}) => ({
   entityType: 'lead', entityId: 'a', entityName: 'A', text: 'كلموه النهارده', mentions: [], authorUid: uid, authorName: 'م', createdAt: '2026-11-14T10:00:00.000Z', ...over
 });

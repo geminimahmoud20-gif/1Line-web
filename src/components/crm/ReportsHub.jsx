@@ -166,7 +166,7 @@ export default function ReportsHub({
 
       <div ref={bodyRef} className="pr-hub__body">
       <SectionBoundary name={`report:${tab}`} resetKey={tab} isAr={isAr}>
-      {tab === 'decisions' && <DecisionCenterPanel leads={leads} properties={properties} demands={demands} members={members} lang={lang} onJumpTab={setTab} />}
+      {tab === 'decisions' && <DecisionCenterPanel leads={leads} properties={properties} demands={demands} members={members} me={me} lang={lang} onJumpTab={setTab} canManage={canManage} triggerToast={triggerToast} />}
       {tab === 'summary' && <ExecutiveSummaryPanel leads={leads} properties={properties} range={range} prevRange={prevRange} now={now} lang={lang} onOpenLead={onOpenLead} triggerToast={triggerToast} />}
       {tab === 'sales' && (
         <>
