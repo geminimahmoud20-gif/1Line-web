@@ -25,6 +25,7 @@ export { loadCampaignSpend, saveCampaignSpend, loadCampaignLinks, saveCampaignLi
 export { subscribeToTasks, addTask, addTaskWithId, updateTask, removeTask } from './services/tasks.js';
 export { loadGoals, saveGoals } from './services/goals.js';
 export { loadDepartmentOps, saveDepartmentOps } from './services/departmentOps.js';
+export { loadDecisionSnapshots, saveDecisionSnapshot } from './services/decisionSnapshots.js';
 export { registerSelf, subscribeToPeople, subscribeToNotes, sendNote, removeNote, subscribeToMentions, markMentionsRead } from './services/teamNotes.js';
 export { subscribeToChats, subscribeToMessages, openChat, sendChatMessage, markChatRead } from './services/privateChat.js';
 export { pullMetaSpend, pullMetaPerformance, pullMetaMonthly } from './services/adsSpend.js';

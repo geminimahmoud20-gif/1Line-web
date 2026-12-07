@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { categorySummary } from '../../utils/decisionInsights';
+import { pipelineCurves } from '../../utils/pipelineCurves';
 
 const TONE_HEX = { critical: '#dc2626', warning: '#d97706', info: '#2563eb', ok: '#059669' };
 const WORD_AR = { critical: 'عاجل', warning: 'تنبيه', info: 'ملحوظة', ok: 'تمام' };
@@ -30,9 +31,6 @@ function DeptCard({ dept, isAr, onClick, setRef }) {
     </button>
   );
 }
-
-/** A smooth river-merge curve from (x1,y1) up to (x2,y2). */
-const mergeCurve = (x1, y1, x2, y2) => `M${x1},${y1} C${x1},${(y1 + y2) / 2} ${x2},${(y1 + y2) / 2} ${x2},${y2}`;
 
 /**
  * «مركز القرار» كخط إنتاج: مدخلات تحت (المخزون + تقسيمات التسويق) بتتغذى بالمالية والموارد
@@ -75,21 +73,23 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
       const hrEl = nodeRefs.current.get('hr');
       const salesEl = nodeRefs.current.get('sales');
       if (!financeEl || !hrEl || !salesEl) return;
-      const financeC = center(financeEl);
-      const hrC = center(hrEl);
-      const fuelY = Math.min(financeC.top, hrC.top);
-      const next = [];
+      const inputs = [];
       for (const [key, el] of nodeRefs.current) {
         if (key === 'finance' || key === 'hr' || key === 'sales') continue;
         const c = center(el);
         const dept = deptRows.find((d) => d.id === key);
         const severity = key === 'ops' ? rowOf('ops').severity : (dept?.gap > 0 ? (dept.capacity === 0 ? 'critical' : 'warning') : 'ok');
-        next.push({ d: mergeCurve(c.x, c.top, (financeC.x + hrC.x) / 2, fuelY), color: TONE_HEX[severity] });
+        inputs.push({ x: c.x, top: c.top, color: TONE_HEX[severity] });
       }
+      const financeC = center(financeEl);
+      const hrC = center(hrEl);
       const salesC = center(salesEl);
-      next.push({ d: mergeCurve(financeC.x, financeC.top, salesC.x, salesC.bottom), color: TONE_HEX[rowOf('finance').severity] });
-      next.push({ d: mergeCurve(hrC.x, hrC.top, salesC.x, salesC.bottom), color: TONE_HEX[rowOf('hr').severity] });
-      setCurves(next);
+      setCurves(pipelineCurves({
+        inputs,
+        finance: { x: financeC.x, top: financeC.top, color: TONE_HEX[rowOf('finance').severity] },
+        hr: { x: hrC.x, top: hrC.top, color: TONE_HEX[rowOf('hr').severity] },
+        sales: { x: salesC.x, bottom: salesC.bottom },
+      }));
     };
     recompute();
     const ro = new ResizeObserver(recompute);

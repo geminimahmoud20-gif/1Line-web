@@ -1,15 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Compass, Building, Users, Megaphone, Banknote, TrendingUp, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getActiveAccessConfig } from '../../services/accessConfig';
 import { useGoals } from '../../hooks/useGoals';
 import { useDepartmentOps } from '../../hooks/useDepartmentOps';
+import { useDecisionSnapshots } from '../../hooks/useDecisionSnapshots';
 import { loadMonthlySpend } from '../../firebaseLazy';
 import { buildDecisionInsights } from '../../utils/decisionInsights';
-import { departmentGaps } from '../../utils/departmentOps';
+import { departmentGaps, totalHeadcountShortfall, budgetVsSpend } from '../../utils/departmentOps';
+import { snapshotOf, dateKeyOf } from '../../utils/decisionTrend';
 import { getAreas } from '../../utils/areasData';
 import { EmptyState, IconBadge } from '../ui';
 import DecisionPipelineMap from './DecisionPipelineMap';
 import DepartmentOpsEditor from './DepartmentOpsEditor';
+import DecisionTrendBar from './DecisionTrendBar';
 import './report-dash.css';
 
 const CATEGORY_ICON = { marketing: Megaphone, sales: TrendingUp, ops: Building, finance: Banknote, hr: Users };
@@ -26,7 +29,8 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
   const L = (ar, en) => (isAr ? ar : en);
   const Go = isAr ? ChevronLeft : ChevronRight;
   const { goals } = useGoals();
-  const { ops, save: saveOps } = useDepartmentOps();
+  const { ops, ready: opsReady, save: saveOps } = useDepartmentOps();
+  const { snapshots, save: saveSnapshot } = useDecisionSnapshots();
   const [spend, setSpend] = useState({});
   useEffect(() => {
     let alive = true;
@@ -48,6 +52,22 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
 
   const deptRows = useMemo(() => departmentGaps(ops?.departments || {}, properties), [ops, properties]);
 
+  // Today's own reading, for the trend line: only once ops/properties are actually loaded (an
+  // empty-everything first render would otherwise overwrite a real earlier reading with zeros).
+  const snapshotData = useMemo(() => {
+    const configured = deptRows.filter((r) => r.configured);
+    return snapshotOf({ deptRows: configured, shortfall: totalHeadcountShortfall(configured), budget: budgetVsSpend(deptRows, spend) });
+  }, [deptRows, spend]);
+  const lastWrittenRef = useRef(null);
+  useEffect(() => {
+    if (!opsReady) return; // still loading: don't write a zeroed-out snapshot over a real one
+    const key = JSON.stringify(snapshotData);
+    if (lastWrittenRef.current === key) return;
+    lastWrittenRef.current = key;
+    saveSnapshot(dateKeyOf(), snapshotData, me?.uid || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapshotData, opsReady]);
+
   return (
     <div className="rd">
       <p className="rd-note">
@@ -57,6 +77,7 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
         )}
       </p>
       <DecisionPipelineMap insights={insights} deptRows={deptRows} lang={lang} onJumpTab={onJumpTab} />
+      <DecisionTrendBar snapshots={snapshots} lang={lang} />
       {canManage && (
         <DepartmentOpsEditor
           ops={ops}

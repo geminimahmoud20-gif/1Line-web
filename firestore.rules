@@ -623,6 +623,21 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // 📉 7f. DECISION SNAPSHOTS (decision_snapshots/{dateKey}): one reading per calendar day of the
+    // pipeline's key numbers (headcount shortfall, media-buying budget vs spend, each department's
+    // gap) — powers the trend line in «مركز القرار». Staff read; a lead manager writes (the app
+    // only ever targets today's own date, overwriting through the day; a past day is never touched
+    // again once the date has rolled over, so it stays a frozen reading in practice).
+    match /decision_snapshots/{dateKey} {
+      allow read: if isStaff();
+      allow create, update: if hasPerm('ld.manage')
+        && request.resource.data.keys().hasOnly(['dateKey', 'shortfall', 'mediaBudgetPlanned', 'mediaBudgetActual', 'deptGaps', 'updatedAt', 'updatedBy'])
+        && request.resource.data.dateKey == dateKey
+        && request.resource.data.deptGaps is map
+        && request.resource.data.deptGaps.size() <= 20;
+      allow delete: if false;
+    }
+
     // 📢 8. SPONSORED ADS & CAMPAIGNS
     match /advertisements/{adId} {
       allow read: if true;
