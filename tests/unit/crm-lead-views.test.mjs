@@ -132,6 +132,15 @@ test('merge keeps the oldest date, furthest stage, all notes and tags', () => {
   assert.match(m.activityLogs[0].action, /دمج 1/);
 });
 
+test('merge keeps the specific unit the newer request was about', () => {
+  const older = { ...crm[0] };
+  const newer = { ...crm[1], propertyId: 'prop-55', propertyTitle: 'شقة التجمع الخامس', propertyPrice: 6_500_000 };
+  const m = buildMergedLead(older, [newer], '2026-10-08T12:00:00.000Z');
+  assert.equal(m.propertyId, 'prop-55');
+  assert.equal(m.propertyTitle, 'شقة التجمع الخامس');
+  assert.equal(m.propertyPrice, 6_500_000);
+});
+
 test('source buckets, date range and sorting', () => {
   assert.deepEqual(crm.map(leadSourceKey), ['website', 'broker', 'manual', 'ads', 'website']);
   assert.equal(leadSourceKey({ source: 'Digital Brochure' }), 'other');

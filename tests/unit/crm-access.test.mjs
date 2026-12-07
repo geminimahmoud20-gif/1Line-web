@@ -49,6 +49,14 @@ test('lead routing always lands on a known desk', () => {
   }
 });
 
+test('a specific unit\'s own price counts toward the VIP tier, not just a self-reported budget', () => {
+  const vipLead = routeLeadAutomatically({ propertyPrice: 6_000_000 }, []);
+  const vipBudgetLead = routeLeadAutomatically({ budget: 6_000_000 }, []);
+  assert.equal(vipLead.assignedTo, vipBudgetLead.assignedTo, 'interest in a 6M EGP unit should route like a self-reported 6M budget');
+  const notVip = routeLeadAutomatically({ propertyPrice: 1_000_000 }, []);
+  assert.notEqual(notVip.assignedTo, vipLead.assignedTo);
+});
+
 test('admin access comes only from token claims — no user IDs written into rules or code', () => {
   const files = ['firestore.rules', 'storage.rules', 'api/cms-upload.js', 'src/services/auth.js', 'src/services/leads.js', 'src/services/requestContacts.js'];
   for (const f of files) {

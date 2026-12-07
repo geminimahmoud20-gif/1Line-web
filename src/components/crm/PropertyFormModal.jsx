@@ -17,11 +17,13 @@ import './property-amenities.css';
 import AreaOptions from '../common/AreaOptions';
 import { useConfirm } from '../ui';
 import { isPlanType, planPrice } from '../../utils/paymentTerms';
+import DeskOptions from './DeskOptions';
 import './PropertyFormModal.app.css';
 
 export default function PropertyFormModal({
   areas,
   projects = [],
+  teamMembers = [],
   badgePresets,
   editingPropertyId,
   form,
@@ -709,6 +711,23 @@ export default function PropertyFormModal({
               />
               <small style={{ color: 'var(--ui-text-3)' }}>{isAr ? 'الفريق بس هو اللي بيشوفها.' : 'Only the team sees this.'}</small>
             </div>
+            {/* Saved in property_private too: any اهتمام بالوحدة دي يتوجه له أوتوماتيك، من غير توزيع عادي */}
+            {form.privateNotes !== null && (
+              <div className="form-group-item">
+                <label htmlFor="pf-assigned-agent">{isAr ? 'الموظف المسؤول عن الوحدة (اختياري)' : 'Responsible agent for this unit (optional)'}</label>
+                <select
+                  id="pf-assigned-agent"
+                  className="form-input"
+                  value={form.assignedAgent || ''}
+                  onChange={(e) => setForm({ ...form, assignedAgent: e.target.value })}
+                >
+                  <option value="">{isAr ? '— بدون توجيه خاص —' : '— no special routing —'}</option>
+                  {/* Full team + desk list: who may edit this listing is already gated upstream (canEditListings/readOnly), not by the lead-queue role restrictions DeskOptions normally applies */}
+                  <DeskOptions role="super_admin" current={form.assignedAgent || ''} lang={isAr ? 'ar' : 'en'} includeUnassigned={false} people={teamMembers} />
+                </select>
+                <small style={{ color: 'var(--ui-text-3)' }}>{isAr ? 'أي استفسار عن الوحدة دي يتوجه له مباشرة، من غير التوزيع الأوتوماتيكي العادي.' : 'Any interest in this unit routes straight to them, bypassing normal auto-routing.'}</small>
+              </div>
+            )}
             {/* The exclusivity terms: saved in property_private too (the end date is not for the site) */}
             {form.privateNotes !== null && (
               <div className="crm-ex-fields">

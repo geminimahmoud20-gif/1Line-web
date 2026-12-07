@@ -59,6 +59,7 @@ import { useUIModal } from './UIModalContext';
 import { tidyListing } from '../utils/listingSpelling';
 import { findPotentialDuplicateListing, listingDiffPatch } from '../utils/listingDedupe';
 import { listingCreatedLeadPatch } from '../utils/leadPipeline';
+import { loadAssignedAgentMap } from '../services/propertyPrivate';
 
 // ── Browser cache of leads/demands ───────────────────────────────────────────
 // The cache keeps only what this device created (a visitor's own requests, offline drafts).
@@ -116,6 +117,15 @@ export function PropertiesProvider({ children }) {
   // Synced after each render; handlers also set it immediately so back-to-back updates see each other
   const propertiesRef = useRef(properties);
   useEffect(() => { propertiesRef.current = properties; }, [properties]);
+
+  // Which listings have their own responsible agent (property_private, staff only): a new lead about
+  // that unit routes straight to them, bypassing the usual auto-routing tiers.
+  const assignedAgentMapRef = useRef(new Map());
+  useEffect(() => {
+    let alive = true;
+    loadAssignedAgentMap().then((m) => { if (alive && m) assignedAgentMapRef.current = m; });
+    return () => { alive = false; };
+  }, []);
 
   const persistProperties = (list) => {
     try { localStorage.setItem('oneline_properties', JSON.stringify(list)); } catch { /* quota / private mode */ }
@@ -551,6 +561,15 @@ export function PropertiesProvider({ children }) {
         area: normalizedArea
       }
     };
+
+    // A unit with its own assigned agent routes any interest in it straight to them, skipping the
+    // usual VIP/commercial/geo/round-robin tiers (routeLeadAutomatically passes through a lead that
+    // already has an owner).
+    const interestPropertyId = standardizedData.propertyId || standardizedData.details?.propertyId;
+    if (!standardizedData.assignedTo || standardizedData.assignedTo === 'Unassigned' || standardizedData.assignedTo === 'غير محدد') {
+      const unitAgent = interestPropertyId ? assignedAgentMapRef.current.get(String(interestPropertyId)) : null;
+      if (unitAgent) standardizedData.assignedTo = unitAgent;
+    }
 
     const incomingPhone = normalizePhoneNumber(rawPhone || rawWhatsapp);
     identifyVisitor(standardizedData);
