@@ -978,6 +978,18 @@ test('property_private: exclusivity terms are staff-only, with real dates and a 
   await assertFails(setDoc(doc(as('sales_agent'), 'property_private/x10'), terms));
 });
 
+test('property_private: a unit\'s assigned agent is staff-only, written by those who edit listings, and bounded', async () => {
+  const pm = as('property_manager');
+  const routed = { assignedAgent: 'uid-sales-1', updatedAt: 1, updatedBy: 'Mona' };
+  await assertSucceeds(setDoc(doc(pm, 'property_private/a1'), routed));
+  await assertSucceeds(setDoc(doc(pm, 'property_private/a2'), { ...routed, notes: 'مفتاح مع البواب', exclusive: false }));
+  await assertSucceeds(getDoc(doc(as('sales_agent'), 'property_private/a1')));
+  await assertFails(getDoc(doc(guest(), 'property_private/a1')));
+  await assertFails(setDoc(doc(pm, 'property_private/a3'), { ...routed, assignedAgent: 'x'.repeat(129) }));
+  await assertFails(setDoc(doc(guest(), 'property_private/a4'), routed));
+  await assertFails(setDoc(doc(as('sales_agent'), 'property_private/a5'), routed));
+});
+
 test('chats: a private conversation is read and written by its members only, not by the admin or the rest of the team', async () => {
   const agent = as('sales_agent'); // uid u-sales_agent
   const mgr = as('sales_manager');

@@ -34,7 +34,7 @@ export function routeLeadAutomatically(leadData, existingLeads = [], customConfi
   const activeTeams = (config?.teams || DEFAULT_ACCESS.teams).filter((t) => t.active !== false);
 
   // parseMoney reads '3.5 مليون' / '٣٥٠٠٠٠٠' (parseInt read the first as 3)
-  const budget = parseMoney(leadData.budget) || parseMoney(leadData.details?.budget) || parseMoney(leadData.details?.expectedPrice);
+  const budget = parseMoney(leadData.budget) || parseMoney(leadData.details?.budget) || parseMoney(leadData.details?.expectedPrice) || parseMoney(leadData.propertyPrice);
   const area = String(leadData.area || leadData.details?.area || leadData.areaKey || '').toLowerCase();
   const propertyType = String(leadData.propertyType || leadData.details?.propertyType || '').toLowerCase();
   const leadType = String(leadData.type || leadData.leadType || '').toLowerCase();
