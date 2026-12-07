@@ -83,9 +83,35 @@ export function totalHeadcountShortfall(rows = []) {
   return rows.reduce((sum, r) => (r.gap > 0 && r.capacityPerHead > 0 ? sum + Math.ceil(r.gap / r.capacityPerHead) : sum), 0);
 }
 
-/** Configured monthly budget across every department vs the company's actual ad spend this month. */
+/**
+ * Media buying is the only department whose budget has a real counterpart in the system: actual ad
+ * spend (campaign_spend). The rest (photography, content, pages, social, brand...) are payroll/time
+ * costs we don't track anywhere, so comparing their "budget" against ad spend would be comparing two
+ * unrelated numbers — this deliberately only ever looks at media buying.
+ */
 export function budgetVsSpend(rows = [], spend = {}) {
-  const planned = rows.reduce((sum, r) => sum + r.monthlyBudget, 0);
+  const mediaBuying = rows.find((r) => r.id === 'media_buying');
+  const planned = mediaBuying?.monthlyBudget || 0;
   const actual = (Number(spend?.meta) || 0) + (Number(spend?.other) || 0);
   return { planned, actual, over: planned > 0 && actual > planned };
+}
+
+/**
+ * A person counted as full-time capacity in two departments at once is counted twice — one person
+ * can't produce a full month's output in each. Returns each member assigned to 2+ departments, so
+ * the overlap can be flagged instead of silently inflating total capacity. `members` is the CRM team
+ * list ({ uid, name }); `rows` is departmentGaps()'s output.
+ */
+export function sharedMemberConflicts(rows = [], members = []) {
+  const nameOf = (uid) => members.find((m) => m.uid === uid)?.name || uid;
+  const byMember = new Map();
+  for (const r of rows) {
+    for (const uid of r.memberUids) {
+      if (!byMember.has(uid)) byMember.set(uid, []);
+      byMember.get(uid).push(r);
+    }
+  }
+  return [...byMember.entries()]
+    .filter(([, depts]) => depts.length > 1)
+    .map(([uid, depts]) => ({ uid, name: nameOf(uid), departments: depts }));
 }

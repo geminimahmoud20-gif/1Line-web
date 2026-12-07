@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { departmentGaps, totalHeadcountShortfall, budgetVsSpend, MARKETING_DEPARTMENTS } from '../../src/utils/departmentOps.js';
+import { departmentGaps, totalHeadcountShortfall, budgetVsSpend, sharedMemberConflicts, MARKETING_DEPARTMENTS } from '../../src/utils/departmentOps.js';
 
 const prop = (over = {}) => ({ id: 'p1', status: 'published', description_ar: 'وصف', virtualTour: true, images: ['a.jpg'], ...over });
 
@@ -71,9 +71,25 @@ test('headcount shortfall sums the extra heads each short department still needs
   assert.equal(totalHeadcountShortfall(rows), 3);
 });
 
-test('budget vs spend flags an overrun only once a budget is actually planned', () => {
-  const rows = [{ monthlyBudget: 10000 }, { monthlyBudget: 5000 }];
-  assert.deepEqual(budgetVsSpend(rows, { meta: 12000, other: 4000 }), { planned: 15000, actual: 16000, over: true });
+test('budget vs spend only ever looks at media buying: the rest have no real-spend counterpart', () => {
+  const rows = [{ id: 'media_buying', monthlyBudget: 10000 }, { id: 'photography', monthlyBudget: 999999 }];
+  assert.deepEqual(budgetVsSpend(rows, { meta: 12000, other: 4000 }), { planned: 10000, actual: 16000, over: true });
   assert.equal(budgetVsSpend(rows, { meta: 1000, other: 0 }).over, false);
-  assert.equal(budgetVsSpend([], { meta: 999999, other: 0 }).over, false); // no budget set: nothing to compare against
+  assert.equal(budgetVsSpend([], { meta: 999999, other: 0 }).over, false); // no media-buying budget set: nothing to compare against
+  // photography's huge budget never counts, however large, because it has nothing to compare against
+  assert.equal(budgetVsSpend([{ id: 'photography', monthlyBudget: 999999 }], { meta: 100, other: 0 }).over, false);
+});
+
+test('shared member conflicts: flags anyone counted as full capacity in more than one department', () => {
+  const rows = [
+    { id: 'photography', label_ar: 'تصوير الوحدات', memberUids: ['u1', 'u2'] },
+    { id: 'content_creation', label_ar: 'صناعة المحتوى', memberUids: ['u2'] },
+    { id: 'social_media', label_ar: 'سوشيال ميديا', memberUids: ['u3'] },
+  ];
+  const members = [{ uid: 'u1', name: 'أحمد' }, { uid: 'u2', name: 'سارة' }, { uid: 'u3', name: 'مريم' }];
+  const conflicts = sharedMemberConflicts(rows, members);
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].uid, 'u2');
+  assert.equal(conflicts[0].name, 'سارة');
+  assert.deepEqual(conflicts[0].departments.map((d) => d.id), ['photography', 'content_creation']);
 });

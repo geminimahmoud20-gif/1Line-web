@@ -50,7 +50,7 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
         {L('تعديل بيانات الأقسام (مين شغال فين، الهدف والميزانية)', 'Edit department data (who works where, target and budget)')}
       </summary>
       <p className="rd-card__sub">
-        {L('العدد مش بيتكتب: هو عدد الموظفين اللي تختارهم تحت لكل قسم. طاقة الفرد قيمة افتراضية معقولة، تقدر تعدّلها لو عندك رقم أدق.', 'Headcount isn\'t typed in: it\'s whoever you pick below for each department. Output per head starts from a reasonable default you can refine.')}
+        {L('العدد مش بيتكتب: هو عدد الموظفين اللي تختارهم تحت لكل قسم. طاقة الفرد قيمة افتراضية معقولة لسه محدش دقّقها، تقدر تعدّلها لو عندك رقم أدق. ميزانية الميديا باينج بس هي اللي بتتقارن بالصرف الإعلاني الفعلي — باقي الأقسام ميزانيتها بتتسجل للمرجعية بس.', 'Headcount isn\'t typed in: it\'s whoever you pick below for each department. Output per head starts from an unverified default you can refine. Only media buying\'s budget is compared against actual ad spend — the rest are recorded for reference only.')}
       </p>
       <div className="rd-table-wrap">
         <table className="rd-table">

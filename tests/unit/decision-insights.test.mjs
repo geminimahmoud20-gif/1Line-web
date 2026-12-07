@@ -154,14 +154,34 @@ test('flags an HR headcount shortfall once departments add up to needing more pe
   assert.equal(found.category, 'hr');
 });
 
-test('flags marketing spend overrunning its planned budget', () => {
-  const ops = { departments: { social_media: { monthlyBudget: 10000 } } };
+test('flags media buying spend overrunning its planned budget', () => {
+  const ops = { departments: { media_buying: { monthlyBudget: 10000 } } };
   const spend = { meta: 14000, other: 1000 };
   const insights = buildDecisionInsights({ ops, spend, now: NOW });
   const found = insights.find((i) => i.id === 'finance-budget-over');
   assert.ok(found);
   assert.equal(found.category, 'finance');
   assert.equal(found.severity, 'critical'); // 50% over
+});
+
+test('never flags a budget overrun from a department other than media buying: there is nothing real to compare it to', () => {
+  const ops = { departments: { social_media: { monthlyBudget: 10000 } } }; // huge budget, but no ad-spend counterpart
+  const spend = { meta: 14000, other: 1000 };
+  const insights = buildDecisionInsights({ ops, spend, now: NOW });
+  assert.equal(insights.find((i) => i.id === 'finance-budget-over'), undefined);
+});
+
+test('flags a team member counted as full capacity in two departments at once', () => {
+  const members = [{ uid: 'u1', name: 'أحمد' }];
+  const ops = { departments: {
+    photography: { memberUids: ['u1'] },
+    content_creation: { memberUids: ['u1'] },
+  } };
+  const insights = buildDecisionInsights({ ops, members, now: NOW });
+  const found = insights.find((i) => i.id === 'hr-shared-member-u1');
+  assert.ok(found);
+  assert.match(found.title_ar, /أحمد/);
+  assert.equal(found.category, 'hr');
 });
 
 test('sortInsights puts critical first, then warning, then info', () => {
