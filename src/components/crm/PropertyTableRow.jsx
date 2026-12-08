@@ -15,13 +15,7 @@ import { typeConflict } from '../../utils/marketStats';
 import { approvalLabel, blockedByApproval, approveUpdate } from '../../utils/publishApproval';
 import { uploaderText } from '../../utils/listingMeta';
 import { exclusiveLabel } from '../../utils/exclusivity';
-
-const STATUS_OPTIONS = [
-  { value: 'published', ar: 'معروض', en: 'Live' },
-  { value: 'hidden', ar: 'مخفي / مراجعة', en: 'Hidden / review' },
-  { value: 'under_negotiation', ar: 'تحت التفاوض', en: 'Negotiating' },
-  { value: 'sold', ar: 'اتباع', en: 'Sold' }
-];
+import { STATUS_OPTIONS } from '../../utils/propertyStatus';
 
 const money = (n) => Number(n).toLocaleString('en-US');
 

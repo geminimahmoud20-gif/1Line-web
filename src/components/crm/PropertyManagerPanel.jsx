@@ -28,6 +28,7 @@ import { loadPropertyPrivateFull, loadExclusiveMap, savePropertyPrivate } from '
 import useTeamMembers from '../../hooks/useTeamMembers';
 import { isPayloadTooLarge } from '../../services/catalog';
 import { exclusiveStatus, todayKey } from '../../utils/exclusivity';
+import { STATUS_OPTIONS } from '../../utils/propertyStatus';
 import PropertyTableRow from './PropertyTableRow';
 import NotesModal from './NotesModal';
 import PropertyFacetFilter from './PropertyFacetFilter';
@@ -404,7 +405,8 @@ export default function PropertyManagerPanel({
     });
   };
 
-  // Quick Toggle Visibility (Active / Hidden)
+  // Quick Toggle Visibility (Active / Hidden) — always confirmed: this is a one-click action with no
+  // undo, and showing/hiding a listing is visible to every visitor on the site right away.
   const handleToggleVisibility = async (prop) => {
     // Anything the site shows (published, under negotiation, sold…) is hidden; hidden/draft is published.
     // It used to compare with 'published' only, so the eye on an "under negotiation" listing
@@ -423,6 +425,17 @@ export default function PropertyManagerPanel({
         cancelLabel: isAr ? 'لأ' : 'Cancel'
       });
       if (!ok) return;
+    } else {
+      const ok = await confirm({
+        title: hiding ? (isAr ? 'تخفي العقار؟' : 'Hide this listing?') : (isAr ? 'تعرض العقار؟' : 'Publish this listing?'),
+        tone: hiding ? 'danger' : 'primary',
+        message: hiding
+          ? (isAr ? 'العقار ده هيختفي من الموقع فورًا، والزوار مش هيقدروا يشوفوه.' : 'This listing will disappear from the site immediately — visitors will no longer see it.')
+          : (isAr ? 'العقار ده هيظهر على الموقع فورًا، وأي زائر هيقدر يشوفه.' : 'This listing will go live on the site immediately, visible to every visitor.'),
+        confirmLabel: hiding ? (isAr ? 'اخفيه' : 'Hide it') : (isAr ? 'اعرضه' : 'Publish it'),
+        cancelLabel: isAr ? 'لأ' : 'Cancel'
+      });
+      if (!ok) return;
     }
     // Showing it again restores what it was before (e.g. still "under negotiation")
     const newStatus = hiding ? 'hidden' : (prop.statusBeforeHide || 'published');
@@ -436,11 +449,27 @@ export default function PropertyManagerPanel({
     );
   };
 
-  // Quick Status Change from Table Row
-  const handleStatusChange = (propId, newStatus) => {
+  // Quick Status Change from Table Row — always confirmed: a status change is visible to every
+  // visitor on the site right away (hidden → published most of all), so it's never a silent, one-click flip.
+  const handleStatusChange = async (propId, newStatus) => {
+    const targetProp = properties.find((p) => p.id === propId);
+    const oldStatus = targetProp?.status || 'published';
+    if (oldStatus === newStatus) return;
+    const oldLabel = STATUS_OPTIONS.find((o) => o.value === oldStatus);
+    const newLabel = STATUS_OPTIONS.find((o) => o.value === newStatus);
+    const goingLive = oldStatus === 'hidden' && newStatus === 'published';
+    const ok = await confirm({
+      title: goingLive ? (isAr ? 'تعرض العقار على الموقع؟' : 'Publish this listing?') : (isAr ? 'تغيير حالة العقار؟' : 'Change listing status?'),
+      tone: goingLive ? 'primary' : 'danger',
+      message: isAr
+        ? `هتغيّر حالة العقار من «${oldLabel?.ar || oldStatus}» لـ «${newLabel?.ar || newStatus}»${goingLive ? '، وهيظهر على الموقع فورًا لكل الزوار' : ''}.`
+        : `This will change the listing's status from "${oldLabel?.en || oldStatus}" to "${newLabel?.en || newStatus}"${goingLive ? ', and it will go live on the site immediately for every visitor' : ''}.`,
+      confirmLabel: isAr ? 'أكّد' : 'Confirm',
+      cancelLabel: isAr ? 'لأ' : 'Cancel'
+    });
+    if (!ok) return;
     const res = onUpdateProperty(propId, { status: newStatus });
     if (res === false) return;
-    const targetProp = properties.find(p => p.id === propId);
     if (newStatus === 'sold' && targetProp) {
       setNotifierProperty(targetProp);
       setNotifierEventType('sold_unit');
