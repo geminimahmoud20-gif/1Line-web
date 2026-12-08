@@ -16,12 +16,17 @@ import { photoCount } from './listingReview.js';
 const LIVE_STATUSES = new Set(['published', 'under_negotiation']);
 const isLive = (p) => LIVE_STATUSES.has(p?.status);
 
+// The real order work actually happens in, once a unit exists: it gets photographed, then written
+// up, then filmed/toured, then published on its own page, then promoted (media buying), then
+// carried on social, with brand management as the standing umbrella over all of it. The pipeline
+// map numbers and connects these steps in exactly this order — confirmed with the team, not
+// guessed — so the board reads as a real sequence, not a flat set of equal, unordered cards.
 export const MARKETING_DEPARTMENTS = [
   { id: 'photography', label_ar: 'تصوير الوحدات', label_en: 'Property photography', demand: 'auto' },
   { id: 'content_creation', label_ar: 'صناعة المحتوى', label_en: 'Content creation', demand: 'auto' },
   { id: 'video_editing', label_ar: 'المونتاج والجولات الافتراضية', label_en: 'Video & virtual tours', demand: 'auto' },
-  { id: 'media_buying', label_ar: 'ميديا باينج', label_en: 'Media buying', demand: 'manual' },
   { id: 'page_management', label_ar: 'إدارة الصفحات', label_en: 'Page management', demand: 'manual' },
+  { id: 'media_buying', label_ar: 'ميديا باينج', label_en: 'Media buying', demand: 'manual' },
   { id: 'social_media', label_ar: 'سوشيال ميديا', label_en: 'Social media', demand: 'manual' },
   { id: 'brand_management', label_ar: 'العلامة التجارية', label_en: 'Brand management', demand: 'manual' },
 ];

@@ -44,7 +44,7 @@
 .dpm-row--fuel, .dpm-row--output { gap: var(--ui-s-4); }
 
 .dpm-card {
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
   min-width: 96px; padding: var(--ui-s-3) var(--ui-s-2);
   background: linear-gradient(180deg, color-mix(in srgb, var(--tone) 14%, var(--ui-surface)) 0%, var(--ui-surface) 70%);
   border: 1px solid var(--tone); border-radius: var(--ui-r-lg);
@@ -59,7 +59,20 @@
 .dpm-card--category { min-width: 128px; }
 .dpm-row--fuel .dpm-card, .dpm-row--output .dpm-card { min-width: 150px; padding: var(--ui-s-4); }
 
-@media (max-width: 640px) { .dpm-board { transform: none; gap: var(--ui-s-5); } .dpm-card { min-width: 84px; } .dpm-lines { display: none; } }
+/* The input tier's real sequence: a numbered badge per step, and a small arrow between each card
+   and the next, so the row reads as an ordered process (inventory → photos → content → video →
+   pages → media buying → social → brand) instead of a flat set of equal, unordered cards. */
+.dpm-row--sequence { align-items: center; }
+.dpm-card__step {
+  position: absolute; top: -10px; inset-inline-start: -10px;
+  display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: var(--ui-r-full);
+  background: var(--tone); color: white; font-size: 11px; font-weight: var(--ui-fw-bold);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.dpm-step-arrow { color: var(--ui-text-3); font-size: 18px; flex-shrink: 0; }
+
+@media (max-width: 640px) { .dpm-board { transform: none; gap: var(--ui-s-5); } .dpm-card { min-width: 84px; } .dpm-lines { display: none; } .dpm-step-arrow { transform: rotate(90deg); } }
 
 /* Decision center: a list of cross-report alerts, each with a jump-to-tab action */
 .rd-list--insights { gap: var(--ui-s-3); }
