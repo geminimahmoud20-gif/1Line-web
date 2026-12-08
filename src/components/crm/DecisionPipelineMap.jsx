@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { categorySummary } from '../../utils/decisionInsights';
 import { pipelineCurves } from '../../utils/pipelineCurves';
 
@@ -8,10 +8,11 @@ const WORD_EN = { critical: 'Critical', warning: 'Warning', info: 'Note', ok: 'O
 const TAB = { marketing: 'marketing', sales: 'flow', ops: 'stock', finance: 'sales', hr: 'org' };
 const toneOf = (severity) => ({ critical: 'danger', warning: 'warning', info: 'info', ok: 'success' }[severity]);
 
-function CategoryCard({ row, title, subtitle, word, onClick, setRef }) {
+function CategoryCard({ row, title, subtitle, word, onClick, setRef, step }) {
   const tone = toneOf(row.severity);
   return (
     <button ref={setRef} type="button" className={`dpm-card dpm-card--category ui-tone-${tone}`} onClick={onClick}>
+      {step && <span className="dpm-card__step" aria-hidden="true">{step}</span>}
       <span className="dpm-card__badge">{row.severity === 'ok' ? '✓' : row.count}</span>
       <strong className="dpm-card__title">{title}</strong>
       <span className="dpm-card__sub">{subtitle}</span>
@@ -20,16 +21,22 @@ function CategoryCard({ row, title, subtitle, word, onClick, setRef }) {
   );
 }
 
-function DeptCard({ dept, isAr, onClick, setRef }) {
+function DeptCard({ dept, step, isAr, onClick, setRef }) {
   const tone = dept.gap <= 0 ? 'success' : dept.capacity === 0 ? 'danger' : 'warning';
   return (
     <button ref={setRef} type="button" className={`dpm-card dpm-card--dept ui-tone-${tone}`} onClick={onClick}>
+      <span className="dpm-card__step" aria-hidden="true">{step}</span>
       <strong className="dpm-card__title">{isAr ? dept.label_ar : dept.label_en}</strong>
       <span className="dpm-card__stat">{isAr ? `مطلوب ${dept.demand}` : `Needed ${dept.demand}`}</span>
       <span className="dpm-card__stat">{isAr ? `طاقة ${dept.capacity}` : `Capacity ${dept.capacity}`}</span>
       <span className="dpm-card__word">{dept.gap > 0 ? (isAr ? `عجز ${dept.gap}` : `Short ${dept.gap}`) : (isAr ? 'مغطّى' : 'Covered')}</span>
     </button>
   );
+}
+
+/** A small chevron between two consecutive steps, pointing the way reading continues (start → end). */
+function StepArrow({ isAr }) {
+  return <span className="dpm-step-arrow" aria-hidden="true">{isAr ? '◂' : '▸'}</span>;
 }
 
 /**
@@ -106,10 +113,15 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
       </svg>
       <div className="dpm-board" ref={boardRef}>
         <div className="dpm-tier dpm-tier--inputs">
-          <p className="dpm-tier__label">{isAr ? 'المدخلات: المخزون والتسويق بكل تقسيماته' : 'Inputs: inventory and every marketing function'}</p>
-          <div className="dpm-row">
-            <CategoryCard row={rowOf('ops')} title={isAr ? 'المخزون' : 'Inventory'} subtitle={isAr ? 'المعروض مقابل الطلب' : 'Supply vs demand'} word={WORD[rowOf('ops').severity]} onClick={jump(TAB.ops)} setRef={(el) => registerNode('ops', el)} />
-            {deptRows.map((d) => <DeptCard key={d.id} dept={d} isAr={isAr} onClick={jump(TAB.marketing)} setRef={(el) => registerNode(d.id, el)} />)}
+          <p className="dpm-tier__label">{isAr ? 'المدخلات: تسلسل العمل من المخزون لحد ما الوحدة تتسوّق بالكامل' : 'Inputs: the real sequence, from inventory to the unit being fully marketed'}</p>
+          <div className="dpm-row dpm-row--sequence">
+            <CategoryCard row={rowOf('ops')} title={isAr ? 'المخزون' : 'Inventory'} subtitle={isAr ? 'المعروض مقابل الطلب' : 'Supply vs demand'} word={WORD[rowOf('ops').severity]} onClick={jump(TAB.ops)} setRef={(el) => registerNode('ops', el)} step={1} />
+            {deptRows.map((d, i) => (
+              <Fragment key={d.id}>
+                <StepArrow isAr={isAr} />
+                <DeptCard dept={d} step={i + 2} isAr={isAr} onClick={jump(TAB.marketing)} setRef={(el) => registerNode(d.id, el)} />
+              </Fragment>
+            ))}
           </div>
         </div>
 
