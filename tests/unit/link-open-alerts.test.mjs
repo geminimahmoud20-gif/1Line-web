@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linkOpenAlerts, linkOpenPayload, REOPEN_STEP } from '../../src/utils/linkOpenAlerts.js';
+import { linkOpenAlerts, linkOpenPayload, linkOpenLogEntry, linkOpenFollowUpTask, REOPEN_STEP } from '../../src/utils/linkOpenAlerts.js';
 
 const open = (leadId, propertyId, count = 1, over = {}) => ({ id: `${leadId}__${propertyId}`, leadId, propertyId, ownerUid: 'u1', count, lastAt: '2026-11-19T10:00:00.000Z', ...over });
 const leads = new Map([['L1', { name: 'أحمد', ownerUid: 'u1', status: 'new' }], ['L2', { name: 'سارة', ownerUid: 'u2', status: 'contacted' }], ['L3', { name: 'خسران', ownerUid: 'u1', status: 'lost' }], ['L4', { name: 'من غير مسؤول', status: 'new' }]]);
@@ -51,4 +51,35 @@ test('the push names the client and the listing, or counts several clients', () 
   assert.equal(m.title, '2 عملاء فتحوا الروابط اللي بعتّها');
   assert.match(m.body, /^أ، ب/, 'the latest first');
   assert.equal(linkOpenPayload([]), null);
+});
+
+test('the log entry reads like the client\'s own activity log, in Arabic by default', () => {
+  const one = linkOpenAlerts([open('L1', 'p1', 3), open('L1', 'p2', 1)], leads, titles).byOwner.get('u1')[0];
+  const entry = linkOpenLogEntry(one, { nowIso: '2026-11-19T10:00:00.000Z' });
+  assert.equal(entry.timestamp, '2026-11-19T10:00:00.000Z');
+  assert.match(entry.action, /شقة سوهاج الجديدة/);
+  assert.match(entry.action, /\+1 تانيين/);
+});
+
+test('a follow-up task, fixed by lead + listing + the open count that triggered it so a retry never doubles it', () => {
+  const one = linkOpenAlerts([open('L1', 'p1', 3)], leads, titles).byOwner.get('u1')[0];
+  const { id, task } = linkOpenFollowUpTask(one, { now: Date.parse('2026-11-19T10:00:00Z'), ownerName: 'منى' });
+  assert.equal(id, 'lo-L1-p1-3');
+  assert.equal(task.assigneeUid, 'u1');
+  assert.equal(task.assigneeName, 'منى');
+  assert.equal(task.leadId, 'L1');
+  assert.equal(task.status, 'open');
+  assert.equal(task.createdBy, 'system');
+  assert.ok(task.title.length <= 140);
+  assert.ok(!('temperature' in task));
+  assert.deepEqual(Object.keys(task).sort(), ['assigneeName', 'assigneeUid', 'createdAt', 'createdBy', 'createdByName', 'doneAt', 'doneBy', 'dueAt', 'kind', 'leadId', 'leadName', 'note', 'priority', 'status', 'title', 'updatedAt'].sort());
+  // a later, bigger open count makes a different id — never clobbers or skips the earlier task
+  const later = linkOpenAlerts([open('L1', 'p1', 3 + REOPEN_STEP)], leads, titles, { L1__p1: 3 }).byOwner.get('u1')[0];
+  assert.notEqual(linkOpenFollowUpTask(later).id, id);
+});
+
+test('nothing without a lead, an owner, or an opened item', () => {
+  assert.equal(linkOpenFollowUpTask({ leadId: '', owner: 'u1', items: [{ propertyId: 'p1', count: 1 }] }), null);
+  assert.equal(linkOpenFollowUpTask({ leadId: 'L1', owner: '', items: [{ propertyId: 'p1', count: 1 }] }), null);
+  assert.equal(linkOpenFollowUpTask({ leadId: 'L1', owner: 'u1', items: [] }), null);
 });

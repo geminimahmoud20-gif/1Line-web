@@ -35,7 +35,7 @@ import { dueSoonFor, taskAlertPayload } from '../src/utils/nextStep.js';
 import { localDayKey } from '../src/utils/crmLeadViews.js';
 import { assignmentPayload } from '../src/utils/tasks.js';
 import { freshListings, matchAlerts, matchAlertPayload, freshBuyers, buyerMatchAlerts, buyerMatchAlertPayload, OPEN_BUYER_STAGES } from '../src/utils/matchAlerts.js';
-import { linkOpenAlerts, linkOpenPayload } from '../src/utils/linkOpenAlerts.js';
+import { linkOpenAlerts, linkOpenPayload, linkOpenLogEntry, linkOpenFollowUpTask } from '../src/utils/linkOpenAlerts.js';
 import { exclusiveAlerts, exclusiveAlertPayload, cleanExclusive, todayKey } from '../src/utils/exclusivity.js';
 
 const dryRun = process.argv.includes('--dry-run');
@@ -226,7 +226,7 @@ if (alertHours) {
     const leadMap = new Map();
     for (const id of leadIds) {
       const l = (await db.doc(`leads/${id}`).get()).data();
-      if (l) leadMap.set(id, { name: l.name, ownerUid: l.ownerUid, status: l.status, isArchived: l.isArchived });
+      if (l) leadMap.set(id, { name: l.name, ownerUid: l.ownerUid, status: l.status, isArchived: l.isArchived, activityLogs: l.activityLogs || [] });
     }
     const titles = {};
     for (const id of [...new Set(opens.map((o) => o.propertyId))].slice(0, 40)) {
@@ -238,6 +238,22 @@ if (alertHours) {
     linkNext = res.next;
     linkAlertCount = res.byOwner.size;
     console.log(`${opens.length} link open(s) since the last run: ${linkAlertCount} salesperson(s) to tell`);
+
+    // Log the open on the lead's own record and hand their agent a follow-up task — the same gap the brochure-download
+    // fix closed, but here the job itself can do it (admin access, no CRM session needed).
+    if (!dryRun) {
+      for (const entries of linkByOwner.values()) {
+        for (const entry of entries) {
+          const lead = leadMap.get(entry.leadId);
+          if (!lead) continue;
+          const activityLogs = [linkOpenLogEntry(entry), ...lead.activityLogs].slice(0, 100);
+          await db.doc(`leads/${entry.leadId}`).update({ activityLogs });
+          const ownerName = subscribers.find((d) => d.id === entry.owner)?.data()?.name || '';
+          const followUp = linkOpenFollowUpTask(entry, { ownerName });
+          if (followUp) await db.doc(`crm_tasks/${followUp.id}`).set(followUp.task);
+        }
+      }
+    }
   }
 }
 
