@@ -53,6 +53,7 @@ import { useTasks, useTasksSync } from '../hooks/useTasks';
 import { usePrivateChats, usePrivateChatsSync } from '../hooks/usePrivateChats';
 import { taskCounts, tasksOfEndedLeads, autoCompletion } from '../utils/tasks';
 import { cadenceTasks, leadsNeedingCadence } from '../utils/followUpCadence';
+import { matchLeadForDownload, downloadLogEntry, downloadFollowUpTask } from '../utils/downloadLeadLink';
 import CallOutcomePrompt from '../components/crm/CallOutcomePrompt';
 import { useProperties } from '../context/PropertiesContext';
 import { canEditInventory, canPublishInventory } from '../utils/accessModel';
@@ -466,6 +467,24 @@ export default function CrmPage({
   useEffect(() => {
     if (seesDownloads) announceDownloads(clientDownloads, { isAr: lang === 'ar', toast: triggerToast });
   }, [clientDownloads, seesDownloads, lang, triggerToast]);
+  // A download whose phone matches a lead: log it on that lead's own record and nudge their agent to
+  // follow up — otherwise it only ever rang a toast here and never reached the client's file. Only while
+  // this session is open and subscribed; there's no server-side trigger for it (see src/services/downloads.js).
+  const linkedDownloads = useRef(new Set());
+  useEffect(() => {
+    if (!seesDownloads || !currentUser?.uid) return;
+    const fresh = clientDownloads.filter((d) => d?.id && !linkedDownloads.current.has(d.id));
+    if (!fresh.length) return;
+    fresh.forEach((d) => linkedDownloads.current.add(d.id));
+    for (const d of fresh) {
+      const lead = matchLeadForDownload(d, leads);
+      if (!lead) continue;
+      const entry = downloadLogEntry(d, { isAr: lang === 'ar' });
+      onUpdateLead?.(lead.id, { activityLogs: [entry, ...(lead.activityLogs || [])].slice(0, 100) });
+      const followUp = downloadFollowUpTask({ lead, download: d, createdBy: currentUser.uid, createdByName: userDisplayName(currentUser) });
+      if (followUp) addTaskWithId(followUp.id, followUp.task);
+    }
+  }, [clientDownloads, seesDownloads, leads, currentUser, lang, onUpdateLead]);
 
   // Settings saved only in this browser (cloud write failed earlier) never reach visitors:
   // upload whatever Firestore doesn't have yet, once per CRM visit of a signed-in super admin.
