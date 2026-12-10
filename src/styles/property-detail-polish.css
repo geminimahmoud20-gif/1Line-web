@@ -76,7 +76,10 @@
   border: 1px solid rgba(11, 27, 50, 0.08);
 }
 .detail-section-tabs-bar .section-tab-btn:hover { background: rgba(11, 27, 50, 0.08); }
-.detail-section-tabs-bar .section-tab-btn.active { border-color: transparent; }
+/* .section-tab-btn.active (App.css) ties this file's own rule above on specificity, and loses by load
+   order: the selected tab rendered with this base rule's near-transparent background instead of its own.
+   One more class wins the tie outright, so it no longer depends on which file loads last. */
+.detail-section-tabs-bar .section-tab-btn.active { border-color: transparent; background: var(--primary); color: #ffffff; }
 .dark-theme .detail-section-tabs-bar .section-tab-btn,
 [data-theme="dark"] .detail-section-tabs-bar .section-tab-btn {
   background: rgba(255, 255, 255, 0.04);
