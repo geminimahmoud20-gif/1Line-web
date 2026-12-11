@@ -35,7 +35,7 @@ import ClientDocuments from './client-file/ClientDocuments';
 import { buildTimeline } from '../../utils/clientTimeline';
 import './lead-drawer.css';
 import BrokerFile from './lead-profile/BrokerFile';
-import { brokerUnits, brokerDemands } from '../../utils/brokerFile';
+import { brokerUnits, brokerDemands, brokerLeadsOf } from '../../utils/brokerFile';
 import { userDisplayName } from '../../utils/assignees';
 import LeadTeamPanel from './lead-profile/LeadTeamPanel';
 import useTeamMembers from '../../hooks/useTeamMembers';
@@ -145,10 +145,10 @@ export default function LeadQuickDrawer({
     [lead, sellerFile, allLeads, filteredLeads, demands]
   );
 
-  // «ملف الوسيط»: for brokers, and for anyone who brought units or requests
+  // «ملف الوسيط»: for brokers, and for anyone who brought units, requests or pipeline deals
   const brokerCount = useMemo(
-    () => (lead ? brokerUnits(lead, properties).length + brokerDemands(lead, demands).length : 0),
-    [lead, properties, demands]
+    () => (lead ? brokerUnits(lead, properties).length + brokerDemands(lead, demands).length + brokerLeadsOf(lead, allLeads).length : 0),
+    [lead, properties, demands, allLeads]
   );
   const showBrokerFile = Boolean(lead) && (lead.type === 'broker' || brokerCount > 0);
 
@@ -1003,7 +1003,7 @@ export default function LeadQuickDrawer({
           )}
 
           {activeTab === 'broker' && showBrokerFile && (
-            <BrokerFile lead={lead} properties={properties} demands={demands} />
+            <BrokerFile lead={lead} properties={properties} demands={demands} leads={allLeads} />
           )}
 
           {activeTab === 'team' && (

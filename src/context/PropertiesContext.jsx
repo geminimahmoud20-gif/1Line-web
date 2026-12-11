@@ -587,8 +587,10 @@ export function PropertiesProvider({ children }) {
       // A known phone with another OPEN request folds into it automatically (utils/dedupePlan.js:
       // foldIncomingLead) — the same safe merge staff already trigger by hand («دمج كل المكرر»),
       // just applied the moment the duplicate appears, instead of waiting for someone to notice.
-      const previous = incomingPhone
-        ? prev.find((l) => normalizePhoneNumber(l.phone || l.whatsapp) === incomingPhone)
+      // A broker's own deal never folds: his number carries several open deals for different
+      // clients at once, on purpose (src/utils/brokerFile.js), not a duplicate of one request.
+      const previous = incomingPhone && !standardizedData.brokerId
+        ? prev.find((l) => !l.brokerId && normalizePhoneNumber(l.phone || l.whatsapp) === incomingPhone)
         : null;
       const nowIso = new Date().toISOString();
       const attribution = getAttributionData();
@@ -609,6 +611,9 @@ export function PropertiesProvider({ children }) {
         notes: standardizedData.notes || '',
         // Unset until someone on the team judges it; defaulting to 'hot' inflated the hot count
         temperature: standardizedData.temperature || '',
+        // The broker's own deal (src/utils/brokerFile.js): links back to his profile lead, his number
+        // reused on purpose — never the real client's, which he keeps to himself
+        brokerId: standardizedData.brokerId || null,
         assignedTo: standardizedData.assignedTo || 'Unassigned',
         nextFollowUpAt: standardizedData.nextFollowUpAt || null,
         createdAt: nowIso,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { brokerUnits, brokerDemands, unitStage, unitDemandFit, demandsForUnit, unitsForDemand } from '../../src/utils/brokerFile.js';
+import { brokerUnits, brokerDemands, brokerLeadsOf, unitStage, unitDemandFit, demandsForUnit, unitsForDemand } from '../../src/utils/brokerFile.js';
 
 const areas = [{ id: 'new', name_ar: 'سوهاج الجديدة' }, { id: 'east', name_ar: 'شرق' }];
 const broker = { id: 'L1', type: 'broker', phone: '01001234567', details: { listingIds: ['p2'] } };
@@ -41,4 +41,20 @@ test('reasons describe the request, not «you»', () => {
   const r = unitDemandFit(unit({ price: 3_000_000 }), { type: 'apartment', area: 'east', budget: 1_000_000 }, areas);
   assert.ok(r.misses.some((t) => t.includes('ميزانية الطلب')));
   assert.ok(r.misses.some((t) => t.includes('المطلوبة')));
+});
+
+test('a broker\'s pipeline deals (leads.brokerId): buy and sell, open ones first', () => {
+  const leads = [
+    { id: 'd1', brokerId: 'L1', type: 'buyer', status: 'closed' },
+    { id: 'd2', brokerId: 'L1', type: 'seller', status: 'new' },
+    { id: 'd3', brokerId: 'L2', type: 'buyer', status: 'new' },
+    { id: 'd4', brokerId: 'L1', type: 'buyer', isArchived: true }
+  ];
+  const deals = brokerLeadsOf(broker, leads);
+  assert.deepEqual(deals.map((d) => d.id), ['d2', 'd1']);
+});
+
+test('nothing without an id, or with nobody linked', () => {
+  assert.deepEqual(brokerLeadsOf({}, [{ id: 'd1', brokerId: 'L1' }]), []);
+  assert.deepEqual(brokerLeadsOf(broker, [{ id: 'd1', brokerId: 'L2' }]), []);
 });

@@ -1241,6 +1241,7 @@ export const CrmAdminPanel = ({
         <AddLeadModal
           isOpen={showAddLeadModal}
           onClose={() => setShowAddLeadModal(false)}
+          leads={allLeads}
           onAddLead={(newLeadPayload) => {
             if (onAddNewLead) {
               onAddNewLead(newLeadPayload);

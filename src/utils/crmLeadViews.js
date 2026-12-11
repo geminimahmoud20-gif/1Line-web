@@ -455,7 +455,9 @@ export function findDuplicateGroups(leads = []) {
   const byId = new Map(leads.map((l) => [l.id, l]));
   const byContact = new Map();
   for (const l of leads) {
-    if (!l || l.isArchived) continue;
+    // A broker's own number sits on every deal he brings (src/utils/brokerFile.js): several open at
+    // once is normal for him, not a duplicate to fold together.
+    if (!l || l.isArchived || l.brokerId) continue;
     const keys = new Set([phoneKey(l.phone), phoneKey(l.whatsapp)].filter(Boolean));
     const em = l.email && String(l.email).trim().toLowerCase();
     if (em && em.includes('@')) {

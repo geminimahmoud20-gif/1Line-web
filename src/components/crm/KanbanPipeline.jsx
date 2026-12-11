@@ -1169,6 +1169,11 @@ export default function KanbanPipeline({
                           {(filterType === 'investor' || filterType === 'account') && <span className="kb-type">{typeBadge.label}</span>}
                           {/* The offers board holds owners and brokers: each card says which (owner, valuation request, broker) */}
                           {filterType === 'seller' && <span className="kb-type">{isAr ? clientRoleOf(lead).ar : clientRoleOf(lead).en}</span>}
+                          {lead.brokerId && (
+                            <span className="kb-type" title={isAr ? 'الصفقة دي جايه عن طريق وسيط؛ شوف ملفه من تبويب ملف الوسيط' : 'This deal came through a broker'}>
+                              {isAr ? 'عن طريق وسيط' : 'Via broker'}
+                            </span>
+                          )}
                           {(sameNumber.has(lead.id) || lead.returningClient) && (
                             <span className="kb-dup" title={isAr ? (lead.returningClient ? 'عميل راجع: اتحوّل لنفس الموظف اللي كان معاه طلبه القديم.' : 'نفس رقم الموبايل عنده طلبات تانية: غالبًا نفس الشخص. افتح «مكررين بالرقم» في العملاء عشان تدمجهم.') : 'The same phone has other requests: probably the same person. Merge them from the Leads tab.'}>
                               <CopyPlus size={11} aria-hidden="true" />
