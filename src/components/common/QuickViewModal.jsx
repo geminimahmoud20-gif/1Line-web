@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { isAgricultural, isIndustrial, isLandType, floorSpec } from '../../utils/propertyKinds';
 import { X, MapPin, Maximize2, BedDouble, Bath, MessageSquare, ArrowLeft, ArrowRight, FileText, Share2, ChevronLeft, ChevronRight, Layers, Sparkles, Store, Briefcase, Building, Video, Layers3, Clock3, ShieldCheck, Check } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -33,8 +33,25 @@ export default function QuickViewModal({
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const download = useClientDownload();
   const [viewMode, setViewMode] = useState('photos'); // 'photos' | 'floorplan'
-  const [imgError, setImgError] = useState(false);
+  // The url that actually failed, not a flag: a flag never cleared on its own, so once any one photo
+  // 404'd every later one — even a working one — kept showing the fallback (looked like navigation
+  // had stopped working). Keyed by url, so returning to a fixed photo shows it again too.
+  const [erroredSrc, setErroredSrc] = useState('');
   const { openRemoteInspection } = useUIModal();
+
+  // The next and previous photos load in the background, so clicking the arrow swaps to one the
+  // browser already has instead of starting a fresh fetch each time (the real cause of "slow" here).
+  // Ahead of the `!property` return below, like every other hook (React's rules of hooks).
+  useEffect(() => {
+    const images = Array.isArray(property?.images) && property.images.length > 0 ? property.images : [property?.image].filter(Boolean);
+    if (viewMode !== 'photos' || images.length < 2) return undefined;
+    const neighbors = [
+      images[(activeImageIdx + 1) % images.length],
+      images[(activeImageIdx - 1 + images.length) % images.length]
+    ];
+    const preloaded = neighbors.filter(Boolean).map((src) => { const img = new Image(); img.src = src; return img; });
+    return () => { preloaded.forEach((img) => { img.src = ''; }); };
+  }, [activeImageIdx, property, viewMode]);
 
   if (!property) return null;
 
@@ -80,9 +97,8 @@ export default function QuickViewModal({
     ? property.images 
     : [property.image || '/no-photo.svg'];
 
-  const currentImage = imgError
-    ? '/no-photo.svg'
-    : (imagesList[activeImageIdx] || imagesList[0]);
+  const rawImage = imagesList[activeImageIdx] || imagesList[0];
+  const currentImage = erroredSrc === rawImage ? '/no-photo.svg' : rawImage;
 
   const handleNextImage = (e) => {
     e.stopPropagation();
@@ -151,7 +167,7 @@ export default function QuickViewModal({
                   src={currentImage} 
                   alt={title} 
                   className="quickview-img" 
-                  onError={() => setImgError(true)}
+                  onError={() => setErroredSrc(rawImage)}
                 />
                 {/* Centred: the corners hold the controls and the price */}
                 {!isWatermarked(currentImage) && <BrandWatermark size="sm" position="center" />}
