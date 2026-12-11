@@ -4,6 +4,7 @@ import { usePreferences } from '../../context/PreferencesContext';
 import { canViewLeadPhone, maskPhoneNumber } from '../../utils/rbacRules';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 export default function CrmCommandPalette({
   isOpen,
@@ -164,8 +165,8 @@ export default function CrmCommandPalette({
       .slice(0, 4)
       .map(p => ({
         id: `prop_${p.id}`,
-        title_ar: `${String(p.id).toUpperCase()} — ${p.title_ar}`,
-        title_en: `${String(p.id).toUpperCase()} — ${p.title_en || p.title_ar}`,
+        title_ar: `${unitDisplayCode(p)} — ${p.title_ar}`,
+        title_en: `${unitDisplayCode(p)} — ${p.title_en || p.title_ar}`,
         sub_ar: `${p.price?.toLocaleString('en-US')} ج.م • ${p.locationName_ar || p.areaKey}`,
         sub_en: `${p.price?.toLocaleString('en-US')} EGP • ${p.locationName_ar || p.areaKey}`,
         category: 'properties',

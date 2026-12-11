@@ -16,6 +16,7 @@ import { approvalLabel, blockedByApproval, approveUpdate } from '../../utils/pub
 import { uploaderText } from '../../utils/listingMeta';
 import { exclusiveLabel } from '../../utils/exclusivity';
 import { STATUS_OPTIONS } from '../../utils/propertyStatus';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 const money = (n) => Number(n).toLocaleString('en-US');
 
@@ -155,7 +156,7 @@ export default function PropertyTableRow({
             {title}
           </button>
           <span className="crm-prow__meta">
-            <bdi className="crm-prow__code">{String(prop.id).toUpperCase()}</bdi>
+            <bdi className="crm-prow__code">{unitDisplayCode(prop)}</bdi>
             <span>{typeName}{areaName ? ` · ${areaName}` : ''}</span>
             {exclusive && exclusive.status !== 'none' && <span className={`crm-prow__ex is-${exclusive.status}`} title={isAr ? 'عقار حصري لـ 1Line (اتفاق مع المالك)' : 'Exclusive to 1Line (agreement with the owner)'}>{exclusiveLabel(exclusive, isAr)}</span>}
             {uploaderText(meta, isAr) && <span className="crm-prow__by" title={isAr ? 'مين أضاف العقار ده' : 'Who added this listing'}>{uploaderText(meta, isAr)}</span>}
