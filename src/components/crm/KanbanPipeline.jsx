@@ -909,18 +909,21 @@ export default function KanbanPipeline({
               placeholder={isAr ? 'اسم أو تليفون...' : 'Name or phone...'}
             />
           </label>
-          <Chip pressed={compact} onClick={toggleCompact} icon={<Rows3 size={14} aria-hidden="true" />}>
-            {isAr ? 'عرض مضغوط' : 'Compact'}
-          </Chip>
-          {collapsedStages.length < PIPELINE_STAGES.length ? (
-            <Chip onClick={collapseAll} icon={<Columns3 size={14} aria-hidden="true" />}>
-              {isAr ? 'طي الأعمدة' : 'Collapse all'}
+          {/* Columns to toggle only exist in the desktop board; the phone view already shows one stage at a time */}
+          <div className="crm-kanban__layout-desktop-only">
+            <Chip pressed={compact} onClick={toggleCompact} icon={<Rows3 size={14} aria-hidden="true" />}>
+              {isAr ? 'عرض مضغوط' : 'Compact'}
             </Chip>
-          ) : (
-            <Chip onClick={expandAll} icon={<Columns3 size={14} aria-hidden="true" />}>
-              {isAr ? 'فتح الأعمدة' : 'Expand all'}
-            </Chip>
-          )}
+            {collapsedStages.length < PIPELINE_STAGES.length ? (
+              <Chip onClick={collapseAll} icon={<Columns3 size={14} aria-hidden="true" />}>
+                {isAr ? 'طي الأعمدة' : 'Collapse all'}
+              </Chip>
+            ) : (
+              <Chip onClick={expandAll} icon={<Columns3 size={14} aria-hidden="true" />}>
+                {isAr ? 'فتح الأعمدة' : 'Expand all'}
+              </Chip>
+            )}
+          </div>
           <details className="kb-more crm-kanban__filter" onToggle={placeMenu}>
             <summary className="ui-chip" aria-label={isAr ? 'فلتر المنطقة والمساحة والسعر' : 'Area, size & price filter'}>
               <Filter size={14} aria-hidden="true" />
