@@ -7,5 +7,9 @@
 .crm-kanban__stagepick button.is-on b { background: rgb(255 255 255 / 0.2); color: inherit; }
 .kanban-board-scroll-container.is-phone { overflow: visible; }
 @media (max-width: 640px) {
-  .crm-kanban__layout { display: none; }
+  /* The column toggles are desktop-only (the phone view already shows one stage at a time); the search
+     box and the area/size/price filter next to them stay — a phone needs them at least as much, and
+     kanban-redesign.css already sizes the search box for this width (flex: 1 1 100%). */
+  .crm-kanban__layout { flex-wrap: wrap; }
+  .crm-kanban__layout-desktop-only { display: none; }
 }
