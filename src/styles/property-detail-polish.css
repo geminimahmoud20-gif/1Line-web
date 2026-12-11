@@ -316,10 +316,18 @@ html .property-detail-hero-stage .detail-code-row .code-copy-pill-btn:hover { co
   cursor: pointer;
   white-space: nowrap;
 }
-.pd-cta-wa { background: #16A34A; color: #FFFFFF !important; border: 0; }
-.pd-cta-wa:hover { background: #15803D; }
-.pd-cta-visit { background: #0B1B32; color: #FFFFFF; border: 0; }
-.pd-cta-visit:hover { background: #13284A; }
+/* Reserving the unit is the strongest signal a visitor can give here — it leads, full width, and
+   the contact options sit under it as a clearly secondary, lighter pair (never hidden). */
+.pd-cta-reserve { grid-column: 1 / -1; background: #C5A059; color: #0B1B32 !important; border: 0; min-height: 50px; font-size: 0.95rem; }
+.pd-cta-reserve:hover { background: #B8914A; }
+.pd-cta-wa.is-secondary,
+.pd-cta-visit.is-secondary { background: transparent; font-weight: 700; font-size: 0.82rem; min-height: 38px; }
+.pd-cta-wa.is-secondary { color: #16A34A !important; border: 1px solid rgba(22, 163, 74, 0.4); }
+.pd-cta-wa.is-secondary:hover { background: rgba(22, 163, 74, 0.08); }
+.pd-cta-visit.is-secondary { color: #0B1B32; border: 1px solid rgba(11, 27, 50, 0.25); }
+.pd-cta-visit.is-secondary:hover { background: rgba(11, 27, 50, 0.06); }
+.dark-theme .pd-cta-visit.is-secondary { color: #F1F5F9; border-color: rgba(255, 255, 255, 0.25); }
+.dark-theme .pd-cta-visit.is-secondary:hover { background: rgba(255, 255, 255, 0.08); }
 
 @media (max-width: 640px) {
   .pd-keyfacts { display: grid; grid-template-columns: repeat(3, 1fr); padding: 4px; }

@@ -18,15 +18,21 @@ export default function DepositModal({
   property,
   lang = 'ar',
   triggerToast,
-  onConfirmDeposit
+  onConfirmDeposit,
+  clientUser
 }) {
   const [phoneCountry, setPhoneCountry] = useState('+20');
   const [isProcessing, setIsProcessing] = useState(false);
   const [hpField, setHpField] = useState('');
+  // The field holds the local number only — the country code is its own picker (phoneCountry)
+  const localOf = (u) => String(u?.whatsapp || u?.phone || '').replace(/^\+20/, '0');
   const [form, setForm] = useState({ name: '', phone: '', preferredTime: 'any', notes: '' });
   const [submittedRef, setSubmittedRef] = useState(null);
   const isSubmittingRef = useRef(false);
   const nameRef = useRef(null);
+  // A signed-in client's own name/number fill the fields until he types over them — never overwritten
+  const effectiveName = form.name || clientUser?.name || '';
+  const effectivePhone = form.phone || localOf(clientUser);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -62,8 +68,8 @@ export default function DepositModal({
       triggerToast?.(isAr ? 'يرجى المحاولة بعد قليل.' : 'Please try again shortly.', 'error');
       return;
     }
-    const trimmedName = form.name.trim();
-    const trimmedPhone = form.phone.trim();
+    const trimmedName = effectiveName.trim();
+    const trimmedPhone = effectivePhone.trim();
     const nameErr = nameProblem(trimmedName, isAr);
     if (nameErr || !trimmedPhone) {
       triggerToast?.(nameErr || (isAr ? 'اكتب رقم الموبايل' : 'Enter your mobile number'), 'error');
@@ -198,14 +204,14 @@ export default function DepositModal({
                   ref={nameRef}
                   type="text"
                   autoComplete="name"
-                  value={form.name}
+                  value={effectiveName}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   required
                 />
               </label>
 
               <PhoneInputField
-                phone={form.phone}
+                phone={effectivePhone}
                 setPhone={(val) => setForm({ ...form, phone: val })}
                 country={phoneCountry}
                 setCountry={setPhoneCountry}

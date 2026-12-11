@@ -147,7 +147,7 @@ export default function PropertyDetailPage({
   // Reading time / scroll depth for the visitor analytics
   usePropertyEngagement(property);
 
-  const { clientUser, isClientAuthenticated, requireClientAuth } = useClientAuth();
+  const { clientUser, isClientAuthenticated, requireClientAuth, activateClientDirectly } = useClientAuth();
   // requireClientAuth stores the action closure itself and replays the very same one once sign-up
   // finishes (ClientAuthContext.jsx: `pendingAction`), not a fresh one from a later render — so a
   // callback that reads `clientUser` directly still sees the null it closed over before sign-up, even
@@ -155,6 +155,17 @@ export default function PropertyDetailPage({
   // matter which render's closure reads it.
   const clientUserRef = useRef(clientUser);
   useEffect(() => { clientUserRef.current = clientUser; }, [clientUser]);
+  // A booking screen is the one place a brand-new visitor's name and number are already typed in —
+  // turn that straight into the same one-click account every other gate on the site offers, instead
+  // of asking for it again later. Best-effort: a booking must still go through even if this fails.
+  const activateAccountIfMissing = async (name, localPhone) => {
+    if (clientUserRef.current || typeof activateClientDirectly !== 'function') return;
+    try {
+      await activateClientDirectly({ name, whatsapp: localPhone, country: '+20' }, { silentToast: true });
+    } catch (err) {
+      console.warn('Booking: silent account activation skipped', err?.message || err);
+    }
+  };
 
   // Booking Form State - auto-populated for verified clients
   const [bookingForm, setBookingForm] = useState({
@@ -380,6 +391,7 @@ export default function PropertyDetailPage({
       } else {
         await saveLead(fullBookingRecord);
       }
+      await activateAccountIfMissing(fullBookingRecord.name, bookingForm.phone);
 
       setConfirmedBookingData(fullBookingRecord);
       setBookingSubmitted(true);
@@ -455,11 +467,17 @@ export default function PropertyDetailPage({
         )
       )}
       <div className="pd-price-ctas">
-        <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa">
+        {property.status !== 'sold' && (
+          <button type="button" onClick={() => setDepositModalOpen(true)} className="pd-cta-reserve">
+            <ShieldCheck size={17} aria-hidden="true" />
+            <span>{isAr ? 'احجز العقار' : 'Reserve the unit'}</span>
+          </button>
+        )}
+        <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa is-secondary">
           <MessageSquare size={16} aria-hidden="true" />
           <span>{isAr ? 'استفسر واتساب' : 'Ask on WhatsApp'}</span>
         </button>
-        <button type="button" onClick={openCallGate} className="pd-cta-visit">
+        <button type="button" onClick={openCallGate} className="pd-cta-visit is-secondary">
           <Phone size={16} aria-hidden="true" />
           <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
         </button>
@@ -943,11 +961,17 @@ export default function PropertyDetailPage({
                 <strong><bdi>{(offer ? offerPriceData : priceData).primary}</bdi> <span>{priceData.symbol}</span></strong>
               </div>
               <div className="pd-price-ctas">
-                <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa">
+                {property.status !== 'sold' && (
+                  <button type="button" onClick={() => setDepositModalOpen(true)} className="pd-cta-reserve">
+                    <ShieldCheck size={16} aria-hidden="true" />
+                    <span>{isAr ? 'احجز العقار' : 'Reserve'}</span>
+                  </button>
+                )}
+                <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa is-secondary">
                   <MessageSquare size={16} aria-hidden="true" />
                   <span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
                 </button>
-                <button type="button" onClick={openCallGate} className="pd-cta-visit">
+                <button type="button" onClick={openCallGate} className="pd-cta-visit is-secondary">
                   <Phone size={16} aria-hidden="true" />
                   <span>{isAr ? 'اتصل بنا' : 'Call us'}</span>
                 </button>
@@ -989,7 +1013,12 @@ export default function PropertyDetailPage({
           property={property}
           lang={lang}
           triggerToast={triggerToast}
-          onConfirmDeposit={onAddNewLead}
+          clientUser={clientUser}
+          onConfirmDeposit={async (leadPayload) => {
+            const result = typeof onAddNewLead === 'function' ? await onAddNewLead(leadPayload) : null;
+            await activateAccountIfMissing(leadPayload.name, String(leadPayload.phone || '').replace(/^\+20/, '0'));
+            return result;
+          }}
         />
 
         {/* 📱 Instagram & Facebook 9:16 Social Story Card Modal */}
