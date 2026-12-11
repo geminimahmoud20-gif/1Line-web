@@ -275,7 +275,7 @@ export default function PropertyGallery({
                 key={idx}
                 type="button"
                 className={`pg-tile ${idx === 0 ? 'is-cover' : ''}`}
-                onClick={() => setTourAt(idx)}
+                onClick={() => handleOpenLightbox(idx)}
                 aria-label={isAr ? `افتح الصورة ${idx + 1} من ${images.length}` : `Open photo ${idx + 1} of ${images.length}`}
               >
                 <img
@@ -306,7 +306,7 @@ export default function PropertyGallery({
               }}
             >
               {images.map((imgUrl, idx) => (
-                <button key={idx} type="button" className="pg-slide" onClick={() => setTourAt(idx)}
+                <button key={idx} type="button" className="pg-slide" onClick={() => handleOpenLightbox(idx)}
                   aria-label={isAr ? `افتح الصورة ${idx + 1} من ${images.length}` : `Open photo ${idx + 1} of ${images.length}`}>
                   <img
                     src={idx === 0 ? imgUrl : thumbUrl(imgUrl)}
