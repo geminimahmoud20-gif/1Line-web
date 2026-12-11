@@ -27,6 +27,12 @@ test('closed, lost, archived and already-merged requests are left alone', () => 
   assert.equal(planDuplicateMerges([L('a1'), L('a2', { mergedInto: 'a1' })]).length, 0);
 });
 
+test('a broker\'s own deals never merge, even with the same phone — several open at once is normal for him', () => {
+  assert.equal(planDuplicateMerges([L('a1', { brokerId: 'B1' }), L('a2', { brokerId: 'B1' })]).length, 0);
+  // Only one side flagged still blocks the merge: his number must never fold into a client's file either
+  assert.equal(planDuplicateMerges([L('a1', { brokerId: 'B1' }), L('a2')]).length, 0);
+});
+
 test('different phones are different clients; three forms make one plan', () => {
   assert.equal(planDuplicateMerges([L('a1'), L('a2', { phone: '01000000001' })]).length, 0);
   const p = planDuplicateMerges([L('a1'), L('a2'), L('a3')]);

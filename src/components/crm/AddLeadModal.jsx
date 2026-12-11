@@ -16,6 +16,7 @@ export default function AddLeadModal({
   isOpen,
   onClose,
   onAddLead,
+  leads = [],
   lang = 'ar',
   triggerToast,
   userRole = 'super_admin'
@@ -23,6 +24,12 @@ export default function AddLeadModal({
   // People on the team, for «المستشار المسؤول» by name
   const teamMembers = useTeamMembers();
   const isAr = lang === 'ar';
+  // A broker's own registered profile (src/components/BrokerPortal.jsx): picking one here ties this
+  // deal to his file (utils/brokerFile.js) without ever asking for his client's real name or phone.
+  const brokers = leads.filter((l) => l && l.type === 'broker' && !l.isArchived);
+  const [isBrokerDeal, setIsBrokerDeal] = useState(false);
+  const [brokerId, setBrokerId] = useState('');
+  const selectedBroker = brokers.find((b) => b.id === brokerId) || null;
   useBodyScrollLock(isOpen);
   const isSubmittingRef = useRef(false);
   const mouseDownOnBackdropRef = useRef(false);
@@ -63,6 +70,10 @@ export default function AddLeadModal({
     tags: ['VIP كاش', 'مستعجل للشراء']
   }));
 
+  // The broker's own number carries the deal — never the real client's, which stays with him
+  const effectivePhone = isBrokerDeal ? (selectedBroker?.phone || '') : formData.phone;
+  const effectiveWhatsapp = isBrokerDeal ? (selectedBroker?.whatsapp || selectedBroker?.phone || '') : formData.whatsapp;
+
   if (!isOpen) return null;
 
   const AVAILABLE_TAGS = [
@@ -87,13 +98,25 @@ export default function AddLeadModal({
     if (isSubmittingRef.current) return;
 
     const nameTrimmed = formData.name.trim();
-    const whatsappTrimmed = (formData.whatsapp || formData.phone || '').trim();
+    const whatsappTrimmed = (effectiveWhatsapp || effectivePhone || '').trim();
 
-    // Same rule as the site's forms: first and family name, letters only
-    const nameErr = nameProblem(nameTrimmed, isAr);
-    if (nameErr) {
-      if (triggerToast) triggerToast(nameErr, 'error');
-      return;
+    if (isBrokerDeal) {
+      if (!brokerId) {
+        if (triggerToast) triggerToast(isAr ? 'اختار الوسيط صاحب الصفقة دي' : 'Choose the broker this deal belongs to', 'error');
+        return;
+      }
+      // A deal brought by a broker: a short reference, never the real client's name
+      if (nameTrimmed.length < 2 || nameTrimmed.length > 80) {
+        if (triggerToast) triggerToast(isAr ? 'اكتب مرجع قصير للصفقة (من غير اسم العميل الحقيقي)' : 'Enter a short deal reference (not the client\'s real name)', 'error');
+        return;
+      }
+    } else {
+      // Same rule as the site's forms: first and family name, letters only
+      const nameErr = nameProblem(nameTrimmed, isAr);
+      if (nameErr) {
+        if (triggerToast) triggerToast(nameErr, 'error');
+        return;
+      }
     }
 
     if (!whatsappTrimmed) {
@@ -102,8 +125,8 @@ export default function AddLeadModal({
     }
 
     const badPhone = [
-      [formData.phone, isAr ? 'رقم الهاتف الأساسي' : 'Primary phone'],
-      [formData.whatsapp, isAr ? 'رقم الواتساب' : 'WhatsApp'],
+      [effectivePhone, isAr ? 'رقم الهاتف الأساسي' : 'Primary phone'],
+      [effectiveWhatsapp, isAr ? 'رقم الواتساب' : 'WhatsApp'],
       [formData.altPhone, isAr ? 'الرقم البديل' : 'Alternate phone']
     ].find(([value]) => value && value.trim() && !isValidPhoneNumber(value));
     if (badPhone) {
@@ -138,11 +161,12 @@ export default function AddLeadModal({
       });
       const leadPayload = {
         name: nameTrimmed,
-        phone: formData.phone.trim() || whatsappTrimmed,
+        phone: effectivePhone.trim() || whatsappTrimmed,
         whatsapp: whatsappTrimmed,
         altPhone: formData.altPhone,
         cityOrExpat: formData.cityOrExpat,
         type: formData.type,
+        ...(isBrokerDeal && brokerId ? { brokerId } : {}),
         status: 'new',
         temperature: formData.temperature,
         // A desk, or a person by name with their desk (utils/assignees)
@@ -206,17 +230,46 @@ export default function AddLeadModal({
 
         <form onSubmit={handleSubmit} style={{ padding: '20px' }}>
           <div className="cms-form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
-            {/* Name */}
+            {/* Broker deal toggle: no real client name or phone — his own number carries the deal */}
+            <div className="form-group-item" style={{ gridColumn: '1 / -1' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600 }}>
+                <input
+                  type="checkbox"
+                  checked={isBrokerDeal}
+                  onChange={(e) => { setIsBrokerDeal(e.target.checked); if (!e.target.checked) setBrokerId(''); }}
+                />
+                {isAr ? 'الصفقة دي جايه عن طريق وسيط (من غير اسم أو رقم العميل الحقيقي)' : 'This deal came through a broker (no real client name or phone)'}
+              </label>
+            </div>
+
+            {isBrokerDeal && (
+              <div className="form-group-item">
+                <label>{isAr ? 'الوسيط صاحب الصفقة *' : 'The broker *'}</label>
+                <select required value={brokerId} onChange={(e) => setBrokerId(e.target.value)}>
+                  <option value="" disabled>{isAr ? 'اختار وسيط' : 'Choose a broker'}</option>
+                  {brokers.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}{b.phone ? ` — ${b.phone}` : ''}</option>
+                  ))}
+                </select>
+                {!brokers.length && (
+                  <small role="note" style={{ color: 'var(--ui-warning)' }}>
+                    {isAr ? 'مفيش وسطاء مسجلين لسه — سجّله الأول من بوابة الوسطاء' : 'No brokers registered yet — register one from the broker portal first'}
+                  </small>
+                )}
+              </div>
+            )}
+
+            {/* Name (or, for a broker's deal, a reference that never names the real client) */}
             <div className="form-group-item">
-              <label>{isAr ? 'اسم العميل بالكامل *' : 'Full Name *'}</label>
+              <label>{isBrokerDeal ? (isAr ? 'مرجع الصفقة *' : 'Deal reference *') : (isAr ? 'اسم العميل بالكامل *' : 'Full Name *')}</label>
               <input
                 type="text"
                 required
-                placeholder={isAr ? 'مثال: أ. أحمد عبد العال' : 'e.g. Ahmed Ali'}
+                placeholder={isBrokerDeal ? (isAr ? 'مثال: شقة اكتوبر' : 'e.g. October apartment') : (isAr ? 'مثال: أ. أحمد عبد العال' : 'e.g. Ahmed Ali')}
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               />
-              {nameNote(formData.name, isAr) && <small role="note" style={{ color: 'var(--ui-warning)' }}>{nameNote(formData.name, isAr)}</small>}
+              {!isBrokerDeal && nameNote(formData.name, isAr) && <small role="note" style={{ color: 'var(--ui-warning)' }}>{nameNote(formData.name, isAr)}</small>}
             </div>
 
             {/* Primary Phone */}
@@ -229,8 +282,10 @@ export default function AddLeadModal({
                 autoComplete="off"
                 maxLength={20}
                 required
+                readOnly={isBrokerDeal}
+                title={isBrokerDeal ? (isAr ? 'رقم الوسيط نفسه — العميل يفضل سري' : 'The broker\'s own number — the client stays confidential') : undefined}
                 placeholder="010XXXXXXXX"
-                value={formData.phone}
+                value={effectivePhone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
               />
             </div>
@@ -245,8 +300,9 @@ export default function AddLeadModal({
                 autoComplete="off"
                 maxLength={20}
                 required
+                readOnly={isBrokerDeal}
                 placeholder="010XXXXXXXX"
-                value={formData.whatsapp}
+                value={effectiveWhatsapp}
                 onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
               />
             </div>

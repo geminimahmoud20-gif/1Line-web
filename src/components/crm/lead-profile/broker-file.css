@@ -4,6 +4,8 @@
 .bf-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .bf-title { font-weight: 700; color: var(--crm-ink); text-decoration: none; line-height: 1.5; display: inline-flex; align-items: center; gap: 4px; }
 a.bf-title:hover { color: var(--crm-accent-text); }
+.bf-title-btn { background: none; border: none; padding: 0; font: inherit; cursor: pointer; }
+.bf-title-btn:hover { color: var(--crm-accent-text); }
 .bf-meta { margin: 4px 0 0; font-size: var(--crm-text-sm); color: var(--crm-muted); }
 .bf-fits { list-style: none; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px dashed var(--crm-line); display: flex; flex-direction: column; gap: 8px; }
 .bf-fits li { display: flex; align-items: flex-start; gap: 10px; }

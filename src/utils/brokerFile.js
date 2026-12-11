@@ -26,6 +26,21 @@ export function brokerDemands(lead, demands = []) {
       || (phone && normalizePhone(d.phone || d.whatsapp) === phone)));
 }
 
+/**
+ * This broker's own buy and sell deals still live in the pipeline (leads.brokerId points back at
+ * him; src/context/PropertiesContext.jsx writes it, and excludes these leads from the phone-based
+ * duplicate fold, since one broker's number carries several open deals on purpose). Open ones first.
+ */
+export function brokerLeadsOf(lead, leads = []) {
+  if (!lead?.id) return [];
+  return leads
+    .filter((l) => l && !l.isArchived && String(l.brokerId || '') === String(lead.id))
+    .sort((a, b) => Number(isOpenDeal(b)) - Number(isOpenDeal(a)));
+}
+
+const CLOSED_STATUSES = ['closed', 'lost', 'inactive'];
+const isOpenDeal = (l) => !CLOSED_STATUSES.includes(l?.status || 'new');
+
 /** Where a unit stands: { id, ar, tone } */
 export function unitStage(p = {}) {
   if (p.status === 'sold') return { id: 'sold', ar: 'اتباعت', tone: 'neutral' };

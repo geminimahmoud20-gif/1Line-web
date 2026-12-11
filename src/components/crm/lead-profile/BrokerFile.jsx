@@ -1,9 +1,11 @@
 import { useMemo } from 'react';
-import { Building, FileText, ExternalLink } from 'lucide-react';
+import { Building, FileText, ExternalLink, Briefcase } from 'lucide-react';
 import { Badge, EmptyState } from '../../ui';
 import { getAreas } from '../../../utils/areasData';
 import { areaPathName } from '../../../utils/areaLookup';
-import { brokerUnits, brokerDemands, unitStage, demandStage, demandsForUnit, unitsForDemand } from '../../../utils/brokerFile';
+import { brokerUnits, brokerDemands, brokerLeadsOf, unitStage, demandStage, demandsForUnit, unitsForDemand } from '../../../utils/brokerFile';
+import { isSellerLead } from '../../../utils/crmLeadViews';
+import { dealStageName } from '../../../utils/dealStages';
 import './broker-file.css';
 
 const money = (v) => (Number(v) > 0 ? `${Number(v).toLocaleString('en-US')} ج.م` : '');
@@ -14,13 +16,15 @@ const tone = (score) => (score >= 80 ? 'is-high' : score >= 60 ? 'is-mid' : 'is-
  * buyer requests it fits (with a match %), and the requests they brought, each with the listed
  * units that fit it. Arabic only, like the rest of the drawer's working copy.
  */
-export default function BrokerFile({ lead, properties = [], demands = [] }) {
+export default function BrokerFile({ lead, properties = [], demands = [], leads = [] }) {
   const areas = useMemo(() => getAreas(), []);
   const units = useMemo(() => brokerUnits(lead, properties), [lead, properties]);
   const own = useMemo(() => brokerDemands(lead, demands), [lead, demands]);
+  const deals = useMemo(() => brokerLeadsOf(lead, leads), [lead, leads]);
   const area = (id) => areaPathName(id, areas, true);
+  const openDeal = (l) => window.dispatchEvent(new CustomEvent('oneline_open_lead', { detail: { leadId: l.id, lead: l } }));
 
-  if (!units.length && !own.length) {
+  if (!units.length && !own.length && !deals.length) {
     return (
       <EmptyState
         icon={<Building size={22} />}
@@ -32,6 +36,27 @@ export default function BrokerFile({ lead, properties = [], demands = [] }) {
 
   return (
     <div className="crm-ld__stack bf">
+      <section className="crm-ld__block" aria-labelledby="bf-deals">
+        <h3 id="bf-deals" className="crm-ld__h"><Briefcase size={16} aria-hidden="true" /> صفقاته الحالية في الكانبان ({deals.length})</h3>
+        {deals.length === 0 ? <p className="crm-ld__hint">مفيش صفقة بيع أو شراء مسجّلة باسمه دلوقتي.</p> : (
+          <ul className="bf-list">
+            {deals.map((d) => (
+              <li key={d.id} className="bf-item">
+                <div className="bf-head">
+                  <button type="button" className="bf-title bf-title-btn" onClick={() => openDeal(d)}>
+                    {d.name || (isSellerLead(d) ? 'صفقة بيع' : 'صفقة شراء')} <ExternalLink size={13} aria-hidden="true" />
+                  </button>
+                  <Badge tone={isSellerLead(d) ? 'warning' : 'info'} dot>{isSellerLead(d) ? 'بيع' : 'شراء'}</Badge>
+                </div>
+                <p className="bf-meta">
+                  {[dealStageName(d.status), area(d.area || d.details?.area), money(d.details?.budget || d.details?.expectedPrice)].filter(Boolean).join(' · ')}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="crm-ld__block" aria-labelledby="bf-units">
         <h3 id="bf-units" className="crm-ld__h"><Building size={16} aria-hidden="true" /> وحداته ({units.length})</h3>
         {units.length === 0 ? <p className="crm-ld__hint">مفيش وحدات مسجّلة باسمه.</p> : (
