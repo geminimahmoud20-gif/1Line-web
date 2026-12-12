@@ -6,6 +6,7 @@ import { formatCurrencyPrice } from '../../utils/currencyAndBenchmark.js';
 import { areaPrice } from '../../utils/areaPricing.js';
 import { thumbUrl } from '../../utils/imageThumbs';
 import './QuickSearchModal.app.css';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 export default function QuickSearchModal({
   isOpen,
@@ -312,7 +313,7 @@ export default function QuickSearchModal({
                           </div>
                           <div className="item-end-price">
                             <strong className="item-price-val">{priceObj.primary} {priceObj.symbol}</strong>
-                            <span className="item-badge-pill">{p.id.toUpperCase()}</span>
+                            <span className="item-badge-pill">{unitDisplayCode(p)}</span>
                           </div>
                         </div>
                       );

@@ -1,5 +1,6 @@
 import { SITE_URL, LEGAL_IDS, BRAND, CONTACT } from '../config/siteConfig.js';
 import { getDynamicPhone } from './founderCmsData.js';
+import { unitDisplayCode } from './propertyCode.js';
 
 // The reservation form (CRM → استوديو العقود). It used to be drawn with jsPDF, whose built-in fonts
 // have no Arabic letters, so the buyer's name and the unit printed as garbage, and missing fields
@@ -63,7 +64,7 @@ ${row('العنوان', text(data.buyerAddress))}
 ${row('الوحدة', text(p.title_ar || p.title_en))}
 ${row('الموقع', text(p.locationName_ar || p.locationName_en))}
 ${row('المساحة', Number(p.size) > 0 ? `${esc(p.size)} م²` : BLANK)}
-${p.id ? row('كود الوحدة', `<span class="ltr">${esc(String(p.id).toUpperCase())}</span>`) : ''}
+${p.id ? row('كود الوحدة', `<span class="ltr">${esc(unitDisplayCode(p))}</span>`) : ''}
 </table></section>
 
 <section><h3>٣. المبالغ</h3><table>

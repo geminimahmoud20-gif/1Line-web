@@ -3,6 +3,7 @@ import { CheckCircle2, Copy, Check, MessageSquare, X, Calendar, MapPin, Building
 import { getWhatsAppUrl, getDynamicPhone } from '../../utils/founderCmsData';
 import { VIEWING_SLOTS } from '../../config/siteConfig';
 import './BookingConfirmationModal.app.css';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 const SLOT_AR = { morning: VIEWING_SLOTS.morning.ar, evening: VIEWING_SLOTS.evening.ar };
 const SLOT_EN = { morning: VIEWING_SLOTS.morning.en, evening: VIEWING_SLOTS.evening.en };
@@ -45,7 +46,7 @@ export default function BookingConfirmationModal({
       ref ? `رقم الطلب: ${ref}` : null,
       `الاسم: ${bookingData.name}`,
       `الهاتف: ${bookingData.phone}`,
-      `العقار: ${title} (كود #${String(property.id).toUpperCase()})`,
+      `العقار: ${title} (كود #${unitDisplayCode(property)})`,
       `نوع المعاينة: ${tourLabel}`,
       `الموعد المفضل: ${bookingData.date || 'أقرب موعد متاح'} — ${slotLabel}`,
       'أرجو تأكيد الموعد والعنوان.'
@@ -55,7 +56,7 @@ export default function BookingConfirmationModal({
       ref ? `Request ref: ${ref}` : null,
       `Name: ${bookingData.name}`,
       `Phone: ${bookingData.phone}`,
-      `Property: ${title} (ID #${String(property.id).toUpperCase()})`,
+      `Property: ${title} (ID #${unitDisplayCode(property)})`,
       `Viewing: ${tourLabel}`,
       `Preferred: ${bookingData.date || 'Earliest slot'} — ${slotLabel}`,
       'Please confirm the appointment.'
