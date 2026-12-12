@@ -4,7 +4,12 @@
 .crm-layout .crm-table-container.crm-leads { background: transparent; border: 0; box-shadow: none; padding: 0; }
 .crm-leads .ui-page-head { margin-bottom: var(--ui-s-4); }
 
-.crm-leads__views { display: flex; align-items: center; gap: var(--ui-s-2); overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-bottom: var(--ui-s-3); }
+.crm-leads__views {
+  display: flex; align-items: center; gap: var(--ui-s-2); overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; margin-bottom: var(--ui-s-3);
+  /* Hidden scrollbar gave no hint the row keeps going; fade both edges so a clipped chip reads as "more here", not "cut off" */
+  mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 10px, black calc(100% - 10px), transparent);
+}
 .crm-leads__views::-webkit-scrollbar { display: none; }
 .crm-leads__views .ui-chip { flex-shrink: 0; }
 .crm-leads__views .ui-chip.is-alert:not([aria-pressed='true']) .ui-count { background: var(--ui-danger-tint); color: var(--ui-danger); }
@@ -153,7 +158,11 @@
 
 @media (max-width: 767px) {
   .crm-leads__search { flex-basis: 100%; }
-  .crm-leads__sort { flex: 1 1 0; min-width: 0; }
+  /* A native <select> keeps its longest-option width even with width:100% + min-width:0 upstream,
+     so sharing a row with the density/filters buttons pushed it past the screen edge. Giving it
+     the full row removes that fight for space. */
+  .crm-leads__sort { flex: 1 1 100%; min-width: 0; }
+  .crm-leads__sort .ui-select { min-width: 0; }
   .crm-leads__filters.is-open { grid-template-columns: 1fr 1fr; }
   .crm-leads__bulk { top: 64px; }
   .crm-layout .crm-leads .crm-kbd-hint { display: none; }
