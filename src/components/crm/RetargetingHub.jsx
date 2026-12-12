@@ -6,11 +6,9 @@ import {
   Check, 
   Zap
 } from 'lucide-react';
-import { parseMoney, leadScore, LEAD_SCORE_HIGH } from '../../utils/crmLeadViews';
 import { openWhatsAppSafely } from '../../utils/founderCmsData';
+import { amountOf, segmentLeads, RETARGETING_COOLDOWN_DAYS, daysSinceRetargeted, inCooldown } from '../../utils/retargetingSegments';
 import LeadScorePill from './LeadScorePill';
-
-const amountOf = (l) => parseMoney(l.budget) || parseMoney(l.details?.budget) || parseMoney(l.details?.expectedPrice);
 
 export default function RetargetingHub({
   leads = [],
@@ -39,34 +37,14 @@ export default function RetargetingHub({
   const propInstallment = selectedProperty.monthlyInstallment ? selectedProperty.monthlyInstallment.toLocaleString('en-US') + ' ج.م' : 'أقساط مرنة';
 
   // Dynamic Segmentation Engine
-  const segmentedLeads = useMemo(() => {
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-
-    return {
-      vip_cash: leads.filter(l => {
-        const budget = amountOf(l);
-        return (budget >= 3500000 || leadScore(l).score >= LEAD_SCORE_HIGH) && l.status !== 'closed';
-      }),
-      installment: leads.filter(l => {
-        const budget = amountOf(l);
-        return (budget > 0 && budget < 3500000) && l.status !== 'closed';
-      }),
-      investors: leads.filter(l => {
-        return (l.type === 'investor' || l.type === 'broker' || (l.notes && l.notes.includes('استثمار'))) && l.status !== 'closed';
-      }),
-      dormant: leads.filter(l => {
-        if (l.status === 'closed') return false;
-        const leadTime = l.timestamp ? new Date(l.timestamp).getTime() : 0;
-        return (mountTime - leadTime) > thirtyDaysMs || l.status === 'contacted';
-      }),
-      price_drop: leads.filter(l => {
-        // Leads looking in the same area as selected property
-        const leadArea = (l.details?.area || '').toLowerCase();
-        const propArea = (selectedProperty.areaKey || '').toLowerCase();
-        return (leadArea === propArea || leadArea === 'all') && l.status !== 'closed';
-      })
-    };
-  }, [leads, selectedProperty, mountTime]);
+  // Every "buy a unit" segment (vip_cash, installment, price_drop, dormant) is for a buyer only — an
+  // owner listing a property or a broker working on commission has no business getting "اغتنم العرض"
+  // copy about a unit for sale; they get their own, separate segment (investors) or none at all here.
+  // The actual rules live in utils/retargetingSegments.js, unit-tested there.
+  const segmentedLeads = useMemo(
+    () => segmentLeads(leads, { selectedProperty, now: mountTime }),
+    [leads, selectedProperty, mountTime]
+  );
 
   const currentList = segmentedLeads[activeSegment] || [];
 
@@ -162,6 +140,15 @@ export default function RetargetingHub({
   };
 
   const handleLaunchWhatsApp = (lead) => {
+    if (inCooldown(lead, mountTime)) {
+      triggerToast?.(
+        isAr
+          ? `اتبعتله رسالة من ${RETARGETING_COOLDOWN_DAYS - daysSinceRetargeted(lead, mountTime)} يوم كمان قبل ما نقدر نبعتله تاني، عشان محدش يتضايق من الرسايل المتكررة.`
+          : `Messaged too recently — wait ${RETARGETING_COOLDOWN_DAYS - daysSinceRetargeted(lead, mountTime)} more day(s) before retargeting again.`,
+        'error'
+      );
+      return;
+    }
     const text = getWhatsAppMessage(lead);
     const cleanPhone = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
     if (cleanPhone) {
@@ -348,11 +335,13 @@ export default function RetargetingHub({
               </tr>
             ) : (
               currentList.map((lead) => {
+                const cooldownDaysLeft = inCooldown(lead, mountTime) ? RETARGETING_COOLDOWN_DAYS - daysSinceRetargeted(lead, mountTime) : 0;
                 return (
                   <tr key={lead.id}>
                     <td>
                       <strong>{lead.name}</strong>
-                      <LeadScorePill lead={lead} isAr={isAr} style={{ marginInlineStart: '6px', fontSize: 'var(--crm-text-xs)' }} />
+                      {/* "%": lead quality, not a price discount — spelled out so it doesn't read as one next to «تخفيض الأسعار» */}
+                      <LeadScorePill lead={lead} isAr={isAr} suffix={isAr ? ' جودة' : ' score'} style={{ marginInlineStart: '6px', fontSize: 'var(--crm-text-xs)' }} />
                     </td>
                     <td style={{ direction: 'ltr', textAlign: isAr ? 'right' : 'left' }}>
                       {lead.phone}
@@ -365,10 +354,13 @@ export default function RetargetingHub({
                         {lead.details?.area || 'سوهاج'}
                       </span>
                     </td>
-                    <td style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)' }}>
-                      {lead.lastRetargeted 
+                    <td style={{ fontSize: 'var(--crm-text-xs)', color: cooldownDaysLeft > 0 ? 'var(--crm-warn)' : 'var(--crm-muted)' }}>
+                      {lead.lastRetargeted
                         ? (isAr ? `أرسلت حملة في ${new Date(lead.lastRetargeted).toLocaleDateString('ar-EG-u-nu-latn')}` : `Retargeted on ${new Date(lead.lastRetargeted).toLocaleDateString('en-GB')}`)
                         : (isAr ? 'لم يُرسل له سابقاً' : 'Not retargeted yet')}
+                      {cooldownDaysLeft > 0 && (
+                        <><br />{isAr ? `استنى ${cooldownDaysLeft} يوم قبل ما تبعتله تاني` : `Wait ${cooldownDaysLeft}d before retargeting`}</>
+                      )}
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
@@ -377,19 +369,23 @@ export default function RetargetingHub({
                           type="button"
                           className="btn btn-sm btn-primary"
                           onClick={() => handleLaunchWhatsApp(lead)}
+                          disabled={cooldownDaysLeft > 0}
+                          title={cooldownDaysLeft > 0 ? (isAr ? `اتبعتله رسالة مؤخراً — استنى ${cooldownDaysLeft} يوم` : `Messaged recently — wait ${cooldownDaysLeft}d`) : undefined}
                           style={{
-                            background: 'linear-gradient(135deg, var(--crm-positive-solid) 0%, var(--crm-positive-solid) 100%)',
+                            background: cooldownDaysLeft > 0 ? 'var(--crm-line)' : 'linear-gradient(135deg, var(--crm-positive-solid) 0%, var(--crm-positive-solid) 100%)',
                             border: 'none',
                             display: 'flex',
                             alignItems: 'center',
                             gap: '4px',
                             padding: '6px 12px',
                             fontSize: 'var(--crm-text-xs)',
-                            boxShadow: '0 2px 8px rgba(16, 185, 129, 0.3)'
+                            boxShadow: cooldownDaysLeft > 0 ? 'none' : '0 2px 8px rgba(16, 185, 129, 0.3)',
+                            cursor: cooldownDaysLeft > 0 ? 'not-allowed' : 'pointer',
+                            opacity: cooldownDaysLeft > 0 ? 0.6 : 1
                           }}
                         >
                           <Send size={13} />
-                          <span>{isAr ? 'إرسال واتساب فوري' : 'Launch WhatsApp'}</span>
+                          <span>{cooldownDaysLeft > 0 ? (isAr ? `استنى ${cooldownDaysLeft} يوم` : `Wait ${cooldownDaysLeft}d`) : (isAr ? 'إرسال واتساب فوري' : 'Launch WhatsApp')}</span>
                         </button>
 
                         {/* Copy Script */}
