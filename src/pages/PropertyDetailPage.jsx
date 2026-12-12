@@ -259,9 +259,14 @@ export default function PropertyDetailPage({
   // A signed-in client goes straight to WhatsApp/the call, like before this unit had a gate at all.
   // A visitor with no account is asked to activate one first (the site's existing one-click
   // sign-up — name + WhatsApp, already used to gate favourites/compare/downloads) and lands on
-  // WhatsApp/the call right after, so the tap becomes a real, attributed account instead of only
-  // the silent "contact_intents" row a staff member has to notice in the Inbox.
+  // WhatsApp/the call right after.
+  // A WhatsApp tap is not a sent message: the chat window opening gets recorded as a silent
+  // "contact_intents" row the instant it opens (src/utils/contactIntent.js, which wraps
+  // window.open), same as every other WhatsApp button on the site. A confirmed lead is only made
+  // once staff see the reply actually land on WhatsApp and link that row from the Inbox — so a
+  // click alone (or a chat never sent) never raises the loud "new request" notification.
   const logUnitContact = (channel, { viaOffer = false } = {}) => {
+    if (channel === 'whatsapp') return;
     const liveClientUser = clientUserRef.current;
     if (typeof onAddNewLead !== 'function' || !liveClientUser) return;
     const offerNote = viaOffer && offer ? ` وده عن طريق عرض الكاش المحدود (−${offer.pct}% بسعر ${offer.price.toLocaleString('en-US')} ج.م).` : '';
