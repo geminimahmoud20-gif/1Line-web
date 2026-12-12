@@ -44,6 +44,7 @@ import { CONTACT, OFFICE_HOURS, VIEWING_SLOTS } from '../config/siteConfig';
 import { nameProblem, phoneProblem, normalizeBookingPhone } from '../utils/contactValidation';
 import { blockedByApproval } from '../utils/publishApproval';
 import { reportLinkOpen } from '../utils/linkOpen';
+import { unitDisplayCode } from '../utils/propertyCode';
 import './PropertyDetailPage.app.css';
 
 const FACT_ICONS = { size: Maximize2, rooms: BedDouble, baths: Bath, floor: Layers, finishing: Sparkles, handover: Clock3 };
@@ -253,8 +254,8 @@ export default function PropertyDetailPage({
   // واتساب" tap must not be put in the client's mouth as "I want the cash discount" just because the
   // unit happens to carry one.
   const waTextFor = (viaOffer) => (viaOffer && offer
-    ? `مرحباً 1Line، أريد الاستفادة من عرض الكاش على كود العقار: ${property.id.toUpperCase()} (${title}) بسعر ${offer.price.toLocaleString('en-US')} ج.م`
-    : `مرحباً 1Line، أريد الاستفسار عن كود العقار: ${property.id.toUpperCase()} (${title})`);
+    ? `مرحباً 1Line، أريد الاستفادة من عرض الكاش على كود العقار: ${unitDisplayCode(property)} (${title}) بسعر ${offer.price.toLocaleString('en-US')} ج.م`
+    : `مرحباً 1Line، أريد الاستفسار عن كود العقار: ${unitDisplayCode(property)} (${title})`);
   // A signed-in client goes straight to WhatsApp/the call, like before this unit had a gate at all.
   // A visitor with no account is asked to activate one first (the site's existing one-click
   // sign-up — name + WhatsApp, already used to gate favourites/compare/downloads) and lands on
@@ -280,7 +281,7 @@ export default function PropertyDetailPage({
       source: viaOffer
         ? 'حجز بسعر عرض كاش محدود (صفحة العقار)'
         : (channel === 'whatsapp' ? 'استفسار واتساب عن وحدة (صفحة العقار)' : 'استفسار مكالمة عن وحدة (صفحة العقار)'),
-      notes: `مهتم بالوحدة: ${title} (كود ${String(property.id).toUpperCase()}) وفتح ${channel === 'whatsapp' ? 'واتساب' : 'مكالمة'} من صفحة العقار.${offerNote}`,
+      notes: `مهتم بالوحدة: ${title} (كود ${unitDisplayCode(property)}) وفتح ${channel === 'whatsapp' ? 'واتساب' : 'مكالمة'} من صفحة العقار.${offerNote}`,
       createdAt: new Date().toISOString()
     }).catch(() => {});
   };
@@ -381,7 +382,7 @@ export default function PropertyDetailPage({
         tourType: isVideo ? 'video' : 'field',
         source: offer ? 'طلب معاينة — عرض كاش لفترة محدودة' : 'طلب معاينة (صفحة العقار)',
         ...(offer ? { offerType: offer.type, offerPrice: offer.price, offerUntil: property.offer.until } : {}),
-        notes: `طلب ${isVideo ? 'معاينة فيديو حية' : 'معاينة ميدانية'} للعقار: ${title} (كود ${property.id.toUpperCase()}) | التاريخ: ${bookingForm.date || 'أقرب موعد'} | الفترة: ${slotAr} | المرجع: ${serialCode}${offer ? ` | 🔥 عرض كاش: ${offer.price.toLocaleString('en-US')} ج.م بدلاً من ${offer.basePrice.toLocaleString('en-US')} حتى ${property.offer.until}` : ''}`,
+        notes: `طلب ${isVideo ? 'معاينة فيديو حية' : 'معاينة ميدانية'} للعقار: ${title} (كود ${unitDisplayCode(property)}) | التاريخ: ${bookingForm.date || 'أقرب موعد'} | الفترة: ${slotAr} | المرجع: ${serialCode}${offer ? ` | 🔥 عرض كاش: ${offer.price.toLocaleString('en-US')} ج.م بدلاً من ${offer.basePrice.toLocaleString('en-US')} حتى ${property.offer.until}` : ''}`,
         createdAt: new Date().toISOString()
       };
 
@@ -542,7 +543,7 @@ export default function PropertyDetailPage({
               <span className="crumb-sep">/</span>
               <Link to="/properties">{isAr ? 'العقارات' : 'Properties'}</Link>
               <span className="crumb-sep">/</span>
-              <span className="crumb-current" title={title}>{title || property.id.toUpperCase()}</span>
+              <span className="crumb-current" title={title}>{title || unitDisplayCode(property)}</span>
             </div>
           </div>
 
@@ -626,15 +627,15 @@ export default function PropertyDetailPage({
                     className="code-copy-pill-btn"
                     onClick={async () => {
                       try {
-                        await navigator.clipboard.writeText(property.id.toUpperCase());
-                        triggerToast(isAr ? `تم نسخ كود العقار: ${property.id.toUpperCase()}` : `Copied ID: ${property.id.toUpperCase()}`, 'success');
+                        await navigator.clipboard.writeText(unitDisplayCode(property));
+                        triggerToast(isAr ? `تم نسخ كود العقار: ${unitDisplayCode(property)}` : `Copied ID: ${unitDisplayCode(property)}`, 'success');
                       } catch {
-                        triggerToast(isAr ? `كود العقار: ${property.id.toUpperCase()}` : `Property ID: ${property.id.toUpperCase()}`, 'info');
+                        triggerToast(isAr ? `كود العقار: ${unitDisplayCode(property)}` : `Property ID: ${unitDisplayCode(property)}`, 'info');
                       }
                     }}
                     title={isAr ? 'انقر لنسخ كود العقار' : 'Click to copy property ID'}
                   >
-                    <span className="code-id-txt">{property.id.toUpperCase()}</span>
+                    <span className="code-id-txt">{unitDisplayCode(property)}</span>
                     <span className="copy-icon-txt"><Copy size={12} /></span>
                   </button>
                 </div>

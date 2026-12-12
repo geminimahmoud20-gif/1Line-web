@@ -8,6 +8,7 @@ import '../../styles/expat-suite.css';
 import DayChips from '../common/DayChips';
 import { thumbUrl } from '../../utils/imageThumbs';
 import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 const COVERAGE = [
   { id: 'live_call', icon: Video, ar: 'مكالمة فيديو حية على واتساب', en: 'Live WhatsApp video call', desc_ar: 'تمشي مع الاستشاري جوه الوحدة وتسأل وقت ما تحب', desc_en: 'Walk the unit with the advisor and ask anything' },
@@ -45,7 +46,7 @@ export default function RemoteInspectionModal({ property, isOpen, onClose, lang 
   const country = getCountry(countryId);
   const dialCode = country.editableCode ? customCode : country.code;
   const title = property ? (isAr ? property.title_ar || property.title_en : property.title_en || property.title_ar) : '';
-  const code = property?.id ? String(property.id).toUpperCase() : '';
+  const code = property?.id ? unitDisplayCode(property) : '';
 
   // Live clocks refresh every 30s while open
   useEffect(() => {

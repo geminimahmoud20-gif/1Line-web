@@ -20,6 +20,7 @@ import { cardFeatures } from '../../utils/buildingFeatures';
 import { isMultiUnitOrBuilding } from '../../utils/currencyAndBenchmark';
 import './quickview.css';
 import { siteLink } from '../../config/siteConfig';
+import { unitDisplayCode } from '../../utils/propertyCode';
 import './QuickViewModal.app.css';
 
 export default function QuickViewModal({ 
@@ -242,7 +243,7 @@ export default function QuickViewModal({
                   <span>{place}</span>
                 </span>
               )}
-              <bdi className="qv-code" dir="ltr">{String(property.id).toUpperCase()}</bdi>
+              <bdi className="qv-code" dir="ltr">{unitDisplayCode(property)}</bdi>
             </div>
 
             <h2 className="quickview-title">{title}</h2>
@@ -395,7 +396,7 @@ export default function QuickViewModal({
               {/* Secondary 2-Column Actions */}
               <div className="quickview-secondary-actions-row">
                 <a
-                  href={getWhatsAppUrl(`مرحباً 1Line، أريد الاستفسار عن كود العقار: ${property.id.toUpperCase()} (${title}) بسوهاج.`)}
+                  href={getWhatsAppUrl(`مرحباً 1Line، أريد الاستفسار عن كود العقار: ${unitDisplayCode(property)} (${title}) بسوهاج.`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn btn-whatsapp quickview-half-btn"

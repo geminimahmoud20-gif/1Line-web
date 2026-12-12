@@ -11,6 +11,7 @@ import {
 import { normalizeBookingPhone, phoneProblem, nameProblem } from '../../utils/contactValidation';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 const money = (n) => (n ? Number(n).toLocaleString('en-US') : '0');
 
@@ -108,7 +109,7 @@ export default function SubmitOfferModal({
         propertyType: property.type || 'residential',
         type: 'price_offer',
         source: 'عرض سعر تفاوضي (Modal)',
-        notes: `عرض سعر تفاوضي على وحدة (${propTitle} - كود ${String(property.id).toUpperCase()}) | سعر المالك المعروض: ${money(listPrice)} ج.م | السعر المقترح من المشتري: ${money(offerAmount)} ج.م | طريقة الدفع: ${paymentLabelAr}${notes.trim() ? ` | ملاحظة: ${notes.trim()}` : ''}`,
+        notes: `عرض سعر تفاوضي على وحدة (${propTitle} - كود ${unitDisplayCode(property)}) | سعر المالك المعروض: ${money(listPrice)} ج.م | السعر المقترح من المشتري: ${money(offerAmount)} ج.م | طريقة الدفع: ${paymentLabelAr}${notes.trim() ? ` | ملاحظة: ${notes.trim()}` : ''}`,
         createdAt: new Date().toISOString()
       };
 
@@ -140,8 +141,8 @@ export default function SubmitOfferModal({
       ? (property.title_ar || property.title_en || property.id)
       : (property.title_en || property.title_ar || property.id);
     const msg = isAr
-      ? `مرحباً 1Line، قدمت عرض سعر تفاوضي بقيمة ${money(proposedPrice)} ج.م على عقار كود (${String(property.id).toUpperCase()}: ${propTitle}) وأود المتابعة معكم.`
-      : `Hello 1Line, I submitted a counter-offer of ${money(proposedPrice)} EGP on property (${String(property.id).toUpperCase()}).`;
+      ? `مرحباً 1Line، قدمت عرض سعر تفاوضي بقيمة ${money(proposedPrice)} ج.م على عقار كود (${unitDisplayCode(property)}: ${propTitle}) وأود المتابعة معكم.`
+      : `Hello 1Line, I submitted a counter-offer of ${money(proposedPrice)} EGP on property (${unitDisplayCode(property)}).`;
     window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -248,7 +249,7 @@ export default function SubmitOfferModal({
                   {isAr ? (property.title_ar || property.id) : (property.title_en || property.id)}
                 </div>
                 <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                  كود العقار: {String(property.id).toUpperCase()}
+                  كود العقار: {unitDisplayCode(property)}
                 </div>
               </div>
               <div style={{ textAlign: isAr ? 'left' : 'right' }}>

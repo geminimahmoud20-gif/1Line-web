@@ -55,6 +55,7 @@ import { linkedContactLead, leadWithPhone, listingContactProblem, listingContact
 import { tidyListing } from '../../utils/listingSpelling';
 import { findPotentialDuplicateListing, listingDiffPatch, analyzeConcurrentEdits, findExistingLeadListing, findDuplicateListingPairs } from '../../utils/listingDedupe';
 import { buildPrepopulatedPropertyFromLead } from '../../utils/supplyGapMatcher';
+import { nextUnitCode } from '../../utils/propertyCode';
 const SOHAG_AREA_COORDINATES = {
   east: { lat: 26.5569, lng: 31.7001 },
   new_sohag: { lat: 26.4715, lng: 31.6620 },
@@ -851,6 +852,7 @@ export default function PropertyManagerPanel({
         const newProp = {
           id: propId,
           ...cleanForm,
+          unitCode: cleanForm.unitCode || nextUnitCode(properties),
           coordinates: finalCoords,
           // The duplicate check just above already cleared this (with the right isBroker
           // awareness); PropertiesContext's own, isBroker-unaware check would otherwise

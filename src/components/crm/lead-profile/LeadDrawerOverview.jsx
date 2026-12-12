@@ -24,6 +24,7 @@ import { useSiteSettings } from '../../../utils/siteSettings';
 import ReviewRequestCard from './ReviewRequestCard';
 import ClientRequestsCard from './ClientRequestsCard';
 import { findExistingLeadListing } from '../../../utils/listingDedupe';
+import { unitDisplayCode } from '../../../utils/propertyCode';
 
 export default function LeadDrawerOverview({
   lead,
@@ -176,7 +177,7 @@ export default function LeadDrawerOverview({
     const propTitle = viewingProp ? (isAr ? viewingProp.title_ar : viewingProp.title_en) : L('عقار 1Line', '1Line Property');
     downloadIcsFile({
       title: `معاينة: ${propTitle} (${lead.name})`,
-      description: `معاينة ميدانية مع العميل: ${lead.name}\nالهاتف: ${lead.phone || lead.whatsapp}\nكود العقار: ${viewingProp?.id || '—'}\nملاحظات: ${lead.notes || '—'}`,
+      description: `معاينة ميدانية مع العميل: ${lead.name}\nالهاتف: ${lead.phone || lead.whatsapp}\nكود العقار: ${viewingProp ? unitDisplayCode(viewingProp) : '—'}\nملاحظات: ${lead.notes || '—'}`,
       location: lead.area || 'سوهاج',
       start: scheduledDate,
       filename: `viewing-${lead.name || 'client'}.ics`
@@ -772,7 +773,7 @@ export default function LeadDrawerOverview({
               placeholder={L('اختار من المحفظة', 'Choose from the portfolio')}
               options={properties.map((p) => ({
                 value: p.id,
-                label: `${String(p.id).toUpperCase()} — ${p.title_ar || p.title_en}${p.price ? ` (${Number(p.price).toLocaleString('en-US')} ${L('ج.م', 'EGP')})` : ''}`
+                label: `${unitDisplayCode(p)} — ${p.title_ar || p.title_en}${p.price ? ` (${Number(p.price).toLocaleString('en-US')} ${L('ج.م', 'EGP')})` : ''}`
               }))}
             />
             <Input

@@ -7,6 +7,7 @@ import { trackEvent } from '../../utils/visitorTracker.js';
 import { thumbUrl } from '../../utils/imageThumbs';
 import { siteLink } from '../../config/siteConfig';
 import './FavoritesDrawer.app.css';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 export default function FavoritesDrawer({
   isOpen,
@@ -144,7 +145,7 @@ export default function FavoritesDrawer({
 
                     <div className="fav-card-info">
                       <div className="fav-card-top-row">
-                        <span className="fav-prop-code">{p.id.toUpperCase()}</span>
+                        <span className="fav-prop-code">{unitDisplayCode(p)}</span>
                         <button
                           type="button"
                           className="btn-remove-fav"
