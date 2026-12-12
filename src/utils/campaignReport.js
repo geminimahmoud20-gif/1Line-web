@@ -50,19 +50,34 @@ export function campaignReport(leads = [], { by = 'campaign', days = 0, now = Da
     rows.set(key, row);
   }
   for (const row of rows.values()) {
-    for (const reqs of (row.people || new Map()).values()) {
+    row.clients = [];
+    for (const [pk, reqs] of (row.people || new Map()).entries()) {
       row.leads += 1;
       if (reqs.some((l) => reachedAny(l, CONTACTED))) row.contacted += 1;
       const visited = reqs.filter((l) => reachedAny(l, VISITED));
       if (visited.length) { row.visits += 1; row.toVisit.push(Math.min(...visited.map((l) => msToReach(l, VISITED)))); }
       if (reqs.some((l) => reachedAny(l, ['closed']))) row.closed += 1;
       // Lost only when every one of their requests is lost (one still open means the person is still being worked)
-      if (reqs.every((l) => l.status === 'lost')) {
+      const allLost = reqs.every((l) => l.status === 'lost');
+      let lostReason = null;
+      if (allLost) {
         row.lost += 1;
-        const why = reqs[reqs.length - 1].lostReason || 'other';
-        row.reasons[why] = (row.reasons[why] || 0) + 1;
+        lostReason = reqs[reqs.length - 1].lostReason || 'other';
+        row.reasons[lostReason] = (row.reasons[lostReason] || 0) + 1;
       }
+      // The latest request stands for the person: their current name, phone and stage
+      const latest = reqs.reduce((a, b) => (leadCreatedMs(b) >= leadCreatedMs(a) ? b : a));
+      row.clients.push({
+        id: latest.id ?? pk,
+        name: latest.name || '',
+        phone: latest.phone || latest.whatsapp || '',
+        status: latest.status,
+        lostReason,
+        requests: reqs.length,
+        createdAt: leadCreatedMs(latest)
+      });
     }
+    row.clients.sort((a, b) => b.createdAt - a.createdAt);
   }
   // Taps on WhatsApp or a phone number that came from an ad (contact_intents): the people who went straight to
   // a chat or a call without a form. Counted per campaign (or ad) like the leads; a campaign with taps and
