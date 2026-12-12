@@ -64,7 +64,9 @@
 .pr-table td.is-bad { color: var(--ui-danger); font-weight: var(--ui-fw-semibold); }
 .pr-hub { gap: var(--ui-s-4); }
 .pr-toolbar { display: flex; justify-content: flex-end; }
-.pr-tabs { display: flex; gap: var(--ui-s-2); overflow-x: auto; border-bottom: 1px solid var(--ui-line); }
+/* Wraps rather than scrolling off-screen: with 10+ sections a horizontal scrollbar hid some of
+   them with no hint they existed (scrollbar-width: none below made it worse — no visible cue at all) */
+.pr-tabs { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); border-bottom: 1px solid var(--ui-line); }
 .pr-tabs button { flex: none; min-height: 44px; padding: 0 var(--ui-s-3); display: inline-flex; align-items: center; gap: 6px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ui-text-2); font: inherit; font-weight: var(--ui-fw-semibold); cursor: pointer; white-space: nowrap; }
 .pr-tabs button.is-on { color: var(--ui-primary-text, var(--ui-primary)); border-bottom-color: var(--ui-primary); }
 .pr-links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
@@ -123,7 +125,7 @@
 .pr-hub .pr-table thead th { font-size: var(--ui-fs-2); background: var(--ui-surface-2); }
 .pr-hub .pr-table tbody tr:hover { background: var(--ui-surface-hover); }
 .pr-hub .pr-table td.is-bad, .pr-hub .pr-table .is-bad { color: var(--ui-danger); font-weight: var(--ui-fw-semibold); }
-.pr-hub .pr-tabs { gap: var(--ui-s-1); scrollbar-width: none; }
+.pr-hub .pr-tabs { gap: var(--ui-s-1); }
 .pr-hub .pr-tabs button { border-radius: var(--ui-r-md) var(--ui-r-md) 0 0; transition: background var(--ui-dur-1), color var(--ui-dur-1); }
 .pr-hub .pr-tabs button:hover { background: var(--ui-surface-hover); color: var(--ui-text); }
 .pr-hub .pr-tabs button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
