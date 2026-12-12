@@ -6,6 +6,7 @@
 
 import { getActiveOffer } from '../propertyOffers.js';
 import { paymentTerms, planSummary } from '../paymentTerms.js';
+import { unitDisplayCode } from '../propertyCode.js';
 
 const TYPE_AR = {
   apartment: 'شقة', villa: 'فيلا', duplex: 'دوبلكس', penthouse: 'بنتهاوس', studio: 'ستوديو',
@@ -32,9 +33,6 @@ const day = (ms) => {
   return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
 };
 
-
-/** The code the team and the client use for the unit (falls back to a short id) */
-export const brochureCode = (p) => text(p.unitCode) || String(p.id || '').slice(0, 8).toUpperCase();
 
 export function brochureData(property, { now = Date.now(), siteUrl = '' } = {}) {
   const p = property || {};
@@ -67,7 +65,7 @@ export function brochureData(property, { now = Date.now(), siteUrl = '' } = {}) 
   const description = text(p.description_ar);
 
   return {
-    code: brochureCode(p),
+    code: unitDisplayCode(p),
     title: text(p.title_ar) || [TYPE_AR[p.type], text(p.locationName_ar)].filter(Boolean).join(' في ') || 'وحدة عقارية',
     location: text(p.locationName_ar),
     image: Array.isArray(p.images) ? p.images.find((u) => typeof u === 'string' && /^https?:|^data:|^\//.test(u)) || '' : '',

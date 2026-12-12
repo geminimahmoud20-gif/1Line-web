@@ -9,6 +9,7 @@ import { nameProblem, phoneProblem, normalizeBookingPhone } from '../../utils/co
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
 import './PriceBenchmarkIndicator.app.css';
+import { unitDisplayCode } from '../../utils/propertyCode';
 
 export default function PriceBenchmarkIndicator({ property, lang = 'ar', currency = 'EGP', onSubmitOffer = null, triggerToast = null, onOpenOfferModal = null }) {
   const isAr = lang === 'ar';
@@ -82,7 +83,7 @@ export default function PriceBenchmarkIndicator({ property, lang = 'ar', currenc
         propertyType: property.type || 'residential',
         type: 'price_offer',
         source: 'عرض سعر تفاوضي (صفحة العقار)',
-        notes: `عرض سعر تفاوضي على وحدة (${propTitle} - كود ${String(property.id).toUpperCase()}) | سعر المالك المعروض: ${Number(property.price || 0).toLocaleString('en-US')} ج.م | السعر المقترح من المشتري: ${proposed.toLocaleString('en-US')} ج.م${offerForm.note.trim() ? ` | ملاحظة المشتري: ${offerForm.note.trim()}` : ''}`,
+        notes: `عرض سعر تفاوضي على وحدة (${propTitle} - كود ${unitDisplayCode(property)}) | سعر المالك المعروض: ${Number(property.price || 0).toLocaleString('en-US')} ج.م | السعر المقترح من المشتري: ${proposed.toLocaleString('en-US')} ج.م${offerForm.note.trim() ? ` | ملاحظة المشتري: ${offerForm.note.trim()}` : ''}`,
         createdAt: new Date().toISOString()
       };
       if (typeof onSubmitOffer === 'function') {
