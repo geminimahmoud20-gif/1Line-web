@@ -24,6 +24,14 @@
   --crm-navy-light: #132a4e;
 }
 
+/* The public site reserves 70px under <body> on phones for its own floating bottom bar
+   (App.css, "body { padding-bottom: 70px }" at max-width: 768px). The CRM has no such bar, but
+   it still inherits that padding, which shows as a stray strip of the site's sand background
+   under the CRM's own (white) footer whenever a page's content is shorter than the screen. */
+@media (max-width: 768px) {
+  body:has(.crm-layout) { padding-bottom: 0; }
+}
+
 /* Base Layout Wrapper */
 .crm-layout {
   display: flex;
