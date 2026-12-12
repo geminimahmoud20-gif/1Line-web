@@ -149,6 +149,13 @@ export default function PropertyDetailPage({
   usePropertyEngagement(property);
 
   const { clientUser, isClientAuthenticated, requireClientAuth } = useClientAuth();
+  // requireClientAuth stores the action closure itself and replays the very same one once sign-up
+  // finishes (ClientAuthContext.jsx: `pendingAction`), not a fresh one from a later render — so a
+  // callback that reads `clientUser` directly still sees the null it closed over before sign-up, even
+  // though the account exists by the time it finally runs. A ref always holds the latest value, no
+  // matter which render's closure reads it.
+  const clientUserRef = useRef(clientUser);
+  useEffect(() => { clientUserRef.current = clientUser; }, [clientUser]);
 
   // Booking Form State - auto-populated for verified clients
   const [bookingForm, setBookingForm] = useState({
@@ -232,34 +239,44 @@ export default function PropertyDetailPage({
   const offerPriceData = offer ? formatCurrencyPrice(offer.price, currency, lang) : null;
   const offerEndDay = offer ? new Date(offer.endsAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   const offerTerms = offer ? (isAr ? offer.terms_ar : (offer.terms_en || offer.terms_ar)) : '';
-  const waText = offer
+  // The offer-specific message only for the dedicated "احجز بسعر العرض" button — a plain "استفسر
+  // واتساب" tap must not be put in the client's mouth as "I want the cash discount" just because the
+  // unit happens to carry one.
+  const waTextFor = (viaOffer) => (viaOffer && offer
     ? `مرحباً 1Line، أريد الاستفادة من عرض الكاش على كود العقار: ${unitDisplayCode(property)} (${title}) بسعر ${offer.price.toLocaleString('en-US')} ج.م`
-    : `مرحباً 1Line، أريد الاستفسار عن كود العقار: ${unitDisplayCode(property)} (${title})`;
+    : `مرحباً 1Line، أريد الاستفسار عن كود العقار: ${unitDisplayCode(property)} (${title})`);
   // A signed-in client goes straight to WhatsApp/the call, like before this unit had a gate at all.
   // A visitor with no account is asked to activate one first (the site's existing one-click
   // sign-up — name + WhatsApp, already used to gate favourites/compare/downloads) and lands on
   // WhatsApp/the call right after, so the tap becomes a real, attributed account instead of only
   // the silent "contact_intents" row a staff member has to notice in the Inbox.
-  const logUnitContact = (channel) => {
-    if (typeof onAddNewLead !== 'function' || !clientUser) return;
+  const logUnitContact = (channel, { viaOffer = false } = {}) => {
+    const liveClientUser = clientUserRef.current;
+    if (typeof onAddNewLead !== 'function' || !liveClientUser) return;
+    const offerNote = viaOffer && offer ? ` وده عن طريق عرض الكاش المحدود (−${offer.pct}% بسعر ${offer.price.toLocaleString('en-US')} ج.م).` : '';
     onAddNewLead({
-      name: clientUser.name || '',
-      phone: clientUser.whatsapp || clientUser.phone || '',
-      whatsapp: clientUser.whatsapp || clientUser.phone || '',
+      name: liveClientUser.name || '',
+      phone: liveClientUser.whatsapp || liveClientUser.phone || '',
+      whatsapp: liveClientUser.whatsapp || liveClientUser.phone || '',
       propertyId: property.id,
       propertyTitle: title,
       propertyPrice: property.price,
       area: property.areaKey || '',
       propertyType: property.type || 'residential',
       type: 'inquiry',
-      source: channel === 'whatsapp' ? 'استفسار واتساب عن وحدة (صفحة العقار)' : 'استفسار مكالمة عن وحدة (صفحة العقار)',
-      notes: `مهتم بالوحدة: ${title} (كود ${unitDisplayCode(property)}) وفتح ${channel === 'whatsapp' ? 'واتساب' : 'مكالمة'} من صفحة العقار.`,
+      // Never auto-set: temperature is for a person to judge, same as every other lead (see
+      // PropertiesContext.jsx) — the offer tag and the note below carry this signal instead.
+      tags: viaOffer ? ['عرض كاش محدود'] : [],
+      source: viaOffer
+        ? 'حجز بسعر عرض كاش محدود (صفحة العقار)'
+        : (channel === 'whatsapp' ? 'استفسار واتساب عن وحدة (صفحة العقار)' : 'استفسار مكالمة عن وحدة (صفحة العقار)'),
+      notes: `مهتم بالوحدة: ${title} (كود ${unitDisplayCode(property)}) وفتح ${channel === 'whatsapp' ? 'واتساب' : 'مكالمة'} من صفحة العقار.${offerNote}`,
       createdAt: new Date().toISOString()
     }).catch(() => {});
   };
-  const openWhatsAppGate = () => requireClientAuth(() => {
-    logUnitContact('whatsapp');
-    window.open(getWhatsAppUrl(waText), '_blank', 'noopener,noreferrer');
+  const openWhatsAppGate = (opts = {}) => requireClientAuth(() => {
+    logUnitContact('whatsapp', opts);
+    window.open(getWhatsAppUrl(waTextFor(opts.viaOffer)), '_blank', 'noopener,noreferrer');
   }, 'contact', title);
   const openCallGate = () => requireClientAuth(() => {
     logUnitContact('call');
@@ -472,7 +489,7 @@ export default function PropertyDetailPage({
           {offer.extended && <span className="pd-offer-extended">{isAr ? 'تم تمديد العرض' : 'Offer extended'}</span>}
         </div>
         {offerTerms && <p className="pd-offer-terms"><strong>{isAr ? 'الشروط: ' : 'Terms: '}</strong>{offerTerms}</p>}
-        <button type="button" onClick={openWhatsAppGate} className="pd-offer-cta">
+        <button type="button" onClick={() => openWhatsAppGate({ viaOffer: true })} className="pd-offer-cta">
           {isAr ? 'احجز بسعر العرض' : 'Book at the offer price'}
         </button>
       </div>
