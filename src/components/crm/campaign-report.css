@@ -32,6 +32,19 @@
 }
 .cr-name .cr-lost { color: var(--ui-danger); }
 
+/* Per-row client list (who exactly came from this campaign / ad) */
+.cr-clients-toggle { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; padding: 0 10px; border: 1px solid var(--ui-line-strong); border-radius: 8px; background: var(--ui-surface); color: inherit; font: inherit; cursor: pointer; }
+.cr-clients { grid-column: 1 / -1; overflow-x: auto; }
+.cr-clients__table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.cr-clients__table th, .cr-clients__table td { padding: 6px 8px; border-bottom: 1px solid var(--ui-line); text-align: start; }
+.cr-clients__table th { color: var(--ui-text-3); font-weight: 600; }
+@media (max-width: 820px) {
+  .cr-clients__table thead { display: none; }
+  .cr-clients__table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; padding: 6px 0; }
+  .cr-clients__table td { border: 0; padding: 2px 0; }
+  .cr-clients__table td::before { content: attr(data-label); display: block; font-size: 0.72rem; color: var(--ui-text-3); }
+}
+
 /* The ad link builder */
 .cr-builder { margin-bottom: 14px; border: 1px solid var(--ui-line-strong); border-radius: 12px; background: var(--ui-surface); }
 .cr-builder > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; cursor: pointer; font-weight: 700; }

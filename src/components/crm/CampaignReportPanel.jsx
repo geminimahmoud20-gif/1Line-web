@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Megaphone, Copy, Link2, RefreshCw } from 'lucide-react';
+import { Megaphone, Copy, Link2, RefreshCw, Users, ChevronDown, ChevronUp } from 'lucide-react';
 import { campaignReport, campaignTotals, typeSummary, PERIODS } from '../../utils/campaignReport';
 import { sumDays, dayRange } from '../../utils/analyticsSummary';
 import { LOST_REASONS } from '../../utils/crmLeadViews';
+import { STAGE_NAMES } from '../../utils/stages';
 import { loadCampaignSpend, saveCampaignSpend, loadCampaignLinks, saveCampaignLinks, pullMetaSpend, subscribeToContactIntents, loadAnalyticsDays } from '../../firebaseLazy';
 import { EmptyState } from '../ui';
 import { campaignLabel } from '../../utils/crmLabels';
@@ -122,6 +123,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
   const [by, setBy] = useState('campaign');
   const [period, setPeriod] = useState('30');
   const [spend, setSpend] = useState(readSpend);
+  const [openRow, setOpenRow] = useState(null); // the one row.key whose client list is shown
 
   // Taps on WhatsApp / phone numbers that came from an ad: people who went to a chat or a call without a form
   const [intents, setIntents] = useState([]);
@@ -393,6 +395,31 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
                   <div><span>{L('تكلفة المعاينة', 'Cost / visit')}</span><b>{fmt(r.costPerVisit)}</b></div>
                   <div><span>{L('العائد', 'Return')}</span><b>{fmtRatio(r.returnPerEgp)}</b></div>
                 </div>
+                {r.clients?.length > 0 && (
+                  <button type="button" className="cr-clients-toggle" onClick={() => setOpenRow((k) => (k === r.key ? null : r.key))}>
+                    <Users size={14} aria-hidden="true" /> {L(`عملاء الـ${by === 'ad' ? 'إعلان' : 'حملة'} دي (${r.clients.length})`, `Clients from this ${by === 'ad' ? 'ad' : 'campaign'} (${r.clients.length})`)}
+                    {openRow === r.key ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                  </button>
+                )}
+                {openRow === r.key && r.clients?.length > 0 && (
+                  <div className="cr-clients">
+                    <table className="cr-clients__table">
+                      <thead><tr>
+                        <th>{L('الاسم', 'Name')}</th><th>{L('الموبايل', 'Phone')}</th><th>{L('الحالة', 'Status')}</th><th>{L('سبب الضياع', 'Lost reason')}</th>
+                      </tr></thead>
+                      <tbody>
+                        {r.clients.map((c) => (
+                          <tr key={c.id}>
+                            <td data-label={L('الاسم', 'Name')}>{c.name || L('بدون اسم', 'Unnamed')}</td>
+                            <td data-label={L('الموبايل', 'Phone')}>{c.phone ? <a href={`tel:${c.phone}`} dir="ltr">{c.phone}</a> : '—'}</td>
+                            <td data-label={L('الحالة', 'Status')}>{STAGE_NAMES[c.status] ? L(STAGE_NAMES[c.status].ar, STAGE_NAMES[c.status].en) : (c.status || '—')}</td>
+                            <td data-label={L('سبب الضياع', 'Lost reason')}>{c.lostReason ? L(LOST_REASONS.find((x) => x.id === c.lostReason)?.ar || 'سبب آخر', LOST_REASONS.find((x) => x.id === c.lostReason)?.en || 'Other') : '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
