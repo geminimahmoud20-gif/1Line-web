@@ -59,6 +59,22 @@ test('sources: top four plus «أخرى», shares add to about 100 and use the C
   assert.deepEqual(sourceSlices([]), []);
 });
 
+test('funnel: buyers and owners walk the same stage ids, counted and worded separately', () => {
+  const leads = [
+    lead('b1', 1), lead('b2', 2, { status: 'contacted' }), lead('b3', 3, { status: 'closed', closedAt: daysAgo(1) }),
+    lead('s1', 1, { type: 'seller' }), lead('s2', 2, { type: 'seller', status: 'negotiating' })
+  ];
+  const v = dashboardView(leads, { now: NOW });
+  assert.deepEqual(v.funnelBuyer.rows.map((r) => r.id), ['new', 'contacted', 'site_visit', 'negotiating', 'closing', 'closed']);
+  assert.equal(v.funnelBuyer.rows[0].value, 3);
+  assert.equal(v.funnelSeller.rows[0].value, 2);
+  // Owner wording, not the buyer's
+  assert.equal(v.funnelSeller.rows[0].label, 'عروض بيع جديدة');
+  assert.equal(v.funnelBuyer.rows[0].label, 'عميل محتمل');
+  // The pooled funnel (kept for anything still reading it) still counts everyone together
+  assert.equal(v.funnel.rows[0].value, 5);
+});
+
 test('a desk agent sees only their desk and no league table', () => {
   const leads = [lead('a', 1), lead('b', 2, { assignedTo: 'Sales Team B' }), lead('c', 3, { assignedTo: 'Sales Team B' })];
   const mine = dashboardView(leads, { now: NOW, scopeDesk: 'Sales Team A' });

@@ -247,16 +247,16 @@ export default function CrmExecutiveDashboard({
 
         <Card>
           <CardHeader
-            title={L('قمع الصفقات', 'Deal funnel')}
-            description={L(`العملاء اللي وصلوا آخر ${view.days} يوم، والنسبة من المرحلة اللي قبلها`, `Clients who arrived in the last ${view.days} days; % is of the stage before`)}
+            title={L('قمع صفقات المشترين', 'Buyer deal funnel')}
+            description={L(`المشترين اللي وصلوا آخر ${view.days} يوم، والنسبة من المرحلة اللي قبلها`, `Buyers who arrived in the last ${view.days} days; % is of the stage before`)}
           />
-          {!view.enough ? (
+          {!view.enoughBuyer ? (
             <p className="crm-dash__note">{tooFew}</p>
           ) : (
             <>
               <BarList
-                ariaLabel={L('قمع الصفقات', 'Deal funnel')}
-                items={view.funnel.rows.map((r, i, all) => ({
+                ariaLabel={L('قمع صفقات المشترين', 'Buyer deal funnel')}
+                items={view.funnelBuyer.rows.map((r, i, all) => ({
                   id: r.id,
                   label: r.label,
                   value: r.value,
@@ -264,13 +264,37 @@ export default function CrmExecutiveDashboard({
                   note: i > 0 ? `${r.ofPrevious}%` : null
                 }))}
               />
-              <p className="crm-dash__foot">{L(`${view.funnel.lost} خسرانة · تحويل للإغلاق ${view.metrics.conversionPct}%`, `${view.funnel.lost} lost · ${view.metrics.conversionPct}% reach closing`)}</p>
+              <p className="crm-dash__foot">{L(`${view.funnelBuyer.lost} خسرانة · تحويل للإغلاق ${view.metrics.conversionPct}%`, `${view.funnelBuyer.lost} lost · ${view.metrics.conversionPct}% reach closing`)}</p>
             </>
           )}
         </Card>
       </div>
 
       <div className="crm-dash__trio">
+        <Card>
+          <CardHeader
+            title={L('قمع صفقات الملاك', 'Owner deal funnel')}
+            description={L(`أصحاب الوحدات اللي عرضوا بيعهم آخر ${view.days} يوم`, `Owners who listed a unit in the last ${view.days} days`)}
+          />
+          {!view.enoughSeller ? (
+            <p className="crm-dash__note">{tooFew}</p>
+          ) : (
+            <>
+              <BarList
+                ariaLabel={L('قمع صفقات الملاك', 'Owner deal funnel')}
+                items={view.funnelSeller.rows.map((r, i, all) => ({
+                  id: r.id,
+                  label: r.label,
+                  value: r.value,
+                  tone: i === all.length - 1 ? 'success' : 'info',
+                  note: i > 0 ? `${r.ofPrevious}%` : null
+                }))}
+              />
+              <p className="crm-dash__foot">{L(`${view.funnelSeller.lost} خسرانة / تراجع`, `${view.funnelSeller.lost} lost / withdrawn`)}</p>
+            </>
+          )}
+        </Card>
+
         <Card>
           <CardHeader title={L('مصادر العملاء', 'Where clients come from')} description={L(`آخر ${view.days} يوم`, `Last ${view.days} days`)} />
           {view.sources.length === 0 ? (

@@ -17,6 +17,16 @@ export const STAGE_LABELS = {
   site_visit: { ar: 'وصل لاجتماع / معاينة', en: 'Reached a meeting / viewing' },
   closing: { ar: 'إغلاق (توقيع وحجز)', en: 'Closing' },
 };
+// Same stage ids and order, worded for the supply side (an owner listing a unit, not a buyer looking
+// for one) — the same wording KanbanPipeline.jsx already uses for its seller columns.
+export const STAGE_LABELS_SELLER = {
+  new: { ar: 'عروض بيع جديدة', en: 'New listings' },
+  contacted: { ar: 'مؤهل (تأكيد العقار)', en: 'Qualified (verified)' },
+  site_visit: { ar: 'معاينة وتثمين', en: 'Inspection & valuation' },
+  negotiating: { ar: 'معروض للبيع وتفاوض', en: 'Listed & negotiating' },
+  closing: { ar: 'إغلاق (توقيع عقد بيع)', en: 'Closing (sale contract)' },
+  closed: { ar: 'تم البيع بنجاح', en: 'Closed (sold)' },
+};
 const from = (i) => ORDER.slice(i); // this stage or any later one
 const VISITED = new Set(from(2));
 
