@@ -9,6 +9,11 @@ test('a new lead starts with its first stage', () => {
   assert.deepEqual(initialStageHistory(T0), [{ s: 'new', at: T0 }]);
 });
 
+test('a lead that starts further along (a booked viewing, a reservation) is seeded from there, not «new»', () => {
+  assert.deepEqual(initialStageHistory(T0, 'contacted'), [{ s: 'contacted', at: T0 }]);
+  assert.deepEqual(initialStageHistory(T0, 'site_visit'), [{ s: 'site_visit', at: T0 }]);
+});
+
 test('moving to another stage appends it; the same stage writes nothing', () => {
   const lead = { status: 'new', createdAt: T0, stageHistory: initialStageHistory(T0) };
   assert.deepEqual(stageHistoryAfter(lead, 'contacted', T1), [{ s: 'new', at: T0 }, { s: 'contacted', at: T1 }]);

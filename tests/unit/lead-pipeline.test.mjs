@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pipelineKind, stagesFor, askingPriceOf, buyersForSeller, SELLER_STAGES, BUYER_STAGES, listingCreatedLeadPatch } from '../../src/utils/leadPipeline.js';
+import { pipelineKind, stagesFor, askingPriceOf, buyersForSeller, SELLER_STAGES, BUYER_STAGES, listingCreatedLeadPatch, initialStatusFor } from '../../src/utils/leadPipeline.js';
 import { validateStageTransition } from '../../src/services/stateMachineEngine.js';
 import { findMatchingClientsForProperty } from '../../src/utils/matchingEngine.js';
 
@@ -52,6 +52,13 @@ test('listingCreatedLeadPatch moves a seller lead to «معروض للبيع» t
     assert.equal(patch._bypassGate, true);
     assert.ok(patch._logAction);
   }
+});
+
+test('a new lead starts further along when the visitor already booked a viewing or asked to reserve', () => {
+  assert.equal(initialStatusFor('viewing_request'), 'contacted');
+  assert.equal(initialStatusFor('reservation_request'), 'site_visit');
+  assert.equal(initialStatusFor('buyer'), 'new');
+  assert.equal(initialStatusFor(undefined), 'new');
 });
 
 test('listingCreatedLeadPatch does nothing for a buyer, or a seller already at/past negotiating', () => {

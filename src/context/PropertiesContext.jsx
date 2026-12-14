@@ -58,7 +58,7 @@ import { assignmentEvent, propertyEditEvent } from '../utils/auditEvents';
 import { useUIModal } from './UIModalContext';
 import { tidyListing } from '../utils/listingSpelling';
 import { findPotentialDuplicateListing, listingDiffPatch } from '../utils/listingDedupe';
-import { listingCreatedLeadPatch } from '../utils/leadPipeline';
+import { listingCreatedLeadPatch, initialStatusFor } from '../utils/leadPipeline';
 import { loadAssignedAgentMap } from '../services/propertyPrivate';
 
 // ── Browser cache of leads/demands ───────────────────────────────────────────
@@ -594,10 +594,11 @@ export function PropertiesProvider({ children }) {
         : null;
       const nowIso = new Date().toISOString();
       const attribution = getAttributionData();
+      const startStatus = initialStatusFor(standardizedData.type);
       const rawNewLead = {
         id: 'lead-' + Date.now(),
         timestamp: new Date().toISOString(),
-        status: 'new',
+        status: startStatus,
         version: 1,
         name: standardizedData.name,
         phone: standardizedData.phone,
@@ -621,7 +622,7 @@ export function PropertiesProvider({ children }) {
         createdBy: standardizedData.createdBy || 'online_visitor',
         lastActivityAt: nowIso,
         followUp: 'Pending Contact',
-        stageHistory: initialStageHistory(nowIso),
+        stageHistory: initialStageHistory(nowIso, startStatus),
         activityLogs: [{
           timestamp: nowIso,
           action: 'تسجيل العميل لأول مرة عبر المنصة'
