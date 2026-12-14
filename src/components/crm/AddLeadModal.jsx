@@ -236,7 +236,12 @@ export default function AddLeadModal({
                 <input
                   type="checkbox"
                   checked={isBrokerDeal}
-                  onChange={(e) => { setIsBrokerDeal(e.target.checked); if (!e.target.checked) setBrokerId(''); }}
+                  onChange={(e) => {
+                    setIsBrokerDeal(e.target.checked);
+                    if (!e.target.checked) setBrokerId('');
+                    // «Broker» stops being a valid classification here once this is checked
+                    else if (formData.type === 'broker') setFormData((f) => ({ ...f, type: 'buyer' }));
+                  }}
                 />
                 {isAr ? 'الصفقة دي جايه عن طريق وسيط (من غير اسم أو رقم العميل الحقيقي)' : 'This deal came through a broker (no real client name or phone)'}
               </label>
@@ -318,7 +323,9 @@ export default function AddLeadModal({
               />
             </div>
 
-            {/* Type */}
+            {/* Type: with «via broker» checked, this is the deal the broker is bringing (buyer/seller/…),
+                not the broker's own profile — that classification is reserved for his separate record
+                (the one the «via broker» select above picks), so it's hidden here to avoid the mix-up. */}
             <div className="form-group-item">
               <label>{isAr ? 'تصنيف العميل:' : 'Lead Classification:'}</label>
               <select
@@ -328,9 +335,16 @@ export default function AddLeadModal({
                 <option value="buyer">{isAr ? 'مشتري' : 'Buyer'}</option>
                 <option value="seller">{isAr ? 'بائع / مالك' : 'Seller / owner'}</option>
                 <option value="investor">{isAr ? 'مستثمر' : 'Investor'}</option>
-                <option value="broker">{isAr ? 'وسيط عقاري' : 'Broker'}</option>
+                {!isBrokerDeal && <option value="broker">{isAr ? 'وسيط عقاري' : 'Broker'}</option>}
                 <option value="request">{isAr ? 'طلب خاص' : 'Special request'}</option>
               </select>
+              {isBrokerDeal && (
+                <small role="note">
+                  {isAr
+                    ? 'ده نوع الصفقة اللي الوسيط جايبها (شراء/بيع/استثمار)، مش تصنيف الوسيط نفسه'
+                    : "This is the deal's own type (buy/sell/invest), not the broker's classification"}
+                </small>
+              )}
             </div>
 
             {/* Area */}
