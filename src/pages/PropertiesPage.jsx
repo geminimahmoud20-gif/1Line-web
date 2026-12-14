@@ -39,10 +39,12 @@ const areaCenterOf = (key) => {
 const MAX_PRICE_CAP = 15000000;
 
 // Budget keys used by the hero search, lifestyle links and quick filters
-function budgetRange(key, maxParam) {
-  // ?maxPrice=2500000 (e.g. from the market page's budget tool) caps the range directly
+function budgetRange(key, maxParam, minParam) {
+  // ?maxPrice=2500000 (e.g. from the market page's budget tool, or this page's own filters writing
+  // themselves back to the URL) caps the range directly; ?minPrice sets the floor the same way.
   const cap = Number(maxParam);
-  if (cap > 0) return { minPrice: 0, maxPrice: Math.min(cap, MAX_PRICE_CAP) };
+  const floor = Number(minParam);
+  if (cap > 0 || floor > 0) return { minPrice: floor > 0 ? floor : 0, maxPrice: cap > 0 ? Math.min(cap, MAX_PRICE_CAP) : MAX_PRICE_CAP };
   switch (key) {
     case 'under_3m': return { minPrice: 0, maxPrice: 3000000 };
     case '3m_to_6m': return { minPrice: 3000000, maxPrice: 6000000 };
@@ -94,7 +96,7 @@ export default function PropertiesPage({
     query: searchParams.get('q') || '',
     type: searchParams.get('type') || 'all',
     area: searchParams.get('area') || 'all',
-    ...budgetRange(searchParams.get('budget'), searchParams.get('maxPrice')),
+    ...budgetRange(searchParams.get('budget'), searchParams.get('maxPrice'), searchParams.get('minPrice')),
     bedrooms: searchParams.get('bedrooms') || 'all',
     completionStatus: 'all',
     finishing: 'all',
@@ -119,7 +121,7 @@ export default function PropertiesPage({
     const q = searchParams.get('q') || '';
     const type = searchParams.get('type') || 'all';
     const area = searchParams.get('area') || 'all';
-    const { minPrice, maxPrice } = budgetRange(searchParams.get('budget'), searchParams.get('maxPrice'));
+    const { minPrice, maxPrice } = budgetRange(searchParams.get('budget'), searchParams.get('maxPrice'), searchParams.get('minPrice'));
     const bedrooms = searchParams.get('bedrooms') || 'all';
     const paymentPlan = searchParams.get('paymentPlan') || (searchParams.get('financing') === 'true' ? 'installments' : 'all');
 
@@ -153,8 +155,34 @@ export default function PropertiesPage({
     return () => clearTimeout(t);
   }, [searchSignature]);
 
+  // Typing a letter re-runs semantic search (clones every property) and the full filter/sort pass
+  // over the whole catalog — on every keystroke, with no debounce. Only the text query needs this:
+  // the other filters are click-driven (select/slider), not typed, so they stay instant.
+  const [debouncedQuery, setDebouncedQuery] = useState(filters.query);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(filters.query), 300);
+    return () => clearTimeout(t);
+  }, [filters.query]);
+
   const handleFilterChange = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
+    // Keeps the URL shareable/back-button-safe for the filters a visitor actually changes here
+    // (type/area/bedrooms/payment/budget/query) — replace, not push, so each keystroke or click
+    // doesn't add a new browser-history entry.
+    const URL_KEY = { query: 'q', type: 'type', area: 'area', bedrooms: 'bedrooms', paymentPlan: 'paymentPlan' };
+    if (URL_KEY[key]) {
+      const next = new URLSearchParams(searchParams);
+      if (!value || value === 'all' || value === '') next.delete(URL_KEY[key]); else next.set(URL_KEY[key], value);
+      setSearchParams(next, { replace: true });
+    } else if (key === 'minPrice' || key === 'maxPrice') {
+      const next = new URLSearchParams(searchParams);
+      const nextMin = key === 'minPrice' ? value : filters.minPrice;
+      const nextMax = key === 'maxPrice' ? value : filters.maxPrice;
+      if (!nextMin || nextMin <= 0) next.delete('minPrice'); else next.set('minPrice', String(nextMin));
+      if (!nextMax || nextMax >= MAX_PRICE_CAP) next.delete('maxPrice'); else next.set('maxPrice', String(nextMax));
+      next.delete('budget'); // an explicit min/max now takes precedence over the preset key
+      setSearchParams(next, { replace: true });
+    }
   };
 
   const handleResetFilters = () => {
@@ -180,6 +208,14 @@ export default function PropertiesPage({
   // Complete listings only (utils/siteReady); samples fill the list while the catalogue loads
   const safeProperties = useMemo(() => (Array.isArray(properties) ? properties : []), [properties]);
 
+  // The catalog everyone downstream (filters, zero-results suggestions, the map) should ever see —
+  // deleted/trashed/hidden/draft/not-yet-approved listings are never shown to a visitor, in any of
+  // this page's views, not only the filtered grid.
+  const visibleProperties = useMemo(
+    () => safeProperties.filter((prop) => !(prop.isDeleted || prop.status === 'trash' || prop.status === 'hidden' || prop.status === 'draft' || blockedByApproval(prop))),
+    [safeProperties]
+  );
+
   // Parse semantic query tags if query is present
   const parsedSemantic = useMemo(() => {
     if (!filters.query || !filters.query.trim()) return null;
@@ -188,15 +224,12 @@ export default function PropertiesPage({
 
   // Filter & Sort Properties
   const matchedProperties = useMemo(() => {
-    // 1. Initial pool: exclude deleted, trash, hidden, draft
-    const pool = safeProperties.filter((prop) => {
-      return !(prop.isDeleted || prop.status === 'trash' || prop.status === 'hidden' || prop.status === 'draft' || blockedByApproval(prop));
-    });
+    const pool = visibleProperties;
 
-    // 2. If semantic query exists, rank by semantic engine
+    // 2. If semantic query exists, rank by semantic engine (debounced: this clones every property)
     let list = pool;
-    if (filters.query && filters.query.trim() !== '') {
-      list = searchPropertiesSemantic(pool, filters.query);
+    if (debouncedQuery && debouncedQuery.trim() !== '') {
+      list = searchPropertiesSemantic(pool, debouncedQuery);
     }
 
     // 3. Apply manual dropdown filters
@@ -250,12 +283,12 @@ export default function PropertiesPage({
         if (filters.finishing === 'core' && group !== 'core') return false;
       }
 
-      // Payment Plan filter
+      // Payment Plan filter — "كاش فوري" is the exact complement of "أقساط": a unit with no
+      // installment plan on record. The old "cash" branch had no `return` in it, so picking it
+      // filtered out nothing at all.
       if (filters.paymentPlan && filters.paymentPlan !== 'all') {
         if (filters.paymentPlan === 'cash') {
-          if (prop.installmentYears && prop.installmentYears > 0 && (!prop.purpose || prop.purpose === 'sale')) {
-            // allows cash-only properties
-          }
+          if (prop.installmentYears && prop.installmentYears > 0) return false;
         } else if (filters.paymentPlan === 'installments') {
           if (!prop.installmentYears || prop.installmentYears === 0) return false;
         }
@@ -304,7 +337,7 @@ export default function PropertiesPage({
       }
 
       if (marketAlignedOnly) {
-        const evalRes = evaluateListingPricing(prop, { lang, allListings: safeProperties });
+        const evalRes = evaluateListingPricing(prop, { lang, allListings: visibleProperties });
         if (evalRes.isOwnerPriced) return false;
       }
 
@@ -320,11 +353,17 @@ export default function PropertiesPage({
       const featDiff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
       if (featDiff !== 0) return featDiff;
       // In default ranking, market-aligned & opportunity units appear before owner-priced units
-      const aOwner = evaluateListingPricing(a, { lang, allListings: safeProperties }).isOwnerPriced ? 1 : 0;
-      const bOwner = evaluateListingPricing(b, { lang, allListings: safeProperties }).isOwnerPriced ? 1 : 0;
+      const aOwner = evaluateListingPricing(a, { lang, allListings: visibleProperties }).isOwnerPriced ? 1 : 0;
+      const bOwner = evaluateListingPricing(b, { lang, allListings: visibleProperties }).isOwnerPriced ? 1 : 0;
       return aOwner - bOwner;
     });
-  }, [safeProperties, filters, sortBy, familyFilter, marketAlignedOnly, lang]);
+    // Listed field by field (not the whole `filters` object) so a keystroke in the query box only
+    // recomputes once `debouncedQuery` settles, instead of on every keystroke.
+  }, [
+    visibleProperties, debouncedQuery, filters.type, filters.area, filters.minPrice, filters.maxPrice,
+    filters.bedrooms, filters.completionStatus, filters.finishing, filters.paymentPlan,
+    filters.maxInstallmentYears, filters.smartTags, sortBy, familyFilter, marketAlignedOnly, lang
+  ]);
 
   // Map view: "ابحث في المنطقة دي" limits the list to what the map shows
   const [mapBounds, setMapBounds] = useState(null);
@@ -360,7 +399,13 @@ export default function PropertiesPage({
             <div className="pbar-sort">
               <ArrowUpDown size={13} aria-hidden="true" />
               <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label={lang === 'ar' ? 'الترتيب' : 'Sort'}>
-                <option value="featured">{lang === 'ar' ? 'المميز أولاً' : 'Featured First'}</option>
+                {/* A search in progress silently reorders this by match relevance, not featured-first —
+                    say so, instead of showing "Featured First" while something else is actually applied. */}
+                <option value="featured">
+                  {filters.query.trim()
+                    ? (lang === 'ar' ? 'الأكثر تطابقًا' : 'Best match')
+                    : (lang === 'ar' ? 'المميز أولاً' : 'Featured First')}
+                </option>
                 <option value="price_asc">{lang === 'ar' ? 'السعر: من الأقل للأعلى' : 'Price: Low to High'}</option>
                 <option value="price_desc">{lang === 'ar' ? 'السعر: من الأعلى للأقل' : 'Price: High to Low'}</option>
                 <option value="size_desc">{lang === 'ar' ? 'المساحة: الأكبر أولاً' : 'Size: Largest'}</option>
@@ -532,7 +577,7 @@ export default function PropertiesPage({
                 <ZeroResultsFallback
                   lang={lang}
                   onResetFilters={handleResetFilters}
-                  suggestedProperties={properties}
+                  suggestedProperties={visibleProperties}
                   favorites={favorites}
                   onToggleFavorite={onToggleFavorite}
                   compareList={compareList}
@@ -546,7 +591,7 @@ export default function PropertiesPage({
             <div className="split-map-column">
               <Suspense fallback={null}>
               <PropertyMapView
-                properties={filteredProperties.length > 0 ? filteredProperties : properties}
+                properties={filteredProperties.length > 0 ? filteredProperties : visibleProperties}
                 selectedProperty={selectedProperty}
                 onSelectProperty={(prop) => {
                   setSelectedProperty(prop);
@@ -612,7 +657,7 @@ export default function PropertiesPage({
               <ZeroResultsFallback
                 lang={lang}
                 onResetFilters={handleResetFilters}
-                suggestedProperties={properties}
+                suggestedProperties={visibleProperties}
                 favorites={favorites}
                 onToggleFavorite={onToggleFavorite}
                 compareList={compareList}
