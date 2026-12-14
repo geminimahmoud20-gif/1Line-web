@@ -183,6 +183,15 @@ export default function PropertyDetailPage({
   const [phoneError, setPhoneError] = useState('');
   // The viewing form opens on demand so the sidebar leads with two clear actions
   const [showBookingForm, setShowBookingForm] = useState(false);
+  // The price card's primary CTA ("احجز معاينة") is this same inline form, not the deposit/reservation
+  // modal — a visitor isn't asked to commit to a unit before ever seeing it. It lives further down the
+  // sidebar, so opening it also scrolls it into view regardless of which copy of the price card was tapped.
+  const openBookingFlow = () => {
+    setShowBookingForm(true);
+    requestAnimationFrame(() => {
+      document.getElementById('pd-booking-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
   // Wide screens: once the full price card scrolls away, a short one (price + two actions) is pinned
   // beside the content until the sidebar ends, so the price is always in view but never twice.
   // Pinned with JS: the site-wide overflow-x on html/body stops CSS sticky from working.
@@ -474,9 +483,9 @@ export default function PropertyDetailPage({
       )}
       <div className="pd-price-ctas">
         {property.status !== 'sold' && (
-          <button type="button" onClick={() => setDepositModalOpen(true)} className="pd-cta-reserve">
-            <ShieldCheck size={17} aria-hidden="true" />
-            <span>{isAr ? 'احجز العقار' : 'Reserve the unit'}</span>
+          <button type="button" onClick={openBookingFlow} className="pd-cta-reserve">
+            <Calendar size={17} aria-hidden="true" />
+            <span>{isAr ? 'احجز معاينة' : 'Book a viewing'}</span>
           </button>
         )}
         <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa is-secondary">
@@ -762,7 +771,7 @@ export default function PropertyDetailPage({
           {/* Right / Sticky Agent & Booking Sidebar */}
           <div className="detail-sidebar-col" ref={sidebarRef}>
             <div className="property-detail-hero-stage pd-stage-lite pd-price-slot is-side" ref={sidePriceRef}>{priceBlock}</div>
-            <div className="sticky-booking-card">
+            <div className="sticky-booking-card" id="pd-booking-card">
               {/* 1. Agent Profile Header */}
               <div className="agent-profile-header">
                 <div className="agent-avatar-circle">1L</div>
@@ -968,9 +977,9 @@ export default function PropertyDetailPage({
               </div>
               <div className="pd-price-ctas">
                 {property.status !== 'sold' && (
-                  <button type="button" onClick={() => setDepositModalOpen(true)} className="pd-cta-reserve">
-                    <ShieldCheck size={16} aria-hidden="true" />
-                    <span>{isAr ? 'احجز العقار' : 'Reserve'}</span>
+                  <button type="button" onClick={openBookingFlow} className="pd-cta-reserve">
+                    <Calendar size={16} aria-hidden="true" />
+                    <span>{isAr ? 'احجز معاينة' : 'Book a viewing'}</span>
                   </button>
                 )}
                 <button type="button" onClick={openWhatsAppGate} className="pd-cta-wa is-secondary">
