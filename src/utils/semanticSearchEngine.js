@@ -316,8 +316,10 @@ export function searchPropertiesSemantic(properties = [], queryText = '') {
       }
     }
 
-    // Keyword Text search in titles & descriptions (weight: 5-15)
-    const haystack = [
+    // Keyword Text search in titles & descriptions (weight: 5-15). `terms` were already normalized
+    // (parsed.cleanQuery is built from the normalized query) — the haystack must be too, or a title
+    // spelled with «ة»/«ى»/«أ» never matches a search typed with «ه»/«ي»/«ا» (or vice versa).
+    const haystack = normalizeArabicText([
       prop.title_ar,
       prop.title_en,
       prop.locationName_ar,
@@ -326,7 +328,7 @@ export function searchPropertiesSemantic(properties = [], queryText = '') {
       prop.description_en,
       ...(prop.features_ar || []),
       ...(prop.features_en || [])
-    ].join(' ').toLowerCase();
+    ].join(' '));
 
     terms.forEach(term => {
       if (haystack.includes(term)) {
@@ -356,12 +358,13 @@ export function searchPropertiesSemantic(properties = [], queryText = '') {
     .filter(item => item._semanticScore > 0)
     .sort((a, b) => b._semanticScore - a._semanticScore);
 
-  // If semantic parsing didn't find any tags, fallback to basic text includes
+  // If semantic parsing didn't find any tags, fallback to basic text includes — normalized the same
+  // way the scored path is, so this fallback doesn't re-introduce the «ة/ه»، «ى/ي»، «أ/إ/ا» gap.
   if (results.length === 0) {
-    const fallbackQ = queryText.toLowerCase().trim();
+    const fallbackQ = normalizeArabicText(queryText);
     return properties.filter(p => {
-      const t = (p.title_ar || '') + (p.title_en || '') + (p.locationName_ar || '');
-      return t.toLowerCase().includes(fallbackQ);
+      const t = normalizeArabicText((p.title_ar || '') + (p.title_en || '') + (p.locationName_ar || ''));
+      return t.includes(fallbackQ);
     });
   }
 
