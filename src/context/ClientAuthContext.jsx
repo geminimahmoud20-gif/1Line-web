@@ -4,6 +4,7 @@ import { identifyVisitor } from '../utils/visitorTracker';
 import { sanitizeObject } from '../utils/securityShield';
 import { SUPPORTED_COUNTRIES } from '../utils/phoneCountries';
 import { intlPhone, phoneKey, rememberAccount, findAccount, forgetAccount } from '../utils/clientAccounts';
+import { lookupAccountRemote, saveAccountRemote } from '../services/clientAccountApi';
 
 const CLIENT_STORAGE_KEY = 'oneline_client_account';
 
@@ -53,6 +54,15 @@ export function ClientAuthProvider({
     } else {
       localStorage.removeItem(CLIENT_STORAGE_KEY);
     }
+  }, [clientUser]);
+
+  // One-time backfill: an account created before cross-device sign-in existed was never mirrored
+  // server-side. Push it once per browser session so this same customer can sign in elsewhere too.
+  const backfilledRef = useRef(false);
+  useEffect(() => {
+    if (backfilledRef.current || !clientUser) return;
+    backfilledRef.current = true;
+    saveAccountRemote(clientUser);
   }, [clientUser]);
 
   // Continuously sync active favorites to client-isolated backup storage
@@ -301,6 +311,7 @@ export function ClientAuthProvider({
     }
 
     restoreSavedFavorites(sessionToUse.whatsapp);
+    saveAccountRemote(verifiedAccount);
 
     // Close modal unless caller wants to manage the success screen
     if (!options?.keepModalOpen) {
@@ -348,15 +359,23 @@ export function ClientAuthProvider({
   }, [initiateClientRegistration, completeClientVerification]);
 
   /**
-   * «عندي حساب»: a client who signed out on this device comes back with their WhatsApp number.
-   * Returns { ok: true, account } or { ok: false, reason: 'invalid' | 'unknown' }.
+   * «عندي حساب»: a client comes back with their WhatsApp number — on this device if it was
+   * registered here, otherwise from the server (so a different device/browser works too).
+   * Returns { ok: true, account } or { ok: false, reason: 'invalid' | 'unknown' | 'offline' }.
    */
-  const signInClient = useCallback(({ whatsapp, country = '+20' }) => {
+  const signInClient = useCallback(async ({ whatsapp, country = '+20' }) => {
     const raw = String(whatsapp || '').replace(/\D/g, '');
     const countryObj = SUPPORTED_COUNTRIES.find((c) => c.code === country) || SUPPORTED_COUNTRIES[0];
     if (!raw || (countryObj?.regex && !countryObj.regex.test(raw))) return { ok: false, reason: 'invalid' };
-    const known = findAccount(localStorage, intlPhone(country, raw));
-    if (!known) return { ok: false, reason: 'unknown' };
+    const fullPhone = intlPhone(country, raw);
+    let known = findAccount(localStorage, fullPhone);
+    if (!known) {
+      const remote = await lookupAccountRemote(fullPhone);
+      if (remote === null) return { ok: false, reason: 'offline' };
+      if (!remote.account) return { ok: false, reason: 'unknown' };
+      known = remote.account;
+      rememberAccount(localStorage, known); // cache locally so next sign-in on this device is instant
+    }
 
     const account = { ...known, verified: true, lastSignInAt: new Date().toISOString() };
     setClientUser(account);
