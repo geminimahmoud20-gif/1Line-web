@@ -733,6 +733,13 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 👤 CLIENT ACCOUNTS — written and read only by api/client-account.js (service account), so a
+    // client's account (favourites/compare login) is found from any device, not just the browser
+    // that created it. Nobody reaches it through the client SDK.
+    match /client_accounts/{phone} {
+      allow read, write: if false;
+    }
+
     // 💬 8e. WHATSAPP TAPS FROM THE SITE — created only by api/contact-intent.js (service account):
     // reference, page and unit, no personal data. Staff see them in the inbox; lead editors mark one
     // linked (with the lead it became) or dismissed. Nothing else on the row can change.

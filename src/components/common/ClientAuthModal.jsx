@@ -147,11 +147,17 @@ export default function ClientAuthModal({ lang = 'ar' }) {
     setPhoneError('');
   };
 
-  const handleSignIn = (e) => {
+  const handleSignIn = async (e) => {
     e.preventDefault();
     setErrorMsg('');
     setPhoneError('');
-    const res = signInClient({ whatsapp: formData.whatsapp, country });
+    setLoading(true);
+    let res;
+    try {
+      res = await signInClient({ whatsapp: formData.whatsapp, country });
+    } finally {
+      setLoading(false);
+    }
     if (res.ok) {
       setStep('input');
       return;
@@ -161,9 +167,15 @@ export default function ClientAuthModal({ lang = 'ar' }) {
       setPhoneError(isAr ? `اكتب رقم واتساب صحيح (${countryObj.placeholder})` : `Enter a valid WhatsApp number (${countryObj.placeholder})`);
       return;
     }
+    if (res.reason === 'offline') {
+      setErrorMsg(isAr
+        ? 'في مشكلة في الاتصال، جرّب تاني بعد شوية.'
+        : 'Connection problem — please try again in a moment.');
+      return;
+    }
     setErrorMsg(isAr
-      ? 'الرقم ده مش متسجل على الجهاز ده. سجّل من «حساب جديد» بنفس الرقم.'
-      : 'This number has no account on this device. Register under "New account" with the same number.');
+      ? 'الرقم ده مش مسجّل عندنا. سجّل من «حساب جديد» بنفس الرقم.'
+      : 'This number has no account yet. Register under "New account" with the same number.');
   };
 
   const handleCopyCode = () => {
@@ -203,7 +215,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
           </h2>
           <p className="client-auth-subtitle">
             {step === 'input' && mode === 'signin'
-              ? (isAr ? 'اكتب رقم الواتساب اللي سجّلت بيه، وحسابك ومفضلتك يرجعوا على طول.' : 'Enter the WhatsApp number you registered with to get your account back.')
+              ? (isAr ? 'اكتب رقم الواتساب اللي سجّلت بيه، وحسابك يرجع على طول.' : 'Enter the WhatsApp number you registered with to get your account back.')
               : step === 'input'
               ? (authReasonMessage || (isAr 
                   ? 'احفظ عقاراتك في مفضلتك وقارن بين المشروعات بسوهاج وتلقّ إشعارات الأسعار الحصرية.'
@@ -271,9 +283,9 @@ export default function ClientAuthModal({ lang = 'ar' }) {
                 {isAr ? 'مفضلتك ومقارناتك بترجع على نفس الجهاز اللي سجّلت منه.' : 'Your favourites come back on the device you registered on.'}
               </span>
             </div>
-            <button type="submit" className="btn-client-auth-primary">
+            <button type="submit" disabled={loading} className="btn-client-auth-primary">
               <User size={18} />
-              <span>{isAr ? 'دخول' : 'Sign in'}</span>
+              <span>{loading ? (isAr ? 'جاري البحث عن حسابك...' : 'Looking up your account...') : (isAr ? 'دخول' : 'Sign in')}</span>
               {isAr ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </button>
           </form>
