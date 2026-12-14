@@ -24,8 +24,8 @@ export function stageHistoryAfter(lead, nextStatus, nowIso = new Date().toISOStr
   return [...history, { s: nextStatus, at: nowIso }].slice(-MAX_STAGE_HISTORY);
 }
 
-/** The history a brand-new lead starts with */
-export const initialStageHistory = (nowIso = new Date().toISOString()) => [{ s: 'new', at: nowIso }];
+/** The history a brand-new lead starts with: 'new' unless it starts further along (utils/leadPipeline initialStatusFor) */
+export const initialStageHistory = (nowIso = new Date().toISOString(), status = 'new') => [{ s: status, at: nowIso }];
 
 /** Has the lead ever been in any of these stages? Uses the history, and the current status for older leads. */
 export function reachedAny(lead, stages) {

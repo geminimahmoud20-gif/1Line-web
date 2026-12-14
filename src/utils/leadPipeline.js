@@ -45,6 +45,18 @@ export const boardStagesFor = (lead) => {
 /** 'seller' for an owner who came to sell or value a property, otherwise 'buyer' */
 export const pipelineKind = (lead) => (isSellerLead(lead || {}) ? 'seller' : 'buyer');
 
+/**
+ * The stage a brand-new lead starts in, based on what the visitor actually did. Booking a real
+ * viewing slot already shows a qualified buy intent, so it starts at «مؤهل» instead of the cold
+ * «عميل محتمل» everything else starts at. Asking to hold a unit with a deposit implies a viewing
+ * even when none was booked through the site first, so it starts straight at «معاينة».
+ */
+export function initialStatusFor(type) {
+  if (type === 'viewing_request') return 'contacted';
+  if (type === 'reservation_request') return 'site_visit';
+  return 'new';
+}
+
 // A seller lead still short of being listed: once their unit is actually on the site, being asked for
 // a phone-call outcome before the board reflects that (utils/stageGate's lock) would just leave the
 // card stuck a step behind reality.
