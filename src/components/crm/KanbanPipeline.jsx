@@ -714,7 +714,7 @@ export default function KanbanPipeline({
         <div className="crm-kanban__exec-summary">
           <KpiRow label={isAr ? 'ملخص المسار' : 'Pipeline summary'}>
             <KpiTile
-              label={filterType === 'seller' ? (isAr ? 'عقارات معروضة نشطة' : 'Active listings') : (filterType === 'buyer' ? (isAr ? 'طلبات شراء نشطة' : 'Active buyer requests') : (isAr ? 'إجمالي الصفقات المفتوحة' : 'Open deals'))}
+              label={filterType === 'seller' ? (isAr ? 'عقارات معروضة نشطة' : 'Active listings') : (filterType === 'buyer' ? (isAr ? 'مشترين نشطين' : 'Active buyers') : (isAr ? 'إجمالي الصفقات المفتوحة' : 'Open deals'))}
               value={filteredLeads.filter(isOpenLead).length}
               hint={pipelineOverview.activeCount !== filteredLeads.filter(isOpenLead).length && isAr ? `${pipelineOverview.activeCount} عميل فريد` : undefined}
               tone="info"
@@ -819,7 +819,7 @@ export default function KanbanPipeline({
         >
           <span className="pipeline-tab__icon">🎯</span>
           <div className="pipeline-tab__info">
-            <span className="pipeline-tab__title">{isAr ? 'مسار صفقات المشترين (الطلبات)' : 'Buyer Deals Pipeline'}</span>
+            <span className="pipeline-tab__title">{isAr ? 'مسار صفقات المشترين' : 'Buyer Deals Pipeline'}</span>
             <span className="pipeline-tab__desc">{isAr ? 'تأهيل المشترين، المعاينات الميدانية، التفاوض وحجز الوحدات' : 'Qualification, viewings, negotiation & deposit'}</span>
           </div>
           <span className="pipeline-tab__badge">
