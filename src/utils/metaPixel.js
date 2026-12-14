@@ -14,6 +14,7 @@
 
 import { isPrivatePath } from './privatePaths.js';
 import { getSiteSettings, subscribeSiteSettings } from './siteSettings.js';
+import { isInternalBrowser } from './internalBrowser.js';
 
 const PIXEL_ID_RE = /^\d{8,20}$/;
 const isBrowser = typeof window !== 'undefined';
@@ -106,7 +107,7 @@ let loadedId = '';
 let lastPage = { path: '', at: 0 };
 const sentLeads = new Set();
 
-const canRun = () => isBrowser && Boolean(pixelId()) && hasConsent() && !isPrivatePath(window.location.pathname);
+const canRun = () => isBrowser && Boolean(pixelId()) && hasConsent() && !isPrivatePath(window.location.pathname) && !isInternalBrowser();
 
 /** Load the Pixel once consent and an ID are both there; true when it is running. */
 export function initMetaPixel() {
