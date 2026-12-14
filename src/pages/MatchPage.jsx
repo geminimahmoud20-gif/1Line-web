@@ -316,7 +316,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
               })}
             </ul>
 
-            <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} />
+            <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} noMatch={results.length === 0} />
 
             <div className="mt-card mt-cta">
               <div>

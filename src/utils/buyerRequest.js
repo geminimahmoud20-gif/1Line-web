@@ -12,6 +12,14 @@ import { parseMoney } from './crmLeadViews.js';
 const KIND_IDS = new Set(KINDS.map((k) => k.id));
 const text = (v) => String(v ?? '').trim();
 
+// «رشح لي عقاري» kind -> the demand board's own property-type values (components/common/AddDemandModal,
+// components/demands/demandCategories): lets a quiz answer publish on the same board as a hand-written request.
+const DEMAND_TYPE_BY_KIND = {
+  residential: 'apartment', villa: 'villa', commercial: 'commercial', administrative: 'office',
+  building: 'building', land: 'land', agricultural: 'agri_land', industrial: 'industrial_land'
+};
+export const demandTypeFromKind = (kindId) => DEMAND_TYPE_BY_KIND[kindId] || 'apartment';
+
 /** Bedrooms → the family size whose need they cover (the matching asks for rooms by family) */
 const familyForRooms = (rooms) => {
   const r = Number(rooms) || 0;

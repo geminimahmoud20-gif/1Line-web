@@ -7,6 +7,7 @@ export const LEAD_TYPE_NAMES = {
   seller: 'عرض عقار للبيع',
   buyer_instant: 'ترشيح عقار فوري',
   buyer_demand: 'طلب شراء معلن',
+  buyer_demand_quiz: 'طلب شراء معلن (رشح لي عقاري)',
   viewing_request: 'طلب معاينة ميدانية',
   visit: 'طلب معاينة ميدانية',
   investor: 'استثمار عقاري VIP',

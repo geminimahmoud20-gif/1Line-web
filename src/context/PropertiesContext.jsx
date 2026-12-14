@@ -719,7 +719,7 @@ export function PropertiesProvider({ children }) {
   }, [lang, triggerToast]);
 
   // Demands Handlers
-  const handleAddPublicDemand = useCallback(async (newDemand) => {
+  const handleAddPublicDemand = useCallback(async (newDemand, opts = {}) => {
     const sanitizedDemand = sanitizeObject(newDemand);
     rememberMyDemand(sanitizedDemand);
     setDemands((prev) => {
@@ -732,15 +732,18 @@ export function PropertiesProvider({ children }) {
       name: sanitizedDemand.clientName || 'مشتري عقار',
       phone: sanitizedDemand.phone,
       whatsapp: sanitizedDemand.whatsapp,
-      source: 'طلب شراء عقار (مراجعة الإدارة)',
+      source: opts.leadSource || 'طلب شراء عقار (مراجعة الإدارة)',
       notes: `طلب شراء جديد: ${sanitizedDemand.text_ar || ''} | الميزانية: ${sanitizedDemand.budget} ج.م | المنطقة: ${sanitizedDemand.area_ar || sanitizedDemand.area}`,
-      type: 'buyer_demand',
+      // 'buyer_demand_quiz' (a completed «رشح لي عقاري» with nothing matching): utils/leadPipeline
+      // starts it further along the board, at «مؤهل», instead of the cold default
+      type: opts.leadType || 'buyer_demand',
       status: 'new',
       details: {
         demandId: sanitizedDemand.id,
         budget: sanitizedDemand.budget,
         propertyType: sanitizedDemand.type,
-        area: sanitizedDemand.area
+        area: sanitizedDemand.area,
+        ...(opts.matchAnswers ? { matchAnswers: opts.matchAnswers } : {})
       }
     });
 
