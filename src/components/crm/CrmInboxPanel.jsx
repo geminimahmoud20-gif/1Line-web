@@ -128,7 +128,13 @@ function classifyLeadCategory(lead) {
   return 'buyers';
 }
 
-const money = (n, isAr) => `${Number(n).toLocaleString('en-US')} ${isAr ? 'ج.م' : 'EGP'}`;
+// Some saved requests carry a non-numeric or empty price (older forms, manual entry): show it as
+// missing instead of "NaN ج.م" rather than trusting the value is always a clean number.
+const money = (n, isAr) => {
+  const num = Number(n);
+  if (!Number.isFinite(num)) return null;
+  return `${num.toLocaleString('en-US')} ${isAr ? 'ج.م' : 'EGP'}`;
+};
 
 // Notes saved by older forms can carry "undefined" from missing fields
 const cleanNotes = (notes) => (sanitizeAndMergeNotes(notes) || '')

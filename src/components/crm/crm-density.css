@@ -121,7 +121,11 @@ html:not(.dark-theme):not([data-theme="dark"]) .crm-layout { --crm-canvas: var(-
 /* ── Phones (≤639px): nothing runs off the screen, rows wrap instead of hiding buttons, and the
       numbers sit two to a row so the list starts on the first screen ── */
 @media (max-width: 639px) {
-  /* Projects table: scrolls sideways inside its frame instead of squeezing a word per line */
+  /* Projects table: scrolls sideways inside its own frame instead of squeezing a word per line
+     or widening the whole page. The wrap needs overflow-x itself — without it, a table wider
+     than the screen pushes the whole page (header, sidebar and all) into a sideways scroll, and
+     the progress / units / actions columns scroll off with no way back to them. */
+  .crm-projects-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-inline: -4px; padding-inline: 4px; }
   .crm-projects-table-wrap .crm-modern-table { min-width: 680px; }
   /* Stat cards (فريق المبيعات وغيرها): two per row */
   .crm-layout .crm-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }

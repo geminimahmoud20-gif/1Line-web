@@ -63,6 +63,11 @@
   scroll-snap-type: x proximity;
   scroll-padding-inline: 8px;
   padding-inline: 4px;
+  /* .crm-kanban__topscroll (kanban-redesign.css) was meant to hint this board scrolls sideways but
+     is never rendered anywhere, so the last stage just looked clipped with no sign there's more.
+     A fade on both edges reads as "more here" instead. */
+  mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
 }
 /* The last stage (خسارة) must show in full: snap it to the end and leave room after it */
 .kanban-board-scroll-container > .kanban-stage-column:last-child { scroll-snap-align: end; margin-inline-end: 12px; }
