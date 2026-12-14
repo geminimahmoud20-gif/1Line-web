@@ -737,7 +737,7 @@ export default function PropertyManagerPanel({
     const baseCoords = areaCenter(form.areaKey) || { lat: 26.5569, lng: 31.7001 };
     // Slight random offset (approx 100-300m) to prevent multiple units in the same district from stacking directly on top of each other
     const randomOffset = (Math.random() - 0.5) * 0.005;
-    const finalCoords = (form.coordinates?.lat && form.coordinates.lat !== 26.5500) ? form.coordinates : {
+    const finalCoords = form.coordinates?.lat ? form.coordinates : {
       lat: Number((baseCoords.lat + randomOffset).toFixed(6)),
       lng: Number((baseCoords.lng + randomOffset).toFixed(6))
     };
