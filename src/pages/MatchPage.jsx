@@ -58,6 +58,9 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
   const isAr = lang === 'ar';
   const [step, setStep] = useState(0);
   const [a, setA] = useState(EMPTY);
+  // Results stay hidden behind a name/phone gate: the visitor becomes a real, contactable lead
+  // (MatchLeadForm) before seeing which units matched, instead of possibly leaving with no trace at all.
+  const [unlocked, setUnlocked] = useState(false);
   const set = (patch) => setA((x) => ({ ...x, ...patch }));
   const toggle = (key, id) => setA((x) => ({ ...x, [key]: x[key].includes(id) ? x[key].filter((v) => v !== id) : [...x[key], id] }));
   const areas = useMemo(() => getAreas(), []);
@@ -284,54 +287,62 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                 <p id="mt-results" className="mt-question">
                   {results.length ? `لقيتلك ${countText(results.length)}، مترتبين من الأنسب لطلبك` : `لسه مفيش ${kind?.ar || 'عقارات'} معروضة تناسب طلبك`}
                 </p>
-                <p className="mt-hint">نسبة المطابقة محسوبة من إجاباتك. ابعتلنا طلبك ونرشّحلك كمان من العقارات اللي لسه منزلتش على الموقع.</p>
+                <p className="mt-hint">
+                  {unlocked
+                    ? 'نسبة المطابقة محسوبة من إجاباتك. ابعتلنا طلبك ونرشّحلك كمان من العقارات اللي لسه منزلتش على الموقع.'
+                    : 'سيب بياناتك تحت عشان تشوف تفاصيل الترشيحات دي.'}
+                </p>
               </div>
             </header>
 
-            <ul className="mt-results">
-              {results.map(({ property: p, score, matches, misses, notes }) => {
-                const img = Array.isArray(p.images) ? p.images.find(Boolean) : '';
-                const tone = score >= 80 ? 'is-high' : score >= 55 ? 'is-mid' : 'is-low';
-                return (
-                  <li key={p.id} className="mt-result">
-                    <Link to={`/properties/${p.id}`} className="mt-result-media">
-                      {img ? <img src={thumbUrl(img)} alt="" loading="lazy" decoding="async" /> : <span className="mt-noimg" />}
-                      <span className={`mt-score ${tone}`} style={{ '--pct': score }}>
-                        <b>{score}%</b><small>مطابقة</small>
-                      </span>
-                    </Link>
-                    <div className="mt-result-body">
-                      <Link to={`/properties/${p.id}`} className="mt-result-title">{p.title_ar}</Link>
-                      <p className="mt-result-meta">
-                        {[areaName(p.areaKey), Number(p.size) ? `${p.size} م²` : '', Number(p.price) ? `${Number(p.price).toLocaleString('en-US')} ج.م` : ''].filter(Boolean).join(' · ')}
-                      </p>
-                      <ul className="mt-reasons">
-                        {matches.map((t) => <li key={t} className="is-ok"><Check size={15} aria-hidden="true" />{t}</li>)}
-                        {misses.map((t) => <li key={t} className="is-miss"><X size={15} aria-hidden="true" />{t}</li>)}
-                        {notes.map((t) => <li key={t} className="is-note"><Info size={15} aria-hidden="true" />{t}</li>)}
-                      </ul>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+            {!unlocked ? (
+              <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} onDone={() => setUnlocked(true)} />
+            ) : (
+              <>
+                <ul className="mt-results">
+                  {results.map(({ property: p, score, matches, misses, notes }) => {
+                    const img = Array.isArray(p.images) ? p.images.find(Boolean) : '';
+                    const tone = score >= 80 ? 'is-high' : score >= 55 ? 'is-mid' : 'is-low';
+                    return (
+                      <li key={p.id} className="mt-result">
+                        <Link to={`/properties/${p.id}`} className="mt-result-media">
+                          {img ? <img src={thumbUrl(img)} alt="" loading="lazy" decoding="async" /> : <span className="mt-noimg" />}
+                          <span className={`mt-score ${tone}`} style={{ '--pct': score }}>
+                            <b>{score}%</b><small>مطابقة</small>
+                          </span>
+                        </Link>
+                        <div className="mt-result-body">
+                          <Link to={`/properties/${p.id}`} className="mt-result-title">{p.title_ar}</Link>
+                          <p className="mt-result-meta">
+                            {[areaName(p.areaKey), Number(p.size) ? `${p.size} م²` : '', Number(p.price) ? `${Number(p.price).toLocaleString('en-US')} ج.م` : ''].filter(Boolean).join(' · ')}
+                          </p>
+                          <ul className="mt-reasons">
+                            {matches.map((t) => <li key={t} className="is-ok"><Check size={15} aria-hidden="true" />{t}</li>)}
+                            {misses.map((t) => <li key={t} className="is-miss"><X size={15} aria-hidden="true" />{t}</li>)}
+                            {notes.map((t) => <li key={t} className="is-note"><Info size={15} aria-hidden="true" />{t}</li>)}
+                          </ul>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
 
-            <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} />
-
-            <div className="mt-card mt-cta">
-              <div>
-                <h2>عايز ترشيحات أكتر؟</h2>
-                <p>ابعت إجاباتك لفريق 1Line على واتساب، ونرشّحلك عقارات مناسبة ونرتّب معاينة.</p>
-              </div>
-              <div className="mt-cta-actions">
-                <a className="mt-btn is-wa" href={getWhatsAppUrl(answersMessage(a, areaName))} target="_blank" rel="noopener noreferrer">
-                  <MessageSquare size={17} aria-hidden="true" />ابعت طلبي على واتساب
-                </a>
-                <button type="button" className="mt-btn is-ghost" onClick={() => { setA(EMPTY); setStep(0); }}>
-                  <RotateCcw size={16} aria-hidden="true" />ابدأ من جديد
-                </button>
-              </div>
-            </div>
+                <div className="mt-card mt-cta">
+                  <div>
+                    <h2>عايز ترشيحات أكتر؟</h2>
+                    <p>ابعت إجاباتك لفريق 1Line على واتساب، ونرشّحلك عقارات مناسبة ونرتّب معاينة.</p>
+                  </div>
+                  <div className="mt-cta-actions">
+                    <a className="mt-btn is-wa" href={getWhatsAppUrl(answersMessage(a, areaName))} target="_blank" rel="noopener noreferrer">
+                      <MessageSquare size={17} aria-hidden="true" />ابعت طلبي على واتساب
+                    </a>
+                    <button type="button" className="mt-btn is-ghost" onClick={() => { setA(EMPTY); setStep(0); setUnlocked(false); }}>
+                      <RotateCcw size={16} aria-hidden="true" />ابدأ من جديد
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </section>
         )}
       </div>
