@@ -150,7 +150,7 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
         </label>
       )}
       {error && <p className="mt-lead-error" role="alert">{error}</p>}
-      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'بنبعت…' : 'وريني الترشيحات'}</button>
+      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'بنبعت…' : (noMatch ? 'كلّموني' : 'وريني الترشيحات')}</button>
       <ConsentNote isAr />
     </form>
   );
