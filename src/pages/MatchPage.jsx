@@ -54,10 +54,25 @@ function stepsFor(a) {
   return steps;
 }
 
+// A reload or an accidental back-tap mid-quiz must not throw away answers the visitor already
+// gave — tab-scoped only (not localStorage), so it never follows them past this browser tab.
+const SESSION_KEY = 'oneline_match_quiz_session';
+const readSession = () => {
+  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)) || null; } catch { return null; }
+};
+
 export default function MatchPage({ properties = [], lang = 'ar' }) {
   const isAr = lang === 'ar';
-  const [step, setStep] = useState(0);
-  const [a, setA] = useState(EMPTY);
+  const [a, setA] = useState(() => {
+    const saved = readSession();
+    return saved?.a && typeof saved.a === 'object' ? { ...EMPTY, ...saved.a } : EMPTY;
+  });
+  const [step, setStep] = useState(() => {
+    const saved = readSession();
+    const restored = Number.isInteger(saved?.step) && saved.step >= 0 ? saved.step : 0;
+    // Clamp to this restored answers' own step count, in case it changed since it was saved
+    return Math.min(restored, stepsFor(saved?.a && typeof saved.a === 'object' ? { ...EMPTY, ...saved.a } : EMPTY).length);
+  });
   // Results stay hidden behind a name/phone gate: the visitor becomes a real, contactable lead
   // (MatchLeadForm) before seeing which units matched, instead of possibly leaving with no trace at all.
   const [unlocked, setUnlocked] = useState(false);
@@ -81,6 +96,12 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
   const noStockPicked = areaChoices.filter((m) => m.stock === 0 && a.areas.includes(m.id));
   const results = useMemo(() => (step === STEPS ? rankUnits(properties, a, areas, 6) : []), [step, STEPS, properties, a, areas]);
   const kind = a.kind ? kindOf(a.kind) : null;
+
+  // Keep the in-progress quiz restorable after a reload, but never once it's done with (reset or sent)
+  useEffect(() => {
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ step, a })); } catch { /* storage unavailable — non-fatal */ }
+  }, [step, a]);
+  const clearSession = () => { try { sessionStorage.removeItem(SESSION_KEY); } catch { /* storage unavailable */ } };
 
   useEffect(() => {
     updatePageSeo({
@@ -277,7 +298,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                 {step === STEPS - 1 ? 'رشح لي' : 'التالي'}<Next size={17} aria-hidden="true" />
               </button>
             </footer>
-            <p className="mt-trust"><Info size={14} aria-hidden="true" />الترشيح من العقارات المعروضة فعلاً على 1Line، ومش محتاج رقم تليفون.</p>
+            <p className="mt-trust"><Info size={14} aria-hidden="true" />الترشيح من العقارات المعروضة فعلاً على 1Line، وهيبان ليك أول ما تسيب اسمك ورقمك.</p>
           </section>
         ) : (
           <section aria-labelledby="mt-results">
@@ -296,7 +317,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
             </header>
 
             {!unlocked ? (
-              <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} noMatch={results.length === 0} onDone={() => setUnlocked(true)} />
+              <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} noMatch={results.length === 0} onDone={() => { setUnlocked(true); clearSession(); }} />
             ) : (
               <>
                 <ul className="mt-results">
@@ -336,7 +357,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                     <a className="mt-btn is-wa" href={getWhatsAppUrl(answersMessage(a, areaName))} target="_blank" rel="noopener noreferrer">
                       <MessageSquare size={17} aria-hidden="true" />ابعت طلبي على واتساب
                     </a>
-                    <button type="button" className="mt-btn is-ghost" onClick={() => { setA(EMPTY); setStep(0); setUnlocked(false); }}>
+                    <button type="button" className="mt-btn is-ghost" onClick={() => { setA(EMPTY); setStep(0); setUnlocked(false); clearSession(); }}>
                       <RotateCcw size={16} aria-hidden="true" />ابدأ من جديد
                     </button>
                   </div>

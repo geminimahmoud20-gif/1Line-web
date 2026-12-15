@@ -314,10 +314,19 @@ export default function PropertyDetailPage({
       createdAt: new Date().toISOString()
     }).catch(() => {});
   };
-  const openWhatsAppGate = (opts = {}) => requireClientAuth(() => {
-    logUnitContact('whatsapp', opts);
-    window.open(getWhatsAppUrl(waTextFor(opts.viaOffer)), '_blank', 'noopener,noreferrer');
-  }, 'contact', title);
+  const openWhatsAppGate = (opts = {}) => {
+    // Open the chat tab now, in this click — a visitor who isn't signed in yet gets the sign-up
+    // gate first, and opening a new tab only once that (and its own WhatsApp round-trip) finishes
+    // is no longer a click browsers treat as a real gesture, so it gets silently popup-blocked.
+    // Navigating this already-open tab's location later isn't a new popup, so it always goes through.
+    const tab = window.open('', '_blank');
+    requireClientAuth(() => {
+      logUnitContact('whatsapp', opts);
+      const url = getWhatsAppUrl(waTextFor(opts.viaOffer));
+      if (tab && !tab.closed) tab.location = url;
+      else window.open(url, '_blank', 'noopener,noreferrer');
+    }, 'contact', title);
+  };
   const openCallGate = () => requireClientAuth(() => {
     logUnitContact('call');
     window.location.href = getPhoneCallUrl();

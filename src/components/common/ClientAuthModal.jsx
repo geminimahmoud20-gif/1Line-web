@@ -117,6 +117,11 @@ export default function ClientAuthModal({ lang = 'ar' }) {
 
     setLoading(true);
 
+    // Open the tab now, in this click — activation below awaits a real write, and a tab opened
+    // only after that finishes is no longer treated as a user gesture, so it gets popup-blocked.
+    // Navigating this already-open tab's location once the message is ready isn't a new popup.
+    const waTab = window.open('', '_blank');
+
     try {
       // 1-Click direct activation: saves account, merges favorites, registers CRM lead immediately
       const result = await activateClientDirectly({
@@ -132,9 +137,11 @@ export default function ClientAuthModal({ lang = 'ar' }) {
 
       // Directly open WhatsApp with the pre-filled verification ticket message
       if (result.whatsappUrl) {
-        window.open(result.whatsappUrl, '_blank');
+        if (waTab && !waTab.closed) waTab.location = result.whatsappUrl;
+        else window.open(result.whatsappUrl, '_blank');
       }
     } catch (err) {
+      if (waTab && !waTab.closed) waTab.close();
       setErrorMsg(err.message || (isAr ? 'حدث خطأ أثناء تفعيل الحساب' : 'Activation error'));
     } finally {
       setLoading(false);
