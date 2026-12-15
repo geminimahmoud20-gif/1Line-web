@@ -296,7 +296,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
             </header>
 
             {!unlocked ? (
-              <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} onDone={() => setUnlocked(true)} />
+              <MatchLeadForm answers={a} message={answersMessage(a, areaName)} areaName={areaName} noMatch={results.length === 0} onDone={() => setUnlocked(true)} />
             ) : (
               <>
                 <ul className="mt-results">

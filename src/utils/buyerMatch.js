@@ -343,6 +343,17 @@ export function answersMessage(a = {}, areaName = (id) => id) {
   return lines.filter(Boolean).join('\n');
 }
 
+/** Third-person line describing a buyer's request, for the public demands board: specs only, never the name or phone */
+export function quizDemandText(a = {}, areaName = (id) => id) {
+  const kind = a.kind ? kindOf(a.kind) : null;
+  const areaTxt = (!a.anyArea && a.areas?.length) ? a.areas.map(areaName).filter(Boolean).join('، ') : 'أي منطقة بسوهاج';
+  const priceTxt = a.payment === 'cash'
+    ? (num(a.budget) ? `بميزانية ${fmt(num(a.budget))} جنيه كاش` : '')
+    : [num(a.down) ? `مقدم حوالي ${fmt(num(a.down))} جنيه` : '', num(a.monthly) ? `وقسط شهري حوالي ${fmt(num(a.monthly))} جنيه` : ''].filter(Boolean).join(' ');
+  const sizeTxt = num(a.minSize) ? ` بمساحة لا تقل عن ${num(a.minSize)} م²` : '';
+  return `مطلوب ${kind?.ar || 'عقار'} في ${areaTxt}${priceTxt ? `، ${priceTxt}` : ''}${sizeTxt}.`;
+}
+
 /**
  * The answers a buyer gave in «رشح لي عقاري», as [label, value, wide?] rows for the client's profile.
  * Only the questions they answered; the area names come from the lead (they are saved with it).

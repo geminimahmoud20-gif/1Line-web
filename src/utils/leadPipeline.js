@@ -54,6 +54,9 @@ export const pipelineKind = (lead) => (isSellerLead(lead || {}) ? 'seller' : 'bu
 export function initialStatusFor(type) {
   if (type === 'viewing_request') return 'contacted';
   if (type === 'reservation_request') return 'site_visit';
+  // The buyer already answered every «رشح لي عقاري» question (kind, area, budget) before asking
+  // to publish a request, which is further along than a cold lead with nothing qualified yet.
+  if (type === 'buyer_demand_quiz') return 'contacted';
   return 'new';
 }
 

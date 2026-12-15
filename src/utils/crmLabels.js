@@ -21,6 +21,7 @@ const LEAD_TYPE_AR = {
   investor: 'مستثمر',
   broker: 'وسيط عقاري',
   buyer_demand: 'طلب شراء',
+  buyer_demand_quiz: 'طلب شراء (رشح لي عقاري)',
   reservation_request: 'طلب حجز',
   viewing_request: 'طلب معاينة'
 };
