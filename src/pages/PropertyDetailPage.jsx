@@ -637,7 +637,7 @@ export default function PropertyDetailPage({
                   )}
                   {property.coordinates?.lat && (
                     <a
-                      href={`https://www.google.com/maps?q=${property.coordinates.lat},${property.coordinates.lng}+(${encodeURIComponent(`${title} - 1Line`)})&z=17`}
+                      href={`https://www.google.com/maps?q=${property.coordinates.lat},${property.coordinates.lng}(${encodeURIComponent(`${title} - 1Line`)})&z=17`}
                       target="_blank"
                       rel="noreferrer"
                       className="detail-maps-pill"
