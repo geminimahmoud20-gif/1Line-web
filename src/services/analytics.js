@@ -14,10 +14,12 @@ const guard = async (fn, fallback) => {
   }
 };
 
-/** Daily counter shards from `fromDay` (YYYY-MM-DD, Cairo) onwards. */
-export const loadAnalyticsDays = (fromDay) => guard(async () => plain(await getDocs(
-  query(collection(db, 'analytics_daily'), where('date', '>=', fromDay))
-)), []);
+/** Daily counter shards from `fromDay` (YYYY-MM-DD, Cairo) onwards, and before `toDay` when given. */
+export const loadAnalyticsDays = (fromDay, toDay) => guard(async () => {
+  const constraints = [where('date', '>=', fromDay)];
+  if (toDay) constraints.push(where('date', '<', toDay));
+  return plain(await getDocs(query(collection(db, 'analytics_daily'), ...constraints)));
+}, []);
 
 export const loadTopAnalyticsProperties = (max = 15) => guard(async () => plain(await getDocs(
   query(collection(db, 'analytics_properties'), orderBy('views', 'desc'), limit(max))

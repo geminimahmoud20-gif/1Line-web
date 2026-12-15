@@ -78,6 +78,7 @@ function forwardToServer(eventType, m = {}) {
       toursSeen.add(k);
       return track('virtual_tour', {});
     }
+    case 'calculator_opened': return track('calculator_opened', {});
     case 'calculator_used': return track('calculator_used', { price: m.price, downPct: m.downPct, years: m.years, mode: m.type });
     case 'compare_shared_whatsapp':
     case 'compare_downloaded_pdf':

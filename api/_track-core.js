@@ -51,6 +51,7 @@ export const EVENT_SCHEMA = {
   gallery_open: { propertyId: key },
   virtual_tour: { propertyId: key },
   search: { area: key, type: key, minPrice: num(0, 5e9), maxPrice: num(0, 5e9), bedrooms: key, payment: key, query: searchText },
+  calculator_opened: {},
   calculator_used: { propertyId: key, price: num(0, 5e9), downPct: num(0, 100), years: num(0, 30), mode: key },
   compare_added: PROPERTY,
   favorite_added: PROPERTY,
@@ -66,7 +67,7 @@ export const EVENT_SCHEMA = {
 // How much each action says about buying intent (summed on the visitor profile)
 export const INTENT_WEIGHTS = {
   session_start: 0, page_view: 0, property_view: 1, gallery_open: 1, virtual_tour: 2, search: 1,
-  calculator_used: 4, compare_added: 3, favorite_added: 3, share: 3, brochure_request: 4,
+  calculator_opened: 1, calculator_used: 4, compare_added: 3, favorite_added: 3, share: 3, brochure_request: 4,
   form_start: 4, contact_click: 8, reservation_requested: 12, lead_submitted: 15, stage: 0,
 };
 
@@ -297,6 +298,10 @@ export function buildWrites(batch, { docRoot, now = Date.now(), shard = 0, batch
         visitor?.inc(['searches']).set('lastSearch', { ...m, at });
         break;
       }
+      case 'calculator_opened':
+        daily.inc(['calculatorOpens']);
+        visitor?.inc(['calculatorOpens']);
+        break;
       case 'calculator_used': {
         daily.inc(['calculatorUses']);
         if (m.propertyId) propDoc(m.propertyId).inc(['calculator']);

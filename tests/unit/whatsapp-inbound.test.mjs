@@ -77,6 +77,16 @@ test('handleInbound creates new clients, updates known ones and links the site t
   assert.equal(leadIdFor({ waId: '201012345678' }), 'wa-201012345678');
 });
 
+test('an obvious joke WhatsApp display name is replaced; a real nickname, even one word, is kept', () => {
+  const joke = payload([msg('201012345678', 'رقم المرجع: W-7K3Q')], [{ wa_id: '201012345678', profile: { name: 'كرة تم' } }]);
+  const [jokeMsg] = inboundMessages(joke);
+  assert.equal(newLeadFields(jokeMsg, null).name.stringValue, 'عميل واتساب');
+
+  const real = payload([msg('201099999999', 'ازيك')], [{ wa_id: '201099999999', profile: { name: 'محمود' } }]);
+  const [realMsg] = inboundMessages(real);
+  assert.equal(newLeadFields(realMsg, null).name.stringValue, 'محمود');
+});
+
 test('a first message from an ad tap is credited to the campaign, like a form lead', () => {
   const [m] = inboundMessages(payload([msg('201012345678', 'ازيك رقم المرجع: W-7K3Q')]));
   const intent = intentFromDoc({ fields: {

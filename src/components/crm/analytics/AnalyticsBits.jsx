@@ -1,5 +1,6 @@
 // Small presentational pieces of the visitor analytics dashboard (theme tokens only).
 import { card, LEVEL_STYLE } from './analyticsStyles';
+import './analytics-bits.css';
 
 
 export function Section({ title, hint, children, style }) {
@@ -13,10 +14,22 @@ export function Section({ title, hint, children, style }) {
   );
 }
 
-export function Kpi({ label, value, sub, tone = 'info' }) {
+/** `delta`: % change vs the previous period. undefined = no comparison; null = nothing to compare against. */
+export function Kpi({ label, value, sub, tone = 'info', delta, isAr = true }) {
+  const deltaNode = delta === undefined ? null : (
+    <span
+      className={`ai-kpi-delta${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}`}
+      title={isAr ? 'مقارنة بنفس عدد الأيام قبل الفترة دي' : 'vs the same number of days before this period'}
+    >
+      {delta === null ? (isAr ? 'جديد' : 'new') : `${delta > 0 ? '+' : ''}${delta}%`}
+    </span>
+  );
   return (
     <div style={{ ...card, padding: '14px 16px' }}>
-      <div style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', fontWeight: 600 }}>{label}</div>
+      <div className="ai-kpi-head">
+        <div style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', fontWeight: 600 }}>{label}</div>
+        {deltaNode}
+      </div>
       <div style={{ fontSize: 'var(--crm-text-xl)', fontWeight: 800, color: `var(--crm-${tone})`, margin: '4px 0 2px', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
       {sub && <div style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-faint)' }}>{sub}</div>}
     </div>
@@ -46,21 +59,39 @@ export function BarList({ rows, tone = 'info', empty, format = (v) => v.toLocale
   );
 }
 
-/** Daily columns: days = [{ day, value, mark }] (mark = leads that day) */
+// 'YYYY-MM-DD' → 'DD/MM', read left-to-right even inside Arabic text
+const shortDay = (day) => { const [, m, d] = day.split('-'); return `${d}/${m}`; };
+
+/** Daily columns: days = [{ day, value, mark }] (mark = leads that day). Oldest day first, always left-to-right. */
 export function DayColumns({ days, isAr }) {
   const max = Math.max(1, ...days.map((d) => d.value));
+  const yTicks = [max, Math.round(max / 2), 0];
+  // Only label a few dates on the x-axis so they don't overlap; always include the first and last day
+  const labelEvery = Math.max(1, Math.ceil(days.length / 6));
+
   return (
-    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: '140px', direction: 'ltr' }} role="img"
-      aria-label={isAr ? 'الزيارات اليومية' : 'Daily visits'}>
-      {days.map((d) => (
-        <div key={d.day} title={`${d.day}: ${d.value}${d.mark ? ` • ${isAr ? 'طلبات' : 'leads'} ${d.mark}` : ''}`}
-          style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: '100%', position: 'relative' }}>
-          {d.mark > 0 && (
-            <span style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: '7px', height: '7px', borderRadius: '50%', background: 'var(--crm-positive-solid)' }} />
-          )}
-          <div style={{ height: `${Math.max(2, (d.value / max) * 85)}%`, background: 'var(--crm-info-solid)', borderRadius: '3px 3px 0 0', opacity: d.value ? 1 : 0.25 }} />
+    <div className="ai-daychart">
+      <div className="ai-daychart-yaxis">
+        {yTicks.map((v, i) => <span key={i}>{v.toLocaleString('en-US')}</span>)}
+      </div>
+      <div className="ai-daychart-body">
+        <div className="ai-daychart-row" role="img" aria-label={isAr ? 'الزيارات اليومية' : 'Daily visits'}>
+          {days.map((d) => (
+            <div key={d.day} className="ai-daychart-col"
+              title={`${shortDay(d.day)} — ${isAr ? 'زيارات' : 'visits'} ${d.value}${d.mark ? ` • ${isAr ? 'طلبات' : 'leads'} ${d.mark}` : ''}`}>
+              {d.mark > 0 && <span className="ai-daychart-mark" />}
+              <div className="ai-daychart-bar" style={{ height: `${Math.max(2, (d.value / max) * 85)}%`, opacity: d.value ? 1 : 0.25 }} />
+            </div>
+          ))}
         </div>
-      ))}
+        <div className="ai-daychart-labels">
+          {days.map((d, i) => (
+            <div key={d.day} className="ai-daychart-label">
+              {(i === 0 || i === days.length - 1 || i % labelEvery === 0) ? shortDay(d.day) : ''}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

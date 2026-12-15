@@ -12,6 +12,8 @@
 const ENDPOINT = '/api/track';
 import { trackGa4PageView, trackGa4ContactClick, trackGa4FormStart, trackGa4LeadSubmitted } from './ga4.js';
 import { sendMetaEvent } from './metaPixel.js';
+import { isInternalBrowser, setInternalBrowser } from './internalBrowser.js';
+export { isInternalBrowser, setInternalBrowser };
 const VID_KEY = 'oneline_vid';
 const FIRST_SEEN_KEY = 'oneline_vid_first';
 const SESSIONS_KEY = 'oneline_vid_sessions';
@@ -37,21 +39,6 @@ const asKey = (v) => {
 
 export const hasAnalyticsConsent = () => isBrowser;
 const isStaffPage = () => isBrowser && window.location.pathname.startsWith('/crm');
-
-// ── The company's own browsers ───────────────────────────────────────────────
-// A browser that opened the CRM, or that was opened with ?internal=1 (clear it with ?internal=0), is
-// the team's: its visits are counted apart on the server and never reach GA4 or the Meta Pixel.
-const INTERNAL_KEY = 'oneline_internal';
-export const isInternalBrowser = () => isBrowser && safe(() => localStorage.getItem(INTERNAL_KEY) === '1', false);
-export const setInternalBrowser = (on) => safe(() => (on ? localStorage.setItem(INTERNAL_KEY, '1') : localStorage.removeItem(INTERNAL_KEY)));
-if (isBrowser) {
-  safe(() => {
-    const q = new URLSearchParams(window.location.search).get('internal');
-    if (q === '1') setInternalBrowser(true);
-    else if (q === '0') setInternalBrowser(false);
-    else if (isStaffPage()) setInternalBrowser(true);
-  });
-}
 
 // ── Where the visit came from (first touch of the session) ───────────────────
 const SOURCE_HOSTS = [

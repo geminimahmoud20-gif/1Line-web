@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sumDays, kpis, funnel, demand, visitorInterests, dayRange, formatSeconds, topEntries } from '../../src/utils/analyticsSummary.js';
+import { sumDays, kpis, funnel, demand, visitorInterests, dayRange, formatSeconds, topEntries, periodDelta } from '../../src/utils/analyticsSummary.js';
 
 const shards = [
   { id: '2026-10-09_0', date: '2026-10-09', sessions: 10, visitors: 8, pageViews: 40, propertyViews: 20, engagedViews: 5, engagedSeconds: 500,
@@ -22,6 +22,8 @@ test('kpis, funnel and demand', () => {
   const k = kpis(totals);
   assert.equal(k.contacts, 5);
   assert.equal(k.conversionRate, 10);
+  assert.equal(k.conversionRatePerVisitor, 11.8); // 2 leads / 17 visitors
+  assert.equal(k.pagesPerVisit, 2); // 40 pageViews / 20 sessions
   assert.equal(k.avgReadSeconds, 100);
   assert.equal(k.anonymousShare, 15);
   const f = funnel(totals);
@@ -40,6 +42,22 @@ test('visitor interests and helpers', () => {
   assert.deepEqual(dayRange(3, Date.UTC(2026, 9, 10, 12)), ['2026-10-08', '2026-10-09', '2026-10-10']);
   assert.equal(formatSeconds(200), '3د 20ث');
   assert.deepEqual(topEntries({ a: 0, b: 2 }), [['b', 2]]);
+});
+
+test('calculator funnel: opens vs completed, with drop-off %', () => {
+  const k1 = kpis({ calculatorOpens: 20, calculatorUses: 8 });
+  assert.equal(k1.calculatorOpens, 20);
+  assert.equal(k1.calculatorUses, 8);
+  assert.equal(k1.calculatorDropoffRate, 60);
+  // No opens tracked yet (older data, or the feature just shipped): nothing to compare against
+  assert.equal(kpis({ calculatorUses: 3 }).calculatorDropoffRate, null);
+});
+
+test('periodDelta: % change vs the previous period', () => {
+  assert.equal(periodDelta(120, 100), 20);
+  assert.equal(periodDelta(80, 100), -20);
+  assert.equal(periodDelta(0, 0), 0);
+  assert.equal(periodDelta(5, 0), null); // no baseline to compare against
 });
 
 test('the team’s own visits are a separate figure, not part of the headline numbers', async () => {

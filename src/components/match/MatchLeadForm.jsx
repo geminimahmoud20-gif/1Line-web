@@ -18,7 +18,7 @@ const numOf = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
  * buyer request on the public demands board (utils/buyerRequest, components/DemandsPortal), so
  * owners and brokers can see the specs directly instead of only waiting for a callback.
  */
-export default function MatchLeadForm({ answers, message, areaName, noMatch = false }) {
+export default function MatchLeadForm({ answers, message, areaName, noMatch = false, onDone }) {
   const { handleAddNewLead, handleAddPublicDemand } = useProperties();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -87,6 +87,7 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
         setPosted(true);
       }
       setDone(true);
+      onDone?.();
     } catch {
       setError('حصلت مشكلة في الإرسال، جرّب تاني أو ابعت على واتساب.');
     } finally {
@@ -112,8 +113,8 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
 
   return (
     <form className="mt-card mt-lead" onSubmit={submit} noValidate>
-      <h2>{noMatch ? 'سيب بياناتك ونشوفلك حل' : 'سيب رقمك ونكلمك بالأنسب'}</h2>
-      <p>فريقنا هيتصل بيك بترشيحات أدق ويرتّب المعاينة. من غير أي التزام.</p>
+      <h2>{noMatch ? 'سيب بياناتك ونشوفلك حل' : 'سيب بياناتك عشان نوريك الترشيحات'}</h2>
+      <p>{noMatch ? 'فريقنا هيتصل بيك بترشيحات أدق ويرتّب المعاينة. من غير أي التزام.' : 'اسمك ورقمك بس، وهتشوف الترشيحات على طول — وفريقنا هيتصل بيك يرتّب المعاينة. من غير أي التزام.'}</p>
       <div style={{ position: 'absolute', opacity: 0, zIndex: -1, pointerEvents: 'none', height: 0, overflow: 'hidden' }} aria-hidden="true">
         <input type="text" tabIndex="-1" autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
       </div>
@@ -149,7 +150,7 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
         </label>
       )}
       {error && <p className="mt-lead-error" role="alert">{error}</p>}
-      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'بنبعت…' : 'كلّموني'}</button>
+      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'بنبعت…' : 'وريني الترشيحات'}</button>
       <ConsentNote isAr />
     </form>
   );

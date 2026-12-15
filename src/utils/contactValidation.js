@@ -58,6 +58,27 @@ export function nameNote(name, isAr = true) {
   return isAr ? `كلمة «${hit}» شكلها ملاحظة مش جزء من الاسم. لو كده اكتبها في الملاحظات.` : `“${hit}” looks like a note, not part of the name. Put it in the notes if so.`;
 }
 
+// Extra words seen as joke WhatsApp display names, on top of FAKE_NAME_WORDS — never required for a
+// site form (where nameProblem's 2-word rule already screens these out), only for a name we cannot
+// ask the person to fix (api/_whatsapp-inbound-core.js reads their WhatsApp profile name as-is).
+const JOKE_NAME_WORDS = new Set(['كرة', 'كوره', 'كورة', 'تم', 'خلاص', 'يلا', 'ماشي', 'برنس', 'كينج', 'king', 'prince', 'ok', 'okay']);
+
+/**
+ * A WhatsApp display name clearly nobody actually has — unlike nameProblem, a single word or an
+ * unusual nickname is NOT flagged (WhatsApp names are informal and often one word), only names with
+ * digits, symbols, a repeated letter, or a known placeholder/joke word. Never 100%: a genuinely novel
+ * joke still gets through, which is why the phone number stays shown next to the name regardless.
+ */
+export function looksLikeJokeWhatsAppName(name) {
+  const raw = String(name ?? '').trim().replace(/\s+/g, ' ');
+  if (!raw) return true;
+  if (/\d|[٠-٩]/.test(raw)) return true;
+  if (!LETTERS_ONLY.test(raw)) return true;
+  const words = nameWords(raw);
+  if (!words.length) return true;
+  return words.some((w) => FAKE_NAME_WORDS.has(w.toLowerCase()) || JOKE_NAME_WORDS.has(w.toLowerCase()) || ONE_LETTER_REPEATED.test(w));
+}
+
 // ── Phones: Egyptian or Gulf mobiles only ────────────────────────────────
 
 // local = the number without the country code and without the leading 0
