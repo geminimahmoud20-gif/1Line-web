@@ -30,6 +30,9 @@ export default function MortgageRoiCalculator({
   const [interestRate, setInterestRate] = useState(initialInterestRate); // Annual rate in % (step 1%)
   const [copied, setCopied] = useState(false);
 
+  // Once per mount: the visitor opened the calculator, whether or not they ever finish adjusting it.
+  useEffect(() => { trackEvent('calculator_opened'); }, []);
+
   // Report a real use of the calculator once the visitor stops adjusting it (not on first render):
   // the price, down payment and years they try say a lot about their budget.
   const initialPlan = useRef({ price, downpaymentPercent, years });
