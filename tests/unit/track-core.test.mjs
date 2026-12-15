@@ -48,6 +48,7 @@ test('a consented batch builds daily, property, visitor, session and raw-batch w
     { t: 'session_start', m: { returning: true } },
     { t: 'property_view', m: { propertyId: 'prop-1', area: 'tahta', type: 'villa', price: 4200000 } },
     { t: 'property_engaged', m: { propertyId: 'prop-1', area: 'tahta', type: 'villa', price: 4200000, seconds: 95, scroll: 80 } },
+    { t: 'calculator_opened' },
     { t: 'calculator_used', m: { price: 4200000, downPct: 20, years: 5 } },
     { t: 'contact_click', m: { channel: 'whatsapp', propertyId: 'prop-1' } },
     { t: 'lead_submitted', m: { form: 'property', leadId: 'lead-17' } },
@@ -63,6 +64,8 @@ test('a consented batch builds daily, property, visitor, session and raw-batch w
   assert.equal(incOf(daily, 'sources.facebook'), 1);
   assert.equal(incOf(daily, 'campaigns.oct_launch'), 1);
   assert.equal(incOf(daily, 'engagedSeconds'), 95);
+  assert.equal(incOf(daily, 'calculatorOpens'), 1);
+  assert.equal(incOf(daily, 'calculatorUses'), 1);
 
   const prop = docOf(writes, 'analytics_properties/prop-1');
   assert.equal(incOf(prop, 'views'), 1);
@@ -70,15 +73,16 @@ test('a consented batch builds daily, property, visitor, session and raw-batch w
   assert.equal(incOf(prop, 'days.`2026-10-10`'), 1);
 
   const visitor = docOf(writes, 'analytics_visitors/v_abcdefgh1234');
-  // returning 2 + view 1 + engaged 1+3 + calculator 4 + contact 8 + lead 15
-  assert.equal(incOf(visitor, 'intent'), 34);
+  // returning 2 + view 1 + engaged 1+3 + opened 1 + calculator 4 + contact 8 + lead 15
+  assert.equal(incOf(visitor, 'intent'), 35);
   assert.equal(incOf(visitor, 'areas.tahta'), 3);
   assert.equal(incOf(visitor, 'propSecs.`prop-1`'), 95);
+  assert.equal(incOf(visitor, 'calculatorOpens'), 1);
   assert.equal(visitor.update.fields.leadId.stringValue, 'lead-17');
 
   assert.ok(docOf(writes, 'analytics_sessions/s_abcdefgh1234').update.fields.expireAt.timestampValue);
   const raw = docOf(writes, 'analytics_visitors/v_abcdefgh1234/batches/b1');
-  assert.equal(raw.update.fields.events.arrayValue.values.length, 6);
+  assert.equal(raw.update.fields.events.arrayValue.values.length, 7);
 });
 
 test('helpers', () => {

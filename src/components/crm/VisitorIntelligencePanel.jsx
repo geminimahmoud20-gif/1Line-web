@@ -3,8 +3,9 @@ import { Activity, RefreshCw } from 'lucide-react';
 import { getAreas } from '../../utils/areasData';
 import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { recordTimeLabel } from '../../utils/relativeTime';
+import { leadCreatedMs } from '../../utils/crmLeadViews';
 import {
-  sumDays, kpis, funnel, demand, dayRange, topEntries, visitorInterests, formatSeconds, bandLabel, sourceLabel,
+  sumDays, kpis, funnel, demand, dayRange, cairoDay, periodDelta, topEntries, visitorInterests, formatSeconds, bandLabel, sourceLabel,
 } from '../../utils/analyticsSummary';
 import { loadAnalyticsDays, loadTopAnalyticsProperties, loadHotVisitors, loadRecentSessions } from '../../firebaseLazy';
 import { Section, Kpi, BarList, DayColumns, LevelBadge } from './analytics/AnalyticsBits';
@@ -13,6 +14,7 @@ import { isInternalBrowser, setInternalBrowser } from '../../utils/analytics';
 
 const RANGES = [7, 30, 90];
 const DEVICE_LABELS = { mobile: ['موبايل', 'Mobile'], tablet: ['تابلت', 'Tablet'], desktop: ['كمبيوتر', 'Desktop'] };
+const WHATSAPP_LEAD_SOURCES = ['whatsapp', 'whatsapp_site'];
 
 /**
  * Visitor analytics from the server (/api/track → Firestore): every visitor on every device.
@@ -21,19 +23,22 @@ const DEVICE_LABELS = { mobile: ['موبايل', 'Mobile'], tablet: ['تابلت
 export default function VisitorIntelligencePanel({ properties = [], leads = [], onOpenLead, lang = 'ar' }) {
   const isAr = lang === 'ar';
   const [range, setRange] = useState(30);
-  const [state, setState] = useState({ loading: true, error: null, days: [], props: [], visitors: [], sessions: [] });
+  const [state, setState] = useState({ loading: true, error: null, days: [], prevDays: [], props: [], visitors: [], sessions: [] });
   const [refreshTick, setRefreshTick] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [internalOn, setInternalOn] = useState(isInternalBrowser);
 
   const load = useCallback(async (days) => {
     setState((s) => ({ ...s, loading: true, error: null }));
-    const fromDay = dayRange(days)[0];
-    const [d, p, v, s] = await Promise.all([
+    const t0 = Date.now();
+    const fromDay = dayRange(days, t0)[0];
+    const prevFromDay = dayRange(days, t0 - days * 86_400_000)[0];
+    const [d, p, v, s, pd] = await Promise.all([
       loadAnalyticsDays(fromDay), loadTopAnalyticsProperties(15), loadHotVisitors(20), loadRecentSessions(40),
+      loadAnalyticsDays(prevFromDay, fromDay),
     ]);
     const failed = [d, p, v, s].find((r) => !r.ok);
-    setState({ loading: false, error: failed ? failed.reason : null, days: d.data, props: p.data, visitors: v.data, sessions: s.data });
+    setState({ loading: false, error: failed ? failed.reason : null, days: d.data, prevDays: pd.ok ? pd.data : [], props: p.data, visitors: v.data, sessions: s.data });
     setNow(Date.now());
   }, []);
 
@@ -62,13 +67,25 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
   const leadById = useMemo(() => new Map(leads.map((l) => [String(l.id), l])), [leads]);
 
   const { totals, byDay } = useMemo(() => sumDays(state.days), [state.days]);
+  const { totals: prevTotals } = useMemo(() => sumDays(state.prevDays), [state.prevDays]);
   const k = kpis(totals);
+  const kPrev = kpis(prevTotals);
+  const hasBaseline = !state.loading && !state.error && state.prevDays.length > 0;
+  const delta = (metric) => (hasBaseline ? periodDelta(k[metric], kPrev[metric]) : undefined);
   const steps = funnel(totals);
   const want = demand(totals);
   const series = dayRange(range, now).map((day) => ({ day, value: byDay[day]?.sessions || 0, mark: byDay[day]?.leads || 0 }));
   const activeNow = state.sessions.filter((s) => now - (s.lastSeenAt?.toMillis?.() || 0) < 5 * 60 * 1000).length;
   const n = (v) => Number(v || 0).toLocaleString('en-US');
   const noData = isAr ? 'لسه مفيش بيانات' : 'No data yet';
+
+  // Real conversations: leads the CRM created from the WhatsApp number itself (the webhook, not the tap)
+  const fromDay = dayRange(range, now)[0];
+  const whatsappRealLeads = useMemo(() => leads.filter((l) => {
+    if (!WHATSAPP_LEAD_SOURCES.includes(l.source)) return false;
+    const ms = leadCreatedMs(l);
+    return ms && cairoDay(ms) >= fromDay;
+  }).length, [leads, fromDay]);
 
   const errorText = {
     denied: isAr ? 'التحليلات متاحة للمدير العام ومديري المبيعات بس.' : 'Analytics are available to admins and sales managers only.',
@@ -92,11 +109,18 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           {RANGES.map((r) => (
-            <button key={r} type="button" className={`btn btn-sm ${range === r ? 'btn-primary' : 'btn-outline'}`} onClick={() => setRange(r)} aria-pressed={range === r}>
+            <button
+              key={r} type="button" className={`btn btn-sm ${range === r ? 'btn-primary' : 'btn-outline'}`} onClick={() => setRange(r)} aria-pressed={range === r}
+              title={isAr ? `اعرض آخر ${r} يوم` : `Show the last ${r} days`}
+            >
               {isAr ? `${r} يوم` : `${r}d`}
             </button>
           ))}
-          <button type="button" className="btn btn-sm btn-outline" onClick={() => setRefreshTick((t) => t + 1)} disabled={state.loading} aria-label={isAr ? 'تحديث' : 'Refresh'}>
+          <button
+            type="button" className="btn btn-sm btn-outline" onClick={() => setRefreshTick((t) => t + 1)} disabled={state.loading}
+            aria-label={isAr ? 'تحديث' : 'Refresh'}
+            title={isAr ? 'تحديث البيانات' : 'Refresh data'}
+          >
             <RefreshCw size={14} />
           </button>
         </div>
@@ -105,31 +129,41 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
       {errorText && <div style={{ ...card, color: 'var(--crm-danger)', background: 'var(--crm-danger-soft)' }}>{errorText}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
-        <Kpi label={isAr ? 'الزوار' : 'Visitors'} value={n(k.visitors)} sub={isAr ? `${n(k.newVisitors)} جديد` : `${n(k.newVisitors)} new`} />
-        <Kpi label={isAr ? 'الزيارات' : 'Visits'} value={n(k.sessions)} sub={isAr ? `${n(k.pageViews)} صفحة` : `${n(k.pageViews)} pages`} />
-        <Kpi label={isAr ? 'مشاهدات العقارات' : 'Listing views'} value={n(k.propertyViews)} sub={isAr ? `متوسط القراءة ${formatSeconds(k.avgReadSeconds, isAr)}` : `avg read ${formatSeconds(k.avgReadSeconds, isAr)}`} />
-        <Kpi tone="positive" label={isAr ? 'تواصل مباشر' : 'Contacts'} value={n(k.contacts)} sub={isAr ? `واتساب ${n(k.whatsapp)} • اتصال ${n(k.calls)}` : `WhatsApp ${n(k.whatsapp)} • calls ${n(k.calls)}`} />
-        <Kpi tone="positive" label={isAr ? 'طلبات مسجلة' : 'Requests'} value={n(k.leads)} sub={isAr ? `تحويل ${k.conversionRate}% من الزيارات` : `${k.conversionRate}% of visits`} />
-        <Kpi tone="warn" label={isAr ? 'حاسبة التمويل' : 'Calculator'} value={n(k.calculatorUses)} sub={isAr ? `بدأوا نموذج ${n(k.formStarts)}` : `${n(k.formStarts)} forms started`} />
+        <Kpi isAr={isAr} delta={delta('visitors')} label={isAr ? 'الزوار' : 'Visitors'} value={n(k.visitors)} sub={isAr ? `${n(k.newVisitors)} جديد` : `${n(k.newVisitors)} new`} />
+        <Kpi isAr={isAr} delta={delta('sessions')} label={isAr ? 'الزيارات' : 'Visits'} value={n(k.sessions)} sub={isAr ? `${n(k.pageViews)} صفحة` : `${n(k.pageViews)} pages`} />
+        <Kpi isAr={isAr} label={isAr ? 'مشاهدات العقارات' : 'Listing views'} value={n(k.propertyViews)} sub={isAr ? `متوسط القراءة ${formatSeconds(k.avgReadSeconds, isAr)}` : `avg read ${formatSeconds(k.avgReadSeconds, isAr)}`} />
+        <Kpi isAr={isAr} tone="positive" delta={delta('contacts')} label={isAr ? 'ضغطات التواصل' : 'Contact taps'}
+          value={n(k.contacts)}
+          sub={isAr
+            ? `واتساب ${n(k.whatsapp)} ضغطة (${n(whatsappRealLeads)} بقت عميل فعلي) • مكالمات ${n(k.calls)} مش متتبّعة لوحدها`
+            : `WhatsApp ${n(k.whatsapp)} taps (${n(whatsappRealLeads)} became a real lead) • ${n(k.calls)} calls not tracked separately`} />
+        <Kpi isAr={isAr} tone="positive" delta={delta('leads')} label={isAr ? 'طلبات مسجلة' : 'Requests'} value={n(k.leads)}
+          sub={isAr ? `${k.conversionRate}% من الزيارات • ${k.conversionRatePerVisitor}% من الزوار` : `${k.conversionRate}% of visits • ${k.conversionRatePerVisitor}% of visitors`} />
+        <Kpi isAr={isAr} label={isAr ? 'صفحات لكل زيارة' : 'Pages per visit'} value={k.pagesPerVisit.toLocaleString('en-US')} sub={isAr ? `بدأوا نموذج ${n(k.formStarts)}` : `${n(k.formStarts)} forms started`} />
       </div>
 
-      <p style={{ margin: 0, color: 'var(--crm-muted)', fontSize: 'var(--crm-text-sm)', lineHeight: 1.8 }}>
-        {k.internal.sessions > 0
-          ? (isAr
-            ? `الأرقام فوق للزوار بس. فريق الشركة (متصفحات فتحت الـ CRM أو اتعلّمت داخلية) محسوب لوحده: ${n(k.internal.sessions)} زيارة، ${n(k.internal.contacts)} ضغطة تواصل، ${n(k.internal.leads)} طلب.`
-            : `The figures above are the public's. The team's own browsers are counted apart: ${n(k.internal.sessions)} visits, ${n(k.internal.contacts)} contact clicks, ${n(k.internal.leads)} requests.`)
-          : (isAr ? 'الأرقام فوق للزوار بس. زيارات فريق الشركة (المتصفحات اللي فتحت الـ CRM) بتتحسب لوحدها من النهارده، والأيام اللي فاتت متجمّعة ومش قابلة للفصل.' : 'Figures above are the public\'s; the team\'s own browsers are counted apart from now on (earlier days cannot be split).')}
-        {' '}
-        <button
-          type="button"
-          className="btn btn-sm btn-outline"
-          onClick={() => { const next = !internalOn; setInternalBrowser(next); setInternalOn(next); }}
-          aria-pressed={internalOn}
-        >
-          {internalOn ? (isAr ? 'المتصفح ده معلّم «داخلي»، الغي' : 'This browser is marked internal, undo') : (isAr ? 'علّم المتصفح ده «داخلي»' : 'Mark this browser as internal')}
-        </button>
-        <span> {isAr ? 'لأي جهاز تاني افتح الموقع بإضافة ‎?internal=1 للينك.' : 'On another device open the site with ?internal=1.'}</span>
-      </p>
+      <div style={{ ...card, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <p style={{ margin: 0, color: 'var(--crm-muted)', fontSize: 'var(--crm-text-sm)', lineHeight: 1.7 }}>
+          {k.internal.sessions > 0
+            ? (isAr
+              ? `الأرقام فوق للزوار بس. فريق الشركة محسوب لوحده: ${n(k.internal.sessions)} زيارة، ${n(k.internal.contacts)} ضغطة، ${n(k.internal.leads)} طلب.`
+              : `The figures above are the public's. The team's own browsers are counted apart: ${n(k.internal.sessions)} visits, ${n(k.internal.contacts)} taps, ${n(k.internal.leads)} requests.`)
+            : (isAr ? 'الأرقام فوق للزوار بس، وزيارات الفريق بتتحسب لوحدها من النهارده.' : "Figures above are the public's; the team's own browsers are counted apart from now on.")}
+        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline"
+            onClick={() => { const next = !internalOn; setInternalBrowser(next); setInternalOn(next); }}
+            aria-pressed={internalOn}
+          >
+            {internalOn ? (isAr ? 'المتصفح ده معلّم «داخلي»، الغي' : 'This browser is marked internal, undo') : (isAr ? 'علّم المتصفح ده «داخلي»' : 'Mark this browser as internal')}
+          </button>
+          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-faint)' }}>
+            {isAr ? <>لجهاز تاني: زوّد اللينك بـ <bdi dir="ltr">?internal=1</bdi></> : <>On another device, add <bdi dir="ltr">?internal=1</bdi> to the link</>}
+          </span>
+        </div>
+      </div>
 
       <Section title={isAr ? 'الزيارات يوم بيوم' : 'Visits per day'} hint={isAr ? 'العمود = عدد الزيارات، والنقطة الخضرا = يوم اتسجل فيه طلب.' : 'Bars = visits; green dot = a day with requests.'}>
         <DayColumns days={series} isAr={isAr} />
@@ -150,6 +184,12 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
         <Section title={isAr ? 'رحلة الزائر (قمع التحويل)' : 'Conversion funnel'} hint={isAr ? 'نسبة الزيارات اللي وصلت لكل مرحلة.' : 'Share of visits reaching each step.'}>
           <BarList tone="positive" rows={steps.map((s) => ({ key: s.id, label: isAr ? s.ar : s.en, value: s.count, sub: s.id === 'sessions' ? '' : `(${s.pctOfVisits}%)` }))} empty={isAr ? 'لسه مفيش زيارات' : 'No visits yet'} />
+        </Section>
+        <Section title={isAr ? 'قمع حاسبة التمويل' : 'Financing calculator funnel'} hint={isAr ? 'كام واحد فتح الحاسبة، وكام واحد منهم كمّل يجرب أرقامه فيها.' : 'How many opened the calculator, and how many stayed to try their own numbers.'}>
+          <BarList tone="warn" rows={[
+            { key: 'opened', label: isAr ? 'فتحوا الحاسبة' : 'Opened it', value: k.calculatorOpens },
+            { key: 'completed', label: isAr ? 'كمّلوا حساب' : 'Finished a calculation', value: k.calculatorUses, sub: k.calculatorDropoffRate !== null ? `(${isAr ? `تسرّب ${k.calculatorDropoffRate}%` : `${k.calculatorDropoffRate}% drop-off`})` : '' },
+          ]} empty={isAr ? 'لسه محدش فتح الحاسبة' : 'No one has opened it yet'} />
         </Section>
         <Section title={isAr ? 'مصادر الزيارات' : 'Traffic sources'}>
           <BarList rows={topEntries(totals.sources, 8).map(([id, v]) => ({ key: id, label: sourceLabel(id, isAr), value: v }))} empty={noData} />

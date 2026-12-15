@@ -76,9 +76,14 @@ export function kpis(t = {}) {
     whatsapp: t.contacts?.whatsapp || 0,
     calls: t.contacts?.phone || 0,
     leads: t.leads || 0,
+    calculatorOpens: t.calculatorOpens || 0,
     calculatorUses: t.calculatorUses || 0,
+    // How many who opened the calculator actually finished adjusting it
+    calculatorDropoffRate: t.calculatorOpens ? pct(Math.max(0, t.calculatorOpens - (t.calculatorUses || 0)), t.calculatorOpens) : null,
     formStarts: t.formStarts || 0,
+    pagesPerVisit: sessions ? Math.round((t.pageViews || 0) / sessions * 10) / 10 : 0,
     conversionRate: pct(t.leads || 0, sessions),
+    conversionRatePerVisitor: pct(t.leads || 0, t.visitors || 0),
     contactRate: pct(contacts, sessions),
     // Share of traffic sent without analytics consent (counted, but not tied to a visitor)
     anonymousShare: pct(t.anonymousBatches || 0, t.batches || 0),
@@ -144,6 +149,12 @@ export function visitorInterests(profile = {}) {
     engagedSeconds: profile.engagedSeconds || 0,
   };
 }
+
+/** % change of `curr` vs `prev` (same length period). null when there's nothing to compare against. */
+export const periodDelta = (curr = 0, prev = 0) => {
+  if (!prev) return curr ? null : 0;
+  return Math.round(((curr - prev) / prev) * 1000) / 10;
+};
 
 /** "3د 20ث" / "3m 20s" */
 export function formatSeconds(total = 0, isAr = true) {
