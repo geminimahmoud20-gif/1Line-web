@@ -9,6 +9,7 @@
 //  Tests: tests/unit/whatsapp-inbound.test.mjs
 // =============================================================
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { looksLikeJokeWhatsAppName } from '../src/utils/contactValidation.js';
 
 export const MAX_BODY_BYTES = 256 * 1024;
 const REF_RE = /W-[2-9A-HJ-NP-Z]{4}/;
@@ -101,7 +102,7 @@ export function newLeadFields(msg, intent = null) {
   const where = propertyId ? ` على وحدة #${propertyId.toUpperCase()}` : (intent?.path && intent.path !== '/' ? ` من صفحة ${intent.path}` : '');
   const notes = `رسالة واتساب${where}${msg.ref ? ` · رقم المرجع ${msg.ref}` : ''}:\n${msg.text}`.slice(0, 2000);
   const fields = {
-    name: s(msg.name.length >= 2 ? msg.name : 'عميل واتساب'),
+    name: s(msg.name.length >= 2 && !looksLikeJokeWhatsAppName(msg.name) ? msg.name : 'عميل واتساب'),
     type: s('buyer'),
     status: s('new'),
     source: s(msg.ref ? 'whatsapp_site' : 'whatsapp'),

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nameProblem, phoneProblem, parsePhone, emailProblem, looksLikeFakeNumber } from '../../src/utils/contactValidation.js';
+import { nameProblem, phoneProblem, parsePhone, emailProblem, looksLikeFakeNumber, looksLikeJokeWhatsAppName } from '../../src/utils/contactValidation.js';
 
 const ok = (v) => assert.equal(v, '', `expected ok, got: ${v}`);
 const bad = (v) => assert.notEqual(v, '', 'expected a problem');
@@ -8,6 +8,11 @@ const bad = (v) => assert.notEqual(v, '', 'expected a problem');
 test('names: first and family name, letters only, no placeholders', () => {
   for (const n of ['أحمد علي', 'محمد عبد الرحمن', 'Ahmed Ali', 'أ. زكريا الحويج', 'د. محمود الباز', 'Mary-Jane O\'Neil', '  منى   فؤاد  ']) ok(nameProblem(n));
   for (const n of ['', 'أحمد', 'Ahmed', 'a b', 'أحمد 2', 'Ahmed123 Ali', 'test user', 'تجربة تجربة', 'asdf asdf', 'ااا بببب', 'xxx yyy', 'علي@ حسن', 'محمد محمد', 'أ م']) bad(nameProblem(n));
+});
+
+test('a WhatsApp display name: single words and nicknames pass, obvious jokes and placeholders do not', () => {
+  for (const n of ['محمود', 'أحمد علي', 'Mahmoud', 'أبانوب', 'Mahmoud El-Sayed']) assert.equal(looksLikeJokeWhatsAppName(n), false, n);
+  for (const n of ['', 'كرة تم', 'test', 'asdf', 'ااا', 'محمد 2', 'king', 'يلا خلاص']) assert.equal(looksLikeJokeWhatsAppName(n), true, n);
 });
 
 test('phones: Egyptian and Gulf mobiles in any common spelling', () => {
