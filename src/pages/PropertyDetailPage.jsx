@@ -229,6 +229,21 @@ export default function PropertyDetailPage({
     };
   }, [property?.id]);
 
+  // Phones: the sticky bottom bar repeats the same price + actions already on screen in the price
+  // card above it, so it only shows once that card has scrolled past — never stacked on top of it —
+  // and it steps aside while the booking form (the same "احجز معاينة" action) is open, so it never
+  // crowds the form's own fields.
+  const inlinePriceRef = useRef(null);
+  const [pastInlinePrice, setPastInlinePrice] = useState(false);
+  useEffect(() => {
+    const el = inlinePriceRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setPastInlinePrice(!entry.isIntersecting && entry.boundingClientRect.top < 0), { threshold: 0 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [property?.id]);
+  const showMobileStickyBar = pastInlinePrice && !showBookingForm;
+
   // Prefill the booking form when the client signs in (adjusted during render, not in an effect)
   const [prefilledFor, setPrefilledFor] = useState(clientUser);
   if (prefilledFor !== clientUser) {
@@ -670,7 +685,7 @@ export default function PropertyDetailPage({
                 )}
 
             </header>
-            <div className="property-detail-hero-stage pd-stage-lite pd-price-slot is-inline">{priceBlock}</div>
+            <div ref={inlinePriceRef} className="property-detail-hero-stage pd-stage-lite pd-price-slot is-inline">{priceBlock}</div>
             {/* 🎯 Sticky Compact Section Tabs (Solves Scrolling & Overload) */}
             <div className="detail-section-tabs-bar" role="tablist" aria-label={isAr ? 'أقسام تفاصيل العقار' : 'Listing sections'}>
               {[
@@ -1064,7 +1079,9 @@ export default function PropertyDetailPage({
           triggerToast={triggerToast}
         />
 
-        {/* 📱 Sticky Mobile Quick Action Bar (Solves Scrolling on Phones) */}
+        {/* 📱 Sticky Mobile Quick Action Bar — only once the price card above has scrolled past (never
+            stacked on top of it) and never while the booking form (the same action) is open */}
+        {showMobileStickyBar && (
         <div className="mobile-detail-sticky-bar">
           <div className="mobile-sticky-price">
             <span className="mob-lbl">{offer ? (isAr ? `عرض كاش −${offer.pct}%` : `Cash offer −${offer.pct}%`) : (isAr ? 'السعر' : 'Price')}</span>
@@ -1125,6 +1142,7 @@ export default function PropertyDetailPage({
             </button>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
