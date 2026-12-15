@@ -12,7 +12,7 @@ const numOf = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
  * «سيب رقمك ونكلمك» under the matches: saves the buyer as a lead (with the campaign that
  * brought them) so the team can call back, instead of relying on the visitor opening WhatsApp.
  */
-export default function MatchLeadForm({ answers, message, areaName }) {
+export default function MatchLeadForm({ answers, message, areaName, onDone }) {
   const { handleAddNewLead } = useProperties();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -49,6 +49,7 @@ export default function MatchLeadForm({ answers, message, areaName }) {
         timestamp: new Date().toISOString()
       }, { type: 'buyer_instant' }, 'رشح لي عقاري');
       setDone(true);
+      onDone?.();
     } catch {
       setError('حصلت مشكلة في الإرسال، جرّب تاني أو ابعت على واتساب.');
     } finally {
@@ -70,8 +71,8 @@ export default function MatchLeadForm({ answers, message, areaName }) {
 
   return (
     <form className="mt-card mt-lead" onSubmit={submit} noValidate>
-      <h2>سيب رقمك ونكلمك بالأنسب</h2>
-      <p>فريقنا هيتصل بيك بترشيحات أدق ويرتّب المعاينة. من غير أي التزام.</p>
+      <h2>سيب بياناتك عشان نوريك الترشيحات</h2>
+      <p>اسمك ورقمك بس، وهتشوف الترشيحات على طول — وفريقنا هيتصل بيك يرتّب المعاينة. من غير أي التزام.</p>
       <label className="mt-lead-field">
         <span>الاسم</span>
         <input type="text" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} autoComplete="name" required />
@@ -94,7 +95,7 @@ export default function MatchLeadForm({ answers, message, areaName }) {
         />
       </div>
       {error && <p className="mt-lead-error" role="alert">{error}</p>}
-      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'بنبعت…' : 'كلّموني'}</button>
+      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'بنبعت…' : 'وريني الترشيحات'}</button>
       <ConsentNote isAr />
     </form>
   );
