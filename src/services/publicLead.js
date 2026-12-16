@@ -1,6 +1,8 @@
 // =============================================================
 //  The visitor's way to save a request: through /api/lead (server checks: Turnstile, limits, field rules).
-//  Returns { status: 'saved', id } or { status: 'unavailable', reason } — the caller then saves the old way
+//  Returns { status: 'saved', id, duplicate } (duplicate: true when the server folded this into an
+//  open request of the same client's instead of a fresh one) or { status: 'unavailable', reason } —
+//  the caller then saves the old way
 //  (straight to Firestore), so a request is never lost because this route, Cloudflare or the network is down.
 //  Pure apart from fetch and the token getter, which are injectable: tests/unit/public-lead.test.mjs.
 // =============================================================
@@ -18,7 +20,7 @@ export async function submitPublicLead(lead, { fetchImpl = (typeof fetch === 'fu
     });
     let data = null;
     try { data = await res.json(); } catch { /* the site's HTML page: no server functions here */ }
-    if (res.ok && data?.ok && data.id) return { status: 'saved', id: String(data.id) };
+    if (res.ok && data?.ok && data.id) return { status: 'saved', id: String(data.id), duplicate: Boolean(data.duplicate) };
     return { status: 'unavailable', reason: data?.error || `http-${res.status}` };
   } catch {
     return { status: 'unavailable', reason: 'network' };

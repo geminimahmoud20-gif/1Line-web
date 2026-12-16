@@ -57,7 +57,7 @@ const writeLead = async (rawLead, extra = {}) => {
     if (sent.status === 'saved') {
       notifyStaff('leads', sent.id);
       requestAutoAssign(sent.id);
-      return { ...rawLead, id: sent.id };
+      return { ...rawLead, id: sent.id, duplicate: sent.duplicate };
     }
   }
   const { lead, contact } = splitLeadFields(rawLead);
