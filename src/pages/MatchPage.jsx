@@ -258,19 +258,19 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                   {a.payment === 'cash' ? (
                     <label className="mt-sub mt-field">
                       <span>الميزانية</span>
-                      <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" placeholder="2,000,000" value={money(a.budget)}
+                      <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" value={money(a.budget)}
                         onChange={(e) => set({ budget: digits(e.target.value) })} /><em>ج.م</em></span>
                     </label>
                   ) : (
                     <div className="mt-sub mt-two">
                       <label className="mt-field">
                         <span>المقدم اللي معاك</span>
-                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" placeholder="300,000" value={money(a.down)}
+                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" value={money(a.down)}
                           onChange={(e) => set({ down: digits(e.target.value) })} /><em>ج.م</em></span>
                       </label>
                       <label className="mt-field">
                         <span>القسط الشهري المناسب</span>
-                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" placeholder="15,000" value={money(a.monthly)}
+                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" value={money(a.monthly)}
                           onChange={(e) => set({ monthly: digits(e.target.value) })} /><em>ج.م</em></span>
                       </label>
                     </div>
