@@ -31,6 +31,12 @@ test('rejects a bad name, no phone, a long note, a non-new status, an oversize b
   assert.equal(sanitizePublicLead([]).error, 'bad-lead');
 });
 
+test('a gibberish name or an obviously fake phone is rejected even posted straight to the endpoint', () => {
+  assert.equal(sanitizePublicLead({ ...good, name: 'Hujzzj hdjdi' }).error, 'bad-name');
+  assert.equal(sanitizePublicLead({ ...good, phone: '01010101100' }).error, 'bad-phone');
+  assert.equal(sanitizePublicLead({ name: 'Abdelrahman Khaled', whatsapp: '+96550101778' }).ok, true);
+});
+
 test('a WhatsApp number alone is enough; a bad email is dropped not fatal', () => {
   const r = sanitizePublicLead({ name: 'سارة', whatsapp: '+20 100 123 4567', email: 'not-an-email' });
   assert.equal(r.ok, true);
