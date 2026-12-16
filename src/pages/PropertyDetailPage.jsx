@@ -19,6 +19,7 @@ import NotFoundPage from './NotFoundPage';
 import PriceBenchmarkIndicator from '../components/properties/PriceBenchmarkIndicator';
 import NearbyAmenities from '../components/properties/NearbyAmenities';
 import { getWhatsAppUrl, getPhoneCallUrl } from '../utils/founderCmsData';
+import { prepareWhatsAppUrl } from '../utils/contactIntent';
 
 import HistoricalPriceChart from '../components/properties/HistoricalPriceChart';
 import SocialStoryCardModal from '../components/properties/SocialStoryCardModal';
@@ -323,8 +324,14 @@ export default function PropertyDetailPage({
     requireClientAuth(() => {
       logUnitContact('whatsapp', opts);
       const url = getWhatsAppUrl(waTextFor(opts.viaOffer));
-      if (tab && !tab.closed) tab.location = url;
-      else window.open(url, '_blank', 'noopener,noreferrer');
+      if (tab && !tab.closed) {
+        // Navigating this tab bypasses window.open, so contactIntent.js's wrapper (which tags the
+        // message with a reference and records the silent "contact_intents" row) never sees this
+        // URL — do the same tagging/recording ourselves before navigating.
+        tab.location = prepareWhatsAppUrl(url);
+      } else {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
     }, 'contact', title);
   };
   const openCallGate = () => requireClientAuth(() => {
