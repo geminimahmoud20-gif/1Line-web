@@ -23,20 +23,34 @@ export default function MarketAreaList({ areas = [], properties = [], projects =
     const asMain = properties.map((p) => ({ ...p, areaKey: mainAreaOf(p?.areaKey, areas)?.id || p?.areaKey }));
     const byKind = new Map(areaMarketStats(asMain).map((row) => [row.areaId, row]));
     return groupedAreas(areas)
-      .map(({ main, children }) => ({
-        main,
-        price: areaPrice(main, properties, areas),
-        kinds: byKind.get(main.id) || null,
-        // Projects in the area or its sub-areas, priced from their listed units or the developer's figure
-        projects: projects
-          .filter((p) => !p.isDemo && p.areaKey && inArea(p.areaKey, main.id, areas))
-          .map((p) => ({ p, stats: projectPriceStats(p, properties), dev: projectDeveloper(p, developers) })),
-        subs: children
+      .map(({ main, children }) => {
+        const price = areaPrice(main, properties, areas);
+        // Compared high to low, like any price list a visitor would actually want to scan
+        const subs = children
           .map((c) => ({ area: c, price: areaPrice(c, properties, areas) }))
           .filter((s) => s.price.ppm > 0 || s.price.count > 0)
-          .sort((a, b) => b.price.count - a.price.count)
-      }))
-      .filter((g) => g.price.ppm > 0 || g.price.count > 0 || g.projects.length > 0)
+          .sort((a, b) => b.price.ppm - a.price.ppm);
+        // The main area's own figure can come up empty while the streets listed right under it
+        // don't (each priced separately — often a manual figure the family-wide rollup never
+        // sees) — showing a bare dash there would flatly contradict the list a line below it, so
+        // fall back to the plain average of what's actually shown, labelled as exactly that.
+        const subPpms = subs.map((s) => s.price.ppm).filter((v) => v > 0);
+        const fallback = price.ppm === 0 && subPpms.length > 0
+          ? { ppm: Math.round(subPpms.reduce((a, b) => a + b, 0) / subPpms.length) }
+          : null;
+        return {
+          main,
+          price,
+          fallback,
+          kinds: byKind.get(main.id) || null,
+          // Projects in the area or its sub-areas, priced from their listed units or the developer's figure
+          projects: projects
+            .filter((p) => !p.isDemo && p.areaKey && inArea(p.areaKey, main.id, areas))
+            .map((p) => ({ p, stats: projectPriceStats(p, properties), dev: projectDeveloper(p, developers) })),
+          subs
+        };
+      })
+      .filter((g) => g.price.ppm > 0 || g.price.count > 0 || g.projects.length > 0 || g.subs.length > 0)
       .sort((a, b) => b.price.count - a.price.count || b.price.ppm - a.price.ppm);
   }, [areas, properties, projects, developers]);
 
@@ -45,7 +59,8 @@ export default function MarketAreaList({ areas = [], properties = [], projects =
     : `${n(c)} listing${c === 1 ? '' : 's'}`);
 
   // Where the figure comes from, said next to it
-  const source = (r) => {
+  const source = (r, isFallback = false) => {
+    if (isFallback) return { tone: 'thin', text: L('متوسط مناطقها الفرعية', 'average of its sub-areas') };
     if (r.source === 'manual') return { tone: 'manual', text: L('تقدير فريق 1Line', '1Line estimate') };
     if (r.source === 'listings') {
       const kind = r.cls === 'residential' ? '' : L(` (${classLabel(r.cls, true)})`, ` (${classLabel(r.cls, false)})`);
@@ -68,8 +83,8 @@ export default function MarketAreaList({ areas = [], properties = [], projects =
 
   return (
     <div className="mal-list">
-      {groups.map(({ main, price, kinds, subs, projects: areaProjects }) => {
-        const src = source(price);
+      {groups.map(({ main, price, fallback, kinds, subs, projects: areaProjects }) => {
+        const src = source(price, Boolean(fallback));
         return (
           <article key={main.id} className="mal-card">
             <header className="mal-head">
@@ -80,7 +95,7 @@ export default function MarketAreaList({ areas = [], properties = [], projects =
                   <span className={`mal-src is-${src.tone}`}>{src.text}</span>
                 </div>
               </div>
-              {priceTag(price, true)}
+              {priceTag(fallback || price, true)}
             </header>
 
             {subs.length > 0 && (
@@ -113,7 +128,7 @@ export default function MarketAreaList({ areas = [], properties = [], projects =
                         </span>
                         {stats.avgPricePerMeter > 0
                           ? priceTag({ ppm: stats.avgPricePerMeter })
-                          : <span className="mal-price is-none">{L('اسأل', 'Ask')}</span>}
+                          : <span className="mal-price is-ask">{L('اسأل', 'Ask')}</span>}
                       </Link>
                     </li>
                   ))}

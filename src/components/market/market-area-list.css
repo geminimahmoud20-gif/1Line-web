@@ -1,63 +1,99 @@
 /* Market page: one card per main area. Name + where the figure comes from on one side, the price
    on the other; sub-areas as plain lines under it; prices by kind folded away. */
-.mal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); gap: 16px; align-items: start; }
+.mal-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr)); gap: 18px; align-items: start; }
 .mal-card {
   display: flex; flex-direction: column;
-  border: 1px solid var(--border-color); border-radius: 18px; background: var(--bg-card);
-  padding: 18px 18px 14px; min-width: 0;
-  box-shadow: 0 1px 2px rgba(8, 18, 33, 0.04);
+  border: 1px solid var(--border-color); border-radius: 20px; background: var(--bg-card);
+  padding: 20px 20px 16px; min-width: 0;
+  box-shadow: 0 1px 2px rgba(8, 18, 33, 0.04), 0 16px 40px -28px rgba(8, 18, 33, 0.45);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+@media (hover: hover) {
+  .mal-card:hover { box-shadow: 0 1px 2px rgba(8, 18, 33, 0.06), 0 22px 48px -24px rgba(8, 18, 33, 0.5); transform: translateY(-2px); }
 }
 .mal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
-.mal-name { display: flex; align-items: flex-start; gap: 10px; min-width: 0; color: var(--accent-gold); }
-.mal-name svg { flex: none; margin-top: 4px; }
-.mal-name h3 { margin: 0; font-size: 1.12rem; font-weight: 800; line-height: 1.4; color: var(--text-primary); }
+.mal-name { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.mal-name svg {
+  flex: none; margin-top: 2px; width: 34px; height: 34px; padding: 8px; box-sizing: border-box;
+  border-radius: 12px; background: var(--accent-gold-light, rgba(245, 158, 11, 0.14)); color: var(--accent-gold);
+}
+.mal-name h3 { margin: 0 0 4px; font-size: 1.1rem; font-weight: 800; line-height: 1.35; color: var(--text-primary); }
 
-.mal-src { display: inline-block; margin-top: 2px; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
-.mal-src.is-ok { color: var(--success, #15803d); }
-.mal-src.is-thin { color: var(--warning-text, #b45309); }
-.mal-src.is-manual { color: var(--accent-gold); }
+/* Where the figure comes from: a quiet tag, not shouting text, so it reads as metadata */
+.mal-src {
+  display: inline-flex; align-items: center; font-size: 0.74rem; font-weight: 700;
+  padding: 3px 9px; border-radius: 999px; color: var(--text-muted); background: var(--bg-slate);
+}
+.mal-src.is-ok { color: var(--success, #15803d); background: rgba(21, 128, 61, 0.1); }
+.mal-src.is-thin { color: var(--warning-text, #b45309); background: rgba(180, 83, 9, 0.1); }
+.mal-src.is-manual { color: var(--accent-gold); background: var(--accent-gold-light, rgba(245, 158, 11, 0.14)); }
 
 .mal-price { display: flex; flex-direction: column; align-items: flex-end; flex: none; line-height: 1.15; }
 .mal-price bdi { font-size: 1.05rem; font-weight: 800; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .mal-price small { font-size: 0.72rem; font-weight: 600; color: var(--text-muted); }
-.mal-price.is-big bdi { font-size: 1.5rem; color: var(--primary); }
+.mal-price.is-big { padding: 8px 14px; border-radius: 14px; background: var(--bg-slate); }
+.mal-price.is-big bdi { font-size: 1.55rem; color: var(--primary); }
 .mal-price.is-none { color: var(--text-muted); font-weight: 700; }
+.mal-price.is-ask {
+  flex-direction: row; align-items: center; gap: 4px; font-weight: 800; font-size: 0.86rem;
+  color: var(--primary); background: var(--bg-slate); padding: 6px 12px; border-radius: 999px;
+}
+.mal-price.is-ask::after { content: '←'; }
+[dir='ltr'] .mal-price.is-ask::after { content: '→'; }
 
-.mal-subs { list-style: none; margin: 14px 0 0; padding: 0; border-top: 1px solid var(--border-color); }
-.mal-subs li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--border-color); }
+.mal-subs { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--border-color); }
+.mal-subs li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 6px; margin: 0 -6px; border-bottom: 1px dashed var(--border-color);
+  border-radius: 10px; transition: background 0.15s ease;
+}
+@media (hover: hover) {
+  .mal-subs li:hover { background: var(--bg-slate); }
+}
 .mal-subs li:last-child { border-bottom: 0; }
-.mal-sub-name { display: flex; flex-direction: column; min-width: 0; }
+.mal-sub-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .mal-sub-name span { font-weight: 700; color: var(--text-primary); font-size: 0.95rem; }
 
-.mal-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-.mal-kinds { border-radius: 12px; background: var(--bg-slate); padding: 0 12px; }
+.mal-foot { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.mal-kinds { border-radius: 14px; background: var(--bg-slate); padding: 0 14px; }
 .mal-kinds summary {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  min-height: 44px; cursor: pointer; list-style: none; font-weight: 700; font-size: 0.9rem; color: var(--text-primary);
+  min-height: 48px; cursor: pointer; list-style: none; font-weight: 700; font-size: 0.9rem; color: var(--text-primary);
 }
 .mal-kinds summary::-webkit-details-marker { display: none; }
 .mal-kinds summary svg { transition: transform 0.2s ease; color: var(--text-muted); }
 .mal-kinds[open] summary svg { transform: rotate(180deg); }
 .mal-kinds[open] { padding-bottom: 6px; }
 .mal-link {
-  align-self: flex-start; display: inline-flex; align-items: center; min-height: 40px;
+  align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px;
   font-weight: 700; font-size: 0.9rem; color: var(--primary); text-decoration: underline; text-underline-offset: 4px;
 }
 .mal-empty { margin: 12px 0 0; color: var(--text-muted); }
 
 .dark-theme .mal-price.is-big bdi, :root[data-theme='dark'] .mal-price.is-big bdi { color: #f8fafc; }
+.dark-theme .mal-price.is-big, :root[data-theme='dark'] .mal-price.is-big,
+.dark-theme .mal-price.is-ask, :root[data-theme='dark'] .mal-price.is-ask,
+.dark-theme .mal-src, :root[data-theme='dark'] .mal-src { background: rgba(255, 255, 255, 0.06); }
 .dark-theme .mal-link, :root[data-theme='dark'] .mal-link { color: var(--accent-gold); }
 
 @media (max-width: 480px) {
-  .mal-card { padding: 16px 14px 12px; border-radius: 16px; }
-  .mal-price.is-big bdi { font-size: 1.3rem; }
+  .mal-card { padding: 18px 16px 14px; border-radius: 18px; }
+  .mal-price.is-big { padding: 6px 12px; }
+  .mal-price.is-big bdi { font-size: 1.35rem; }
 }
 
 /* Projects in the area: name and developer, then the project's price per m² */
-.mal-projects { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-color); }
-.mal-projects h4 { margin: 0 0 4px; font-size: 0.82rem; font-weight: 800; color: var(--accent-gold); }
+.mal-projects { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-color); }
+.mal-projects h4 { margin: 0 0 6px; font-size: 0.8rem; font-weight: 800; color: var(--accent-gold); text-transform: uppercase; letter-spacing: 0.02em; }
 .mal-projects ul { list-style: none; margin: 0; padding: 0; }
-.mal-project { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 0; color: inherit; text-decoration: none; border-bottom: 1px dashed var(--border-color); }
+.mal-project {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px;
+  padding: 10px 6px; margin: 0 -6px; color: inherit; text-decoration: none; border-bottom: 1px dashed var(--border-color);
+  border-radius: 10px; transition: background 0.15s ease;
+}
+@media (hover: hover) {
+  .mal-project:hover { background: var(--bg-slate); }
+}
 .mal-projects li:last-child .mal-project { border-bottom: 0; }
 .mal-project:hover .mal-project-name > span { color: var(--accent-gold); }
 .mal-project-name { display: flex; flex-direction: column; min-width: 0; }
