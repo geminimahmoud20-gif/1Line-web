@@ -6,6 +6,7 @@ import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
 import { readAccounts } from '../../utils/clientAccounts';
 import '../../styles/client-auth-modes.css';
 import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { prepareWhatsAppUrl } from '../../utils/contactIntent';
 import './ClientAuthModal.app.css';
 
 export default function ClientAuthModal({ lang = 'ar' }) {
@@ -137,7 +138,9 @@ export default function ClientAuthModal({ lang = 'ar' }) {
 
       // Directly open WhatsApp with the pre-filled verification ticket message
       if (result.whatsappUrl) {
-        if (waTab && !waTab.closed) waTab.location = result.whatsappUrl;
+        // Navigating this tab bypasses window.open, so contactIntent.js's wrapper (reference tag +
+        // silent "contact_intents" row) never sees this URL — tag/record it ourselves first.
+        if (waTab && !waTab.closed) waTab.location = prepareWhatsAppUrl(result.whatsappUrl);
         else window.open(result.whatsappUrl, '_blank');
       }
     } catch (err) {
