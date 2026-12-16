@@ -14,6 +14,7 @@
 import { SignJWT, importPKCS8 } from 'jose';
 import { randomBytes } from 'node:crypto';
 import { toFirestore } from './_merge-core.js';
+import { mergeIntoOpen } from './_merge-run.js';
 import { createRateLimiter, clientIp } from './_rate-limit.js';
 import { sanitizePublicLead, verifyTurnstile } from './_lead-core.js';
 
@@ -98,28 +99,48 @@ export async function POST(request) {
     const id = newId();
     const desk = clean.lead.assignedTo || 'Unassigned';
     const fields = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toFirestore(v)]));
-    const res = await fetch(`https://firestore.googleapis.com/v1/${root}:commit`, {
-      method: 'POST',
+    const fs = async (method, path, payload) => fetch(`https://firestore.googleapis.com/v1/${root}${path.startsWith(':') ? '' : '/'}${path}`, {
+      method,
       headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        writes: [
-          {
-            update: { name: `${root}/leads/${id}`, fields: fields({ ...clean.lead, assignedTo: desk }) },
-            updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
-            currentDocument: { exists: false }
-          },
-          {
-            update: { name: `${root}/lead_contacts/${id}`, fields: fields({ ...clean.contact, assignedTo: desk }) },
-            currentDocument: { exists: false }
-          }
-        ]
-      })
+      body: payload ? JSON.stringify(payload) : undefined
+    });
+    const res = await fs('POST', ':commit', {
+      writes: [
+        {
+          update: { name: `${root}/leads/${id}`, fields: fields({ ...clean.lead, assignedTo: desk }) },
+          updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+          currentDocument: { exists: false }
+        },
+        {
+          update: { name: `${root}/lead_contacts/${id}`, fields: fields({ ...clean.contact, assignedTo: desk }) },
+          currentDocument: { exists: false }
+        }
+      ]
     });
     if (!res.ok) {
       console.error('lead: commit', res.status);
       return json(502, { error: 'save-failed' });
     }
-    return json(200, { ok: true, id });
+
+    // The same client filling a second form while an earlier request of theirs is still open is one
+    // client, not two CRM cards (api/_merge-core.js — the rule staff already trigger by hand with
+    // «دمج كل المكرر»). Fold it in right now, in this same request: the browser's own fire-and-forget
+    // call to api/assign (src/services/staffNotify.js) waits 2.5s and is routinely lost the moment a
+    // visitor is sent straight on to WhatsApp, which is exactly how these duplicates piled up.
+    let duplicateOf = null;
+    try {
+      const commit = await res.json();
+      const setting = await fs('GET', 'settings/automation');
+      const mergeOn = setting.ok ? ((await setting.json())?.fields?.mergeRepeat?.booleanValue !== false) : true;
+      if (mergeOn) {
+        const mergeLead = { ...clean.lead, assignedTo: desk, phone: clean.contact.phone, whatsapp: clean.contact.whatsapp, createdAt: new Date().toISOString() };
+        const doc = { updateTime: commit?.writeResults?.[0]?.updateTime };
+        duplicateOf = await mergeIntoOpen({ fs, id, lead: mergeLead, doc });
+      }
+    } catch (error) {
+      console.error('lead: merge check failed', error?.message);
+    }
+    return json(200, duplicateOf ? { ok: true, id: duplicateOf, duplicate: true } : { ok: true, id });
   } catch (error) {
     console.error('lead: failed', error?.message);
     return json(502, { error: 'save-failed' });

@@ -683,6 +683,13 @@ export function PropertiesProvider({ children }) {
         // Save in the background: Firestore's addDoc waits for a server ack, which can hang on a
         // weak connection, so the visitor's confirmation must not depend on it.
         saveLead(finalLead)
+          .then((saved) => {
+            // The server (api/lead.js) folded this into a still-open request of the same client's own
+            // phone number — the visitor filled a form before, and this one is not a second, separate file.
+            if (saved?.duplicate) {
+              triggerToast(lang === 'ar' ? 'عندك طلب سابق عندنا، هنتواصل معاك قريب 📞' : 'You already have a request with us — we\'ll be in touch soon.', 'info');
+            }
+          })
           .catch((err) => {
             // e.g. the Firebase chunk itself failed to download — keep the lead for the next visit
             console.error('Firebase save lead error:', err);
