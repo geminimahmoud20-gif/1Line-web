@@ -483,6 +483,7 @@ export const DemandsPortal = ({
       )}
 
       {/* 🔁 Trade-in entry: owners who want to swap rather than sell (below the requests, which are the page) */}
+      <div className="demands-other-feature-divider" role="separator" aria-hidden="true" />
       <Link to="/trade-in" className="xs-trade-banner">
         <span className="xs-trade-banner-icon"><Repeat2 size={22} aria-hidden="true" /></span>
         <span className="xs-trade-banner-text">

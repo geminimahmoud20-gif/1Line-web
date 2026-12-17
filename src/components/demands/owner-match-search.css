@@ -1,8 +1,13 @@
 /* «عندك عقار للبيع؟» search on the buyer requests page */
 .oms {
-  background: var(--bg-card, #fff); border: 1px solid rgba(13, 72, 161, 0.12); border-radius: 20px;
-  padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+  background: var(--bg-muted, #f8fafc); border: 1px dashed rgba(13, 72, 161, 0.18); border-radius: 20px;
+  padding: 20px 24px; margin-bottom: 24px;
 }
+.oms-eyebrow {
+  display: inline-block; margin-bottom: 8px; padding: 3px 10px; border-radius: 999px;
+  background: rgba(13, 72, 161, 0.08); color: #1e3a8a; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.02em;
+}
+.dark-theme .oms-eyebrow { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
 .oms-title {
   display: flex; align-items: flex-start; gap: 10px; margin: 0 0 18px;
   font-size: 1.1rem; font-weight: 800; line-height: 1.6; color: var(--text-primary, #0f172a);

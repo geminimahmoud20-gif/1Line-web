@@ -22,6 +22,7 @@ export default function OwnerMatchSearch({ isAr, areas, search, onChange, result
 
   return (
     <section className="oms" aria-labelledby="oms-title">
+      <span className="oms-eyebrow">{L('لو إنت البائع', 'For property owners')}</span>
       <h2 id="oms-title" className="oms-title">
         <Search size={19} aria-hidden="true" />
         <span>{L('عندك عقار للبيع؟ شوف مين بيدوّر على زيه', 'Selling? See who is looking for one like it')}</span>

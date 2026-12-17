@@ -60,7 +60,10 @@ const ScrollReveal = ({
       },
       {
         threshold,
-        rootMargin: '0px 0px -40px 0px',
+        // Reveal well before the section reaches the viewport (not just as it crosses it), so a fast
+        // flick-scroll or a jump to the bottom never shows a blank gap while this section's own
+        // observer callback is still catching up.
+        rootMargin: '0px 0px 600px 0px',
       }
     );
 
