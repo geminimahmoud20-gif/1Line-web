@@ -932,13 +932,13 @@ a:hover {
 }
 
 .btn-refer-owner-modern {
-  background: #ffffff;
-  color: #334155;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 12px;
-  padding: 11px 16px;
-  font-size: 0.88rem;
-  font-weight: 700;
+  background: transparent;
+  color: #64748b;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -951,16 +951,14 @@ a:hover {
 .btn-refer-owner-modern:hover {
   background: #f8fafc;
   border-color: #94a3b8;
-  color: #0f172a;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  color: #334155;
 }
 
 [data-theme="dark"] .btn-refer-owner-modern,
 .dark-theme .btn-refer-owner-modern {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.15);
-  color: #e2e8f0;
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #94a3b8;
 }
 
 [data-theme="dark"] .btn-refer-owner-modern:hover,

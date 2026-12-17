@@ -4,6 +4,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { MapPin, Sparkles, CheckCircle2, Clock3, ShieldQuestion, Layers, Calendar, Phone, MessageSquare, ShieldCheck, TrendingUp, TrendingDown, Navigation, ArrowRight, ArrowLeft, Building2, Video, Zap, Droplets, Copy, Sun, Moon, Scale, Flame, Maximize2, BedDouble, Bath, Tag } from 'lucide-react';
 import { keyFacts } from '../utils/keyFacts';
 import { incrementPropertyView, getPropertyViews } from '../utils/visitorTracker';
+import { track } from '../utils/analytics';
 import usePropertyEngagement from '../hooks/usePropertyEngagement';
 import PropertyGallery from '../components/properties/PropertyGallery';
 import { listingBadges } from '../utils/listingBadges';
@@ -291,7 +292,11 @@ export default function PropertyDetailPage({
   // once staff see the reply actually land on WhatsApp and link that row from the Inbox — so a
   // click alone (or a chat never sent) never raises the loud "new request" notification.
   const logUnitContact = (channel, { viaOffer = false } = {}) => {
-    if (channel === 'whatsapp') return;
+    // "call" used to create a loud CRM lead the instant the button was tapped, before any call
+    // actually happened — the same false-notification bug the WhatsApp channel had until it was
+    // fixed. Kept out here too, for parity; the tap itself is still measured (see openCallGate's
+    // own track() call), just without raising a fake "new request" for staff.
+    if (channel === 'whatsapp' || channel === 'call') return;
     const liveClientUser = clientUserRef.current;
     if (typeof onAddNewLead !== 'function' || !liveClientUser) return;
     const offerNote = viaOffer && offer ? ` وده عن طريق عرض الكاش المحدود (−${offer.pct}% بسعر ${offer.price.toLocaleString('en-US')} ج.م).` : '';
@@ -336,6 +341,10 @@ export default function PropertyDetailPage({
   };
   const openCallGate = () => requireClientAuth(() => {
     logUnitContact('call');
+    // This is a <button>, not an <a href="tel:">, so the site's generic click-based analytics
+    // (src/utils/analytics.js onClick) never sees it — track the tap explicitly instead, same
+    // "contact_click" event WhatsApp buttons get automatically.
+    track('contact_click', { channel: 'phone', propertyId: property.id, placement: 'property_detail' });
     window.location.href = getPhoneCallUrl();
   }, 'contact', title);
   const facts = keyFacts(property, isAr);

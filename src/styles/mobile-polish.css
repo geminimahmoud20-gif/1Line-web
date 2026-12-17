@@ -220,6 +220,8 @@ html .demands-add-cta .btn { display: inline-flex; align-items: center; gap: 8px
   /* Demand card buttons: full width, one per row, label never cut */
   html .demand-action-buttons { display: grid; grid-template-columns: 1fr; gap: 8px; }
   html .demand-action-buttons > button { width: 100%; justify-content: center; white-space: normal; min-height: 44px; }
+  /* Refer-owner stays visibly secondary: shorter and lighter than the primary match button */
+  html .demand-action-buttons > .btn-refer-owner-modern { min-height: 38px; }
   /* Account activation button: long Arabic label wraps instead of spilling out of a fixed 48px */
   html .btn-activate-account-cta { height: auto; min-height: 48px; padding: 12px 18px; width: 100%; justify-content: center; text-align: center; white-space: normal; line-height: 1.5; }
   /* Trade-in banner: text takes the row beside the icon, the link goes under it */

@@ -744,11 +744,12 @@
 .xs-wizard-nav { display: flex; justify-content: space-between; gap: 10px; padding-top: 6px; border-top: 1px solid var(--xs-line); }
 
 /* Demands portal → trade-in banner */
+.demands-other-feature-divider { height: 1px; background: var(--xs-line, #e2e8f0); margin: 32px 0 24px; }
 .xs-trade-banner {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: -12px 0 28px;
+  margin: 0 0 28px;
   padding: 16px 18px;
   border-radius: 18px;
   background: var(--xs-surface);

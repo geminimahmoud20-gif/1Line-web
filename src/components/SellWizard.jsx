@@ -207,7 +207,7 @@ export const SellWizard = ({ lang = 'ar', sellerAnswers = {}, setSellerAnswers, 
     !(a.sellerRole === 'owner' || a.sellerRole === 'broker') ? L('اختار إنت مالك العقار ولا وسيط', 'Choose whether you are the owner or a broker')
       : !a.propertyType ? L('اختار نوع العقار', 'Choose the property type')
       : !area ? L('اختار المنطقة', 'Choose the area')
-      : num(a.size) < 20 ? L('اكتب المساحة (20 م² على الأقل)', 'Enter the size (20 m² or more)')
+      : num(a.size) < 20 ? L('اكتب المساحة (20 م2 على الأقل)', 'Enter the size (20 m² or more)')
         : String(a.address || '').trim().length < 3 ? L('اكتب العنوان', 'Enter the address') : '',
     '',
     '',
@@ -424,21 +424,26 @@ export const SellWizard = ({ lang = 'ar', sellerAnswers = {}, setSellerAnswers, 
               )}
               {errors.step && !area && <small className="sw-error">{L('اختار المنطقة', 'Choose the area')}</small>}
             </div>
-            <label className="sw-field">
-              <span>{L('المساحة', 'Size')}</span>
-              <div className="sw-suffix">
-                <input ref={sizeRef} type="text" inputMode="numeric" enterKeyHint="next" placeholder={isAgriculturalType(type) ? '4200' : '150'} value={a.size || ''} onChange={(e) => set({ size: toLatinDigits(e.target.value).replace(/\D/g, '').slice(0, 7) })} />
-                <span>{L('م²', 'm²')}</span>
-              </div>
-              {isAgriculturalType(type) && (
-                <small className="sw-hint">{num(a.size) > 0 ? `= ${formatFeddan(num(a.size), isAr)}` : L('الفدان = 4200 م² تقريباً، والقيراط = 175 م²', '1 feddan ≈ 4,200 m², 1 qirat ≈ 175 m²')}</small>
-              )}
-            </label>
-            <label className="sw-field sw-field--wide">
-              <span>{L('العنوان', 'Address')}</span>
-              <input type="text" maxLength={200} enterKeyHint="next" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); next(); } }} placeholder={L('اسم الشارع وأقرب علامة مميزة', 'Street name and nearest landmark')} value={a.address || ''} onChange={(e) => set({ address: e.target.value })} />
-              <small>{L('للفريق بس، مش بيظهر في الإعلان.', 'For our team only, never shown in the listing.')}</small>
-            </label>
+            {/* The rest of this step only earns its place once the area is picked: less to scroll past upfront */}
+            {area && (
+              <>
+                <label className="sw-field sw-reveal-field">
+                  <span>{L('المساحة', 'Size')}</span>
+                  <div className="sw-suffix">
+                    <input ref={sizeRef} type="text" inputMode="numeric" enterKeyHint="next" placeholder={isAgriculturalType(type) ? '4200' : '150'} value={a.size || ''} onChange={(e) => set({ size: toLatinDigits(e.target.value).replace(/\D/g, '').slice(0, 7) })} />
+                    <span>{isAr ? <>م<sup>2</sup></> : <>m<sup>2</sup></>}</span>
+                  </div>
+                  {isAgriculturalType(type) && (
+                    <small className="sw-hint">{num(a.size) > 0 ? `= ${formatFeddan(num(a.size), isAr)}` : L('الفدان = 4200 م2 تقريباً، والقيراط = 175 م2', '1 feddan ≈ 4,200 m², 1 qirat ≈ 175 m²')}</small>
+                  )}
+                </label>
+                <label className="sw-field sw-field--wide sw-reveal-field">
+                  <span>{L('العنوان', 'Address')}</span>
+                  <input type="text" maxLength={200} enterKeyHint="next" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); next(); } }} placeholder={L('اسم الشارع وأقرب علامة مميزة', 'Street name and nearest landmark')} value={a.address || ''} onChange={(e) => set({ address: e.target.value })} />
+                  <small>{L('للفريق بس، مش بيظهر في الإعلان.', 'For our team only, never shown in the listing.')}</small>
+                </label>
+              </>
+            )}
           </div>
 
           <a className="sw-wa" href={getWhatsAppUrl(L('أهلاً 1Line، عاوز أعرض عقاري للبيع وأبعت الصور على واتساب', 'Hello 1Line, I want to list my property and send photos on WhatsApp'))} target="_blank" rel="noopener noreferrer">
