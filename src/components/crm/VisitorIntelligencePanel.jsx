@@ -135,8 +135,8 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
         <Kpi isAr={isAr} tone="positive" delta={delta('contacts')} label={isAr ? 'ضغطات التواصل' : 'Contact taps'}
           value={n(k.contacts)}
           sub={isAr
-            ? `واتساب ${n(k.whatsapp)} ضغطة (${n(whatsappRealLeads)} بقت عميل فعلي) • مكالمات ${n(k.calls)} مش متتبّعة لوحدها`
-            : `WhatsApp ${n(k.whatsapp)} taps (${n(whatsappRealLeads)} became a real lead) • ${n(k.calls)} calls not tracked separately`} />
+            ? `واتساب ${n(k.whatsapp)} • اتصال ${n(k.calls)} • ${n(whatsappRealLeads)} رد فعلي عبر واتساب`
+            : `WhatsApp ${n(k.whatsapp)} • Calls ${n(k.calls)} • ${n(whatsappRealLeads)} real WhatsApp replies`} />
         <Kpi isAr={isAr} tone="positive" delta={delta('leads')} label={isAr ? 'طلبات مسجلة' : 'Requests'} value={n(k.leads)}
           sub={isAr ? `${k.conversionRate}% من الزيارات • ${k.conversionRatePerVisitor}% من الزوار` : `${k.conversionRate}% of visits • ${k.conversionRatePerVisitor}% of visitors`} />
         <Kpi isAr={isAr} label={isAr ? 'صفحات لكل زيارة' : 'Pages per visit'} value={k.pagesPerVisit.toLocaleString('en-US')} sub={isAr ? `بدأوا نموذج ${n(k.formStarts)}` : `${n(k.formStarts)} forms started`} />
