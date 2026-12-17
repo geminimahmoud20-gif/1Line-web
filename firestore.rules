@@ -385,6 +385,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // 📦 5b. BACKUP HISTORY (immutable) — one entry per run of the manual CRM backup
+    // (src/services/backupService.js) or the nightly full-database backup (scripts/backup-firestore.mjs,
+    // written with the service account, which bypasses these rules like every other Admin SDK write).
+    match /backups/{backupId} {
+      allow create: if isAdmin();
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
     // ⚙️ 6. SITE & FOUNDER SETTINGS (areas CMS, founder CMS)
     // Everything here is site content except `access` (roles, their permissions and the teams),
     // which only the CRM reads

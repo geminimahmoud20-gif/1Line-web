@@ -6,7 +6,9 @@ import { exportToCsv } from '../utils/exportCsv';
 import { exportRows } from '../utils/transfer/exportTable';
 import { leadToRow } from '../utils/transfer/leadSchema';
 
-import { restoreLeads, fetchAllLeadsForBackup, mergeLeads, mergeDuplicateGroups, fetchLeadById } from '../firebaseLazy';
+import { mergeLeads, mergeDuplicateGroups, fetchLeadById, fetchFullBackupSnapshot, restoreFullBackupSnapshot, logBackupEvent, fetchBackupHistory } from '../firebaseLazy';
+import { encryptBackup, decryptBackup, isEncryptedBackup } from '../utils/backupCrypto';
+import BackupPassphrasePrompt from './crm/BackupPassphrasePrompt';
 import { auditLeadDeleted, auditContactUse, auditBackupRestored } from '../utils/contactAudit';
 import { canExportCsv, canDeleteLead, canManagePayments, canEditLeadsRole, assignableDesks, scopeLeadsForAccess } from '../utils/rbacRules';
 import { assignmentUpdates, personFor, assigneeValue } from '../utils/assignees';
@@ -530,85 +532,140 @@ export const CrmAdminPanel = ({
     exportLeadRows(rows, '1Line_Clients', rows === leads ? 'all_leads' : 'filtered_view', format);
   };
 
-  // Full Leads Database JSON Backup
+  // Full CRM Database JSON Backup (leads + properties + projects + demands + settings), encrypted
   const [exportingBackup, setExportingBackup] = useState(false);
-  const handleExportLeadsJson = async () => {
+  const [restoringBackup, setRestoringBackup] = useState(false);
+  const [backupHistory, setBackupHistory] = useState([]);
+  const [backupHistoryLoading, setBackupHistoryLoading] = useState(false);
+
+  const refreshBackupHistory = useCallback(async () => {
+    setBackupHistoryLoading(true);
+    try {
+      setBackupHistory(await fetchBackupHistory(20));
+    } finally {
+      setBackupHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-tab-open, not a render loop
+    if (adminTab === 'system_backup' && isSuperRole) refreshBackupHistory();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adminTab, isSuperRole]);
+
+  const handleExportBackup = async () => {
     if (!canExport) {
-      if (triggerToast) {
-        triggerToast(isAr ? 'غير مصرح لك بتصدير النسخ الاحتياطية (تتطلب صلاحية Super Admin أو المالية)' : 'Unauthorized: requires Admin or Finance', 'error');
-      }
+      triggerToast?.(isAr ? 'غير مصرح لك بتصدير النسخ الاحتياطية (تتطلب صلاحية Super Admin أو المالية)' : 'Unauthorized: requires Admin or Finance', 'error');
       return;
     }
+    const passRef = { current: '' };
+    const ok = await confirm({
+      title: isAr ? 'نسخة احتياطية مشفّرة' : 'Encrypted backup',
+      message: isAr ? 'هتتصدّر العملاء والعقارات والمشاريع والطلبات والإعدادات في ملف واحد، مشفّر بكلمة السر دي. لو نسيتها، محدش هيقدر يفتح الملف تاني — احتفظ بيها في مكان آمن.' : 'Exports leads, properties, projects, demands and settings into one file, encrypted with this passphrase. Lose it and nobody can open the file again — keep it somewhere safe.',
+      confirmLabel: isAr ? 'تشفير وتنزيل' : 'Encrypt & download',
+      tone: 'primary',
+      body: <BackupPassphrasePrompt isAr={isAr} onChange={(v) => { passRef.current = v; }} />
+    });
+    if (!ok) return;
+    if (!passRef.current || passRef.current.trim().length < 8) {
+      triggerToast?.(isAr ? 'كلمة السر لازم تكون 8 حروف على الأقل' : 'Passphrase must be at least 8 characters', 'error');
+      return;
+    }
+
     setExportingBackup(true);
-    let fullLeads = leads;
     try {
-      const cloudLeads = await fetchAllLeadsForBackup();
-      if (Array.isArray(cloudLeads) && cloudLeads.length > 0) {
-        fullLeads = cloudLeads;
-      }
+      const snapshot = await fetchFullBackupSnapshot();
+      if (!snapshot) throw new Error('fetch-failed');
+      const envelope = await encryptBackup({
+        platform: '1Line Real Estate CRM Backup',
+        timestamp: new Date().toISOString(),
+        ...snapshot
+      }, passRef.current);
+      const counts = Object.fromEntries(Object.entries(snapshot).map(([k, v]) => [k, Array.isArray(v) ? v.length : 0]));
+      const totalDocuments = Object.values(counts).reduce((a, b) => a + b, 0);
+
+      const blob = new Blob([JSON.stringify(envelope)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `OneLine_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => { document.body.removeChild(link); URL.revokeObjectURL(url); }, 2000);
+
+      logBackupEvent({ status: 'success', totalDocuments, collectionsCount: Object.keys(counts).length, counts, encrypted: true })
+        .then(refreshBackupHistory);
+      triggerToast?.(isAr ? `تم تنزيل نسخة مشفّرة (${totalDocuments} سجل) بنجاح!` : `Encrypted backup downloaded (${totalDocuments} records)!`, 'success');
     } catch (err) {
-      console.warn('Backup cloud fetch fallback to memory:', err);
+      console.error(err);
+      logBackupEvent({ status: 'failed', error: err?.message || 'export-failed' }).then(refreshBackupHistory);
+      triggerToast?.(isAr ? 'فشل تجهيز النسخة الاحتياطية' : 'Failed to prepare the backup', 'error');
     } finally {
       setExportingBackup(false);
     }
-
-    const backupData = {
-      platform: '1Line Real Estate CRM Leads',
-      timestamp: new Date().toISOString(),
-      leadsCount: fullLeads.length,
-      leads: fullLeads
-    };
-    const jsonStr = JSON.stringify(backupData, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `OneLine_Leads_Backup_${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    setTimeout(() => {
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-    }, 2000);
-    triggerToast(isAr ? `تم تنزيل النسخة الاحتياطية الكاملة (${fullLeads.length} عميل) بنجاح!` : `Full backup downloaded (${fullLeads.length} leads)!`, 'success');
   };
 
-  // Full Leads Database JSON Restore
-  const handleImportLeadsJson = (e) => {
+  // Full CRM Database JSON Restore — accepts an encrypted file from handleExportBackup, or an
+  // older plain-JSON leads-only backup (back-compat with files exported before this).
+  const handleImportBackup = (e) => {
     if (!isSuperRole && !canExport) {
-      if (triggerToast) {
-        triggerToast(isAr ? 'غير مصرح لك باستعادة النسخ الاحتياطية (تتطلب صلاحية Super Admin)' : 'Unauthorized: requires Super Admin', 'error');
-      }
+      triggerToast?.(isAr ? 'غير مصرح لك باستعادة النسخ الاحتياطية (تتطلب صلاحية Super Admin)' : 'Unauthorized: requires Super Admin', 'error');
       return;
     }
     const file = e.target.files[0];
     if (!file) return;
+    e.target.value = '';
 
     const reader = new FileReader();
     reader.onload = async (event) => {
       try {
         const parsed = JSON.parse(event.target.result);
-        const importedLeads = parsed.leads || parsed;
-        if (Array.isArray(importedLeads) && importedLeads.length > 0) {
-          if (await confirm({ message: isAr ? `استعادة ${importedLeads.length} عميل من ملف النسخة الاحتياطية إلى قاعدة البيانات؟ العملاء الموجودين حالياً مش هيتغيروا، بيتضاف بس اللي ناقص.` : `Restore ${importedLeads.length} leads to the database? Existing leads are left unchanged; only missing ones are added.`, tone: 'danger' })) {
-            // Written to Firestore (not this browser): the live list then shows them on every device
-            restoreLeads(importedLeads).then((res) => {
-              if (!res.ok) {
-                triggerToast(isAr ? `فشلت الاستعادة (${res.reason}). اتستعاد ${res.restored} قبل الخطأ.` : `Restore failed (${res.reason}); ${res.restored} restored before the error.`, 'error');
-                return;
-              }
-              auditBackupRestored('leads', { restored: res.restored, skipped: res.skipped, invalid: res.invalid, fileName: file.name });
-              triggerToast(isAr
-                ? `اتستعاد ${res.restored} عميل • ${res.skipped} موجودين أصلاً${res.invalid ? ` • ${res.invalid} سجل غير صالح` : ''}`
-                : `Restored ${res.restored} • ${res.skipped} already present${res.invalid ? ` • ${res.invalid} invalid` : ''}`, res.restored ? 'success' : 'info');
-            });
-          }
+        let snapshot;
+        if (isEncryptedBackup(parsed)) {
+          const passRef = { current: '' };
+          const ok = await confirm({
+            title: isAr ? 'كلمة سر الملف المشفّر' : 'Encrypted file passphrase',
+            message: isAr ? 'أدخل كلمة السر اللي اتعملت بيها النسخة دي.' : 'Enter the passphrase this backup was encrypted with.',
+            confirmLabel: isAr ? 'فك التشفير' : 'Decrypt',
+            tone: 'primary',
+            body: <BackupPassphrasePrompt isAr={isAr} onChange={(v) => { passRef.current = v; }} />
+          });
+          if (!ok) return;
+          snapshot = await decryptBackup(parsed, passRef.current);
         } else {
-          throw new Error('Invalid format');
+          // Legacy plain file: either { leads: [...] } or a bare leads array
+          snapshot = { leads: parsed.leads || (Array.isArray(parsed) ? parsed : []) };
         }
+
+        const counts = { leads: snapshot.leads?.length || 0, properties: snapshot.properties?.length || 0, projects: snapshot.projects?.length || 0, demands: snapshot.demands?.length || 0, settings: snapshot.settings?.length || 0 };
+        const total = Object.values(counts).reduce((a, b) => a + b, 0);
+        if (!total) throw new Error('empty-backup');
+
+        const summary = Object.entries(counts).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(' • ');
+        if (!await confirm({
+          message: isAr ? `استعادة (${summary}) إلى قاعدة البيانات؟ السجلات الموجودة حالياً مش هتتغير، بيتضاف بس اللي ناقص.` : `Restore (${summary}) into the database? Existing records are left unchanged; only what's missing is added.`,
+          tone: 'danger'
+        })) return;
+
+        setRestoringBackup(true);
+        // Written to Firestore (not this browser): the live data then shows them on every device
+        const res = await restoreFullBackupSnapshot(snapshot);
+        setRestoringBackup(false);
+        if (!res.ok) {
+          triggerToast?.(isAr ? `فشلت الاستعادة (${res.reason})` : `Restore failed (${res.reason})`, 'error');
+          logBackupEvent({ status: 'failed', error: res.reason || 'restore-failed' }).then(refreshBackupHistory);
+          return;
+        }
+        const restoredTotal = (res.leads?.restored || 0) + ['properties', 'projects', 'demands', 'settings'].reduce((a, k) => a + (res[k]?.restored || 0), 0);
+        auditBackupRestored('full_backup', { restored: restoredTotal, fileName: file.name, encrypted: isEncryptedBackup(parsed) });
+        logBackupEvent({ status: 'success', restoreOf: counts }).then(refreshBackupHistory);
+        triggerToast?.(isAr ? `اتستعاد ${restoredTotal} سجل من ${total}` : `Restored ${restoredTotal} of ${total} records`, restoredTotal ? 'success' : 'info');
       } catch (err) {
         console.error(err);
-        triggerToast(isAr ? 'ملف النسخة الاحتياطية غير صالح!' : 'Invalid backup file', 'error');
+        triggerToast?.(err?.message === 'Wrong passphrase, or the file is damaged.'
+          ? (isAr ? 'كلمة السر غلط، أو الملف تالف' : 'Wrong passphrase, or the file is damaged')
+          : (isAr ? 'ملف النسخة الاحتياطية غير صالح!' : 'Invalid backup file'), 'error');
+        setRestoringBackup(false);
       }
     };
     reader.readAsText(file);
@@ -1139,11 +1196,14 @@ export const CrmAdminPanel = ({
       {/* 🛡️ TAB 9.5: SYSTEM BACKUP & RESTORE (ADMIN ONLY) */}
       {adminTab === 'system_backup' && isSuperRole && (
         <SystemBackupTab
-          handleExportLeadsJson={handleExportLeadsJson}
-          handleImportLeadsJson={handleImportLeadsJson}
+          handleExportBackup={handleExportBackup}
+          handleImportBackup={handleImportBackup}
           isAr={isAr}
-          leads={leads}
           exporting={exportingBackup}
+          restoring={restoringBackup}
+          history={backupHistory}
+          historyLoading={backupHistoryLoading}
+          onRefreshHistory={refreshBackupHistory}
         />
       )}
 
