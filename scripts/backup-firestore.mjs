@@ -21,6 +21,19 @@ const outDir = path.resolve(process.argv[2] || 'backups');
 const admin = await initAdmin();
 const db = admin.firestore();
 
+// One entry per run, so the CRM's "النسخ الاحتياطي والبيانات" tab can show this job's history
+// next to the manual backups it logs itself (src/services/backupService.js). Never throws: a
+// logging failure must not turn a good backup into a failed run, or hide a real failure.
+async function logRun(fields) {
+  try {
+    await db.collection('backups').add({
+      type: 'scheduled', source: 'github_actions', at: admin.firestore.FieldValue.serverTimestamp(), ...fields
+    });
+  } catch (err) {
+    console.warn('Could not log backup run to Firestore (non-blocking):', err?.message || err);
+  }
+}
+
 // { [collectionPath]: [{ id, data }] } — sub-collections appear under their full path
 const collections = {};
 let total = 0;
@@ -44,24 +57,39 @@ async function dumpCollection(ref) {
   total += docs.length;
 }
 
-// Raw visitor analytics are left out: they expire anyway (scripts/cleanup-analytics.mjs), hold
-// most of the documents, and re-reading them every night would use up the free plan's daily reads.
-// Daily totals and per-listing counters are still backed up.
-const SKIP = new Set(['analytics_sessions', 'analytics_visitors']);
-for (const ref of await db.listCollections()) if (!SKIP.has(ref.id)) await dumpCollection(ref);
+try {
+  // Raw visitor analytics are left out: they expire anyway (scripts/cleanup-analytics.mjs), hold
+  // most of the documents, and re-reading them every night would use up the free plan's daily reads.
+  // Daily totals and per-listing counters are still backed up.
+  const SKIP = new Set(['analytics_sessions', 'analytics_visitors']);
+  for (const ref of await db.listCollections()) if (!SKIP.has(ref.id)) await dumpCollection(ref);
 
-const now = new Date();
-const backup = {
-  format: 1,
-  project: admin.app().options.projectId || process.env.FIREBASE_PROJECT || 'line-c9601',
-  createdAt: now.toISOString(),
-  collections
-};
+  const now = new Date();
+  const backup = {
+    format: 1,
+    project: admin.app().options.projectId || process.env.FIREBASE_PROJECT || 'line-c9601',
+    createdAt: now.toISOString(),
+    collections
+  };
 
-fs.mkdirSync(outDir, { recursive: true });
-const file = path.join(outDir, `firestore-${now.toISOString().replace(/[:.]/g, '-')}.1lbk`);
-fs.writeFileSync(file, encrypt(backup, passphrase));
+  fs.mkdirSync(outDir, { recursive: true });
+  const file = path.join(outDir, `firestore-${now.toISOString().replace(/[:.]/g, '-')}.1lbk`);
+  const encrypted = encrypt(backup, passphrase);
+  fs.writeFileSync(file, encrypted);
 
-for (const [name, docs] of Object.entries(collections).sort()) console.log(`${String(docs.length).padStart(6)}  ${name}`);
-console.log(`✔ ${total} documents in ${Object.keys(collections).length} collections → ${path.relative(process.cwd(), file)} (${(fs.statSync(file).size / 1024).toFixed(1)} KB, encrypted)`);
-process.exit(0);
+  for (const [name, docs] of Object.entries(collections).sort()) console.log(`${String(docs.length).padStart(6)}  ${name}`);
+  console.log(`✔ ${total} documents in ${Object.keys(collections).length} collections → ${path.relative(process.cwd(), file)} (${(encrypted.length / 1024).toFixed(1)} KB, encrypted)`);
+
+  await logRun({
+    status: 'success',
+    totalDocuments: total,
+    collectionsCount: Object.keys(collections).length,
+    sizeBytes: encrypted.length,
+    fileName: path.basename(file)
+  });
+  process.exit(0);
+} catch (err) {
+  console.error(err);
+  await logRun({ status: 'failed', error: String(err?.message || err).slice(0, 500) });
+  process.exit(1);
+}

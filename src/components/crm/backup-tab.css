@@ -1,0 +1,41 @@
+/* SystemBackupTab + BackupPassphrasePrompt: kept out of the CRM's inline-style ratchet
+   (tests/unit/design-tokens.test.mjs) by living in classes instead of inline style objects. */
+
+.backup-info-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: var(--crm-subtle);
+  border: 1px solid var(--crm-line);
+  border-radius: 12px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+}
+.backup-info-note__icon { color: var(--crm-accent); flex-shrink: 0; margin-top: 2px; }
+.backup-info-note__text { margin: 0; font-size: var(--crm-text-sm); color: var(--crm-muted); line-height: 1.7; }
+
+.backup-history {
+  margin-top: 24px;
+  background: var(--crm-subtle);
+  border: 1px solid var(--crm-line);
+  border-radius: 14px;
+  padding: 20px 24px;
+}
+.backup-history__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.backup-history__title { margin: 0; font-size: var(--crm-text-base); font-weight: 700; color: var(--crm-ink); }
+.backup-history__rate { margin-inline-start: 10px; font-weight: 500; font-size: var(--crm-text-sm); color: var(--crm-muted); }
+.backup-history__refresh {
+  background: none; border: none; cursor: pointer; color: var(--crm-accent);
+  display: flex; align-items: center; gap: 6px; font-size: var(--crm-text-sm);
+}
+.backup-history__empty { margin: 0; font-size: var(--crm-text-sm); color: var(--crm-muted); }
+
+.backup-history-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--crm-line); }
+.backup-history-row__icon--ok { color: var(--crm-success); flex-shrink: 0; }
+.backup-history-row__icon--fail { color: var(--crm-danger); flex-shrink: 0; }
+.backup-history-row__body { flex: 1; min-width: 0; }
+.backup-history-row__title { font-size: var(--crm-text-sm); color: var(--crm-ink); font-weight: 600; }
+.backup-history-row__meta { font-size: var(--crm-text-xs); color: var(--crm-muted); }
+
+.backup-passphrase { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.backup-passphrase__hint { margin: 0; font-size: var(--crm-text-sm); color: var(--crm-muted); }

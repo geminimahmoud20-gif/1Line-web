@@ -14,6 +14,7 @@ export * from './services/adStats.js';
 export * from './services/clientErrors.js';
 export * from './services/contactIntents.js';
 export * from './services/leads.js';
+export * from './services/backupService.js';
 export * from './services/team.js';
 export * from './services/downloads.js';
 export * from './services/deals.js';
