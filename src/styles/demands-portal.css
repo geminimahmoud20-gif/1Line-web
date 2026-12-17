@@ -1,4 +1,13 @@
 /* Public buyer-requests page (components/DemandsPortal): the category pills, the sort row, the filter note and the empty state */
+.demands-owner-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
+  padding: 12px 16px; margin-bottom: 16px; border-radius: 12px; cursor: pointer; font: inherit;
+  border: 1px dashed rgba(13, 72, 161, 0.25); background: var(--bg-muted, #f8fafc); color: var(--text-secondary, #475569);
+  font-size: 0.88rem; font-weight: 700; transition: background 0.2s ease, border-color 0.2s ease;
+}
+.demands-owner-toggle:hover { background: rgba(13, 72, 161, 0.06); border-color: rgba(13, 72, 161, 0.4); }
+.demands-owner-toggle span:last-child { color: var(--primary, #0d48a1); font-size: 1rem; }
+
 .demands-pills { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; scroll-margin-top: 96px; scrollbar-width: none; }
 .demands-pills::-webkit-scrollbar { display: none; }
 .demands-pill {

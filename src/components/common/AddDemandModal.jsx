@@ -44,15 +44,22 @@ export default function AddDemandModal({
     type: 'apartment',
     area: '', // the visitor picks it (a hidden 'east' default was saved under another area's name)
     budget: '',
-    paymentMethod: 'cash',
-    timeframe: 'immediate',
-    urgency: 'high',
+    // Neutral defaults: most buyers are neither "ready cash this instant" nor "100% cash only" —
+    // defaulting to the rarest, most eager option skewed every demand nobody actively changed this
+    // dropdown for, both as data (what sellers/the team see as "urgent") and the request text itself.
+    paymentMethod: 'flexible',
+    timeframe: 'flexible',
+    urgency: 'medium',
     minSize: '',
     notes: ''
   });
 
   const [phoneCountry, setPhoneCountry] = useState('+20');
   const [phoneError, setPhoneError] = useState('');
+  // Almost everyone's WhatsApp is their phone number — asking for it a second time, in its own
+  // field with its own country picker, is pure friction. Default to "same number" and only show
+  // a separate WhatsApp field for the (rare) visitor who unchecks it.
+  const [whatsappSameAsPhone, setWhatsappSameAsPhone] = useState(true);
   const [whatsappCountry, setWhatsappCountry] = useState('+20');
   const [whatsappError, setWhatsappError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -103,24 +110,26 @@ export default function AddDemandModal({
       return;
     }
 
-    // WhatsApp is mandatory
-    const waValue = formData.whatsapp || formData.phone;
-    if (!waValue || !waValue.trim()) {
-      setWhatsappError(isAr ? 'رقم الواتساب إلزامي للتواصل وإرسال العروض' : 'WhatsApp number is required');
-      return;
-    }
+    // WhatsApp is mandatory, unless it's the same number already validated above
+    if (!whatsappSameAsPhone) {
+      const waValue = formData.whatsapp;
+      if (!waValue || !waValue.trim()) {
+        setWhatsappError(isAr ? 'رقم الواتساب إلزامي للتواصل وإرسال العروض' : 'WhatsApp number is required');
+        return;
+      }
 
-    const waCountryObj = SUPPORTED_COUNTRIES.find(c => c.code === whatsappCountry);
-    const isWaValid = waCountryObj ? waCountryObj.regex.test(waValue) : true;
-    if (!isWaValid) {
-      setWhatsappError(isAr ? 'صيغة رقم الواتساب غير صحيحة' : 'Invalid WhatsApp number format');
-      return;
+      const waCountryObj = SUPPORTED_COUNTRIES.find(c => c.code === whatsappCountry);
+      const isWaValid = waCountryObj ? waCountryObj.regex.test(waValue) : true;
+      if (!isWaValid) {
+        setWhatsappError(isAr ? 'صيغة رقم الواتساب غير صحيحة' : 'Invalid WhatsApp number format');
+        return;
+      }
     }
 
     setIsSubmitting(true);
 
     const fullPhone = `${phoneCountry}${formData.phone.replace(/^0+/, '')}`;
-    const fullWhatsapp = formData.whatsapp ? `${whatsappCountry}${formData.whatsapp.replace(/^0+/, '')}` : fullPhone;
+    const fullWhatsapp = (!whatsappSameAsPhone && formData.whatsapp) ? `${whatsappCountry}${formData.whatsapp.replace(/^0+/, '')}` : fullPhone;
     
     // Construct rich text for Arabic & English
     const allAreas = getAreas().filter(a => a.id !== 'all');
@@ -456,20 +465,34 @@ export default function AddDemandModal({
                   </div>
                 </div>
 
-                <div style={{ marginTop: '10px' }}>
-                  <PhoneInputField
-                    label={isAr ? 'رقم الواتساب * (إلزامي لإرسال العروض والمطابقات)' : 'WhatsApp Number * (Required for Matches)'}
-                    value={formData.whatsapp}
-                    onChange={(val) => {
-                      setFormData({ ...formData, whatsapp: val });
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '12px', fontSize: '0.85rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={whatsappSameAsPhone}
+                    onChange={(e) => {
+                      setWhatsappSameAsPhone(e.target.checked);
                       if (whatsappError) setWhatsappError('');
                     }}
-                    country={whatsappCountry}
-                    onCountryChange={setWhatsappCountry}
-                    error={whatsappError}
-                    required
                   />
-                </div>
+                  <span>{isAr ? 'رقم الواتساب نفس رقم الهاتف اللي فوق' : 'My WhatsApp is the same as the phone number above'}</span>
+                </label>
+
+                {!whatsappSameAsPhone && (
+                  <div style={{ marginTop: '10px' }}>
+                    <PhoneInputField
+                      label={isAr ? 'رقم الواتساب * (إلزامي لإرسال العروض والمطابقات)' : 'WhatsApp Number * (Required for Matches)'}
+                      value={formData.whatsapp}
+                      onChange={(val) => {
+                        setFormData({ ...formData, whatsapp: val });
+                        if (whatsappError) setWhatsappError('');
+                      }}
+                      country={whatsappCountry}
+                      onCountryChange={setWhatsappCountry}
+                      error={whatsappError}
+                      required
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Submit Button */}
