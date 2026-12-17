@@ -12,6 +12,7 @@ import { normalizeBookingPhone, phoneProblem, nameProblem } from '../../utils/co
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
 import { unitDisplayCode } from '../../utils/propertyCode';
+import { getWhatsAppUrl } from '../../utils/founderCmsData';
 
 const money = (n) => (n ? Number(n).toLocaleString('en-US') : '0');
 
@@ -32,6 +33,7 @@ export default function SubmitOfferModal({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [success, setSuccess] = useState(false);
+  const [hp, setHp] = useState('');
 
   if (!isOpen || !property) return null;
 
@@ -60,7 +62,7 @@ export default function SubmitOfferModal({
     if (busy) return;
     setErr('');
 
-    const spam = checkFormSpamProtection('', 'property_price_offer');
+    const spam = checkFormSpamProtection(hp, 'property_price_offer');
     if (!spam.allowed) {
       setErr(isAr ? spam.message_ar : spam.message_en);
       return;
@@ -136,14 +138,13 @@ export default function SubmitOfferModal({
   };
 
   const handleOpenWhatsApp = () => {
-    const cleanPhone = '201012345678'; // fallback agency number or advisor
     const propTitle = isAr
       ? (property.title_ar || property.title_en || property.id)
       : (property.title_en || property.title_ar || property.id);
     const msg = isAr
       ? `مرحباً 1Line، قدمت عرض سعر تفاوضي بقيمة ${money(proposedPrice)} ج.م على عقار كود (${unitDisplayCode(property)}: ${propTitle}) وأود المتابعة معكم.`
       : `Hello 1Line, I submitted a counter-offer of ${money(proposedPrice)} EGP on property (${unitDisplayCode(property)}).`;
-    window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    window.open(getWhatsAppUrl(msg), '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -207,6 +208,16 @@ export default function SubmitOfferModal({
 
         {!success ? (
           <form onSubmit={handleSubmit} noValidate>
+            <input
+              type="text"
+              name="user_offer_ref_hp"
+              value={hp}
+              onChange={(e) => setHp(e.target.value)}
+              tabIndex="-1"
+              autoComplete="off"
+              aria-hidden="true"
+              style={{ position: 'absolute', opacity: 0, zIndex: -1, pointerEvents: 'none', height: 0 }}
+            />
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
               <div style={{
