@@ -4,6 +4,7 @@ import AreaManagerPanel from './AreaManagerPanel';
 import FounderCmsPanel from './FounderCmsPanel';
 import ClientErrorsPanel from './ClientErrorsPanel';
 import TeamPanel from './TeamPanel';
+import './system-section.css';
 
 // Loaded on demand so the UI kit and its motion code never reach other screens' first load
 const UiKitPanel = lazy(() => import('./UiKitPanel'));
@@ -26,6 +27,19 @@ const SUB_TABS = [
   { id: 'errors', ar: 'أخطاء الموقع', en: 'Site errors' },
   { id: 'uikit', ar: 'مكتبة التصميم', en: 'UI kit' }
 ];
+
+// Shown while a sub-tab's chunk downloads, so a slow connection shows a spinner
+// instead of a blank content area (the sub-nav above stays interactive either way).
+function SubTabLoading({ isAr }) {
+  return (
+    <div className="crm-system-subtab-loading">
+      <div className="crm-system-subtab-loading__spinner" />
+      <span className="crm-system-subtab-loading__label">
+        {isAr ? 'جاري التحميل...' : 'Loading...'}
+      </span>
+    </div>
+  );
+}
 
 export function RestrictedSection({ isAr, onBack }) {
   return (
@@ -100,11 +114,11 @@ export default function SystemSection({ lang, triggerToast, properties, leads, s
       {subTab === 'team' && <TeamPanel lang={lang} leads={leads} triggerToast={triggerToast} />}
       {subTab === 'areas' && <AreaManagerPanel lang={lang} triggerToast={triggerToast} properties={properties} leads={leads} />}
       {subTab === 'corporate' && <FounderCmsPanel lang={lang} triggerToast={triggerToast} />}
-      {subTab === 'site' && <Suspense fallback={null}><SiteSettingsPanel lang={lang} triggerToast={triggerToast} /></Suspense>}
-      {subTab === 'alerts' && <Suspense fallback={null}><AlertsSettingsPanel /></Suspense>}
-      {subTab === 'audit' && <Suspense fallback={null}><AuditLogPanel lang={lang} /></Suspense>}
+      {subTab === 'site' && <Suspense fallback={<SubTabLoading isAr={isAr} />}><SiteSettingsPanel lang={lang} triggerToast={triggerToast} /></Suspense>}
+      {subTab === 'alerts' && <Suspense fallback={<SubTabLoading isAr={isAr} />}><AlertsSettingsPanel /></Suspense>}
+      {subTab === 'audit' && <Suspense fallback={<SubTabLoading isAr={isAr} />}><AuditLogPanel lang={lang} /></Suspense>}
       {subTab === 'errors' && <ClientErrorsPanel lang={lang} triggerToast={triggerToast} />}
-      {subTab === 'uikit' && <Suspense fallback={null}><UiKitPanel /></Suspense>}
+      {subTab === 'uikit' && <Suspense fallback={<SubTabLoading isAr={isAr} />}><UiKitPanel /></Suspense>}
       {(subTab === 'backup' || subTab === 'automation') && renderAdminPanel(subTab === 'backup' ? 'system_backup' : 'automation')}
     </div>
   );
