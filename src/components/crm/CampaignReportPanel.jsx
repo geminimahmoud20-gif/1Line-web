@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Megaphone, Copy, Link2, RefreshCw, Users, ChevronDown, ChevronUp } from 'lucide-react';
-import { campaignReport, campaignTotals, typeSummary, PERIODS } from '../../utils/campaignReport';
-import { sumDays, dayRange } from '../../utils/analyticsSummary';
+import { campaignReport, campaignTotals, typeSummary } from '../../utils/campaignReport';
+import { sumDays } from '../../utils/analyticsSummary';
+import { resolveRange, addDays } from '../../utils/reportPeriods';
 import { LOST_REASONS } from '../../utils/crmLeadViews';
 import { STAGE_NAMES } from '../../utils/stages';
 import { loadCampaignSpend, saveCampaignSpend, loadCampaignLinks, saveCampaignLinks, pullMetaSpend, subscribeToContactIntents, loadAnalyticsDays } from '../../firebaseLazy';
@@ -13,7 +14,9 @@ import { LANDINGS, PLATFORMS, CAMPAIGN_TYPES, buildUtmLink, slugify, typedCampai
 import { SITE_URL } from '../../config/siteConfig';
 import { applyPull } from '../../../api/_meta-spend-core.js';
 import AdsPerformance from './AdsPerformance';
+import ReportControls from './ReportControls';
 import './campaign-report.css';
+import './performance-report.css';
 
 const SPEND_KEY = 'crm_campaign_spend_v1';
 const readSpend = () => { try { return JSON.parse(localStorage.getItem(SPEND_KEY) || '{}') || {}; } catch { return {}; } };
@@ -121,7 +124,12 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
   const isAr = lang === 'ar';
   const L = (ar, en) => (isAr ? ar : en);
   const [by, setBy] = useState('campaign');
-  const [period, setPeriod] = useState('30');
+  const [now] = useState(() => Date.now());
+  const [preset, setPreset] = useState('30');
+  const [custom, setCustom] = useState({ from: '', to: '' });
+  const [mode, setMode] = useState('none');
+  const range = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
+  const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
   const [spend, setSpend] = useState(readSpend);
   const [openRow, setOpenRow] = useState(null); // the one row.key whose client list is shown
 
@@ -133,8 +141,8 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
     at: i.createdAt?.toMillis ? i.createdAt.toMillis() : (Date.parse(i.createdAt || '') || 0)
   })), [intents]);
   const baseRows = useMemo(
-    () => campaignReport(leads, { by, days: PERIODS.find((p) => p.id === period)?.days || 0, spend, taps }),
-    [leads, by, period, spend, taps]
+    () => campaignReport(leads, { by, range, spend, taps }),
+    [leads, by, range, spend, taps]
   );
 
   // Site traffic per campaign (analytics_daily, the same source VisitorIntelligencePanel reads): how many
@@ -145,14 +153,12 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
   useEffect(() => {
     if (by !== 'campaign') return undefined;
     let alive = true;
-    const days = PERIODS.find((p) => p.id === period)?.days || 0;
-    const fromDay = days > 0 ? dayRange(days)[0] : '2000-01-01';
-    loadAnalyticsDays(fromDay).then((res) => {
+    loadAnalyticsDays(range.from, addDays(range.to, 1)).then((res) => {
       if (!alive || !res?.ok) return;
       setSessionsByCampaign(sumDays(res.data).totals.campaigns || {});
     }).catch(() => {});
     return () => { alive = false; };
-  }, [by, period]);
+  }, [by, range]);
 
   const rows = useMemo(() => baseRows.map((r) => {
     if (by !== 'campaign') return { ...r, sessions: null, sessionToLeadRate: 0 };
@@ -316,12 +322,8 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
             <button key={id} type="button" role="radio" aria-checked={by === id} className={by === id ? 'is-on' : ''} onClick={() => setBy(id)}>{label}</button>
           ))}
         </div>
-        <div className="cr-seg" role="radiogroup" aria-label={L('الفترة', 'Period')}>
-          {PERIODS.map((p) => (
-            <button key={p.id} type="button" role="radio" aria-checked={period === p.id} className={period === p.id ? 'is-on' : ''} onClick={() => setPeriod(p.id)}>{isAr ? p.ar : p.en}</button>
-          ))}
-        </div>
       </div>
+      <ReportControls ctl={ctl} range={range} now={now} isAr={isAr} showCompare={false} />
 
       {rows.length === 0 ? (
         <EmptyState

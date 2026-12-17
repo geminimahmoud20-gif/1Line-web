@@ -1,16 +1,24 @@
 import { useMemo, useState } from 'react';
 import { Gauge } from 'lucide-react';
-import { sellerReport, PERIODS } from '../../utils/sellerReport';
+import { sellerReport } from '../../utils/sellerReport';
+import { resolveRange } from '../../utils/reportPeriods';
 import { getLiveLeadDesks } from '../../utils/rbacRules';
 import { getActiveAccessConfig } from '../../services/accessConfig';
 import { EmptyState } from '../ui';
+import ReportControls from './ReportControls';
 import './seller-report.css';
+import './performance-report.css';
 
 /** «أداء البياعين»: reply speed, visits, closings and what is waiting, per person or team. */
 export default function SellerReportPanel({ leads = [], lang = 'ar' }) {
   const isAr = lang === 'ar';
   const L = (ar, en) => (isAr ? ar : en);
-  const [period, setPeriod] = useState('30');
+  const [now] = useState(() => Date.now());
+  const [preset, setPreset] = useState('30');
+  const [custom, setCustom] = useState({ from: '', to: '' });
+  const [mode, setMode] = useState('none');
+  const range = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
+  const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
 
   const rows = useMemo(() => {
     const desks = getLiveLeadDesks(getActiveAccessConfig());
@@ -19,8 +27,8 @@ export default function SellerReportPanel({ leads = [], lang = 'ar' }) {
       const d = desks.find((x) => x.value === v);
       return d ? (isAr ? d.label_ar : d.label_en) : v;
     };
-    return sellerReport(leads, { days: PERIODS.find((p) => p.id === period)?.days || 0, deskLabel });
-  }, [leads, period, isAr]); // eslint-disable-line react-hooks/exhaustive-deps -- L only reads isAr
+    return sellerReport(leads, { range, deskLabel });
+  }, [leads, range, isAr]); // eslint-disable-line react-hooks/exhaustive-deps -- L only reads isAr
 
   return (
     <section className="sr-panel" aria-labelledby="sr-title">
@@ -29,11 +37,7 @@ export default function SellerReportPanel({ leads = [], lang = 'ar' }) {
         <p>{L('سرعة الرد، والمعاينات، والإغلاق، واللي مستني رد دلوقتي، لكل بياع أو فريق.', 'Reply speed, visits, closings and what is waiting, per person or team.')}</p>
       </header>
 
-      <div className="sr-seg" role="radiogroup" aria-label={L('الفترة', 'Period')}>
-        {PERIODS.map((p) => (
-          <button key={p.id} type="button" role="radio" aria-checked={period === p.id} className={period === p.id ? 'is-on' : ''} onClick={() => setPeriod(p.id)}>{isAr ? p.ar : p.en}</button>
-        ))}
-      </div>
+      <ReportControls ctl={ctl} range={range} now={now} isAr={isAr} showCompare={false} />
 
       {rows.length === 0 ? (
         <EmptyState icon={<Gauge size={22} />} title={L('مفيش عملاء في الفترة دي', 'No leads in this period')} description={L('أول ما عملاء يتوزعوا على البياعين هتظهر أرقامهم هنا.', 'Numbers appear once leads are assigned.')} />

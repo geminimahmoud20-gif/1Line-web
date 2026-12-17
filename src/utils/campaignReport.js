@@ -8,15 +8,10 @@ import { leadCampaign, leadCreatedMs, phoneKey } from './crmLeadViews.js';
 import { CAMPAIGN_TYPES, campaignTypeOf } from './utmLinks.js';
 import { reachedAny, msToReach, avgDays } from './stageHistory.js';
 import { leadCommission } from './commission.js';
+import { inRange } from './reportPeriods.js';
 
 const VISITED = new Set(['site_visit', 'negotiating', 'closing', 'closed']);
 const CONTACTED = new Set(['contacted', ...VISITED]);
-
-export const PERIODS = [
-  { id: '7', days: 7, ar: 'آخر ٧ أيام', en: 'Last 7 days' },
-  { id: '30', days: 30, ar: 'آخر ٣٠ يوم', en: 'Last 30 days' },
-  { id: 'all', days: 0, ar: 'من البداية', en: 'All time' }
-];
 
 /** Key under which a campaign's spend is stored */
 export const spendKey = (campaign, ad = '') => (ad ? `${campaign}::${ad}` : campaign);
@@ -24,10 +19,12 @@ export const spendKey = (campaign, ad = '') => (ad ? `${campaign}::${ad}` : camp
 /**
  * Rows for the report, best first.
  * @param {object[]} leads
- * @param {{by?: 'campaign'|'ad', days?: number, now?: number, spend?: Record<string, number>}} opts
+ * @param {{by?: 'campaign'|'ad', range?: {from: string, to: string}|null, days?: number, now?: number, spend?: Record<string, number>}} opts
+ *   `range` (a reportPeriods.js day range) takes over `days` when given.
  */
-export function campaignReport(leads = [], { by = 'campaign', days = 0, now = Date.now(), spend = {}, taps = [] } = {}) {
+export function campaignReport(leads = [], { by = 'campaign', range = null, days = 0, now = Date.now(), spend = {}, taps = [] } = {}) {
   const since = days > 0 ? now - days * 86400000 : 0;
+  const outOfRange = (ms) => (range ? !inRange(ms, range) : (since && ms < since));
   const rows = new Map();
   // People, not requests: someone who asks twice (a buyer request and a sell request, a second try with another
   // spelling of the name) is one person in a campaign. A person is told by their phone; a lead with no phone counts alone.
@@ -35,7 +32,7 @@ export function campaignReport(leads = [], { by = 'campaign', days = 0, now = Da
   for (const [i, l] of leads.entries()) {
     const c = leadCampaign(l);
     if (!c) continue;
-    if (since && leadCreatedMs(l) < since) continue;
+    if (outOfRange(leadCreatedMs(l))) continue;
     const ad = by === 'ad' ? (c.ad || '—') : '';
     const key = spendKey(c.campaign, ad === '—' ? '' : ad) + (by === 'ad' && ad === '—' ? '::—' : '');
     const row = rows.get(key) || { key, campaign: c.campaign, ad, source: c.source, contacts: 0, leads: 0, requests: 0, contacted: 0, visits: 0, closed: 0, lost: 0, toVisit: [], reasons: {}, wonCommission: 0, expectedCommission: 0, people: new Map() };
@@ -88,7 +85,7 @@ export function campaignReport(leads = [], { by = 'campaign', days = 0, now = Da
     // A tap the team linked to the lead it became is already counted as a lead, and a dismissed one was not a person:
     // only the taps that stayed taps count here, so the two numbers do not overlap
     if (t.status === 'linked' || t.status === 'dismissed') continue;
-    if (since && Number(t.at) < since) continue;
+    if (outOfRange(Number(t.at))) continue;
     const content = by === 'ad' ? String(t.content || '').trim() : '';
     const ad = by === 'ad' ? (content || '—') : '';
     const key = spendKey(campaign, content) + (by === 'ad' && !content ? '::—' : '');
