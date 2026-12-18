@@ -212,9 +212,7 @@ html [dir="rtl"] .calc-range-limits-ltr > span { direction: rtl; }
 /* "ج.م / شهر" under the big monthly figure is a unit, not a second figure */
 html .result-primary-number .curr { font-size: 0.42em; font-weight: 600; opacity: 0.85; }
 
-/* Demands portal: the add-request button that replaced the second hero */
-html .demands-add-cta { display: flex; justify-content: center; margin: 4px 0 24px; }
-html .demands-add-cta .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 26px; border-radius: 12px; font-weight: 800; }
+/* Demands portal: the hero add-request card's own responsive layout lives in demands-portal.css */
 
 @media (max-width: 480px) {
   /* Demand card buttons: full width, one per row, label never cut */
