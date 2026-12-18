@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { 
-  Zap, Sparkles, CheckCircle2, AlertCircle, MapPin, 
-  Building2, Home, Store, Briefcase, Compass, Users, Coins, Flame, 
+  Zap, Sparkles, CheckCircle2, AlertCircle, MapPin,
+  Building2, Building, Home, Store, Briefcase, Compass, Users, Coins, Flame,
   Repeat2, Send, Sprout, Factory
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -161,6 +161,8 @@ export const DemandsPortal = ({
         return { label: isAr ? 'مكتب إداري / عيادة' : 'Office / Clinic', Icon: Briefcase };
       case 'land':
         return { label: isAr ? 'أرض فضاء / استثمارية' : 'Land / Investment', Icon: Compass };
+      case 'building':
+        return { label: isAr ? 'عمارة / برج سكني' : 'Entire Building', Icon: Building };
       case 'agri_land':
       case 'farm':
         return { label: isAr ? (type === 'farm' ? 'مزرعة / حديقة فاكهة' : 'أرض زراعية') : (type === 'farm' ? 'Farm' : 'Farmland'), Icon: Sprout };
@@ -315,7 +317,7 @@ export const DemandsPortal = ({
         {[
           { id: 'all', label_ar: 'كل الطلبات', label_en: 'All requests', count: allPublished.length },
           ...DEMAND_CATEGORIES.map((c) => ({ ...c, count: allPublished.filter(d => c.test(d.type)).length }))
-        ].filter((cat) => cat.count > 0 || !['agricultural', 'industrial'].includes(cat.id)).map(cat => {
+        ].filter((cat) => cat.count > 0 || !['agricultural', 'industrial', 'building'].includes(cat.id)).map(cat => {
           const isActive = selectedCategory === cat.id && activeAreaFilter === 'all';
           return (
             <button

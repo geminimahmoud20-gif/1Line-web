@@ -9,7 +9,10 @@ export const DEMAND_CATEGORIES = [
   { id: 'villa', label_ar: 'فيلات ومنازل', single_ar: 'فيلا أو بيت', label_en: 'Villas & houses', test: (t) => t === 'villa' || t === 'house' },
   { id: 'retail', label_ar: 'محلات وتجاري', single_ar: 'محل تجاري', label_en: 'Shops & retail', test: (t) => ['retail', 'commercial', 'shop', 'showroom'].includes(t) },
   { id: 'office', label_ar: 'مكاتب وعيادات', single_ar: 'مكتب أو عيادة', label_en: 'Offices & clinics', test: (t) => ['office', 'administrative', 'clinic', 'medical'].includes(t) },
-  { id: 'land', label_ar: 'أراضي', single_ar: 'أرض', label_en: 'Land', test: (t) => t === 'land' || t === 'building' },
+  { id: 'land', label_ar: 'أراضي', single_ar: 'أرض', label_en: 'Land', test: (t) => t === 'land' },
+  // A whole building is its own asset class, not land — lumping it under "أراضي" hid "عمارة"
+  // requests from anyone filtering for a building, and showed them wrongly to land-only buyers.
+  { id: 'building', label_ar: 'عمارات كاملة', single_ar: 'عمارة كاملة', label_en: 'Whole buildings', test: (t) => t === 'building' },
   { id: 'agricultural', label_ar: 'زراعي', single_ar: 'أرض زراعية', label_en: 'Agricultural', test: (t) => isAgriculturalType(t) },
   { id: 'industrial', label_ar: 'صناعي', single_ar: 'مصنع أو مخزن', label_en: 'Industrial', test: (t) => isIndustrialType(t) }
 ];
