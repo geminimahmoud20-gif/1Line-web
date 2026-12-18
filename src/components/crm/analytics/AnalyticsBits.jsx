@@ -14,14 +14,18 @@ export function Section({ title, hint, children, style }) {
   );
 }
 
+// Beyond this, the previous period was too small for the % to mean anything (e.g. 1 → 35 reads as "+3400%")
+const DELTA_CAP = 300;
+
 /** `delta`: % change vs the previous period. undefined = no comparison; null = nothing to compare against. */
 export function Kpi({ label, value, sub, tone = 'info', delta, isAr = true }) {
+  const capped = typeof delta === 'number' && Math.abs(delta) > DELTA_CAP;
   const deltaNode = delta === undefined ? null : (
     <span
       className={`ai-kpi-delta${delta > 0 ? ' up' : delta < 0 ? ' down' : ''}`}
       title={isAr ? 'مقارنة بنفس عدد الأيام قبل الفترة دي' : 'vs the same number of days before this period'}
     >
-      {delta === null ? (isAr ? 'جديد' : 'new') : `${delta > 0 ? '+' : ''}${delta}%`}
+      {delta === null ? (isAr ? 'جديد' : 'new') : capped ? `${delta > 0 ? '+' : '-'}${DELTA_CAP}%+` : `${delta > 0 ? '+' : ''}${delta}%`}
     </span>
   );
   return (
@@ -66,8 +70,8 @@ const shortDay = (day) => { const [, m, d] = day.split('-'); return `${d}/${m}`;
 export function DayColumns({ days, isAr }) {
   const max = Math.max(1, ...days.map((d) => d.value));
   const yTicks = [max, Math.round(max / 2), 0];
-  // Only label a few dates on the x-axis so they don't overlap; always include the first and last day
-  const labelEvery = Math.max(1, Math.ceil(days.length / 6));
+  // Label every day when there's room (7/30-day views); sample for longer ranges so labels don't overlap
+  const labelEvery = days.length <= 10 ? 1 : Math.max(1, Math.ceil(days.length / 10));
 
   return (
     <div className="ai-daychart">
@@ -79,8 +83,9 @@ export function DayColumns({ days, isAr }) {
           {days.map((d) => (
             <div key={d.day} className="ai-daychart-col"
               title={`${shortDay(d.day)} — ${isAr ? 'زيارات' : 'visits'} ${d.value}${d.mark ? ` • ${isAr ? 'طلبات' : 'leads'} ${d.mark}` : ''}`}>
-              {d.mark > 0 && <span className="ai-daychart-mark" />}
-              <div className="ai-daychart-bar" style={{ height: `${Math.max(2, (d.value / max) * 85)}%`, opacity: d.value ? 1 : 0.25 }} />
+              <div className="ai-daychart-bar" style={{ height: `${Math.max(2, (d.value / max) * 85)}%`, opacity: d.value ? 1 : 0.25 }}>
+                {d.mark > 0 && <span className="ai-daychart-mark" />}
+              </div>
             </div>
           ))}
         </div>

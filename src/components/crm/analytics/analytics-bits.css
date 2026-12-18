@@ -21,11 +21,11 @@
 }
 .ai-daychart-body { flex: 1; min-width: 0; }
 .ai-daychart-row { display: flex; align-items: flex-end; gap: 3px; height: 140px; border-bottom: 1px solid var(--crm-line); }
-.ai-daychart-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; cursor: default; }
+.ai-daychart-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; cursor: default; }
+.ai-daychart-bar { background: var(--crm-info-solid); border-radius: 3px 3px 0 0; position: relative; }
 .ai-daychart-mark {
-  position: absolute; top: -3px; left: 50%; transform: translateX(-50%); width: 9px; height: 9px; border-radius: 50%;
+  position: absolute; top: -7px; left: 50%; transform: translateX(-50%); width: 9px; height: 9px; border-radius: 50%;
   background: var(--crm-positive-solid); border: 2px solid var(--crm-card); box-shadow: 0 0 0 1px var(--crm-positive-solid);
 }
-.ai-daychart-bar { background: var(--crm-info-solid); border-radius: 3px 3px 0 0; }
 .ai-daychart-labels { display: flex; gap: 3px; margin-top: 4px; }
 .ai-daychart-label { flex: 1; min-width: 0; font-size: var(--crm-text-xs); color: var(--crm-faint); text-align: center; font-variant-numeric: tabular-nums; }
