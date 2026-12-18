@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Search, Building2, MessageSquare } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Search, Building2, Home } from 'lucide-react';
 import { updatePageSeo } from '../utils/seoHelper';
 
 /**
@@ -44,8 +44,8 @@ export default function NotFoundPage({ lang = 'ar', variant = 'page' }) {
         <Link to="/buy" className="lx-btn lx-btn-ghost">
           <Search size={18} /> {isAr ? 'اطلب عقاراً بمواصفاتك' : 'Request a property'}
         </Link>
-        <Link to="/" className="lx-btn lx-btn-link">
-          <MessageSquare size={18} /> {isAr ? 'الصفحة الرئيسية' : 'Home'}
+        <Link to="/" className="lx-btn lx-btn-ghost">
+          <Home size={18} /> {isAr ? 'الصفحة الرئيسية' : 'Home'}
         </Link>
       </div>
     </section>
