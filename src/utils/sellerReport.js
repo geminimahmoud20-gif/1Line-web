@@ -6,29 +6,25 @@
 import { leadCreatedMs, toMs, waitingMs, responseSlaMs, isOverdue, localDayKey } from './crmLeadViews.js';
 import { assigneeValue, isPersonValue } from './assignees.js';
 import { reachedAny } from './stageHistory.js';
+import { inRange } from './reportPeriods.js';
 
 const CONTACTED = new Set(['contacted', 'site_visit', 'negotiating', 'closing', 'closed']);
 const VISITED = new Set(['site_visit', 'negotiating', 'closing', 'closed']);
-
-export const PERIODS = [
-  { id: '7', days: 7, ar: 'آخر ٧ أيام', en: 'Last 7 days' },
-  { id: '30', days: 30, ar: 'آخر ٣٠ يوم', en: 'Last 30 days' },
-  { id: 'all', days: 0, ar: 'من البداية', en: 'All time' }
-];
 
 const isOpen = (l) => !l.isArchived && l.status !== 'lost' && l.status !== 'closed';
 
 /**
  * Rows for the report, most closings then most visits first.
  * @param {object[]} leads
- * @param {{days?: number, now?: number, deskLabel?: (value: string) => string}} opts
+ * @param {{range?: {from: string, to: string}|null, days?: number, now?: number, deskLabel?: (value: string) => string}} opts
+ *   `range` (a reportPeriods.js day range) takes over `days` when given.
  */
-export function sellerReport(leads = [], { days = 0, now = Date.now(), deskLabel = (v) => v } = {}) {
+export function sellerReport(leads = [], { range = null, days = 0, now = Date.now(), deskLabel = (v) => v } = {}) {
   const since = days > 0 ? now - days * 86400000 : 0;
   const rows = new Map();
   for (const l of leads) {
     if (!l || l.isArchived) continue;
-    if (since && leadCreatedMs(l) < since) continue;
+    if (range ? !inRange(leadCreatedMs(l), range) : (since && leadCreatedMs(l) < since)) continue;
     const value = assigneeValue(l);
     const row = rows.get(value) || {
       value,

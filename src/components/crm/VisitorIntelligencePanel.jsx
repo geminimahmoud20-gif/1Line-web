@@ -5,14 +5,16 @@ import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { recordTimeLabel } from '../../utils/relativeTime';
 import { leadCreatedMs } from '../../utils/crmLeadViews';
 import {
-  sumDays, kpis, funnel, demand, dayRange, cairoDay, periodDelta, topEntries, visitorInterests, formatSeconds, bandLabel, sourceLabel,
+  sumDays, kpis, funnel, demand, periodDelta, topEntries, visitorInterests, formatSeconds, bandLabel, sourceLabel,
 } from '../../utils/analyticsSummary';
+import { resolveRange, comparisonRange, dayOf, addDays, eachDay } from '../../utils/reportPeriods';
 import { loadAnalyticsDays, loadTopAnalyticsProperties, loadHotVisitors, loadRecentSessions } from '../../firebaseLazy';
 import { Section, Kpi, BarList, DayColumns, LevelBadge } from './analytics/AnalyticsBits';
 import { card } from './analytics/analyticsStyles';
 import { isInternalBrowser, setInternalBrowser } from '../../utils/analytics';
+import ReportControls from './ReportControls';
+import './performance-report.css';
 
-const RANGES = [7, 30, 90];
 const DEVICE_LABELS = { mobile: ['موبايل', 'Mobile'], tablet: ['تابلت', 'Tablet'], desktop: ['كمبيوتر', 'Desktop'] };
 const WHATSAPP_LEAD_SOURCES = ['whatsapp', 'whatsapp_site'];
 
@@ -22,22 +24,25 @@ const WHATSAPP_LEAD_SOURCES = ['whatsapp', 'whatsapp_site'];
  */
 export default function VisitorIntelligencePanel({ properties = [], leads = [], onOpenLead, lang = 'ar' }) {
   const isAr = lang === 'ar';
-  const [range, setRange] = useState(30);
+  const [anchorNow] = useState(() => Date.now());
+  const [preset, setPreset] = useState('30');
+  const [custom, setCustom] = useState({ from: '', to: '' });
+  const [mode, setMode] = useState('previous');
+  const range = useMemo(() => resolveRange(preset, anchorNow, custom), [preset, anchorNow, custom]);
+  const prevRange = useMemo(() => comparisonRange(range, mode), [range, mode]);
+  const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
   const [state, setState] = useState({ loading: true, error: null, days: [], prevDays: [], props: [], visitors: [], sessions: [] });
   const [refreshTick, setRefreshTick] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [internalOn, setInternalOn] = useState(isInternalBrowser);
 
-  const load = useCallback(async (days) => {
+  const load = useCallback(async (r, pr) => {
     setState((s) => ({ ...s, loading: true, error: null }));
-    const t0 = Date.now();
-    const fromDay = dayRange(days, t0)[0];
-    const prevFromDay = dayRange(days, t0 - days * 86_400_000)[0];
     const [d, p, v, s, pd] = await Promise.all([
-      loadAnalyticsDays(fromDay), loadTopAnalyticsProperties(15), loadHotVisitors(20), loadRecentSessions(40),
-      loadAnalyticsDays(prevFromDay, fromDay),
+      loadAnalyticsDays(r.from, addDays(r.to, 1)), loadTopAnalyticsProperties(15), loadHotVisitors(20), loadRecentSessions(40),
+      pr ? loadAnalyticsDays(pr.from, addDays(pr.to, 1)) : Promise.resolve({ ok: true, data: [] }),
     ]);
-    const failed = [d, p, v, s].find((r) => !r.ok);
+    const failed = [d, p, v, s].find((r2) => !r2.ok);
     setState({ loading: false, error: failed ? failed.reason : null, days: d.data, prevDays: pd.ok ? pd.data : [], props: p.data, visitors: v.data, sessions: s.data });
     setNow(Date.now());
   }, []);
@@ -45,8 +50,9 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
   useEffect(() => {
     // Loading is async; state is only set once the reads resolve
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    load(range);
-  }, [load, range, refreshTick]);
+    load(range, prevRange);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tracked by their primitive from/to, not the object identity
+  }, [load, range.from, range.to, prevRange?.from, prevRange?.to, refreshTick]);
 
   const areaName = useMemo(() => {
     const areas = getAreas();
@@ -74,18 +80,32 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
   const delta = (metric) => (hasBaseline ? periodDelta(k[metric], kPrev[metric]) : undefined);
   const steps = funnel(totals);
   const want = demand(totals);
-  const series = dayRange(range, now).map((day) => ({ day, value: byDay[day]?.sessions || 0, mark: byDay[day]?.leads || 0 }));
+  // One bar a day for up to ~2 months; a week per bar for a longer range, so the chart stays readable
+  const series = useMemo(() => {
+    const days = eachDay(range.from, range.to);
+    const step = days.length > 62 ? 7 : 1;
+    const out = [];
+    for (let i = 0; i < days.length; i += step) {
+      const slice = days.slice(i, i + step);
+      out.push({
+        day: slice[0],
+        value: slice.reduce((s, d) => s + (byDay[d]?.sessions || 0), 0),
+        mark: slice.reduce((s, d) => s + (byDay[d]?.leads || 0), 0),
+      });
+    }
+    return out;
+  }, [range.from, range.to, byDay]);
   const activeNow = state.sessions.filter((s) => now - (s.lastSeenAt?.toMillis?.() || 0) < 5 * 60 * 1000).length;
   const n = (v) => Number(v || 0).toLocaleString('en-US');
   const noData = isAr ? 'لسه مفيش بيانات' : 'No data yet';
 
   // Real conversations: leads the CRM created from the WhatsApp number itself (the webhook, not the tap)
-  const fromDay = dayRange(range, now)[0];
   const whatsappRealLeads = useMemo(() => leads.filter((l) => {
     if (!WHATSAPP_LEAD_SOURCES.includes(l.source)) return false;
     const ms = leadCreatedMs(l);
-    return ms && cairoDay(ms) >= fromDay;
-  }).length, [leads, fromDay]);
+    const d = ms && dayOf(ms);
+    return d && d >= range.from && d <= range.to;
+  }).length, [leads, range.from, range.to]);
 
   const errorText = {
     denied: isAr ? 'التحليلات متاحة للمدير العام ومديري المبيعات بس.' : 'Analytics are available to admins and sales managers only.',
@@ -107,24 +127,16 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
             </p>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-          {RANGES.map((r) => (
-            <button
-              key={r} type="button" className={`btn btn-sm ${range === r ? 'btn-primary' : 'btn-outline'}`} onClick={() => setRange(r)} aria-pressed={range === r}
-              title={isAr ? `اعرض آخر ${r} يوم` : `Show the last ${r} days`}
-            >
-              {isAr ? `${r} يوم` : `${r}d`}
-            </button>
-          ))}
-          <button
-            type="button" className="btn btn-sm btn-outline" onClick={() => setRefreshTick((t) => t + 1)} disabled={state.loading}
-            aria-label={isAr ? 'تحديث' : 'Refresh'}
-            title={isAr ? 'تحديث البيانات' : 'Refresh data'}
-          >
-            <RefreshCw size={14} />
-          </button>
-        </div>
+        <button
+          type="button" className="btn btn-sm btn-outline" onClick={() => setRefreshTick((t) => t + 1)} disabled={state.loading}
+          aria-label={isAr ? 'تحديث' : 'Refresh'}
+          title={isAr ? 'تحديث البيانات' : 'Refresh data'}
+        >
+          <RefreshCw size={14} />
+        </button>
       </div>
+
+      <ReportControls ctl={ctl} range={range} prevRange={prevRange} now={anchorNow} isAr={isAr} />
 
       {errorText && <div style={{ ...card, color: 'var(--crm-danger)', background: 'var(--crm-danger-soft)' }}>{errorText}</div>}
 
