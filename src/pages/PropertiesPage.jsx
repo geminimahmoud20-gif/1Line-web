@@ -98,11 +98,11 @@ export default function PropertiesPage({
     area: searchParams.get('area') || 'all',
     ...budgetRange(searchParams.get('budget'), searchParams.get('maxPrice'), searchParams.get('minPrice')),
     bedrooms: searchParams.get('bedrooms') || 'all',
-    completionStatus: 'all',
-    finishing: 'all',
+    completionStatus: searchParams.get('completionStatus') || 'all',
+    finishing: searchParams.get('finishing') || 'all',
     paymentPlan: searchParams.get('paymentPlan') || (searchParams.get('financing') === 'true' ? 'installments' : 'all'),
     maxInstallmentYears: 'all',
-    smartTags: []
+    smartTags: (searchParams.get('tags') || '').split(',').filter(Boolean)
   });
 
   // بيت العيلة filter lives in the URL only (?family=full_building …), set from the homepage hub or the chips below
@@ -124,12 +124,16 @@ export default function PropertiesPage({
     const { minPrice, maxPrice } = budgetRange(searchParams.get('budget'), searchParams.get('maxPrice'), searchParams.get('minPrice'));
     const bedrooms = searchParams.get('bedrooms') || 'all';
     const paymentPlan = searchParams.get('paymentPlan') || (searchParams.get('financing') === 'true' ? 'installments' : 'all');
+    const completionStatus = searchParams.get('completionStatus') || 'all';
+    const finishing = searchParams.get('finishing') || 'all';
+    const smartTags = (searchParams.get('tags') || '').split(',').filter(Boolean);
 
     setFilters(prev => {
-      if (prev.query === q && prev.type === type && prev.area === area && prev.maxPrice === maxPrice && prev.minPrice === minPrice && prev.bedrooms === bedrooms && prev.paymentPlan === paymentPlan) {
+      if (prev.query === q && prev.type === type && prev.area === area && prev.maxPrice === maxPrice && prev.minPrice === minPrice && prev.bedrooms === bedrooms && prev.paymentPlan === paymentPlan
+        && prev.completionStatus === completionStatus && prev.finishing === finishing && prev.smartTags.join(',') === smartTags.join(',')) {
         return prev;
       }
-      return { ...prev, query: q, type, area, minPrice, maxPrice, bedrooms, paymentPlan };
+      return { ...prev, query: q, type, area, minPrice, maxPrice, bedrooms, paymentPlan, completionStatus, finishing, smartTags };
     });
   }
 
@@ -167,10 +171,14 @@ export default function PropertiesPage({
   const handleFilterChange = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
     // Keeps the URL shareable/back-button-safe for the filters a visitor actually changes here
-    // (type/area/bedrooms/payment/budget/query) — replace, not push, so each keystroke or click
-    // doesn't add a new browser-history entry.
-    const URL_KEY = { query: 'q', type: 'type', area: 'area', bedrooms: 'bedrooms', paymentPlan: 'paymentPlan' };
-    if (URL_KEY[key]) {
+    // (type/area/bedrooms/payment/completion/finishing/tags/budget/query) — replace, not push, so
+    // each keystroke or click doesn't add a new browser-history entry.
+    const URL_KEY = { query: 'q', type: 'type', area: 'area', bedrooms: 'bedrooms', paymentPlan: 'paymentPlan', completionStatus: 'completionStatus', finishing: 'finishing' };
+    if (key === 'smartTags') {
+      const next = new URLSearchParams(searchParams);
+      if (!Array.isArray(value) || value.length === 0) next.delete('tags'); else next.set('tags', value.join(','));
+      setSearchParams(next, { replace: true });
+    } else if (URL_KEY[key]) {
       const next = new URLSearchParams(searchParams);
       if (!value || value === 'all' || value === '') next.delete(URL_KEY[key]); else next.set(URL_KEY[key], value);
       setSearchParams(next, { replace: true });
