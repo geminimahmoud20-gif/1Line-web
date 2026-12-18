@@ -1,13 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nameProblem, phoneProblem, parsePhone, emailProblem, looksLikeFakeNumber, looksLikeJokeWhatsAppName } from '../../src/utils/contactValidation.js';
+import { nameProblem, phoneProblem, parsePhone, emailProblem, looksLikeFakeNumber, looksLikeGibberishWord, looksLikeJokeWhatsAppName } from '../../src/utils/contactValidation.js';
 
 const ok = (v) => assert.equal(v, '', `expected ok, got: ${v}`);
 const bad = (v) => assert.notEqual(v, '', 'expected a problem');
 
 test('names: first and family name, letters only, no placeholders', () => {
   for (const n of ['أحمد علي', 'محمد عبد الرحمن', 'Ahmed Ali', 'أ. زكريا الحويج', 'د. محمود الباز', 'Mary-Jane O\'Neil', '  منى   فؤاد  ']) ok(nameProblem(n));
-  for (const n of ['', 'أحمد', 'Ahmed', 'a b', 'أحمد 2', 'Ahmed123 Ali', 'test user', 'تجربة تجربة', 'asdf asdf', 'ااا بببب', 'xxx yyy', 'علي@ حسن', 'محمد محمد', 'أ م']) bad(nameProblem(n));
+  for (const n of ['', 'أحمد', 'Ahmed', 'a b', 'أحمد 2', 'Ahmed123 Ali', 'test user', 'تجربة تجربة', 'asdf asdf', 'ااا بببب', 'xxx yyy', 'علي@ حسن', 'محمد محمد', 'أ م', 'Hujzzj hdjdi']) bad(nameProblem(n));
+});
+
+test('looksLikeGibberishWord: a keyboard mash has no vowel or a long consonant run; real names do not', () => {
+  for (const w of ['Hujzzj', 'hdjdi', 'zzxxccvv', 'bcdfg']) assert.equal(looksLikeGibberishWord(w), true, w);
+  for (const w of ['Ahmed', 'Khaled', 'Mahmoud', 'Mary-Jane', "O'Neil", 'Abdelrahman', 'محمد']) assert.equal(looksLikeGibberishWord(w), false, w);
 });
 
 test('a WhatsApp display name: single words and nicknames pass, obvious jokes and placeholders do not', () => {
@@ -32,6 +37,9 @@ test('phones: other countries, landlines, wrong lengths and placeholders are ref
   }
   assert.equal(looksLikeFakeNumber('98765432'), true);
   assert.equal(looksLikeFakeNumber('98761432'), false);
+  // A near-repeat («01010101…») that a clean exact-cycle check would miss once it drifts at the end
+  assert.equal(looksLikeFakeNumber('10101100'), true);
+  bad(phoneProblem('01010101100'));
 });
 
 test('emails: valid, typo hints, throwaway and placeholder addresses', () => {

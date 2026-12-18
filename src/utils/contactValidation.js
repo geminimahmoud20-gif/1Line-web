@@ -17,6 +17,7 @@ const FAKE_NAME_WORDS = new Set([
 ]);
 const LETTERS_ONLY = /^[\p{Script=Arabic}\p{Script=Latin}'’.\-\s]+$/u;
 const ONE_LETTER_REPEATED = /(.)\1{2,}/u; // «ااا», «sss»
+const LATIN_VOWEL = /[aeiouAEIOU]/;
 
 /** Words of a name, with titles («أ.», «د.», «م/», «Mr») left out */
 const nameWords = (name) => String(name ?? '')
@@ -25,6 +26,21 @@ const nameWords = (name) => String(name ?? '')
   .map((w) => w.replace(/^[.\-'’]+|[.\-'’]+$/g, ''))
   .filter(Boolean)
   .filter((w) => !/^(أ|ا|د|م|ح|mr|mrs|ms|dr|eng)\.?\/?$/i.test(w));
+
+// A Latin word with no vowel at all, or four-plus consonants in a row («Hujzzj», «hdjdi»), reads
+// as a keyboard mash rather than a transliterated name. Arabic words are never checked this way —
+// Arabic script has no separate vowel letters, so the same rule would flag ordinary Arabic names.
+export const looksLikeGibberishWord = (word) => {
+  const letters = word.replace(/[^a-zA-Z]/g, '');
+  if (letters.length < 3) return false;
+  if (!LATIN_VOWEL.test(letters)) return true;
+  let run = 0;
+  for (const ch of letters) {
+    run = LATIN_VOWEL.test(ch) ? 0 : run + 1;
+    if (run >= 4) return true;
+  }
+  return false;
+};
 
 export function nameProblem(name, isAr = true) {
   const raw = String(name ?? '').trim().replace(/\s+/g, ' ');
@@ -36,7 +52,7 @@ export function nameProblem(name, isAr = true) {
   const words = nameWords(raw);
   if (words.length < 2) return L('اكتب الاسم الأول واسم العيلة (مثال: أحمد علي)', 'Enter your first and family name (e.g. Ahmed Ali)');
   if (words.some((w) => w.length < 2)) return L('اكتب الاسم كامل من غير حروف مقطّعة', 'Write the full name, not initials');
-  if (words.some((w) => FAKE_NAME_WORDS.has(w.toLowerCase()) || ONE_LETTER_REPEATED.test(w))) {
+  if (words.some((w) => FAKE_NAME_WORDS.has(w.toLowerCase()) || ONE_LETTER_REPEATED.test(w) || looksLikeGibberishWord(w))) {
     return L('اكتب اسمك الحقيقي', 'Enter your real name');
   }
   if (new Set(words.map((w) => w.toLowerCase())).size === 1) return L('اكتب اسمك الحقيقي', 'Enter your real name');
@@ -104,6 +120,14 @@ export function looksLikeFakeNumber(subscriber) {
   if (/(\d)\1{5,}/.test(s)) return true; // six of the same digit in a row
   if ('01234567890123456789'.includes(s) || '98765432109876543210'.includes(s)) return true;
   if (/^(\d{2,3})\1+\d?$/.test(s)) return true;
+  // A short cycle («01», «010») that most of the number follows, even with a digit or two off at
+  // the end (01010101100) — a clean exact repeat is already caught above; this catches the near-miss.
+  for (const cycleLen of [1, 2, 3]) {
+    if (s.length < cycleLen * 3) continue;
+    let matches = 0;
+    for (let i = 0; i < s.length; i++) if (s[i] === s[i % cycleLen]) matches++;
+    if (matches / s.length >= 0.75) return true;
+  }
   return false;
 }
 
