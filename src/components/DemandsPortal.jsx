@@ -468,7 +468,11 @@ export const DemandsPortal = ({
                         setSellerAnswers(prev => ({
                           ...prev,
                           propertyType: dem.type === 'commercial' ? 'retail' : dem.type,
-                          area: dem.area || areaFromText(dem.area_ar, areas)
+                          area: dem.area || areaFromText(dem.area_ar, areas),
+                          // Stamped through to the final lead's notes/details so the admin can see
+                          // this listing came in reply to a specific published demand, not a cold lead.
+                          demandId: dem.id,
+                          matchedDemandText: dem.text_ar
                         }));
                         navigateTo('valuation');
                         triggerToast?.(isAr ? 'تم اختيار مواصفات الطلب! أكمل عقارك للمطابقة الفورية.' : 'Demand selected! Fill property specs.');

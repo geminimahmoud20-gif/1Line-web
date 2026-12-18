@@ -418,6 +418,10 @@ function AppContent() {
     const specsDesc = Array.isArray(data.specsAr) && data.specsAr.length > 0 ? ` | ${data.specsAr.join(' | ')}` : '';
     const propLabel = PROPERTY_TYPE_NAMES_AR[data.propertyType] || data.propertyType || 'عقار';
     const areaLabel = areaNameOf(data.area, getAreas()) || (String(data.area || '').startsWith('cairo_') ? placeAreaLabel(data.area) : '') || 'سوهاج';
+    // "عقاري يطابق هذا الطلب" (DemandsPortal) stamps the demand it came from — surfaced in the
+    // notes text (same way the owner-referral flow does) so the admin sees the link without
+    // needing a dedicated "linked demand" field in the lead UI yet.
+    const demandContext = data.demandId ? `مطابقة لطلب شراء منشور: ${data.matchedDemandText || data.demandId} | ` : '';
 
     return handleAddNewLead({
       name: data.name,
@@ -429,7 +433,7 @@ function AppContent() {
       landingPage: '/sell',
       // Filled in from a «سجّل وحدتك» link the team sent (utils/sellLink.js)
       ...(data.sharedBy ? { source: 'رابط تسجيل وحدة', sharedBy: data.sharedBy } : {}),
-      notes: `${data.sellerRole === 'broker' ? 'وسيط عقاري | ' : data.sellerRole === 'owner' ? 'المالك | ' : ''}عرض بيع ${propLabel} في ${areaLabel} بمساحة ${data.size || ''}م²${priceDesc}${floorDesc}${finishingDesc}${specsDesc}${featuresDesc}${legalSummary}${photosDesc}${data.sharedBy ? ` | من رابط بعته: ${data.sharedBy}` : ''}`,
+      notes: `${demandContext}${data.sellerRole === 'broker' ? 'وسيط عقاري | ' : data.sellerRole === 'owner' ? 'المالك | ' : ''}عرض بيع ${propLabel} في ${areaLabel} بمساحة ${data.size || ''}م²${priceDesc}${floorDesc}${finishingDesc}${specsDesc}${featuresDesc}${legalSummary}${photosDesc}${data.sharedBy ? ` | من رابط بعته: ${data.sharedBy}` : ''}`,
       // The lead is visible to roles that may not see contact details: phone/name stay out of details
       details: withoutContact(data)
     });
