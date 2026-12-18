@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { X, Send, Building2, MapPin, DollarSign, Clock, ShieldCheck, User, CheckCircle, FileText, Zap, ArrowRight, ArrowLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { X, Send, Building2, MapPin, DollarSign, Clock, ShieldCheck, User, CheckCircle, FileText, Zap, ArrowRight, ArrowLeft, ClipboardList } from 'lucide-react';
 import PhoneInputField from '../PhoneInputField';
 import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
 import { getAreas } from '../../utils/areasData';
@@ -27,11 +28,14 @@ const PAYMENT_METHOD_OPTIONS = [
   { value: 'flexible', label_ar: 'مرن حسب العرض والموقع', label_en: 'Flexible based on deal', text_ar: 'مرن حسب العرض', text_en: 'flexible' }
 ];
 
+// Pure timing, deliberately free of any payment wording ("كاش"/"تسهيلات") — that question is
+// `paymentMethod`'s job alone now. Mixing the two here let a visitor pick "شراء فوري كاش" and then
+// "أقساط" in the payment field, publishing a demand that contradicted itself.
 const TIMEFRAME_OPTIONS = [
-  { value: 'immediate', label_ar: 'شراء فوري كاش', label_en: 'Immediate Cash Purchase', urgency: 'high' },
+  { value: 'immediate', label_ar: 'جاهز للشراء فوراً', label_en: 'Ready to buy now', urgency: 'high' },
   { value: 'within_1_month', label_ar: 'خلال شهر (جاهز للتعاقد)', label_en: 'Within 1 Month', urgency: 'high' },
-  { value: 'within_3_months', label_ar: 'خلال 3 أشهر (تسهيلات أو كاش)', label_en: 'Within 3 Months', urgency: 'medium' },
-  { value: 'flexible', label_ar: 'فرصة استثمارية مميزة', label_en: 'Flexible Investment Opportunity', urgency: 'low' }
+  { value: 'within_3_months', label_ar: 'خلال 3 أشهر', label_en: 'Within 3 Months', urgency: 'medium' },
+  { value: 'flexible', label_ar: 'مرن - مفيش وقت محدد', label_en: 'Flexible, no fixed timing', urgency: 'low' }
 ];
 
 // Guiding the visitor through 3 short steps (what/where → budget & details → contact) instead of
@@ -300,20 +304,32 @@ export default function AddDemandModal({
                 <span>{isAr ? 'حماية الخصوصية ومطابقة العروض' : 'Privacy Protection & Matching'}</span>
               </div>
               <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.8)', margin: 0, lineHeight: '1.5' }}>
-                {isAr 
-                  ? 'لن يظهر اسمك أو رقم هاتفك للعامة. فقط عندما يتقدم مالك بعقار يطابق مواصفاتك سيقوم مستشارنا المعتمد بالتواصل معك مباشرة لإتمام المعاينة.'
-                  : 'Your phone and identity remain strictly private. Our advisors will contact you once a verified matching unit is found.'}
+                {isAr
+                  ? 'لن يظهر اسمك أو رقم هاتفك للعامة. فريقنا بيراجع العقارات المتاحة باستمرار، وأول ما يتقدم مالك بعقار يطابق مواصفاتك هيتواصل معك مستشارنا المعتمد مباشرة.'
+                  : 'Your phone and identity remain strictly private. Our team regularly reviews available properties, and our advisor will contact you directly as soon as a matching unit comes up.'}
               </p>
             </div>
 
-            <button 
-              type="button" 
-              className="btn btn-primary" 
-              onClick={handleResetAndClose}
-              style={{ minWidth: '180px', margin: '0 auto' }}
-            >
-              <span>{isAr ? 'إغلاق ومتابعة التصفح' : 'Close & Continue'}</span>
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={handleResetAndClose}
+                style={{ minWidth: '180px' }}
+              >
+                <span>{isAr ? 'إغلاق ومتابعة التصفح' : 'Close & Continue'}</span>
+              </button>
+
+              <Link
+                to="/my-account?tab=inquiries"
+                className="btn btn-outline"
+                onClick={handleResetAndClose}
+                style={{ minWidth: '180px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+              >
+                <ClipboardList size={17} />
+                <span>{isAr ? 'تابع حالة طلبك' : 'Track your request'}</span>
+              </Link>
+            </div>
           </div>
         ) : (
           <>
@@ -464,7 +480,7 @@ export default function AddDemandModal({
                     <div className="form-group-item">
                       <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         <Clock size={14} className="text-gold" />
-                        <span>{isAr ? 'طريقة السداد والتوقيت' : 'Payment & Readiness'} *</span>
+                        <span>{isAr ? 'التوقيت المتوقع للشراء' : 'Expected Timing'} *</span>
                       </label>
                       <select
                         value={formData.timeframe}
@@ -488,11 +504,12 @@ export default function AddDemandModal({
                         placeholder={isAr ? 'مثال: 150' : 'e.g. 150'}
                         value={formData.minSize}
                         onChange={(e) => setFormData({ ...formData, minSize: e.target.value })}
+                        min="0"
                       />
                     </div>
 
                     <div className="form-group-item">
-                      <label>{isAr ? 'نظام السداد المفضل' : 'Payment Mode'}</label>
+                      <label>{isAr ? 'طريقة السداد' : 'Payment Method'}</label>
                       <select
                         value={formData.paymentMethod}
                         onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}

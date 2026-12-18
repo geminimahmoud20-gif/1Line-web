@@ -9,6 +9,7 @@ export default function AccountInquiriesTab({
   clientSiteVisits,
   handleInquiryWhatsApp,
   handleSiteVisitWhatsApp,
+  handleFindMyDemandsWhatsApp,
   isAr,
   lang,
   properties
@@ -304,6 +305,18 @@ export default function AccountInquiriesTab({
               <Tag size={15} />
               <span>{isAr ? 'نشر طلب شراء جديد' : 'Publish Buyer Demand'}</span>
             </Link>
+            {/* "My demands" only shows requests submitted from this device/browser — a request
+                from elsewhere won't appear here, so give that visitor a way out instead of a dead end. */}
+            {handleFindMyDemandsWhatsApp && (
+              <p className="account-demands-other-device-note">
+                {isAr
+                  ? 'قدّمت طلب قبل كده من جهاز أو متصفح تاني؟ '
+                  : 'Submitted a request from another device? '}
+                <button type="button" className="link-btn" onClick={handleFindMyDemandsWhatsApp}>
+                  {isAr ? 'كلّم الدعم يلاقيه لك' : 'Ask support to find it'}
+                </button>
+              </p>
+            )}
           </div>
         )}
       </div>

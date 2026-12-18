@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Heart, Scale, ShieldCheck, Mail, Phone, LogOut, Trash2, ArrowLeft, ArrowRight, MessageSquare, CheckCircle2, Calendar, Edit3, X, Building } from 'lucide-react';
 import { useClientAuth } from '../context/ClientAuthContext';
 import PropertyCard from '../components/properties/PropertyCard';
@@ -61,7 +61,12 @@ export default function ClientAccountPage({
     updateClientProfile 
   } = useClientAuth();
 
-  const [activeTab, setActiveTab] = useState('favorites'); // 'favorites' | 'compare' | 'inquiries' | 'listings'
+  // A link like /my-account?tab=inquiries (e.g. from the demand form's success screen) can open
+  // straight on a specific tab instead of always landing on favorites.
+  const [searchParams] = useSearchParams();
+  const VALID_TABS = ['favorites', 'compare', 'inquiries', 'listings'];
+  const initialTab = VALID_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'favorites';
+  const [activeTab, setActiveTab] = useState(initialTab); // 'favorites' | 'compare' | 'inquiries' | 'listings'
 
   // Edit Profile Modal State
   const [editProfileOpen, setEditProfileOpen] = useState(false);
@@ -140,6 +145,20 @@ export default function ClientAccountPage({
       ? `أرجو التكرم بالتواصل معي لترتيب المعاينات الميدانية وبحث التسهيلات المالية المتاحة.`
       : `Please contact me to schedule site visits and explore payment facilities.`;
 
+    window.open(getWhatsAppUrl(msg), '_blank');
+  };
+
+  // "My demands" is matched by this device's own local record (the public list has no contact
+  // info to filter by), so a demand submitted from another device or browser won't show up here —
+  // this gives that visitor a way to ask support to look it up by phone instead of a silent gap.
+  const handleFindMyDemandsWhatsApp = () => {
+    const msg = isAr
+      ? `🔎 *البحث عن طلب شراء سابق — منصة 1Line سوهاج*\n` +
+        `👤 *الاسم:* ${clientUser?.name || ''}\n` +
+        `📱 *الهاتف:* ${clientUser?.whatsapp || clientUser?.phone || ''}\n` +
+        `──────────────\n` +
+        `قدّمت طلب شراء قبل كده من جهاز أو متصفح تاني ومش ظاهر في حسابي، ممكن تساعدوني تلاقوه؟`
+      : `I submitted a buyer demand from another device and it isn't showing in my account. Can you help me find it?`;
     window.open(getWhatsAppUrl(msg), '_blank');
   };
 
@@ -515,6 +534,7 @@ export default function ClientAccountPage({
             clientSiteVisits={clientSiteVisits}
             handleInquiryWhatsApp={handleInquiryWhatsApp}
             handleSiteVisitWhatsApp={handleSiteVisitWhatsApp}
+            handleFindMyDemandsWhatsApp={handleFindMyDemandsWhatsApp}
             isAr={isAr}
             lang={lang}
             properties={properties}
