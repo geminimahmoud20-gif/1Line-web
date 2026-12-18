@@ -12,6 +12,7 @@ import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import PhoneText from './PhoneText';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { normalizePhoneNumber } from '../../utils/securityShield';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -125,6 +126,22 @@ export default function CrmTopbar({
     () => intakeRequests.filter((r) => (!r.status || r.status === 'new') && createdMs(r) > leadsSeenAt),
     [intakeRequests, leadsSeenAt]
   );
+
+  // One row per customer, not one per request: the same phone showing up 5 times (several taps of
+  // WhatsApp/Call, or an older unmerged duplicate) is one row with a «×5» count, the most recent one
+  // shown and opened — not five separate rows for the same person.
+  const groupedUnseenLeads = useMemo(() => {
+    const groups = new Map();
+    for (const l of unseenNewLeads) {
+      const key = normalizePhoneNumber(l.phone || l.whatsapp) || `id:${l.id}`;
+      const g = groups.get(key);
+      if (!g) { groups.set(key, { latest: l, count: 1, ids: [l.id] }); continue; }
+      g.count += 1;
+      g.ids.push(l.id);
+      if (createdMs(l) > createdMs(g.latest)) g.latest = l;
+    }
+    return [...groups.values()].sort((a, b) => createdMs(b.latest) - createdMs(a.latest));
+  }, [unseenNewLeads]);
 
   const markAllSeen = () => {
     const now = Date.now();
@@ -521,7 +538,7 @@ export default function CrmTopbar({
                       <span>{isAr ? 'طلبات جديدة مستنية رد' : 'New requests to answer'}</span>
                       <b>{unseenNewLeads.length}</b>
                     </header>
-                    {unseenNewLeads.slice(0, NOTIF_LIMIT).map((l) => {
+                    {groupedUnseenLeads.slice(0, NOTIF_LIMIT).map(({ latest: l, count }) => {
                       const kind = leadKind(l);
                       const Icon = KIND_ICON[kind];
                       const age = createdMs(l) ? ageLabel(bellNow - createdMs(l), isAr) : '';
@@ -556,7 +573,10 @@ export default function CrmTopbar({
                               {phone && <PhoneText leadId={l.id} value={phone} isAr={isAr} showToggle={false} />}
                             </small>
                           </span>
-                          {age && <time className="crm-notif-row__age">{age}</time>}
+                          <span className="crm-notif-row__meta">
+                            {count > 1 && <b className="crm-notif-row__count">×{count}</b>}
+                            {age && <time className="crm-notif-row__age">{age}</time>}
+                          </span>
                         </button>
                       );
                     })}

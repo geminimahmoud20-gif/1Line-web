@@ -22,6 +22,7 @@ test('every failure is «unavailable» so the caller can save the old way', asyn
   for (const [r, reason] of [
     [res(403, { error: 'captcha' }), 'captcha'],
     [res(429, { error: 'slow-down' }), 'slow-down'],
+    [res(429, { error: 'slow-down-repeat' }), 'slow-down-repeat'],
     [res(503, { error: 'not-configured' }), 'not-configured'],
     [res(404, undefined), 'http-404'],
     [res(200, { ok: true }), 'http-200']

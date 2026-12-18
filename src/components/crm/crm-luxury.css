@@ -1760,9 +1760,15 @@ button.crm-lead-chip.is-dupe:hover { text-decoration: underline; }
 .crm-notif-row__text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .crm-notif-row__text strong { font-size: 13px; line-height: 1.4; color: var(--crm-ink); font-weight: 800; }
 .crm-notif-row__text small { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--crm-muted); font-size: 12px; }
+.crm-notif-row__meta { display: flex; flex-direction: column; align-items: end; gap: 4px; }
 .crm-notif-row__age {
-  align-self: start; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  align-self: end; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
   background: var(--crm-subtle); color: var(--crm-muted); font-size: 11px; font-weight: 700;
+}
+.crm-notif-row__count {
+  align-self: end; padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  background: var(--crm-danger-soft, var(--crm-subtle)); color: var(--crm-danger, var(--row-ink));
+  font-size: 11px; font-weight: 800;
 }
 .crm-notif-foot { flex: none; padding: 10px 4px 0; border-top: 1px solid var(--crm-line); margin-top: 4px; }
 .crm-notif-foot button {
