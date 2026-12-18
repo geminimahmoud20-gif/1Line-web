@@ -932,13 +932,15 @@ a:hover {
 }
 
 .btn-refer-owner-modern {
-  background: transparent;
-  color: #64748b;
-  border: 1px solid #e2e8f0;
+  /* A real secondary action (opens the refer-owner modal), so it keeps a clear, brand-tinted
+     outline instead of pale gray-on-gray — which read as a disabled control, not a second button. */
+  background: rgba(13, 72, 161, 0.05);
+  color: var(--primary, #0d48a1);
+  border: 1px solid rgba(13, 72, 161, 0.3);
   border-radius: 10px;
   padding: 8px 14px;
   font-size: 0.82rem;
-  font-weight: 600;
+  font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -949,21 +951,21 @@ a:hover {
 }
 
 .btn-refer-owner-modern:hover {
-  background: #f8fafc;
-  border-color: #94a3b8;
-  color: #334155;
+  background: rgba(13, 72, 161, 0.1);
+  border-color: rgba(13, 72, 161, 0.5);
+  color: #093475;
 }
 
 [data-theme="dark"] .btn-refer-owner-modern,
 .dark-theme .btn-refer-owner-modern {
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #e2e8f0;
 }
 
 [data-theme="dark"] .btn-refer-owner-modern:hover,
 .dark-theme .btn-refer-owner-modern:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.14);
   color: #ffffff;
 }
 

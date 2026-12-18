@@ -83,6 +83,28 @@ export const DemandsPortal = ({
   // competing with the buyer's own "write your request" button for the very first thing seen.
   const [showOwnerSearch, setShowOwnerSearch] = useState(false);
   const [sortBy, setSortBy] = useState('newest');
+
+  // Category pills: "all" plus every category with at least one live request (see filter below).
+  const categoryPills = useMemo(() => {
+    const all = { id: 'all', label_ar: 'كل الطلبات', label_en: 'All requests', count: allPublished.length };
+    const rest = DEMAND_CATEGORIES.map((c) => ({ ...c, count: allPublished.filter(d => c.test(d.type)).length }));
+    // Any category with zero live requests is dropped (except "all"): a visible 0-count pill
+    // just invites a tap into an empty filtered list, so it does nothing to help a buyer.
+    return [all, ...rest].filter((cat) => cat.id === 'all' || cat.count > 0);
+  }, [allPublished]);
+
+  // The pill row scrolls horizontally with no visible scrollbar; when it overflows, a faded
+  // edge (CSS below) hints that more categories sit off-screen so they aren't silently missed.
+  const pillsRef = useRef(null);
+  const [pillsOverflow, setPillsOverflow] = useState(false);
+  useEffect(() => {
+    const el = pillsRef.current;
+    if (!el) return undefined;
+    const check = () => setPillsOverflow(el.scrollWidth > el.clientWidth + 2);
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [categoryPills]);
   const runOwnerSearch = () => {
     const matched = allPublished.filter(d => inDemandCategory(d.type, search.type) && recordInArea(d, search.area, areas));
     setOwnerMatchesFound(matched.length);
@@ -275,12 +297,20 @@ export const DemandsPortal = ({
 
   return (
     <div className="demands-page">
-      {/* Primary Call To Action */}
+      {/* Primary Call To Action: the page's one job is getting a buyer to post their own request,
+          so it leads as a standalone hero card (not a bare button lost among the demand cards). */}
       {onOpenAddDemand && (
-        <div className="demands-add-cta">
-          <button type="button" className="btn btn-primary" onClick={onOpenAddDemand}>
+        <div className="demands-hero-cta">
+          <div className="demands-hero-cta__icon" aria-hidden="true">
+            <Sparkles size={22} />
+          </div>
+          <div className="demands-hero-cta__copy">
+            <strong>{isAr ? 'مش لاقي اللي بتدوّر عليه في الطلبات دي؟' : "Can't find what you're looking for below?"}</strong>
+            <span>{isAr ? 'اكتب طلبك في أقل من دقيقة، واحنا نوصّلك بعقار يطابقه أول ما يظهر.' : 'Post your request in under a minute — we will match you the moment a fit appears.'}</span>
+          </div>
+          <button type="button" className="btn btn-primary demands-hero-cta__btn" onClick={onOpenAddDemand}>
             <Sparkles size={17} aria-hidden="true" />
-            <span>{isAr ? 'بتدوّر على عقار؟ اكتب طلبك مجاناً' : 'Post Your Buyer Request Now'}</span>
+            <span>{isAr ? 'اكتب طلبك مجاناً' : 'Post Your Request'}</span>
           </button>
         </div>
       )}
@@ -313,11 +343,12 @@ export const DemandsPortal = ({
       )}
 
       {/* 🏷️ Quick Category Navigation Pills with Live Counts */}
-      <div id="demand-results" className="demands-pills">
-        {[
-          { id: 'all', label_ar: 'كل الطلبات', label_en: 'All requests', count: allPublished.length },
-          ...DEMAND_CATEGORIES.map((c) => ({ ...c, count: allPublished.filter(d => c.test(d.type)).length }))
-        ].filter((cat) => cat.count > 0 || !['agricultural', 'industrial', 'building'].includes(cat.id)).map(cat => {
+      <div
+        id="demand-results"
+        className={`demands-pills${pillsOverflow ? ' has-overflow' : ''}`}
+        ref={pillsRef}
+      >
+        {categoryPills.map(cat => {
           const isActive = selectedCategory === cat.id && activeAreaFilter === 'all';
           return (
             <button
@@ -502,6 +533,15 @@ export const DemandsPortal = ({
             );
           })}
         </div>
+      )}
+
+      {/* A second, lighter nudge after scrolling the list: a buyer who read through other people's
+          requests without finding a match is exactly who should post their own next. */}
+      {onOpenAddDemand && allPublished.length > 0 && (
+        <button type="button" className="demands-bottom-cta" onClick={onOpenAddDemand}>
+          <Sparkles size={16} aria-hidden="true" />
+          <span>{isAr ? 'لسه ملقيتش طلبك؟ اكتبه دلوقتي وإحنا نوصّلك بالي يطابقه' : "Haven't found it yet? Post your request now"}</span>
+        </button>
       )}
 
       {/* 🔁 Trade-in entry: owners who want to swap rather than sell (below the requests, which are the page) */}
