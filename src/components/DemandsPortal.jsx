@@ -78,6 +78,10 @@ export const DemandsPortal = ({
 
   // «عندك عقار للبيع؟»: nothing picked means any type / any area
   const [search, setSearch] = useState({ type: '', area: '' });
+  // This page's own job is buyer requests; the owner-matching tool is a second, unrelated job
+  // for a different visitor. Collapsed by default so it's one tap away instead of a full form
+  // competing with the buyer's own "write your request" button for the very first thing seen.
+  const [showOwnerSearch, setShowOwnerSearch] = useState(false);
   const [sortBy, setSortBy] = useState('newest');
   const runOwnerSearch = () => {
     const matched = allPublished.filter(d => inDemandCategory(d.type, search.type) && recordInArea(d, search.area, areas));
@@ -279,20 +283,32 @@ export const DemandsPortal = ({
         </div>
       )}
 
-      {/* «عندك عقار للبيع؟»: matching published requests for an owner's property */}
-      <OwnerMatchSearch
-        isAr={isAr}
-        areas={areas}
-        search={search}
-        onChange={(next) => { setSearch(next); setOwnerMatchesFound(null); }}
-        result={ownerMatchesFound}
-        onSearch={runOwnerSearch}
-        onShowAll={showAll}
-        onListProperty={() => {
-          setSellerAnswers?.(prev => ({ ...prev, propertyType: search.type || 'apartment', area: search.area || '' }));
-          navigateTo('valuation');
-        }}
-      />
+      {/* «عندك عقار للبيع؟»: matching published requests for an owner's property.
+          Collapsed by default so it doesn't compete with the buyer's own CTA above. */}
+      {showOwnerSearch ? (
+        <OwnerMatchSearch
+          isAr={isAr}
+          areas={areas}
+          search={search}
+          onChange={(next) => { setSearch(next); setOwnerMatchesFound(null); }}
+          result={ownerMatchesFound}
+          onSearch={runOwnerSearch}
+          onShowAll={showAll}
+          onListProperty={() => {
+            setSellerAnswers?.(prev => ({ ...prev, propertyType: search.type || 'apartment', area: search.area || '' }));
+            navigateTo('valuation');
+          }}
+        />
+      ) : (
+        <button
+          type="button"
+          className="demands-owner-toggle"
+          onClick={() => setShowOwnerSearch(true)}
+        >
+          <span>{isAr ? 'عندك عقار للبيع؟ شوف مين بيدوّر على زيه' : 'Have a property to sell? See who\'s looking for one'}</span>
+          <span aria-hidden="true">{isAr ? '←' : '→'}</span>
+        </button>
+      )}
 
       {/* 🏷️ Quick Category Navigation Pills with Live Counts */}
       <div id="demand-results" className="demands-pills">
