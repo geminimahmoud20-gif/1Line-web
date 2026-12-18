@@ -10,9 +10,9 @@ test('nothing saved → the built-in list', () => {
 });
 
 test('a deleted built-in area stays deleted', () => {
-  const saved = DEFAULT_SOHAG_AREAS.filter((a) => a.id !== 'kawthar');
+  const saved = DEFAULT_SOHAG_AREAS.filter((a) => a.id !== 'thakafa');
   const out = mergeStoredAreas(saved);
-  assert.ok(!ids(out).includes('kawthar'));
+  assert.ok(!ids(out).includes('thakafa'));
   assert.equal(out.length, DEFAULT_SOHAG_AREAS.length - 1);
 });
 

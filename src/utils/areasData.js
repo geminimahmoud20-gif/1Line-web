@@ -144,34 +144,6 @@ export const DEFAULT_SOHAG_AREAS = [
     ]
   },
   {
-    id: 'center',
-    name_ar: 'وسط البلد',
-    name_en: 'City Center',
-    label_ar: 'وسط البلد (ميدان العارف والشارع الجديد والجامعة)',
-    label_en: 'City Center (Al Aref & University)',
-    center: { lat: 26.5620, lng: 31.6910 },
-    zoom: 14,
-    description_ar: 'قلب سوهاج النابض بالأنشطة التجارية والخدمات الطبية',
-    avgPricePerMeter: 17500,
-    annualGrowthRate: 72,
-    historicalPrices: [
-      { year: '2023 Q1', price: 10200 },
-      { year: '2023 Q3', price: 11800 },
-      { year: '2024 Q1', price: 13400 },
-      { year: '2024 Q3', price: 14800 },
-      { year: '2025 Q1', price: 15900 },
-      { year: '2025 Q3', price: 16700 },
-      { year: '2026 (الآن)', price: 17500 }
-    ],
-    amenities: [
-      { id: 1, category: 'lifestyle', name_ar: 'ميدان ومسجد العارف بالله الشهير', name_en: 'Al Aref Mosque & Historic Plaza', distance: '250 متر', timeWalk: '3 دقائق', timeDrive: '1 دقيقة' },
-      { id: 2, category: 'shopping', name_ar: 'الشارع الجديد ومنطقة الصاغة والمراكز التجارية', name_en: 'New Street & Gold Market District', distance: '350 متر', timeWalk: '4 دقائق', timeDrive: '1 دقيقة' },
-      { id: 3, category: 'health', name_ar: 'مستشفى سوهاج العام ومراكز الأشعة والتحاليل', name_en: 'Sohag General Hospital & Labs', distance: '600 متر', timeWalk: '7 دقائق', timeDrive: '2 دقيقة' },
-      { id: 4, category: 'education', name_ar: 'جامعة سوهاج (المقر القديم بمدينة ناصر)', name_en: 'Sohag University (Old Campus)', distance: '1.1 كم', timeWalk: '13 دقيقة', timeDrive: '3 دقائق' },
-      { id: 5, category: 'transport', name_ar: 'موقف السيرفيس الرئيسي الداخلي لوسط المدينة', name_en: 'Downtown Microbus Terminal', distance: '400 متر', timeWalk: '5 دقائق', timeDrive: '1 دقيقة' }
-    ]
-  },
-  {
     id: 'thakafa',
     name_ar: 'منطقة الثقافة',
     name_en: 'El Thakafa',
@@ -197,34 +169,6 @@ export const DEFAULT_SOHAG_AREAS = [
       { id: 3, category: 'shopping', name_ar: 'منطقة المخبز الآلي والأسواق الاستهلاكية الكبرى', name_en: 'Automated Bakery Commercial Hub', distance: '300 متر', timeWalk: '4 دقائق', timeDrive: '1 دقيقة' },
       { id: 4, category: 'health', name_ar: 'مجمع العيادات التخصصية ومستشفى الطلبة', name_en: 'Specialized Clinics Complex', distance: '550 متر', timeWalk: '7 دقائق', timeDrive: '2 دقيقة' },
       { id: 5, category: 'transport', name_ar: 'ميدان الثقافة ومحاور الربط بين الشرق والغرب', name_en: 'Thakafa Square & Central Transit', distance: '250 متر', timeWalk: '3 دقائق', timeDrive: '1 دقيقة' }
-    ]
-  },
-  {
-    id: 'kawthar',
-    name_ar: 'حي الكوثر',
-    name_en: 'Al Kawthar',
-    label_ar: 'حي الكوثر (المنطقة الصناعية والإسكان المتميز)',
-    label_en: 'Al Kawthar District',
-    center: { lat: 26.5920, lng: 31.7850 },
-    zoom: 13,
-    description_ar: 'الموقع الاستراتيجي الصناعي والسكني الواعد شرق النيل',
-    avgPricePerMeter: 9000,
-    annualGrowthRate: 95,
-    historicalPrices: [
-      { year: '2023 Q1', price: 4600 },
-      { year: '2023 Q3', price: 5400 },
-      { year: '2024 Q1', price: 6500 },
-      { year: '2024 Q3', price: 7400 },
-      { year: '2025 Q1', price: 8100 },
-      { year: '2025 Q3', price: 8600 },
-      { year: '2026 (الآن)', price: 9000 }
-    ],
-    amenities: [
-      { id: 1, category: 'shopping', name_ar: 'المنطقة الصناعية والاستثمارية بحي الكوثر', name_en: 'Al Kawthar Industrial & Logistics Zone', distance: '900 متر', timeWalk: '11 دقيقة', timeDrive: '2 دقيقة' },
-      { id: 2, category: 'education', name_ar: 'معهد التمريض الفني والمجمع التكنولوجي بالكوثر', name_en: 'Technical Nursing Institute & Tech Complex', distance: '700 متر', timeWalk: '8 دقائق', timeDrive: '2 دقيقة' },
-      { id: 3, category: 'health', name_ar: 'مستشفى الكوثر التخصصي ووحدة طب الأسرة', name_en: 'Al Kawthar Specialized Hospital', distance: '600 متر', timeWalk: '7 دقائق', timeDrive: '2 دقيقة' },
-      { id: 4, category: 'transport', name_ar: 'طريق سوهاج - البحر الأحمر وموقف الكوثر الرئيسي', name_en: 'Red Sea Highway & Kawthar Station', distance: '850 متر', timeWalk: '10 دقائق', timeDrive: '2 دقيقة' },
-      { id: 5, category: 'lifestyle', name_ar: 'نادي ونزل شباب حي الكوثر الرياضي', name_en: 'Al Kawthar Youth Hostel & Sports Club', distance: '500 متر', timeWalk: '6 دقائق', timeDrive: '1 دقيقة' }
     ]
   },
   {
@@ -433,17 +377,6 @@ export function normalizeAreaKey(rawArea) {
     'المحطة': 'west',
     'الشهيد': 'west',
 
-    // City Center
-    'center': 'center',
-    'city_center': 'center',
-    'downtown': 'center',
-    'وسط': 'center',
-    'وسط_البلد': 'center',
-    'وسط_سوهاج': 'center',
-    'العارف': 'center',
-    'ميدان_العارف': 'center',
-    'الشارع_الجديد': 'center',
-
     // Thakafa
     'thakafa': 'thakafa',
     'el_thakafa': 'thakafa',
@@ -458,14 +391,6 @@ export function normalizeAreaKey(rawArea) {
     'سيتي': 'city',
     'سيتي_والشبان': 'city',
     'الشبان': 'city',
-
-    // Kawthar
-    'kawthar': 'kawthar',
-    'al_kawthar': 'kawthar',
-    'alkawthar': 'kawthar',
-    'الكوثر': 'kawthar',
-    'حي_الكوثر': 'kawthar',
-    'مدينة_الكوثر': 'kawthar',
 
     // Akhmeem
     'akhmeem': 'akhmeem',
