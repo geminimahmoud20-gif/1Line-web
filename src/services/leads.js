@@ -59,6 +59,13 @@ const writeLead = async (rawLead, extra = {}) => {
       requestAutoAssign(sent.id);
       return { ...rawLead, id: sent.id, duplicate: sent.duplicate };
     }
+    // The server already has a request from this same phone within the last few minutes (someone
+    // tapping WhatsApp/Call a few times in a row). The direct write below has no merge of its own —
+    // falling back to it here used to create one fresh, never-merged lead per extra tap. There is
+    // already a request to answer, so nothing new needs to be written.
+    if (sent.reason === 'slow-down-repeat') {
+      return { ...rawLead, id: rawLead?.id || '', duplicate: true };
+    }
   }
   const { lead, contact } = splitLeadFields(rawLead);
   const payload = { ...lead, ...extra, createdAt: serverTimestamp() };

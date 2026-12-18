@@ -90,8 +90,12 @@ export async function POST(request) {
 
   const clean = sanitizePublicLead(body?.lead);
   if (!clean.ok) return json(400, { error: clean.error });
+  // A different reason from the IP/global limit above: this one means the server already has a very
+  // recent request from this same phone (so the browser must not fall back to the old, unmerged direct
+  // write below on it — that used to leave an orphan duplicate every time someone tapped WhatsApp/Call
+  // a few times in a row faster than the limiter's own window).
   const phoneKey = String(clean.contact.phone || clean.contact.whatsapp || '').replace(/\D/g, '').slice(-9);
-  if (phoneKey && limitPhone(phoneKey)) return json(429, { error: 'slow-down' });
+  if (phoneKey && limitPhone(phoneKey)) return json(429, { error: 'slow-down-repeat' });
 
   try {
     const projectId = sa.project_id || FIREBASE_PROJECT_ID;
