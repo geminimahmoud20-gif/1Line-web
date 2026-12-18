@@ -231,20 +231,23 @@ export default function PropertyDetailPage({
     };
   }, [property?.id]);
 
-  // Phones: the sticky bottom bar repeats the same price + actions already on screen in the price
-  // card above it, so it only shows once that card has scrolled past — never stacked on top of it —
-  // and it steps aside while the booking form (the same "احجز معاينة" action) is open, so it never
-  // crowds the form's own fields.
+  // Phones: the action buttons (احجز معاينة / استفسر واتساب / اتصل بنا) only exist on the price
+  // card and the sticky bar — the card's own copy is CSS-hidden below 640px (property-detail-polish.css),
+  // on purpose, so the two don't double up. The sticky bar used to make up for that unconditionally;
+  // showing it only after scrolling PAST the card (not also before reaching it) left a dead zone the
+  // full height of the card — exactly where the price first shows and interest peaks — with no
+  // contact button visible at all. It now shows whenever the card isn't the one on screen, in either
+  // direction, and steps aside only while the booking form (the same "احجز معاينة" action) is open.
   const inlinePriceRef = useRef(null);
-  const [pastInlinePrice, setPastInlinePrice] = useState(false);
+  const [inlinePriceOnScreen, setInlinePriceOnScreen] = useState(false);
   useEffect(() => {
     const el = inlinePriceRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(([entry]) => setPastInlinePrice(!entry.isIntersecting && entry.boundingClientRect.top < 0), { threshold: 0 });
+    const observer = new IntersectionObserver(([entry]) => setInlinePriceOnScreen(entry.isIntersecting), { threshold: 0 });
     observer.observe(el);
     return () => observer.disconnect();
   }, [property?.id]);
-  const showMobileStickyBar = pastInlinePrice && !showBookingForm;
+  const showMobileStickyBar = !inlinePriceOnScreen && !showBookingForm;
 
   // Prefill the booking form when the client signs in (adjusted during render, not in an effect)
   const [prefilledFor, setPrefilledFor] = useState(clientUser);
@@ -1104,8 +1107,9 @@ export default function PropertyDetailPage({
           triggerToast={triggerToast}
         />
 
-        {/* 📱 Sticky Mobile Quick Action Bar — only once the price card above has scrolled past (never
-            stacked on top of it) and never while the booking form (the same action) is open */}
+        {/* 📱 Sticky Mobile Quick Action Bar — shown whenever the inline price card above isn't the
+            one on screen (never stacked on top of it) and never while the booking form (the same
+            action) is open */}
         {showMobileStickyBar && (
         <div className="mobile-detail-sticky-bar">
           <div className="mobile-sticky-price">
