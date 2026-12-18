@@ -93,10 +93,13 @@ export default function PortalsPage({
         };
       case 'demands':
         return {
+          // This page's own job is the buyer's: write or browse buyer requests. A seller matching
+          // one is a secondary path (the collapsed "عندك عقار للبيع؟" tool further down the page),
+          // so the hero leads with the buyer, not the seller, unlike the old title/subtitle here.
           breadcrumb: isAr ? 'طلبات المشترين' : 'Buyer Demands',
           badge: isAr ? 'طلبات حقيقية من مشترين' : 'Real buyer requests',
-          title: isAr ? 'طلبات المشترين: عندك عقار يطابق طلب؟' : 'Buyer requests: have a matching property?',
-          subtitle: isAr ? 'دي طلبات مشترين حقيقيين بيدوّروا على عقار. لو عندك عقار مناسب، سجّله وإحنا نوصّله للمشتري.' : 'Browse active cash buyers and match your property for fast closing.'
+          title: isAr ? 'طلبات المشترين: اكتب طلبك واستناه يوصلك' : 'Buyer requests: post yours and let it find you',
+          subtitle: isAr ? 'دي طلبات مشترين حقيقيين بيدوّروا على عقار. بتدوّر على عقار برضو؟ اكتب طلبك مجاناً وانضم لهم، أو لو عندك عقار للبيع شوف مين بيدوّر على زيه.' : 'Real buyers looking for a property. Looking too? Post your request free, or list a property to see who is looking for one like it.'
         };
       case 'referral':
         return {
