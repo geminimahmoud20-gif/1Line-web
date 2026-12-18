@@ -715,6 +715,7 @@ function AppContent() {
             lang={lang}
             onSubmitDemand={handleAddPublicDemand}
             triggerToast={triggerToast}
+            properties={siteProperties}
           />
         </Suspense>
       )}

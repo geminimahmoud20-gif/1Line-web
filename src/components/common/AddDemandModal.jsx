@@ -1,73 +1,100 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { X, Send, Building2, MapPin, DollarSign, Clock, ShieldCheck, User, CheckCircle, FileText, Zap, ArrowRight, ArrowLeft, ClipboardList } from 'lucide-react';
+import {
+  X, Send, MapPin, ShieldCheck, ClipboardList,
+  ArrowRight, ArrowLeft, Check, Building2, Home, Store, Briefcase,
+  Building, Sprout, Trees, Factory, Warehouse, LandPlot,
+  Wallet, CalendarClock, Shuffle, Zap, Clock, Hourglass, FileText
+} from 'lucide-react';
 import PhoneInputField from '../PhoneInputField';
 import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
 import { getAreas } from '../../utils/areasData';
 import { checkFormSpamProtection } from '../../utils/securityShield';
-import AreaOptions from './AreaOptions';
 import { nameProblem } from '../../utils/contactValidation';
+import { matchAnswersFromManualIntake, rankUnits } from '../../utils/buyerMatch';
+import { thumbUrl } from '../../utils/imageThumbs';
+import ProgressRing from './ProgressRing';
+import { ringMessage } from '../../utils/ringMessage';
+import Advisor from '../match/Advisor';
+import '../../styles/match-page.css';
 
 const PROP_TYPE_OPTIONS = [
-  { value: 'apartment', label_ar: 'شقة سكنية', label_en: 'Apartment' },
-  { value: 'villa', label_ar: 'فيلا / تاون هاوس', label_en: 'Villa / Townhouse' },
-  { value: 'land', label_ar: 'أرض استثمارية / بناء', label_en: 'Land / Plot' },
-  { value: 'retail', label_ar: 'محل تجاري / فرنشايز', label_en: 'Commercial Retail Shop' },
-  { value: 'office', label_ar: 'مكتب إداري / عيادة', label_en: 'Admin Office / Clinic' },
-  { value: 'building', label_ar: 'عمارة / برج سكني', label_en: 'Entire Building' },
-  { value: 'agri_land', label_ar: 'أرض زراعية', label_en: 'Farmland' },
-  { value: 'farm', label_ar: 'مزرعة / حديقة فاكهة', label_en: 'Farm / Orchard' },
-  { value: 'factory', label_ar: 'مصنع / ورشة', label_en: 'Factory / Workshop' },
-  { value: 'warehouse', label_ar: 'مخزن / مستودع', label_en: 'Warehouse' },
-  { value: 'industrial_land', label_ar: 'أرض صناعية', label_en: 'Industrial Land' }
+  { value: 'apartment', label_ar: 'شقة سكنية', label_en: 'Apartment', Icon: Building2 },
+  { value: 'villa', label_ar: 'فيلا / تاون هاوس', label_en: 'Villa / Townhouse', Icon: Home },
+  { value: 'land', label_ar: 'أرض استثمارية / بناء', label_en: 'Land / Plot', Icon: MapPin },
+  { value: 'retail', label_ar: 'محل تجاري / فرنشايز', label_en: 'Commercial Retail Shop', Icon: Store },
+  { value: 'office', label_ar: 'مكتب إداري / عيادة', label_en: 'Admin Office / Clinic', Icon: Briefcase },
+  { value: 'building', label_ar: 'عمارة / برج سكني', label_en: 'Entire Building', Icon: Building },
+  { value: 'agri_land', label_ar: 'أرض زراعية', label_en: 'Farmland', Icon: Sprout },
+  { value: 'farm', label_ar: 'مزرعة / حديقة فاكهة', label_en: 'Farm / Orchard', Icon: Trees },
+  { value: 'factory', label_ar: 'مصنع / ورشة', label_en: 'Factory / Workshop', Icon: Factory },
+  { value: 'warehouse', label_ar: 'مخزن / مستودع', label_en: 'Warehouse', Icon: Warehouse },
+  { value: 'industrial_land', label_ar: 'أرض صناعية', label_en: 'Industrial Land', Icon: LandPlot }
 ];
 
 const PAYMENT_METHOD_OPTIONS = [
-  { value: 'cash', label_ar: 'كاش فوري (دفع كامل)', label_en: '100% Full Cash', text_ar: 'كاش', text_en: 'cash' },
-  { value: 'installments', label_ar: 'مقدم + أقساط مريحة', label_en: 'Downpayment + Installments', text_ar: 'تسهيلات', text_en: 'installments' },
-  { value: 'flexible', label_ar: 'مرن حسب العرض والموقع', label_en: 'Flexible based on deal', text_ar: 'مرن حسب العرض', text_en: 'flexible' }
+  { value: 'cash', label_ar: 'كاش فوري', label_en: 'Full cash', sub_ar: 'المبلغ كله مرة واحدة', sub_en: 'Full amount at once', text_ar: 'كاش', text_en: 'cash', Icon: Wallet },
+  { value: 'installments', label_ar: 'تقسيط', label_en: 'Installments', sub_ar: 'مقدم وقسط شهري', sub_en: 'Downpayment + monthly instalment', text_ar: 'تسهيلات', text_en: 'installments', Icon: CalendarClock },
+  { value: 'flexible', label_ar: 'مرن', label_en: 'Flexible', sub_ar: 'حسب العرض والموقع', sub_en: 'Whatever fits the deal', text_ar: 'مرن حسب العرض', text_en: 'flexible', Icon: Shuffle }
 ];
 
 // Pure timing, deliberately free of any payment wording ("كاش"/"تسهيلات") — that question is
-// `paymentMethod`'s job alone now. Mixing the two here let a visitor pick "شراء فوري كاش" and then
-// "أقساط" in the payment field, publishing a demand that contradicted itself.
+// paymentMethod's job alone. Mixing the two let a visitor pick "فوري كاش" then "أقساط" elsewhere,
+// publishing a demand that contradicted itself.
 const TIMEFRAME_OPTIONS = [
-  { value: 'immediate', label_ar: 'جاهز للشراء فوراً', label_en: 'Ready to buy now', urgency: 'high' },
-  { value: 'within_1_month', label_ar: 'خلال شهر (جاهز للتعاقد)', label_en: 'Within 1 Month', urgency: 'high' },
-  { value: 'within_3_months', label_ar: 'خلال 3 أشهر', label_en: 'Within 3 Months', urgency: 'medium' },
-  { value: 'flexible', label_ar: 'مرن - مفيش وقت محدد', label_en: 'Flexible, no fixed timing', urgency: 'low' }
+  { value: 'immediate', label_ar: 'جاهز للشراء فوراً', label_en: 'Ready now', sub_ar: 'عايز أقفل بسرعة', sub_en: 'Want to close fast', urgency: 'high', Icon: Zap },
+  { value: 'within_1_month', label_ar: 'خلال شهر', label_en: 'Within a month', sub_ar: 'جاهز للتعاقد', sub_en: 'Ready to sign', urgency: 'high', Icon: Clock },
+  { value: 'within_3_months', label_ar: 'خلال 3 أشهر', label_en: 'Within 3 months', sub_ar: 'مفيش استعجال كبير', sub_en: 'No big rush', urgency: 'medium', Icon: Hourglass },
+  { value: 'flexible', label_ar: 'مرن، مفيش وقت محدد', label_en: 'Flexible, no deadline', sub_ar: 'لو العرض يستاهل', sub_en: 'If the deal is right', urgency: 'low', Icon: Shuffle }
 ];
 
-// Guiding the visitor through 3 short steps (what/where → budget & details → contact) instead of
-// one long wall of fields, so each screen only ever asks for 2-4 things at a time.
-const WIZARD_STEPS = [
-  { id: 'property', title_ar: 'عقارك المطلوب', title_en: 'What are you looking for?', Icon: Building2 },
-  { id: 'financial', title_ar: 'الميزانية والتفاصيل', title_en: 'Budget & details', Icon: DollarSign },
-  { id: 'contact', title_ar: 'بيانات التواصل', title_en: 'Contact details', Icon: User }
+// One question per screen (the «رشح لي عقاري» pattern) instead of a wall of fields: each screen
+// only ever asks one thing, in the 1Line advisor's voice. 'matchcheck' is not a question the
+// visitor answers — it's an inserted checkpoint (see below) — so it carries no q/hint text.
+const QUESTIONS = [
+  { id: 'type', q_ar: 'بتدوّر على أنهي نوع عقار؟', q_en: 'What are you looking for?', hint_ar: 'كل نوع عقار سوقه مختلف، فهنفهم طلبك صح من الأول.', hint_en: 'Each type has its own market, so we get your request right.' },
+  { id: 'area', q_ar: 'في أنهي منطقة؟', q_en: 'In which area?', hint_ar: 'اختار منطقة واحدة تناسبك.', hint_en: 'Pick the area that suits you.' },
+  { id: 'budget', q_ar: 'في حدود كام ميزانيتك؟', q_en: 'What is your budget?', hint_ar: 'رقم تقريبي كفاية، ومش بيتبعت لحد غير فريقنا.', hint_en: 'A rough number is enough, and it stays private.' },
+  { id: 'payment', q_ar: 'حابب تدفع إزاي؟', q_en: 'How would you like to pay?', hint_ar: 'عشان نوصف طلبك صح للبائعين المحتملين.', hint_en: 'So we describe your request accurately to sellers.' },
+  { id: 'matchcheck' },
+  { id: 'timeframe', q_ar: 'مستعجل على الشراء، ولا ممكن تستنى؟', q_en: 'In a hurry, or can you wait?', hint_ar: 'بيوضح للبائع مدى جديتك، من غير ما يأثر في السعر.', hint_en: 'Shows the seller how serious you are.' },
+  { id: 'details', q_ar: 'حابب تضيف حاجة تانية؟', q_en: 'Anything else to add?', hint_ar: 'المساحة والملاحظات اختياريين — سيبهم فاضيين لو مش متأكد.', hint_en: 'Size and notes are optional — leave blank if unsure.' },
+  { id: 'contact', q_ar: 'آخر حاجة، إزاي نتواصل معاك؟', q_en: 'Last step — how do we reach you?', hint_ar: 'بياناتك خاصة ومحمية، ومش هتظهر للعامة أبداً.', hint_en: 'Your details stay private and are never shown publicly.' }
 ];
+
+const digits = (v) => String(v ?? '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/\D/g, '').slice(0, 9);
+const money = (v) => (v ? Number(v).toLocaleString('en-US') : '');
+
+function OptionButton({ checked, onClick, Icon, label, sub }) {
+  return (
+    <button type="button" role="radio" aria-checked={checked}
+      className={`mt-option${checked ? ' is-on' : ''}`} onClick={onClick}>
+      <span className="mt-option-icon"><Icon size={20} aria-hidden="true" /></span>
+      <span className="mt-option-text"><strong>{label}</strong>{sub && <small>{sub}</small>}</span>
+    </button>
+  );
+}
 
 export default function AddDemandModal({
   isOpen,
   onClose,
   lang = 'ar',
   onSubmitDemand,
-  triggerToast
+  triggerToast,
+  properties = []
 }) {
   const isAr = lang === 'ar';
+  const L = (ar, en) => (isAr ? ar : en);
 
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
     whatsapp: '',
-    type: 'apartment',
-    area: '', // the visitor picks it (a hidden 'east' default was saved under another area's name)
+    type: '',
+    area: '',
     budget: '',
-    // Neutral defaults: most buyers are neither "ready cash this instant" nor "100% cash only" —
-    // defaulting to the rarest, most eager option skewed every demand nobody actively changed this
-    // dropdown for, both as data (what sellers/the team see as "urgent") and the request text itself.
-    paymentMethod: 'flexible',
-    timeframe: 'flexible',
-    urgency: 'medium',
+    paymentMethod: '',
+    timeframe: '',
     minSize: '',
     notes: ''
   });
@@ -84,9 +111,10 @@ export default function AddDemandModal({
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
   const [hpField, setHpField] = useState('');
   const [step, setStep] = useState(0);
+
   // The modal stays mounted (it just returns null) between opens, so without this a visitor who
-  // closed it mid-way through step 3 would reopen it already on step 3 next time. Reset during
-  // render (React's documented pattern) rather than in an effect, to avoid an extra render pass.
+  // closed it mid-way would reopen it already mid-way next time. Reset during render (React's
+  // documented pattern) rather than in an effect, to avoid an extra render pass.
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (isOpen && !wasOpen) {
     setWasOpen(true);
@@ -95,37 +123,80 @@ export default function AddDemandModal({
     setWasOpen(false);
   }
 
+  const shellRef = useRef(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) { firstRender.current = false; return; }
+    shellRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step]);
+
+  // A single tap answers these questions, so move straight on instead of waiting for «التالي»
+  const advanceTimer = useRef(null);
+  useEffect(() => () => window.clearTimeout(advanceTimer.current), []);
+  const autoAdvance = () => {
+    window.clearTimeout(advanceTimer.current);
+    advanceTimer.current = window.setTimeout(() => setStep((s) => Math.min(s + 1, QUESTIONS.length - 1)), 260);
+  };
+
+  const chooseType = (value) => { setFormData((f) => ({ ...f, type: value })); autoAdvance(); };
+  const chooseArea = (value) => { setFormData((f) => ({ ...f, area: value })); autoAdvance(); };
+  const choosePayment = (value) => { setFormData((f) => ({ ...f, paymentMethod: value })); autoAdvance(); };
+  const chooseTimeframe = (value) => { setFormData((f) => ({ ...f, timeframe: value })); autoAdvance(); };
+
+  // "طلب الشراء" is for a buyer whose need ISN'T already met by what's listed (unlike «رشح لي
+  // عقاري», which matches from current stock) — so once we have enough to check (type/area/budget),
+  // we show what's live right now, same ranking engine /match uses, before asking for anything else.
+  // If something already fits, the visitor can go look at it instead of writing a brand new request.
+  const liveMatchAnswers = useMemo(() => matchAnswersFromManualIntake({
+    type: 'buyer',
+    propertyType: formData.type,
+    area: formData.area,
+    financing: 'cash', // this quick check only has one ceiling figure, regardless of the payment method chosen later
+    budget: formData.budget
+  }), [formData.type, formData.area, formData.budget]);
+  const liveMatches = useMemo(() => {
+    if (!formData.type || !formData.area || !formData.budget) return [];
+    return rankUnits(properties, liveMatchAnswers, getAreas(), 3);
+  }, [properties, liveMatchAnswers, formData.type, formData.area, formData.budget]);
+
+  const areaLabel = (id) => {
+    const a = getAreas().find((x) => x.id === id);
+    return a ? (isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)) : id;
+  };
+
   if (!isOpen) return null;
 
-  const isLastStep = step === WIZARD_STEPS.length - 1;
+  const cur = QUESTIONS[step];
+  const answerableSteps = QUESTIONS.filter((s) => s.id !== 'matchcheck');
+  const qNumber = answerableSteps.findIndex((s) => s.id === cur.id) + 1;
+  const totalQuestions = answerableSteps.length;
+  const percent = Math.round((step / QUESTIONS.length) * 100);
+  const mood = cur.id === 'budget' || cur.id === 'payment' ? 'think' : 'talk';
+  const Next = isAr ? ArrowLeft : ArrowRight;
+  const Back = isAr ? ArrowRight : ArrowLeft;
 
-  // Each step only validates the fields it actually shows, so a mistake on step 1 is caught
-  // before the visitor invests time filling steps 2 and 3.
-  const validateStep = (stepIndex) => {
-    if (stepIndex === 0) {
-      if (!formData.area) {
-        return isAr ? 'يرجى اختيار الموقع / المنطقة بسوهاج (إلزامي)' : 'Target area is required';
-      }
-      return null;
-    }
-    if (stepIndex === 1) {
-      if (!formData.budget) {
-        return isAr ? 'يرجى تحديد الميزانية المقترحة' : 'Please enter your estimated budget';
-      }
-      return null;
-    }
-    return null;
+  const budgetNum = Number(digits(formData.budget)) || 0;
+  const ready = {
+    type: Boolean(formData.type),
+    area: Boolean(formData.area),
+    budget: budgetNum > 0,
+    payment: Boolean(formData.paymentMethod),
+    matchcheck: true,
+    timeframe: Boolean(formData.timeframe),
+    details: true
   };
+  const canNext = ready[cur.id] ?? false;
+  const nextLabel = cur.id === 'matchcheck'
+    ? (liveMatches.length ? L('كمّل تسجيل طلبي الخاص', 'Continue with my own request') : L('تمام، سجّل طلبي', 'Okay, post my request'))
+    : L('التالي', 'Next');
 
   const goNext = () => {
-    const err = validateStep(step);
-    if (err) {
-      triggerToast?.(err, 'error');
+    if (!ready[cur.id]) {
+      triggerToast?.(L('اختار إجابة الأول', 'Pick an answer first'), 'error');
       return;
     }
-    setStep((s) => Math.min(s + 1, WIZARD_STEPS.length - 1));
+    setStep((s) => Math.min(s + 1, QUESTIONS.length - 1));
   };
-
   const goBack = () => setStep((s) => Math.max(s - 1, 0));
 
   const handleSubmit = async (e) => {
@@ -140,30 +211,19 @@ export default function AddDemandModal({
       return;
     }
 
-    // Validation of mandatory fields: Name, WhatsApp, Property Type, Area
     const nameErr = nameProblem(formData.name, isAr);
     if (nameErr) {
       triggerToast?.(nameErr, 'error');
       return;
     }
 
-    if (!formData.type) {
-      triggerToast?.(isAr ? 'يرجى اختيار نوع العقار المهتم به (إلزامي)' : 'Property type is required', 'error');
-      return;
-    }
-
-    if (!formData.area) {
-      triggerToast?.(isAr ? 'يرجى اختيار الموقع / المنطقة بسوهاج (إلزامي)' : 'Target area is required', 'error');
-      return;
-    }
-
-    if (!formData.budget) {
-      triggerToast?.(isAr ? 'يرجى تحديد الميزانية المقترحة' : 'Please enter your estimated budget', 'error');
+    if (!formData.type || !formData.area || !formData.paymentMethod || !formData.timeframe || budgetNum <= 0) {
+      triggerToast?.(L('في سؤال لسه ما جاوبتش عليه', 'A question is still unanswered'), 'error');
       return;
     }
 
     // Phone validation
-    const phoneCountryObj = SUPPORTED_COUNTRIES.find(c => c.code === phoneCountry);
+    const phoneCountryObj = SUPPORTED_COUNTRIES.find((c) => c.code === phoneCountry);
     const isPhoneValid = phoneCountryObj ? phoneCountryObj.regex.test(formData.phone) : true;
     if (!formData.phone || !isPhoneValid) {
       setPhoneError(isAr ? 'يرجى كتابة رقم هاتف صحيح متوافق مع الدولة' : 'Invalid phone number for selected country');
@@ -178,7 +238,7 @@ export default function AddDemandModal({
         return;
       }
 
-      const waCountryObj = SUPPORTED_COUNTRIES.find(c => c.code === whatsappCountry);
+      const waCountryObj = SUPPORTED_COUNTRIES.find((c) => c.code === whatsappCountry);
       const isWaValid = waCountryObj ? waCountryObj.regex.test(waValue) : true;
       if (!isWaValid) {
         setWhatsappError(isAr ? 'صيغة رقم الواتساب غير صحيحة' : 'Invalid WhatsApp number format');
@@ -190,16 +250,13 @@ export default function AddDemandModal({
 
     const fullPhone = `${phoneCountry}${formData.phone.replace(/^0+/, '')}`;
     const fullWhatsapp = (!whatsappSameAsPhone && formData.whatsapp) ? `${whatsappCountry}${formData.whatsapp.replace(/^0+/, '')}` : fullPhone;
-    
-    // Construct rich text for Arabic & English
-    const allAreas = getAreas().filter(a => a.id !== 'all');
-    const areaObj = allAreas.find(a => a.id === formData.area) || { name_ar: formData.area, name_en: formData.area };
-    // Map area field names to match expected label_ar/label_en
+
+    const allAreas = getAreas().filter((a) => a.id !== 'all');
+    const areaObj = allAreas.find((a) => a.id === formData.area) || { name_ar: formData.area, name_en: formData.area };
     const areaMapped = { label_ar: areaObj.label_ar || areaObj.name_ar, label_en: areaObj.label_en || areaObj.name_en };
-    const typeObj = PROP_TYPE_OPTIONS.find(t => t.value === formData.type) || PROP_TYPE_OPTIONS[0];
-    const budgetNum = parseInt(String(formData.budget).replace(/,/g, '')) || 2500000;
-    
-    const paymentObj = PAYMENT_METHOD_OPTIONS.find(p => p.value === formData.paymentMethod) || PAYMENT_METHOD_OPTIONS[2];
+    const typeObj = PROP_TYPE_OPTIONS.find((t) => t.value === formData.type) || PROP_TYPE_OPTIONS[0];
+    const paymentObj = PAYMENT_METHOD_OPTIONS.find((p) => p.value === formData.paymentMethod) || PAYMENT_METHOD_OPTIONS[2];
+
     const textAr = `مطلوب ${typeObj.label_ar} في ${areaMapped.label_ar} بميزانية ${budgetNum.toLocaleString('en-US')} جنيه ${paymentObj.text_ar}${formData.minSize ? ` بمساحة لا تقل عن ${formData.minSize} متر` : ''}. ${formData.notes ? `(${formData.notes})` : ''}`;
     const textEn = `Wanted: ${typeObj.label_en} in ${areaMapped.label_en} with a budget of ${budgetNum.toLocaleString('en-US')} EGP (${paymentObj.text_en})${formData.minSize ? `, min size ${formData.minSize} sqm` : ''}. ${formData.notes || ''}`;
 
@@ -246,80 +303,48 @@ export default function AddDemandModal({
 
   return (
     <div className="track-modal-backdrop" onClick={handleResetAndClose} style={{ zIndex: 1200 }}>
-      <div 
-        className="track-modal-card" 
-        onClick={(e) => e.stopPropagation()} 
-        style={{ 
-          maxWidth: '680px', 
-          width: '95%', 
-          maxHeight: '90vh', 
-          overflowY: 'auto', 
-          borderRadius: '20px', 
-          border: '1px solid rgba(255, 202, 40, 0.35)', 
-          boxShadow: '0 25px 50px -12px rgba(9, 35, 71, 0.5)' 
-        }}
+      <div
+        ref={shellRef}
+        onClick={(e) => e.stopPropagation()}
+        dir={isAr ? 'rtl' : 'ltr'}
+        style={{ maxWidth: '680px', width: '95%', maxHeight: '90vh', overflowY: 'auto', position: 'relative' }}
       >
-        <button type="button" className="modal-close-btn" onClick={handleResetAndClose} aria-label="إغلاق">
+        <button type="button" className="modal-close-btn" onClick={handleResetAndClose} aria-label={L('إغلاق', 'Close')}>
           <X size={20} />
         </button>
 
         {submittedSuccess ? (
-          <div style={{ padding: '30px 15px', textAlign: 'center', animation: 'fadeIn 0.4s ease' }}>
-            <div style={{ 
-              width: '70px', 
-              height: '70px', 
-              borderRadius: '50%', 
-              background: 'rgba(16, 185, 129, 0.15)', 
-              color: '#10b981', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              margin: '0 auto 20px', 
-              border: '2px solid #10b981' 
-            }}>
-              <CheckCircle size={40} />
-            </div>
+          <section className="mt-card">
+            <header className="mt-guide is-results">
+              <Advisor mood="happy" size={110} />
+              <div className="mt-bubble">
+                <p className="mt-question">{L('تم استلام طلبك العقاري بنجاح!', 'Your request has been received!')}</p>
+                <p className="mt-hint">
+                  {L(
+                    'سيقوم فريق إدارة منصة 1Line بمراجعة طلبك ونشره في قسم طلبات المشترين، مع حماية كاملة لخصوصيتك.',
+                    'The 1Line team will review your request and publish it to the buyer demands board, with your identity fully protected.'
+                  )}
+                </p>
+              </div>
+            </header>
 
-            <h3 style={{ fontSize: '1.4rem', color: 'var(--text-primary)', marginBottom: '10px' }}>
-              {isAr ? 'تم استلام طلبك العقاري بنجاح!' : 'Your Request Has Been Received!'}
-            </h3>
-
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: '1.7', maxWidth: '520px', margin: '0 auto 24px' }}>
-              {isAr 
-                ? 'شكراً لك! سيقوم فريق إدارة منصة 1Line بمراجعة مواصفات طلبك وتدقيقه، ثم نشره فوراً في قسم طلبات المشترين النشطة مع الحفاظ الكامل على خصوصية وأمان بياناتك الشخصية.'
-                : 'Thank you! The 1Line team will review your demand specs and publish it to the active market demands with full identity protection.'}
-            </p>
-
-            <div style={{ 
-              background: 'rgba(9, 35, 71, 0.6)', 
-              border: '1px dashed var(--accent-gold)', 
-              borderRadius: '12px', 
-              padding: '16px', 
-              margin: '0 auto 24px', 
-              maxWidth: '480px', 
-              textAlign: isAr ? 'right' : 'left' 
-            }}>
+            <div style={{ background: 'var(--bg-slate, rgba(13,72,161,0.06))', border: '1px dashed var(--accent-gold)', borderRadius: '12px', padding: '16px', margin: '16px 0 20px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-gold)', fontWeight: 'bold', fontSize: '0.9rem', marginBottom: '8px' }}>
                 <ShieldCheck size={16} />
-                <span>{isAr ? 'حماية الخصوصية ومطابقة العروض' : 'Privacy Protection & Matching'}</span>
+                <span>{L('حماية الخصوصية ومتابعة المطابقة', 'Privacy & ongoing matching')}</span>
               </div>
-              <p style={{ fontSize: '0.82rem', color: 'rgba(255,255,255,0.8)', margin: 0, lineHeight: '1.5' }}>
-                {isAr
-                  ? 'لن يظهر اسمك أو رقم هاتفك للعامة. فريقنا بيراجع العقارات المتاحة باستمرار، وأول ما يتقدم مالك بعقار يطابق مواصفاتك هيتواصل معك مستشارنا المعتمد مباشرة.'
-                  : 'Your phone and identity remain strictly private. Our team regularly reviews available properties, and our advisor will contact you directly as soon as a matching unit comes up.'}
+              <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', margin: 0, lineHeight: '1.6' }}>
+                {L(
+                  'لن يظهر اسمك أو رقم هاتفك للعامة. فريقنا بيراجع العقارات المتاحة باستمرار، وأول ما يتقدم مالك بعقار يطابق مواصفاتك هيتواصل معك مستشارنا المعتمد مباشرة.',
+                  'Your phone and identity remain private. Our team regularly reviews available properties, and an advisor will contact you directly once a matching unit comes up.'
+                )}
               </p>
             </div>
 
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', justifyContent: 'center' }}>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleResetAndClose}
-                style={{ minWidth: '180px' }}
-              >
-                <span>{isAr ? 'إغلاق ومتابعة التصفح' : 'Close & Continue'}</span>
+              <button type="button" className="btn btn-primary" onClick={handleResetAndClose} style={{ minWidth: '180px' }}>
+                <span>{L('إغلاق ومتابعة التصفح', 'Close & Continue')}</span>
               </button>
-
               <Link
                 to="/my-account?tab=inquiries"
                 className="btn btn-outline"
@@ -327,351 +352,228 @@ export default function AddDemandModal({
                 style={{ minWidth: '180px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
               >
                 <ClipboardList size={17} />
-                <span>{isAr ? 'تابع حالة طلبك' : 'Track your request'}</span>
+                <span>{L('تابع حالة طلبك', 'Track your request')}</span>
               </Link>
             </div>
-          </div>
+          </section>
         ) : (
-          <>
-            <div className="track-modal-header" style={{ marginBottom: '20px' }}>
-              <div className="track-icon-wrap" style={{ background: 'linear-gradient(135deg, #0d48a1 0%, #0a3880 100%)', boxShadow: '0 4px 12px rgba(13, 72, 161, 0.3)' }}>
-                <Zap size={22} className="text-gold" />
-              </div>
-              <h3 style={{ fontSize: '1.3rem', color: 'var(--text-primary)' }}>
-                {isAr ? 'أضف طلبك العقاري للشراء أو الاستثمار' : 'Submit Your Property Acquisition Request'}
-              </h3>
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
-                {isAr 
-                  ? 'سجل مواصفات العقار المطلوب وميزانيتك لننشرها للبائعين والمطورين بسوهاج مع حماية كاملة لخصوصيتك.'
-                  : 'Register your target property specifications to match with direct sellers in Sohag.'}
-              </p>
+          <form onSubmit={handleSubmit} noValidate>
+            {/* 🍯 Invisible Honeypot Anti-Bot Shield */}
+            <div style={{ position: 'absolute', opacity: 0, zIndex: -1, pointerEvents: 'none', height: 0, overflow: 'hidden' }} aria-hidden="true">
+              <input type="text" name="user_web_ref_field" tabIndex="-1" autoComplete="off" value={hpField} onChange={(e) => setHpField(e.target.value)} />
             </div>
 
-            {/* Progress indicator: 3 short steps instead of one long wall of fields */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '18px' }}>
-              {WIZARD_STEPS.map((s, i) => (
-                <div key={s.id} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <div style={{
-                    width: '28px',
-                    height: '28px',
-                    borderRadius: '50%',
-                    flexShrink: 0,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '0.78rem',
-                    fontWeight: 800,
-                    background: i <= step ? 'linear-gradient(135deg, #0d48a1 0%, #0a3880 100%)' : 'var(--bg-input, rgba(255,255,255,0.08))',
-                    color: i <= step ? '#fff' : 'var(--text-secondary)',
-                    border: i <= step ? 'none' : '1px solid var(--border-light, rgba(255,255,255,0.15))',
-                    transition: 'background 0.2s ease'
-                  }}>
-                    {i < step ? <CheckCircle size={15} /> : i + 1}
+            <section className="mt-card">
+              {cur.id === 'matchcheck' ? (
+                <header className="mt-guide is-results">
+                  <Advisor mood={liveMatches.length ? 'happy' : 'talk'} size={96} />
+                  <div className="mt-bubble">
+                    <p className="mt-question">
+                      {liveMatches.length
+                        ? L(`لقينا ${liveMatches.length} عقار قريب من مواصفاتك دلوقتي!`, `We found ${liveMatches.length} properties close to your request right now!`)
+                        : L('مفيش عندنا عقار بالمواصفات دي دلوقتي', 'Nothing matches these specs right now')}
+                    </p>
+                    <p className="mt-hint">
+                      {liveMatches.length
+                        ? L('شوفهم تحت (هيفتحوا في تاب جديد)، أو كمّل تسجيل طلبك لو مواصفاتك مختلفة شوية.', 'Check them below (opens in a new tab), or continue if your needs are a bit different.')
+                        : L('سجّل طلبك الخاص وهيوصل مباشرة للبائعين والمطورين اللي عندهم عقار يناسبك.', 'Post your own request so it reaches sellers who may have a fit.')}
+                    </p>
                   </div>
-                  {i < WIZARD_STEPS.length - 1 && (
-                    <div style={{ flex: 1, height: '2px', background: i < step ? '#0d48a1' : 'var(--border-light, rgba(255,255,255,0.15))' }} />
+                </header>
+              ) : (
+                <header className="mt-guide">
+                  <Advisor mood={mood} size={96} />
+                  <div className="mt-bubble" key={cur.id}>
+                    <p className="mt-count">{L(`سؤال ${qNumber} من ${totalQuestions}`, `Question ${qNumber} of ${totalQuestions}`)}</p>
+                    <p className="mt-question">{L(cur.q_ar, cur.q_en)}</p>
+                    <p className="mt-hint">{L(cur.hint_ar, cur.hint_en)}</p>
+                  </div>
+                </header>
+              )}
+
+              <div className="mt-meter">
+                <ProgressRing percent={percent} size={56} label={L('نسبة إنجاز الطلب', 'Request completion')} />
+                <div className="mt-meter-body">
+                  <p className="mt-meter-msg"><strong>{ringMessage(percent, isAr)}</strong></p>
+                  <ol className="mt-progress" aria-label={L(`السؤال ${step + 1} من ${QUESTIONS.length}`, `Step ${step + 1} of ${QUESTIONS.length}`)}>
+                    {QUESTIONS.map((x, i) => <li key={x.id} className={i < step ? 'is-done' : i === step ? 'is-now' : ''} />)}
+                  </ol>
+                </div>
+              </div>
+
+              {cur.id === 'matchcheck' ? (
+                liveMatches.length > 0 && (
+                  <ul className="mt-results">
+                    {liveMatches.map(({ property: p }) => {
+                      const img = Array.isArray(p.images) ? p.images.find(Boolean) : '';
+                      return (
+                        <li key={p.id} className="mt-result">
+                          <Link to={`/properties/${p.id}`} target="_blank" rel="noopener noreferrer" className="mt-result-media">
+                            {img ? <img src={thumbUrl(img)} alt="" loading="lazy" decoding="async" /> : <span className="mt-noimg" />}
+                          </Link>
+                          <div className="mt-result-body">
+                            <Link to={`/properties/${p.id}`} target="_blank" rel="noopener noreferrer" className="mt-result-title">{p.title_ar}</Link>
+                            <p className="mt-result-meta">
+                              {[areaLabel(p.areaKey), Number(p.size) ? `${p.size} م²` : '', Number(p.price) ? `${Number(p.price).toLocaleString('en-US')} ج.م` : ''].filter(Boolean).join(' · ')}
+                            </p>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )
+              ) : (
+                <div className="mt-answers">
+                  {cur.id === 'type' && (
+                    <div className="mt-options is-grid" role="radiogroup" aria-label={L('نوع العقار', 'Property type')}>
+                      {PROP_TYPE_OPTIONS.map((opt) => (
+                        <OptionButton key={opt.value} checked={formData.type === opt.value} onClick={() => chooseType(opt.value)}
+                          Icon={opt.Icon} label={L(opt.label_ar, opt.label_en)} />
+                      ))}
+                    </div>
+                  )}
+
+                  {cur.id === 'area' && (
+                    <div className="mt-chips" role="radiogroup" aria-label={L('المنطقة', 'Area')}>
+                      {getAreas().filter((a) => a.id !== 'all').map((a) => {
+                        const on = formData.area === a.id;
+                        return (
+                          <button key={a.id} type="button" aria-pressed={on} className={`mt-chip${on ? ' is-on' : ''}`} onClick={() => chooseArea(a.id)}>
+                            {on ? <Check size={15} aria-hidden="true" /> : <MapPin size={15} aria-hidden="true" />}
+                            {isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {cur.id === 'budget' && (
+                    <label className="mt-field">
+                      <span>{L('الميزانية التقريبية', 'Approximate budget')}</span>
+                      <span className="mt-input">
+                        <input type="text" inputMode="numeric" dir="ltr" autoFocus value={money(formData.budget)}
+                          onChange={(e) => setFormData((f) => ({ ...f, budget: digits(e.target.value) }))} />
+                        <em>ج.م</em>
+                      </span>
+                    </label>
+                  )}
+
+                  {cur.id === 'payment' && (
+                    <div className="mt-options is-grid" role="radiogroup" aria-label={L('طريقة السداد', 'Payment method')}>
+                      {PAYMENT_METHOD_OPTIONS.map((opt) => (
+                        <OptionButton key={opt.value} checked={formData.paymentMethod === opt.value} onClick={() => choosePayment(opt.value)}
+                          Icon={opt.Icon} label={L(opt.label_ar, opt.label_en)} sub={L(opt.sub_ar, opt.sub_en)} />
+                      ))}
+                    </div>
+                  )}
+
+                  {cur.id === 'timeframe' && (
+                    <div className="mt-options" role="radiogroup" aria-label={L('التوقيت', 'Timing')}>
+                      {TIMEFRAME_OPTIONS.map((opt) => (
+                        <OptionButton key={opt.value} checked={formData.timeframe === opt.value} onClick={() => chooseTimeframe(opt.value)}
+                          Icon={opt.Icon} label={L(opt.label_ar, opt.label_en)} sub={L(opt.sub_ar, opt.sub_en)} />
+                      ))}
+                    </div>
+                  )}
+
+                  {cur.id === 'details' && (
+                    <>
+                      <label className="mt-field">
+                        <span>{L('المساحة المطلوبة تقريباً (اختياري)', 'Approximate size (optional)')}</span>
+                        <span className="mt-input">
+                          <input type="text" inputMode="numeric" dir="ltr" autoFocus placeholder={L('مثال: 150', 'e.g. 150')}
+                            value={formData.minSize} onChange={(e) => setFormData((f) => ({ ...f, minSize: digits(e.target.value).slice(0, 6) }))} />
+                          <em>م²</em>
+                        </span>
+                      </label>
+                      <label className="mt-field">
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <FileText size={14} aria-hidden="true" />
+                          {L('شروط أو مواصفات خاصة (اختياري)', 'Specific requirements (optional)')}
+                        </span>
+                        <textarea
+                          rows={2}
+                          placeholder={L('مثال: يفضل دور ثاني أو ثالث، واجهة بحرية، تشطيب سوبر لوكس...', 'e.g. 2nd/3rd floor preferred, sea-facing, super lux finish...')}
+                          value={formData.notes}
+                          onChange={(e) => setFormData((f) => ({ ...f, notes: e.target.value }))}
+                          style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid var(--border-hover)', background: 'var(--bg-card)', color: 'var(--text-primary)', font: 'inherit', resize: 'none' }}
+                        />
+                      </label>
+                    </>
+                  )}
+
+                  {cur.id === 'contact' && (
+                    <>
+                      <p style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                        <ShieldCheck size={15} aria-hidden="true" />
+                        {L('بياناتك خاصة ومحمية للإدارة فقط', 'Your details stay private, for our admin team only')}
+                      </p>
+                      <div className="mt-two">
+                        <label className="mt-field">
+                          <span>{L('الاسم بالكامل', 'Full name')}</span>
+                          <span className="mt-input">
+                            <input type="text" autoFocus placeholder={L('الاسم الكريم', 'Full name')}
+                              value={formData.name} onChange={(e) => setFormData((f) => ({ ...f, name: e.target.value }))} />
+                          </span>
+                        </label>
+                        <div className="mt-field">
+                          <PhoneInputField
+                            label={L('رقم الهاتف الأساسي *', 'Primary phone number *')}
+                            value={formData.phone}
+                            onChange={(val) => setFormData((f) => ({ ...f, phone: val }))}
+                            country={phoneCountry}
+                            onCountryChange={setPhoneCountry}
+                            error={phoneError}
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                        <input type="checkbox" checked={whatsappSameAsPhone}
+                          onChange={(e) => { setWhatsappSameAsPhone(e.target.checked); if (whatsappError) setWhatsappError(''); }} />
+                        <span>{L('رقم الواتساب نفس رقم الهاتف اللي فوق', 'My WhatsApp is the same as the phone above')}</span>
+                      </label>
+
+                      {!whatsappSameAsPhone && (
+                        <PhoneInputField
+                          label={L('رقم الواتساب * (إلزامي لإرسال العروض)', 'WhatsApp number * (required for matches)')}
+                          value={formData.whatsapp}
+                          onChange={(val) => { setFormData((f) => ({ ...f, whatsapp: val })); if (whatsappError) setWhatsappError(''); }}
+                          country={whatsappCountry}
+                          onCountryChange={setWhatsappCountry}
+                          error={whatsappError}
+                          required
+                        />
+                      )}
+                    </>
                   )}
                 </div>
-              ))}
-            </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '-10px', marginBottom: '16px', fontWeight: 700 }}>
-              {isAr
-                ? `خطوة ${step + 1} من ${WIZARD_STEPS.length}: ${WIZARD_STEPS[step].title_ar}`
-                : `Step ${step + 1} of ${WIZARD_STEPS.length}: ${WIZARD_STEPS[step].title_en}`}
-            </p>
-
-            {/* noValidate: the wizard's own per-step validation (goNext/handleSubmit) already
-                enforces every required field with a proper toast; native browser validation
-                bubbles would otherwise sometimes fire for a field on a step the visitor hasn't
-                reached yet as the DOM swaps steps. */}
-            <form onSubmit={handleSubmit} noValidate className="booking-form-wrap" style={{ gap: '16px' }}>
-              {/* 🍯 Invisible Honeypot Anti-Bot Shield */}
-              <div style={{ position: 'absolute', opacity: 0, zIndex: -1, pointerEvents: 'none', height: 0, overflow: 'hidden' }} aria-hidden="true">
-                <input
-                  type="text"
-                  name="user_web_ref_field"
-                  tabIndex="-1"
-                  autoComplete="off"
-                  value={hpField}
-                  onChange={(e) => setHpField(e.target.value)}
-                />
-              </div>
-
-              {step === 0 && (
-                <>
-                  {/* Privacy Notice Banner */}
-                  <div style={{
-                    background: 'rgba(255, 202, 40, 0.12)',
-                    border: '1px solid rgba(255, 202, 40, 0.35)',
-                    borderRadius: '10px',
-                    padding: '10px 14px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    fontSize: '0.8rem',
-                    color: 'var(--brand-gold-warm, #f59e0b)'
-                  }}>
-                    <ShieldCheck size={18} style={{ flexShrink: 0 }} />
-                    <span>
-                      {isAr
-                        ? 'يخضع الطلب لمراجعة إدارة المنصة لضمان الجدية وتجنب العشوائية قبل النشر العام.'
-                        : 'All requests undergo admin review to verify authenticity before public listing.'}
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                    <div className="form-group-item">
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Building2 size={14} className="text-gold" />
-                        <span>{isAr ? 'نوع العقار المطلوب' : 'Property Type'} *</span>
-                      </label>
-                      <select
-                        value={formData.type}
-                        onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                        required
-                        autoFocus
-                      >
-                        {PROP_TYPE_OPTIONS.map(opt => (
-                          <option key={opt.value} value={opt.value}>
-                            {isAr ? opt.label_ar : opt.label_en}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="form-group-item">
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <MapPin size={14} className="text-gold" />
-                        <span>{isAr ? 'المنطقة المستهدفة' : 'Target Location / District'} *</span>
-                      </label>
-                      <select
-                        value={formData.area}
-                        onChange={(e) => setFormData({ ...formData, area: e.target.value })}
-                        required
-                      >
-                        <option value="" disabled>{isAr ? 'اختار المنطقة' : 'Choose an area'}</option>
-                        <AreaOptions areas={getAreas()} isAr={isAr} includeAll={false} />
-                      </select>
-                    </div>
-                  </div>
-                </>
               )}
 
-              {step === 1 && (
-                <>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                    <div className="form-group-item">
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <DollarSign size={14} className="text-gold" />
-                        <span>{isAr ? 'الميزانية المتاحة (جنيه مصري)' : 'Target Budget (EGP)'} *</span>
-                      </label>
-                      <input
-                        type="number"
-                        placeholder={isAr ? 'مثال: 3200000' : 'e.g. 3200000'}
-                        value={formData.budget}
-                        onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
-                        required
-                        autoFocus
-                        min="100000"
-                        step="50000"
-                      />
-                    </div>
-
-                    <div className="form-group-item">
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <Clock size={14} className="text-gold" />
-                        <span>{isAr ? 'التوقيت المتوقع للشراء' : 'Expected Timing'} *</span>
-                      </label>
-                      <select
-                        value={formData.timeframe}
-                        onChange={(e) => setFormData({ ...formData, timeframe: e.target.value })}
-                        required
-                      >
-                        {TIMEFRAME_OPTIONS.map(opt => (
-                          <option key={opt.value} value={opt.value}>
-                            {isAr ? opt.label_ar : opt.label_en}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                    <div className="form-group-item">
-                      <label>{isAr ? 'المساحة المطلوبة التقريبية (م²)' : 'Min Area Size (Sqm)'}</label>
-                      <input
-                        type="number"
-                        placeholder={isAr ? 'مثال: 150' : 'e.g. 150'}
-                        value={formData.minSize}
-                        onChange={(e) => setFormData({ ...formData, minSize: e.target.value })}
-                        min="0"
-                      />
-                    </div>
-
-                    <div className="form-group-item">
-                      <label>{isAr ? 'طريقة السداد' : 'Payment Method'}</label>
-                      <select
-                        value={formData.paymentMethod}
-                        onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
-                      >
-                        {PAYMENT_METHOD_OPTIONS.map(opt => (
-                          <option key={opt.value} value={opt.value}>
-                            {isAr ? opt.label_ar : opt.label_en}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  <div className="form-group-item">
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <FileText size={14} className="text-gold" />
-                      <span>{isAr ? 'شروط أو مواصفات خاصة (الدور، الواجهة، الشارع...)' : 'Specific Requirements / Notes'}</span>
-                    </label>
-                    <textarea
-                      rows={2}
-                      placeholder={isAr ? 'مثال: يفضل دور ثاني أو ثالث، واجهة بحرية، تشطيب سوبر لوكس أو نصف تشطيب...' : 'e.g. 2nd or 3rd floor preferred, sea/north facing, super lux finish...'}
-                      value={formData.notes}
-                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                      style={{
-                        width: '100%',
-                        padding: '10px 14px',
-                        borderRadius: '8px',
-                        background: 'var(--bg-input, rgba(255,255,255,0.05))',
-                        border: '1px solid var(--border-light, rgba(255,255,255,0.15))',
-                        color: 'var(--text-primary)',
-                        fontSize: '0.88rem',
-                        resize: 'none'
-                      }}
-                    />
-                  </div>
-                </>
-              )}
-
-              {step === 2 && (
-                <>
-                  <h4 style={{ fontSize: '0.9rem', color: 'var(--text-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <ShieldCheck size={15} className="text-gold" />
-                    <span>{isAr ? 'بياناتك خاصة ومحمية للإدارة فقط' : 'Your details stay private, visible to our admin team only'}</span>
-                  </h4>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                    <div className="form-group-item">
-                      <label>{isAr ? 'الاسم بالكامل' : 'Your Full Name'} *</label>
-                      <input
-                        type="text"
-                        placeholder={isAr ? 'الاسم الكريم' : 'Full Name'}
-                        value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        required
-                        autoFocus
-                      />
-                    </div>
-
-                    <div className="form-group-item">
-                      <PhoneInputField
-                        label={isAr ? 'رقم الهاتف الأساسي *' : 'Primary Phone Number *'}
-                        value={formData.phone}
-                        onChange={(val) => setFormData({ ...formData, phone: val })}
-                        country={phoneCountry}
-                        onCountryChange={setPhoneCountry}
-                        error={phoneError}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={whatsappSameAsPhone}
-                      onChange={(e) => {
-                        setWhatsappSameAsPhone(e.target.checked);
-                        if (whatsappError) setWhatsappError('');
-                      }}
-                    />
-                    <span>{isAr ? 'رقم الواتساب نفس رقم الهاتف اللي فوق' : 'My WhatsApp is the same as the phone number above'}</span>
-                  </label>
-
-                  {!whatsappSameAsPhone && (
-                    <PhoneInputField
-                      label={isAr ? 'رقم الواتساب * (إلزامي لإرسال العروض والمطابقات)' : 'WhatsApp Number * (Required for Matches)'}
-                      value={formData.whatsapp}
-                      onChange={(val) => {
-                        setFormData({ ...formData, whatsapp: val });
-                        if (whatsappError) setWhatsappError('');
-                      }}
-                      country={whatsappCountry}
-                      onCountryChange={setWhatsappCountry}
-                      error={whatsappError}
-                      required
-                    />
-                  )}
-                </>
-              )}
-
-              {/* Navigation: Back / Next on steps 1-2, Back / Submit on the last step */}
-              <div style={{ display: 'flex', gap: '10px', marginTop: '4px' }}>
+              {/* match-page.css makes .mt-nav sticky at `bottom: 78px` on narrow screens, tuned for
+                  /match's own full-page layout (clearing its mobile bottom nav bar below the page's
+                  own scroll). Inside this modal's own scroll container that offset instead made the
+                  footer "float" over mid-list content (e.g. the 11-option property-type grid) well
+                  before the real bottom. Overriding it here, scoped to just this element. */}
+              <footer className="mt-nav" style={{ position: 'sticky', bottom: 0, background: 'var(--bg-card)', paddingTop: '10px' }}>
                 {step > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={goBack}
-                    style={{ flex: '0 0 auto', padding: '14px 18px', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700 }}
-                  >
-                    {isAr ? <ArrowRight size={17} /> : <ArrowLeft size={17} />}
-                    <span>{isAr ? 'رجوع' : 'Back'}</span>
+                  <button type="button" className="mt-btn is-ghost" onClick={goBack}>
+                    <Back size={17} aria-hidden="true" />{L('رجوع', 'Back')}
                   </button>
                 )}
-
-                {isLastStep ? (
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-full"
-                    disabled={isSubmitting}
-                    style={{
-                      flex: 1,
-                      padding: '14px',
-                      fontSize: '0.98rem',
-                      fontWeight: 'bold',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px'
-                    }}
-                  >
-                    {isSubmitting ? (
-                      <span>{isAr ? 'جاري إرسال الطلب للمراجعة...' : 'Submitting for Review...'}</span>
-                    ) : (
-                      <>
-                        <Send size={18} />
-                        <span>{isAr ? 'إرسال الطلب لمراجعة الإدارة والنشر' : 'Submit Demand for Admin Review & Listing'}</span>
-                      </>
-                    )}
+                {cur.id === 'contact' ? (
+                  <button type="submit" className="mt-btn is-primary" disabled={isSubmitting}>
+                    {isSubmitting ? L('جاري الإرسال...', 'Submitting...') : (<><Send size={17} aria-hidden="true" />{L('إرسال الطلب', 'Submit request')}</>)}
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-full"
-                    onClick={goNext}
-                    style={{
-                      flex: 1,
-                      padding: '14px',
-                      fontSize: '0.98rem',
-                      fontWeight: 'bold',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: '8px'
-                    }}
-                  >
-                    <span>{isAr ? 'التالي' : 'Next'}</span>
-                    {isAr ? <ArrowLeft size={17} /> : <ArrowRight size={17} />}
+                  <button type="button" className="mt-btn is-primary" disabled={!canNext} onClick={goNext}>
+                    {nextLabel}<Next size={17} aria-hidden="true" />
                   </button>
                 )}
-              </div>
-            </form>
-          </>
+              </footer>
+            </section>
+          </form>
         )}
       </div>
     </div>
