@@ -172,12 +172,16 @@ export default function RetargetingHub({
     }
   };
 
-  const handleCopyText = (lead) => {
+  const handleCopyText = async (lead) => {
     const text = getWhatsAppMessage(lead);
-    navigator.clipboard.writeText(text);
-    setCopiedId(lead.id);
-    if (triggerToast) triggerToast(isAr ? 'تم نسخ نص الرسالة المخصصة!' : 'Message copied!', 'success');
-    setTimeout(() => setCopiedId(null), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(lead.id);
+      triggerToast?.(isAr ? 'تم نسخ نص الرسالة المخصصة!' : 'Message copied!', 'success');
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      triggerToast?.(isAr ? 'تعذّر نسخ النص، حاول تاني' : 'Could not copy the message, try again', 'error');
+    }
   };
 
   return (
@@ -385,7 +389,9 @@ export default function RetargetingHub({
                           }}
                         >
                           <Send size={13} />
-                          <span>{cooldownDaysLeft > 0 ? (isAr ? `استنى ${cooldownDaysLeft} يوم` : `Wait ${cooldownDaysLeft}d`) : (isAr ? 'إرسال واتساب فوري' : 'Launch WhatsApp')}</span>
+                          {/* Collapses to icon-only under the sticky actions column on mobile (crm-density.css) —
+                              the label's full text doesn't fit next to the name column at phone widths. */}
+                          <span className="retargeting-send-label">{cooldownDaysLeft > 0 ? (isAr ? `استنى ${cooldownDaysLeft} يوم` : `Wait ${cooldownDaysLeft}d`) : (isAr ? 'إرسال واتساب فوري' : 'Launch WhatsApp')}</span>
                         </button>
 
                         {/* Copy Script */}

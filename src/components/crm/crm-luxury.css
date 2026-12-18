@@ -566,10 +566,6 @@
   color: var(--crm-positive) !important;
 }
 
-/* Property CMS table has many columns: give them room and scroll */
-.admin-data-table { min-width: 1040px; }
-.admin-data-table td:nth-child(3), .admin-data-table td:nth-child(4) { white-space: nowrap; }
-
 /* Topbar chips: same height as the rest, labels collapse to icons on narrower screens */
 .crm-topbar-right > * { min-height: 36px; }
 .crm-top-chip {
