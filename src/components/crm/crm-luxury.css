@@ -65,8 +65,14 @@
   border-spacing: 0;
 }
 @media (max-width: 768px) {
-  .crm-table, .admin-data-table {
+  .admin-data-table {
     min-width: 580px;
+  }
+  /* .crm-table itself converts to stacked label/value cards on mobile (index.css), which needs
+     to shrink to the phone's width — a leftover min-width here fought that, forcing the "cards"
+     wider than the screen and pushing their values off into a hidden horizontal scroll. */
+  .crm-table {
+    min-width: 0;
   }
   .crm-table th, .admin-data-table th {
     padding: 8px 10px;

@@ -238,12 +238,12 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
               <tbody>
                 {state.props.map((p) => (
                   <tr key={p.id}>
-                    <td style={{ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{propertyName(p.id)}</td>
-                    <td>{n(p.views)}</td>
-                    <td>{p.engagedViews ? formatSeconds((p.engagedSeconds || 0) / p.engagedViews, isAr) : '—'}</td>
-                    <td>{n(p.favorites)} / {n(p.compares)}</td>
-                    <td>{n(p.contacts)}</td>
-                    <td>{p.views ? `${Math.round(((p.contacts || 0) / p.views) * 1000) / 10}%` : '—'}</td>
+                    <td data-label={isAr ? 'العقار' : 'Listing'} style={{ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{propertyName(p.id)}</td>
+                    <td data-label={isAr ? 'مشاهدات' : 'Views'}>{n(p.views)}</td>
+                    <td data-label={isAr ? 'متوسط القراءة' : 'Avg read'}>{p.engagedViews ? formatSeconds((p.engagedSeconds || 0) / p.engagedViews, isAr) : '—'}</td>
+                    <td data-label={isAr ? 'مفضلة / مقارنة' : 'Saved / compared'}>{n(p.favorites)} / {n(p.compares)}</td>
+                    <td data-label={isAr ? 'تواصل' : 'Contacts'}>{n(p.contacts)}</td>
+                    <td data-label={isAr ? 'نسبة التواصل' : 'Contact rate'}>{p.views ? `${Math.round(((p.contacts || 0) / p.views) * 1000) / 10}%` : '—'}</td>
                   </tr>
                 ))}
               </tbody>
