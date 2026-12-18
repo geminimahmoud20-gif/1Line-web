@@ -2199,7 +2199,11 @@
     -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
     border-top: 1px solid rgba(197, 160, 89, 0.22) !important;
     box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.5) !important;
-    padding: 6px 14px calc(env(safe-area-inset-bottom, 8px) + 6px) !important;
+    /* .mob-center-cta's -22px lift pokes its raised circle above this box's own background when
+       padding-top is only 6px, leaving the circle floating over bare page content (and whatever
+       button text is there) instead of sitting on the bar's own surface. The extra top padding
+       keeps the circle fully contained within the bar's background at every scroll position. */
+    padding: 22px 14px calc(env(safe-area-inset-bottom, 8px) + 6px) !important;
   }
 
   .mobile-bar-inner {

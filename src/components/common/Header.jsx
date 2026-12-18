@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { createPortal } from 'react-dom';
-import { MessageSquare, Menu, X, Search, Globe, Share2, Sun, Moon, Volume2, VolumeX, MoreHorizontal, Scale, Building, Sparkles, FileText, ChevronDown, Home, TrendingUp, Layers, Heart, ArrowRight, ArrowLeft, Lock, User, ShieldCheck, Repeat2, Stethoscope, PlusCircle, Landmark, Briefcase, Info, Phone, MessageCircle, ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { MessageSquare, Menu, X, Search, Globe, Share2, Sun, Moon, Volume2, VolumeX, MoreHorizontal, Scale, Building, Building2, Sparkles, Crown, FileText, ChevronDown, Home, TrendingUp, Layers, Heart, ArrowRight, ArrowLeft, Lock, User, ShieldCheck, Repeat2, Stethoscope, PlusCircle, Landmark, Briefcase, Info, Phone, MessageCircle, Users } from 'lucide-react';
 import LogoEmblem from '../LogoEmblem';
 import InstallAppButton from './InstallAppButton';
 import CurrencySwitcher from './CurrencySwitcher';
@@ -197,7 +197,7 @@ export default function Header({
           title: isAr ? 'كبار العملاء' : 'Premium clients',
           items: [
             { path: '/private-office', label: isAr ? 'المكتب الخاص' : 'Private office', desc: isAr ? 'صفقات حصرية بسرية تامة' : 'Off-market deals in confidence', badge: isAr ? 'حصري' : 'Exclusive', icon: Lock },
-            { path: '/special-requests', label: isAr ? 'اطلب عقار بمواصفاتك' : 'Bespoke request', desc: isAr ? 'نوصلك للعقار اللي في دماغك' : 'We source exactly what you want', badge: 'VIP', icon: Sparkles },
+            { path: '/special-requests', label: isAr ? 'اطلب عقار بمواصفاتك' : 'Bespoke request', desc: isAr ? 'نوصلك للعقار اللي في دماغك' : 'We source exactly what you want', badge: 'VIP', icon: Crown },
             { path: '/investor', label: isAr ? 'بوابة المستثمرين' : 'Investors', desc: isAr ? 'أراضي ومحافظ استثمارية كبيرة' : 'Large land & portfolios', icon: Briefcase }
           ]
         }
@@ -223,7 +223,7 @@ export default function Header({
         { path: '/properties', label: isAr ? 'العقارات' : 'Properties', icon: Building },
         { path: '/match', label: isAr ? 'رشح لي عقاري' : 'Find my property', badge: isAr ? 'جديد' : 'New', icon: Sparkles },
         { path: '/projects', label: isAr ? 'المشروعات والكمبوندات' : 'Projects & compounds', icon: Layers },
-        { path: '/developers', label: isAr ? 'شركات التطوير' : 'Developers', icon: Building },
+        { path: '/developers', label: isAr ? 'شركات التطوير' : 'Developers', icon: Building2 },
         { path: '/demands', label: isAr ? 'طلبات المشترين' : 'Buyer demands', icon: FileText },
         { path: '/commercial-hub', label: isAr ? 'عيادات ومحلات ومكاتب' : 'Clinics, shops & offices', icon: Stethoscope },
         { path: '/market-intelligence', label: isAr ? 'أسعار المتر في سوهاج' : 'Price per m²', icon: TrendingUp }
@@ -237,7 +237,7 @@ export default function Header({
         { path: '/trade-in', label: isAr ? 'بدّل عقارك' : 'Trade in', badge: isAr ? 'جديد' : 'New', icon: Repeat2 },
         { path: '/financing', label: isAr ? 'التمويل والتقسيط' : 'Financing', icon: Landmark },
         { path: '/broker', label: isAr ? 'شبكة الوسطاء' : 'Brokers network', icon: Users },
-        { path: '/special-requests', label: isAr ? 'اطلب عقار بمواصفاتك' : 'Request a property', badge: 'VIP', icon: Sparkles }
+        { path: '/special-requests', label: isAr ? 'اطلب عقار بمواصفاتك' : 'Request a property', badge: 'VIP', icon: Crown }
       ]
     },
     {
@@ -250,7 +250,6 @@ export default function Header({
       ]
     }
   ];
-  const Chevron = isAr ? ChevronLeft : ChevronRight;
   const closeMenu = () => setMobileMenuOpen(false);
   // The phone's own share sheet (WhatsApp, Messenger, copy…) for the page on screen; the site's
   // share window where the browser has none
@@ -658,7 +657,6 @@ export default function Header({
                   </strong>
                   {!isClientAuthenticated && <small>{isAr ? 'سجّل برقم موبايلك في ثواني' : 'Sign in with your phone in seconds'}</small>}
                 </span>
-                <Chevron size={16} className="mdw-chev" aria-hidden="true" />
               </Link>
               {favoritesCount > 0 && onOpenFavorites && (
                 <button type="button" className="mdw-fav" onClick={() => { closeMenu(); onOpenFavorites(); }}>
