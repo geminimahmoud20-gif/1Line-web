@@ -1,5 +1,8 @@
 /* «الملخص التنفيذي»: the reports hub's first tab, on the dashboard's tokens */
 .xs { display: grid; gap: var(--ui-s-4); font-family: var(--ui-font); }
+.xs-side { display: grid; gap: var(--ui-s-4); padding-block-start: var(--ui-s-4); border-top: 1px solid var(--ui-line); }
+.xs-side:first-of-type { padding-block-start: 0; border-top: none; }
+.pr-side__title { display: flex; align-items: center; gap: var(--ui-s-2); margin: 0; font-size: var(--ui-fs-6); }
 .xs-card { padding: var(--ui-s-4); background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); box-shadow: var(--ui-sh-1); min-width: 0; }
 .xs-h { margin: 0 0 var(--ui-s-3); font: var(--ui-fw-bold) var(--ui-fs-4) / var(--ui-lh-tight) var(--ui-font); color: var(--ui-text); }
 .xs-h small { font-weight: var(--ui-fw-regular); font-size: var(--ui-fs-2); color: var(--ui-text-3); }
