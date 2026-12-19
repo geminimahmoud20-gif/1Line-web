@@ -37,6 +37,17 @@
 .mt-chip:hover { border-color: var(--accent-gold); }
 .mt-chip.is-on { background: var(--accent-gold-light); border-color: var(--accent-gold); color: var(--text-primary); }
 
+/* Area step: a main area with sub-areas opens into its own block instead of adding to one long,
+   flat, easy-to-get-lost-in row of ~20 near-duplicate chips. */
+.mt-chips--areas { align-items: flex-start; }
+.mt-area-group { display: flex; flex-direction: column; gap: 8px; }
+.mt-area-group-chevron { transition: transform 0.15s ease; }
+.mt-chip.is-expanded .mt-area-group-chevron { transform: rotate(180deg); }
+.mt-area-subchips {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 10px 10px 14px;
+  margin-inline-start: 10px; border-inline-start: 2px solid var(--accent-gold-light);
+}
+
 .mt-sub { margin: 0; padding: 14px; border: 1px dashed var(--border-hover); border-radius: 14px; }
 .mt-sub legend { padding: 0 6px; font-weight: 700; font-size: 0.9rem; color: var(--text-muted); }
 .mt-field { display: flex; flex-direction: column; gap: 6px; }
