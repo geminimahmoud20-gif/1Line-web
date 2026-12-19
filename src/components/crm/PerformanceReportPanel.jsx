@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { TrendingUp, TrendingDown, Download, AlertTriangle, CheckCircle2, Lightbulb } from 'lucide-react';
+import { TrendingUp, TrendingDown, Download, AlertTriangle, CheckCircle2, Lightbulb, Users, Building } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
-import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights, STAGE_LABELS } from '../../utils/performanceReport';
+import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights, STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
 import { dateText, rangeText } from '../../utils/reportPeriods';
-import { LOST_REASONS } from '../../utils/crmLeadViews';
+import { LOST_REASONS, isSellerLead } from '../../utils/crmLeadViews';
 import { EmptyState, AreaChart } from '../ui';
 import { biggestDrop } from '../../utils/performanceReport';
 import './executive-summary.css';
@@ -32,6 +32,13 @@ const METRICS = [
   { id: 'tasksDone', ar: 'مهام خلصت', en: 'Tasks done', fmt: num }
 ];
 
+// Always shown as two separate reports — a buyer looking for a unit and an owner offering one go through
+// different stages at a different pace, and mixing them hid both (CRM feedback, 2026-12-19).
+const SIDES = [
+  { id: 'buyer', ar: 'عملاء الشراء', en: 'Buyer clients', icon: Users, filter: (l) => !isSellerLead(l), labels: STAGE_LABELS },
+  { id: 'seller', ar: 'عروض البيع (الملاك)', en: 'Sell offers (owners)', icon: Building, filter: (l) => isSellerLead(l), labels: STAGE_LABELS_SELLER }
+];
+
 /** How a number moved against the comparison: the text, and good / bad / flat */
 function delta(m, v, compared) {
   if (!compared) return null;
@@ -53,37 +60,42 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
   const L = (ar, en) => (isAr ? ar : en);
   const { tasks } = useTasks();
 
-  const data = useMemo(() => {
-    const cur = periodMetrics(leads, tasks, range);
-    const prev = prevRange ? periodMetrics(leads, tasks, prevRange) : null;
-    const reports = cohortReports(leads, range);
-    const prevReports = prevRange ? cohortReports(leads, prevRange) : null;
-    const sellers = sellerPerformance(leads, tasks, range, now);
-    return {
-      cur, prev, compared: compareMetrics(cur, prev), reports, prevReports, sellers,
-      trend: dailySeries(leads, range), prevTrend: prevRange ? dailySeries(leads, prevRange) : null,
-      findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads, tasks, range, now })
+  const bySide = useMemo(() => {
+    const build = (subset) => {
+      const cur = periodMetrics(subset, tasks, range);
+      const prev = prevRange ? periodMetrics(subset, tasks, prevRange) : null;
+      const reports = cohortReports(subset, range);
+      const prevReports = prevRange ? cohortReports(subset, prevRange) : null;
+      const sellers = sellerPerformance(subset, tasks, range, now);
+      return {
+        cur, prev, compared: compareMetrics(cur, prev), reports, prevReports, sellers,
+        trend: dailySeries(subset, range), prevTrend: prevRange ? dailySeries(subset, prevRange) : null,
+        findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks, range, now })
+      };
     };
+    return SIDES.map((side) => ({ side, data: build(leads.filter(side.filter)) }));
   }, [leads, tasks, range, prevRange, now]);
 
   const hasPrev = Boolean(prevRange);
-  const drop = biggestDrop(data.reports.funnel);
-  const { funnel, sources } = data.reports;
-  const prevSource = (id) => data.prevReports?.sources.find((s) => s.id === id);
   const reasonLabel = (id) => LOST_REASONS.find((r) => r.id === id)?.ar || id;
   const toneIcon = { warn: AlertTriangle, good: CheckCircle2, info: Lightbulb };
 
   const exportCsv = () => {
-    const rows = [[L('المؤشر', 'Metric'), rangeText(range), prevRange ? rangeText(prevRange) : '', L('التغيير', 'Change')]];
-    for (const m of METRICS) {
-      const v = data.compared[m.id];
-      const d = delta(m, v, hasPrev);
-      rows.push([L(m.ar, m.en), m.fmt(v.cur), hasPrev ? m.fmt(v.prev) : '', d?.text || '']);
+    const rows = [];
+    for (const { side, data } of bySide) {
+      rows.push([L(side.ar, side.en)]);
+      rows.push([L('المؤشر', 'Metric'), rangeText(range), prevRange ? rangeText(prevRange) : '', L('التغيير', 'Change')]);
+      for (const m of METRICS) {
+        const v = data.compared[m.id];
+        const d = delta(m, v, hasPrev);
+        rows.push([L(m.ar, m.en), m.fmt(v.cur), hasPrev ? m.fmt(v.prev) : '', d?.text || '']);
+      }
+      rows.push([], [L('المصدر', 'Source'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('معاينة %', 'Viewing %'), L('اتقفلت', 'Closed')]);
+      for (const s of data.reports.sources) rows.push([s.label, s.leads, s.replied, mins(s.medianReplyMs), `${s.visitPct}%`, s.closed]);
+      rows.push([], [L('البياع', 'Seller'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('اتقفلت', 'Closed'), L('العمولة', 'Commission'), L('مهام خلصت', 'Tasks done'), L('متأخرة', 'Overdue')]);
+      for (const s of data.sellers) rows.push([s.name || s.uid, s.leads, s.replied, mins(s.medianReplyMs), s.closed, s.commission, s.tasksDone, s.tasksOverdue]);
+      rows.push([]);
     }
-    rows.push([], [L('المصدر', 'Source'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('معاينة %', 'Viewing %'), L('اتقفلت', 'Closed')]);
-    for (const s of sources) rows.push([s.label, s.leads, s.replied, mins(s.medianReplyMs), `${s.visitPct}%`, s.closed]);
-    rows.push([], [L('البياع', 'Seller'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('اتقفلت', 'Closed'), L('العمولة', 'Commission'), L('مهام خلصت', 'Tasks done'), L('متأخرة', 'Overdue')]);
-    for (const s of data.sellers) rows.push([s.name || s.uid, s.leads, s.replied, mins(s.medianReplyMs), s.closed, s.commission, s.tasksDone, s.tasksOverdue]);
     const blob = new Blob([`\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\n')}`], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -98,108 +110,120 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
         <button type="button" className="pr-export" onClick={exportCsv}><Download size={16} aria-hidden="true" /> {L('تصدير CSV', 'Export CSV')}</button>
       </div>
 
-      {data.findings.length > 0 && (
-        <ul className="pr-findings" aria-label={L('ملاحظات', 'Findings')}>
-          {data.findings.map((f) => {
-            const Icon = toneIcon[f.tone];
-            return <li key={f.text} className={`is-${f.tone}`}><Icon size={18} aria-hidden="true" /><span>{f.text}</span></li>;
-          })}
-        </ul>
-      )}
+      {bySide.map(({ side, data }) => {
+        const drop = biggestDrop(data.reports.funnel);
+        const { funnel, sources } = data.reports;
+        const prevSource = (id) => data.prevReports?.sources.find((s) => s.id === id);
+        const Icon = side.icon;
+        return (
+          <div key={side.id} className="pr-side">
+            <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {L(side.ar, side.en)}</h2>
 
-      <div className="pr-cards">
-        {METRICS.map((m) => {
-          const v = data.compared[m.id];
-          const d = delta(m, v, hasPrev);
-          return (
-            <div key={m.id} className="pr-card">
-              <span className="pr-card__label">{L(m.ar, m.en)}</span>
-              <strong className="pr-card__value">{m.fmt(v.cur)}</strong>
-              {d ? (
-                <span className={`pr-card__delta is-${d.tone}`}>
-                  {d.tone !== 'flat' && (d.up ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />)} {d.text}
-                  <small>{L('كان', 'was')} {m.fmt(v.prev)}</small>
-                </span>
-              ) : <span className="pr-card__delta">&nbsp;</span>}
+            {data.findings.length > 0 && (
+              <ul className="pr-findings" aria-label={L('ملاحظات', 'Findings')}>
+                {data.findings.map((f) => {
+                  const FIcon = toneIcon[f.tone];
+                  return <li key={f.text} className={`is-${f.tone}`}><FIcon size={18} aria-hidden="true" /><span>{f.text}</span></li>;
+                })}
+              </ul>
+            )}
+
+            <div className="pr-cards">
+              {METRICS.map((m) => {
+                const v = data.compared[m.id];
+                const d = delta(m, v, hasPrev);
+                return (
+                  <div key={m.id} className="pr-card">
+                    <span className="pr-card__label">{L(m.ar, m.en)}</span>
+                    <strong className="pr-card__value">{m.fmt(v.cur)}</strong>
+                    {d ? (
+                      <span className={`pr-card__delta is-${d.tone}`}>
+                        {d.tone !== 'flat' && (d.up ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />)} {d.text}
+                        <small>{L('كان', 'was')} {m.fmt(v.prev)}</small>
+                      </span>
+                    ) : <span className="pr-card__delta">&nbsp;</span>}
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
 
-      <div className="pr-block">
-        <h3>{L('العملاء الجدد يوم بيوم', 'New clients over time')}</h3>
-        <AreaChart
-          series={[
-            { id: 'n', label: L('عملاء جدد', 'New clients'), values: data.trend.buckets.map((b) => b.newLeads), tone: 'info' },
-            ...(data.prevTrend ? [{ id: 'p', label: L('الفترة المقارنة', 'Comparison'), values: data.prevTrend.buckets.slice(0, data.trend.buckets.length).map((b) => b.newLeads), tone: 'neutral' }] : []),
-            { id: 'c', label: L('صفقات', 'Deals'), values: data.trend.buckets.map((b) => b.closed), tone: 'success' }
-          ]}
-          labels={data.trend.buckets.map((b) => dateText(b.day))}
-          ariaLabel={L('العملاء الجدد والصفقات على الفترة، مع الفترة المقارنة', 'New clients and deals over the period, with the comparison')}
-          smooth
-        />
-        {data.trend.step === 7 && <p className="pr-note">{L('كل نقطة أسبوع', 'One point = a week')}</p>}
-      </div>
+            <div className="pr-block">
+              <h3>{L('العملاء الجدد يوم بيوم', 'New clients over time')}</h3>
+              <AreaChart
+                series={[
+                  { id: 'n', label: L('عملاء جدد', 'New clients'), values: data.trend.buckets.map((b) => b.newLeads), tone: 'info' },
+                  ...(data.prevTrend ? [{ id: 'p', label: L('الفترة المقارنة', 'Comparison'), values: data.prevTrend.buckets.slice(0, data.trend.buckets.length).map((b) => b.newLeads), tone: 'neutral' }] : []),
+                  { id: 'c', label: L('صفقات', 'Deals'), values: data.trend.buckets.map((b) => b.closed), tone: 'success' }
+                ]}
+                labels={data.trend.buckets.map((b) => dateText(b.day))}
+                ariaLabel={L('العملاء الجدد والصفقات على الفترة، مع الفترة المقارنة', 'New clients and deals over the period, with the comparison')}
+                smooth
+              />
+              {data.trend.step === 7 && <p className="pr-note">{L('كل نقطة أسبوع', 'One point = a week')}</p>}
+            </div>
 
-      <div className="pr-block">
-        <h3>{L('العميل بيوصل لحد فين؟', 'How far clients get')} <small>({num(funnel.total)} {L('عميل وصل في الفترة', 'arrived in the period')}{data.prevReports ? ` · ${L('قبلها', 'before')} ${num(data.prevReports.funnel.total)}` : ''})</small></h3>
-        {funnel.total === 0 ? <EmptyState title={L('مفيش عملاء في الفترة دي', 'No clients in this period')} /> : (
-          <ol className="xs-funnel xs-funnel--detail">
-            {funnel.rows.map((r, i) => (
-              <li key={r.id} className={drop?.id === r.id ? 'is-drop' : ''}>
-                <span className="xs-funnel__label">{isAr ? STAGE_LABELS[r.id].ar : STAGE_LABELS[r.id].en}</span>
-                <span className="xs-funnel__bar" aria-hidden="true"><i style={{ inlineSize: `${Math.max(r.ofAll, r.reached ? 3 : 0)}%` }} /></span>
-                <b className="xs-funnel__num">{num(r.reached)}<small> · {r.ofAll}%{r.id !== 'new' ? ` · ${r.ofPrevious}% ${L('من اللي قبلها', 'of previous')}` : ''}{r.avgDays ? ` · ${r.avgDays} ${L('يوم', 'd')}` : ''}{data.prevReports ? ` · ${L('قبلها', 'before')} ${num(data.prevReports.funnel.rows[i].reached)}` : ''}</small></b>
-              </li>
-            ))}
-          </ol>
-        )}
-        {funnel.lost > 0 && <p className="pr-note">{L('خسرنا', 'Lost')} {num(funnel.lost)} {L('عميل', 'clients')}{funnel.topLostReason ? ` — ${L('أكتر سبب', 'main reason')}: ${reasonLabel(funnel.topLostReason.id)} (${funnel.topLostReason.count})` : ''}</p>}
-      </div>
+            <div className="pr-block">
+              <h3>{L('العميل بيوصل لحد فين؟', 'How far clients get')} <small>({num(funnel.total)} {L('عميل وصل في الفترة', 'arrived in the period')}{data.prevReports ? ` · ${L('قبلها', 'before')} ${num(data.prevReports.funnel.total)}` : ''})</small></h3>
+              {funnel.total === 0 ? <EmptyState title={L('مفيش عملاء في الفترة دي', 'No clients in this period')} /> : (
+                <ol className="xs-funnel xs-funnel--detail">
+                  {funnel.rows.map((r, i) => (
+                    <li key={r.id} className={drop?.id === r.id ? 'is-drop' : ''}>
+                      <span className="xs-funnel__label">{isAr ? side.labels[r.id].ar : side.labels[r.id].en}</span>
+                      <span className="xs-funnel__bar" aria-hidden="true"><i style={{ inlineSize: `${Math.max(r.ofAll, r.reached ? 3 : 0)}%` }} /></span>
+                      <b className="xs-funnel__num">{num(r.reached)}<small> · {r.ofAll}%{r.id !== 'new' ? ` · ${r.ofPrevious}% ${L('من اللي قبلها', 'of previous')}` : ''}{r.avgDays ? ` · ${r.avgDays} ${L('يوم', 'd')}` : ''}{data.prevReports ? ` · ${L('قبلها', 'before')} ${num(data.prevReports.funnel.rows[i].reached)}` : ''}</small></b>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {funnel.lost > 0 && <p className="pr-note">{L('خسرنا', 'Lost')} {num(funnel.lost)} {L('عميل', 'clients')}{funnel.topLostReason ? ` — ${L('أكتر سبب', 'main reason')}: ${reasonLabel(funnel.topLostReason.id)} (${funnel.topLostReason.count})` : ''}</p>}
+            </div>
 
-      {!hide.includes('sources') && <div className="pr-block">
-        <h3>{L('كل مصدر عامل إيه؟', 'How each source does')}</h3>
-        {sources.length === 0 ? <EmptyState title={L('مفيش عملاء في الفترة دي', 'No clients in this period')} /> : (
-          <div className="pr-table-wrap">
-            <table className="pr-table">
-              <thead><tr>
-                <th>{L('المصدر', 'Source')}</th><th>{L('عملاء', 'Clients')}</th>{hasPrev && <th>{L('قبلها', 'Before')}</th>}<th>{L('اتردّ عليهم', 'Replied')}</th>
-                <th>{L('وقت الرد', 'Reply time')}</th><th>{L('في الميعاد', 'In time')}</th><th>{L('معاينة', 'Viewing')}</th><th>{L('اتقفلت', 'Closed')}</th>
-              </tr></thead>
-              <tbody>
-                {sources.map((s) => (
-                  <tr key={s.id}>
-                    <th scope="row">{s.label}</th><td>{num(s.leads)}</td>{hasPrev && <td>{num(prevSource(s.id)?.leads || 0)}</td>}<td>{num(s.replied)}</td>
-                    <td>{mins(s.medianReplyMs)}</td><td>{s.replied ? `${s.inTimePct}%` : '—'}</td><td>{s.visitPct}%</td><td>{num(s.closed)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {!hide.includes('sources') && <div className="pr-block">
+              <h3>{L('كل مصدر عامل إيه؟', 'How each source does')}</h3>
+              {sources.length === 0 ? <EmptyState title={L('مفيش عملاء في الفترة دي', 'No clients in this period')} /> : (
+                <div className="pr-table-wrap">
+                  <table className="pr-table">
+                    <thead><tr>
+                      <th>{L('المصدر', 'Source')}</th><th>{L('عملاء', 'Clients')}</th>{hasPrev && <th>{L('قبلها', 'Before')}</th>}<th>{L('اتردّ عليهم', 'Replied')}</th>
+                      <th>{L('وقت الرد', 'Reply time')}</th><th>{L('في الميعاد', 'In time')}</th><th>{L('معاينة', 'Viewing')}</th><th>{L('اتقفلت', 'Closed')}</th>
+                    </tr></thead>
+                    <tbody>
+                      {sources.map((s) => (
+                        <tr key={s.id}>
+                          <th scope="row">{s.label}</th><td>{num(s.leads)}</td>{hasPrev && <td>{num(prevSource(s.id)?.leads || 0)}</td>}<td>{num(s.replied)}</td>
+                          <td>{mins(s.medianReplyMs)}</td><td>{s.replied ? `${s.inTimePct}%` : '—'}</td><td>{s.visitPct}%</td><td>{num(s.closed)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>}
+
+            {!hide.includes('team') && <div className="pr-block">
+              <h3>{L('أداء الفريق', 'Team performance')}</h3>
+              {data.sellers.length === 0 ? <EmptyState title={L('مفيش عملاء أو مهام متوزعة في الفترة دي', 'No assigned clients or tasks in this period')} /> : (
+                <div className="pr-table-wrap">
+                  <table className="pr-table">
+                    <thead><tr>
+                      <th>{L('البياع', 'Seller')}</th><th>{L('عملاء', 'Clients')}</th><th>{L('وقت الرد', 'Reply time')}</th><th>{L('في الميعاد', 'In time')}</th>
+                      <th>{L('اتقفلت', 'Closed')}</th><th>{L('العمولة', 'Commission')}</th><th>{L('مهام خلصت', 'Tasks done')}</th><th>{L('متأخرة', 'Overdue')}</th>
+                    </tr></thead>
+                    <tbody>
+                      {data.sellers.map((s) => (
+                        <tr key={s.key}>
+                          <th scope="row">{s.name || L('غير معروف', 'Unknown')}</th><td>{num(s.leads)}</td><td>{mins(s.medianReplyMs)}</td><td>{s.replied ? `${s.inTimePct}%` : '—'}</td>
+                          <td>{num(s.closed)}</td><td>{num(s.commission)}</td><td>{num(s.tasksDone)}</td><td className={s.tasksOverdue ? 'is-bad' : ''}>{num(s.tasksOverdue)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>}
           </div>
-        )}
-      </div>}
-
-      {!hide.includes('team') && <div className="pr-block">
-        <h3>{L('أداء الفريق', 'Team performance')}</h3>
-        {data.sellers.length === 0 ? <EmptyState title={L('مفيش عملاء أو مهام متوزعة في الفترة دي', 'No assigned clients or tasks in this period')} /> : (
-          <div className="pr-table-wrap">
-            <table className="pr-table">
-              <thead><tr>
-                <th>{L('البياع', 'Seller')}</th><th>{L('عملاء', 'Clients')}</th><th>{L('وقت الرد', 'Reply time')}</th><th>{L('في الميعاد', 'In time')}</th>
-                <th>{L('اتقفلت', 'Closed')}</th><th>{L('العمولة', 'Commission')}</th><th>{L('مهام خلصت', 'Tasks done')}</th><th>{L('متأخرة', 'Overdue')}</th>
-              </tr></thead>
-              <tbody>
-                {data.sellers.map((s) => (
-                  <tr key={s.key}>
-                    <th scope="row">{s.name || L('غير معروف', 'Unknown')}</th><td>{num(s.leads)}</td><td>{mins(s.medianReplyMs)}</td><td>{s.replied ? `${s.inTimePct}%` : '—'}</td>
-                    <td>{num(s.closed)}</td><td>{num(s.commission)}</td><td>{num(s.tasksDone)}</td><td className={s.tasksOverdue ? 'is-bad' : ''}>{num(s.tasksOverdue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>}
+        );
+      })}
     </section>
   );
 }
