@@ -72,9 +72,10 @@ test('a test send is labelled and does not claim the week', async () => {
   assert.ok(splitMessage('x').length === 1);
 });
 
-test('the report shows the month\'s goals against the pace and who is behind', () => {
+test('the report shows the month\'s goals against the pace and who is behind, buyer and seller kept apart', () => {
   const r = buildWeeklyReport(data(), { now: NOW });
   assert.match(r.text, /🎯 أهداف الشهر \(يوم 14 من 30\)/);
+  assert.match(r.text, /— عملاء الشراء —/); // an old flat goals doc (no buyer\/seller split) reads as the buyer side
   assert.match(r.text, /صفقات: 1 من 4 \(25%\)/);
   assert.match(r.text, /متأخرين عن هدفهم: Ali/);
   assert.ok(!/🎯/.test(buildWeeklyReport({ leads: [], tasks: [] }, { now: NOW }).text)); // no goals set: no section

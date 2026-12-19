@@ -35,3 +35,7 @@
 .gl-empty, .gl-behind { margin: 6px 0 0; font-size: var(--ui-fs-2); color: var(--ui-text-3); }
 .gl-behind { color: var(--ui-warning); font-weight: var(--ui-fw-semibold); }
 .gl-link { background: none; border: 0; padding: 0; font: inherit; color: var(--ui-primary-text); text-decoration: underline; cursor: pointer; }
+
+/* Buyer/owner side (within a card, the editor, or the dashboard summary) */
+.gl-side + .gl-side { margin-block-start: var(--ui-s-3); padding-block-start: var(--ui-s-3); border-block-start: 1px dashed var(--ui-line); }
+.gl-side__title { display: flex; align-items: center; gap: 6px; margin: 0 0 var(--ui-s-2); font-size: var(--ui-fs-3); color: var(--ui-text-2); }

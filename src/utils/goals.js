@@ -1,11 +1,15 @@
 // =============================================================
 //  Monthly goals: what the team and each salesperson aim for this month (new clients, viewings, deals,
-//  commission), how far they are, and whether the pace will reach it. The goals are saved as
-//  crm_goals/current { team: { key: n }, people: { uid: { key: n } } } and repeat every month.
+//  commission), how far they are, and whether the pace will reach it. Targets are tracked separately for
+//  buyer clients and owner/seller offers (never mixed), saved as
+//  crm_goals/current { team: { capacity?, buyer: { key: n }, seller: { key: n } },
+//                       people: { uid: { capacity?, buyer: {...}, seller: {...} } } } and repeat every month.
+//  An older saved doc has no buyer/seller split (flat keys at the top) — that's read as the buyer side,
+//  since that's what it meant before the split; the seller side starts empty until targets are set for it.
 //  Actuals are counted on the day each thing happened, from the 1st of the month (Cairo) until today.
 //  Pure: tests/unit/goals.test.mjs
 // =============================================================
-import { leadCreatedMs } from './crmLeadViews.js';
+import { leadCreatedMs, isSellerLead } from './crmLeadViews.js';
 import { leadCommission } from './commission.js';
 import { enteredAt } from './performanceReport.js';
 import { dayOf, inRange } from './reportPeriods.js';
@@ -15,6 +19,10 @@ export const GOAL_KEYS = [
   { id: 'viewings', ar: 'معاينات', en: 'Viewings' },
   { id: 'closed', ar: 'صفقات', en: 'Deals' },
   { id: 'commission', ar: 'عمولة (ج)', en: 'Commission (EGP)', money: true }
+];
+export const SIDES = [
+  { id: 'buyer', ar: 'عملاء الشراء', en: 'Buyer clients' },
+  { id: 'seller', ar: 'عروض البيع (الملاك)', en: 'Sell offers (owners)' }
 ];
 const VISITED = ['site_visit', 'negotiating', 'closing', 'closed'];
 
@@ -32,7 +40,7 @@ const num = (v) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-/** How many open clients a person can hold at once (utils/orgReport). Saved beside the goals, not a goal itself. */
+/** How many open clients a person can hold at once (utils/orgReport). Saved beside the goals, shared across sides. */
 export const CAPACITY_KEY = 'capacity';
 
 /** Only known keys, positive whole numbers; empty ones dropped */
@@ -41,10 +49,31 @@ export function cleanTargets(raw = {}) {
   for (const id of [...GOAL_KEYS.map((k) => k.id), CAPACITY_KEY]) if (num(raw?.[id]) > 0) out[id] = num(raw[id]);
   return out;
 }
+const cleanCounts = (raw = {}) => {
+  const out = {};
+  for (const k of GOAL_KEYS) if (num(raw?.[k.id]) > 0) out[k.id] = num(raw[k.id]);
+  return out;
+};
+const cleanCapacity = (raw) => (num(raw?.[CAPACITY_KEY]) > 0 ? { [CAPACITY_KEY]: num(raw[CAPACITY_KEY]) } : {});
+
+/** A flat old-shape target object (no buyer/seller sub-objects) is read as the buyer side */
+function sidesOf(raw = {}) {
+  const hasSides = raw && (raw.buyer || raw.seller);
+  const buyer = cleanCounts(hasSides ? raw.buyer : raw);
+  const seller = cleanCounts(raw?.seller);
+  const out = {};
+  if (Object.keys(buyer).length) out.buyer = buyer;
+  if (Object.keys(seller).length) out.seller = seller;
+  return out;
+}
+
 export function normalizeGoals(raw) {
   const people = {};
-  for (const [uid, t] of Object.entries(raw?.people || {})) { const c = cleanTargets(t); if (Object.keys(c).length) people[uid] = c; }
-  return { team: cleanTargets(raw?.team), people };
+  for (const [uid, t] of Object.entries(raw?.people || {})) {
+    const clean = { ...sidesOf(t), ...cleanCapacity(t) };
+    if (Object.keys(clean).length) people[uid] = clean;
+  }
+  return { team: { ...sidesOf(raw?.team), ...cleanCapacity(raw?.team) }, people };
 }
 
 const emptyCount = () => ({ leads: 0, viewings: 0, closed: 0, commission: 0 });
@@ -54,18 +83,19 @@ const add = (acc, l, win) => {
   if (inRange(enteredAt(l, ['closed']), win)) { acc.closed += 1; acc.commission += leadCommission(l).gross; }
 };
 
-/** This month's counts for the whole team and per owner: { team, people: { uid: { name, ...counts } } } */
+/** This month's counts per side, for the whole team and per owner: { team: { buyer, seller }, people: { uid: { name, buyer, seller } } } */
 export function monthActuals(leads = [], now = Date.now()) {
   const win = monthWindow(now);
-  const team = emptyCount();
+  const team = { buyer: emptyCount(), seller: emptyCount() };
   const people = {};
   for (const l of leads) {
     if (!l || l.isArchived) continue;
-    add(team, l, win);
+    const side = isSellerLead(l) ? 'seller' : 'buyer';
+    add(team[side], l, win);
     if (l.ownerUid) {
-      const p = people[l.ownerUid] || { name: l.ownerName || '', ...emptyCount() };
+      const p = people[l.ownerUid] || { name: l.ownerName || '', buyer: emptyCount(), seller: emptyCount() };
       if (l.ownerName && !p.name) p.name = l.ownerName;
-      add(p, l, win);
+      add(p[side], l, win);
       people[l.ownerUid] = p;
     }
   }
@@ -89,20 +119,30 @@ const rowsOf = (targets, actual, win) => GOAL_KEYS
   .map((k) => ({ key: k.id, ...paceOf(actual?.[k.id] || 0, targets?.[k.id] || 0, win) }))
   .filter((r) => r.target > 0);
 
-/** { win, team: rows, people: [{ uid, name, rows }] } for goals + leads; people with no target are left out */
+/**
+ * { win, buyer: { team: rows, people: [{uid,name,rows}] }, seller: {...} } for goals + leads,
+ * split by client type; people with no target (on that side) are left out of that side's list.
+ */
 export function goalProgress(leads, goals, now = Date.now()) {
   const win = monthWindow(now);
   const g = normalizeGoals(goals);
   const act = monthActuals(leads, now);
-  return {
-    win,
-    team: rowsOf(g.team, act.team, win),
-    people: Object.entries(g.people).map(([uid, t]) => ({ uid, name: act.people[uid]?.name || '', rows: rowsOf(t, act.people[uid], win) })).filter((p) => p.rows.length)
-  };
+  const bySide = (sideId) => ({
+    team: rowsOf(g.team?.[sideId], act.team[sideId], win),
+    people: Object.entries(g.people)
+      .map(([uid, t]) => ({ uid, name: act.people[uid]?.name || '', rows: rowsOf(t?.[sideId], act.people[uid]?.[sideId], win) }))
+      .filter((p) => p.rows.length)
+  });
+  return { win, buyer: bySide('buyer'), seller: bySide('seller') };
 }
 
-/** A person's own rows (what a salesperson sees about themselves) */
-export const myGoalRows = (leads, goals, uid, now = Date.now()) => goalProgress(leads, goals, now).people.find((p) => p.uid === uid)?.rows || [];
+/** A person's own rows on each side (what a salesperson sees about themselves); sides with nothing set are left out */
+export const myGoalRows = (leads, goals, uid, now = Date.now()) => {
+  const p = goalProgress(leads, goals, now);
+  return SIDES
+    .map((side) => ({ side, rows: p[side.id].people.find((x) => x.uid === uid)?.rows || [] }))
+    .filter((s) => s.rows.length);
+};
 
 export const STATUS_LABEL = {
   done: { ar: 'تحقق ✓', en: 'Reached' },

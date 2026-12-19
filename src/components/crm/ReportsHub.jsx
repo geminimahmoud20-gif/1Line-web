@@ -177,7 +177,7 @@ export default function ReportsHub({
           </section>
         </>
       )}
-      {tab === 'kpi' && <KpiScorecardPanel leads={leads} members={members} />}
+      {tab === 'kpi' && <KpiScorecardPanel leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
       {tab === 'flow' && <FlowReportPanel leads={leads} lang={lang} onOpenLead={onOpenLead} />}
       {tab === 'org' && <OrgCapacityPanel leads={leads} members={members} me={me} lang={lang} canManage={canManage} triggerToast={triggerToast} />}
       {tab === 'team' && <TeamReportPanel leads={leads} range={range} prevRange={prevRange} now={now} lang={lang} />}

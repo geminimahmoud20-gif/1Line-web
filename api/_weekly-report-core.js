@@ -7,7 +7,7 @@
 // =============================================================
 import { periodMetrics, compareMetrics, cohortReports, sellerPerformance, insights, biggestDrop, teamComparison, STAGE_LABELS } from '../src/utils/performanceReport.js';
 import { comparisonRange, addDays } from '../src/utils/reportPeriods.js';
-import { goalProgress, GOAL_KEYS } from '../src/utils/goals.js';
+import { goalProgress, GOAL_KEYS, SIDES } from '../src/utils/goals.js';
 import { cairoDay, splitMessage } from './_daily-report-core.js';
 
 export { splitMessage };
@@ -66,17 +66,22 @@ export function buildWeeklyReport(data, { now = Date.now(), siteUrl = 'https://w
   const support = teamComparison(sellers).rows.filter((r) => r.name && r.flags.length);
   if (support.length) lines.push(`🤝 محتاجين دعم: ${support.slice(0, 4).map((r) => `${r.name} (${r.flags.map((f) => FLAG[f]).join('، ')})`).join(' · ')}`);
 
-  // The month's goals against the pace: each team goal that is set, and who is behind
+  // The month's goals against the pace, buyer and seller kept apart: each team goal that is set, and who is behind
   const goalsNow = goalProgress(leads, data.goals, now);
-  if (goalsNow.team.length) {
+  const sidesWithGoals = SIDES.filter((s) => goalsNow[s.id].team.length);
+  if (sidesWithGoals.length) {
     lines.push('', `🎯 أهداف الشهر (يوم ${goalsNow.win.day} من ${goalsNow.win.days})`);
-    for (const r of goalsNow.team) {
-      const name = GOAL_KEYS.find((k) => k.id === r.key).ar;
-      const verdict = r.status === 'done' ? '✅ تحقق' : r.status === 'behind' ? '⚠️ متأخر عن الإيقاع' : r.status === 'ahead' ? '👍 سابق الإيقاع' : 'على الإيقاع';
-      lines.push(`${name}: ${num(r.actual)} من ${num(r.target)} (${r.pct}%) — ${verdict}`);
+    for (const side of sidesWithGoals) {
+      const { team, people: sidePeople } = goalsNow[side.id];
+      lines.push(`— ${side.ar} —`);
+      for (const r of team) {
+        const name = GOAL_KEYS.find((k) => k.id === r.key).ar;
+        const verdict = r.status === 'done' ? '✅ تحقق' : r.status === 'behind' ? '⚠️ متأخر عن الإيقاع' : r.status === 'ahead' ? '👍 سابق الإيقاع' : 'على الإيقاع';
+        lines.push(`${name}: ${num(r.actual)} من ${num(r.target)} (${r.pct}%) — ${verdict}`);
+      }
+      const late = sidePeople.filter((p) => p.name && p.rows.some((r) => r.status === 'behind')).map((p) => p.name);
+      if (late.length) lines.push(`متأخرين عن هدفهم: ${late.slice(0, 5).join('، ')}`);
     }
-    const late = goalsNow.people.filter((p) => p.name && p.rows.some((r) => r.status === 'behind')).map((p) => p.name);
-    if (late.length) lines.push(`متأخرين عن هدفهم: ${late.slice(0, 5).join('، ')}`);
   }
 
   if (findings.length) {

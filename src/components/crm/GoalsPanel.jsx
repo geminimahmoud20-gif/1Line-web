@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
-import { Target, Pencil, Check } from 'lucide-react';
+import { Target, Pencil, Check, Users, Building } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
-import { GOAL_KEYS, STATUS_LABEL, goalProgress, myGoalRows } from '../../utils/goals';
+import { GOAL_KEYS, SIDES, STATUS_LABEL, goalProgress, myGoalRows } from '../../utils/goals';
 import { EmptyState } from '../ui';
 import './goals-panel.css';
+import './performance-report.css';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
 const keyName = (id, isAr) => { const k = GOAL_KEYS.find((g) => g.id === id); return isAr ? k.ar : k.en; };
+const sideIcon = (id) => (id === 'seller' ? Building : Users);
 
 /** One goal: the bar, a marker where the month's pace says it should be, and where it is heading */
 function GoalBar({ row, isAr }) {
@@ -30,24 +32,32 @@ function GoalBar({ row, isAr }) {
   );
 }
 
-/** A salesperson's own goals for the month (nothing when none are set for them) */
+/** A salesperson's own goals for the month, one block per side that has a target set (nothing when none are set for them) */
 export function MyGoals({ leads = [], uid, lang = 'ar' }) {
   const isAr = lang !== 'en';
   const { goals } = useGoals();
   const [now] = useState(() => Date.now());
-  const rows = useMemo(() => myGoalRows(leads, goals, uid, now), [leads, goals, uid, now]);
-  if (!rows.length) return null;
+  const mine = useMemo(() => myGoalRows(leads, goals, uid, now), [leads, goals, uid, now]);
+  if (!mine.length) return null;
   return (
     <section className="gl-card" aria-label={isAr ? 'هدفي الشهر ده' : 'My goals this month'}>
       <h3><Target size={18} aria-hidden="true" /> {isAr ? 'هدفي الشهر ده' : 'My goals this month'}</h3>
-      <ul className="gl-list">{rows.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
+      {mine.map(({ side, rows }) => {
+        const Icon = sideIcon(side.id);
+        return (
+          <div key={side.id} className="gl-side">
+            {mine.length > 1 && <h4 className="gl-side__title"><Icon size={14} aria-hidden="true" /> {isAr ? side.ar : side.en}</h4>}
+            <ul className="gl-list">{rows.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
+          </div>
+        );
+      })}
     </section>
   );
 }
 
 /**
- * The team's goals for the month on the dashboard: each goal's bar and pace, and who is behind it.
- * Nothing but a link to set them when none exist yet.
+ * The team's goals for the month on the dashboard, split by buyer/seller: each goal's bar and pace, and
+ * who is behind it. Nothing but a link to set them when none exist yet.
  */
 export function TeamGoals({ leads = [], lang = 'ar', onOpenGoals }) {
   const isAr = lang !== 'en';
@@ -56,8 +66,8 @@ export function TeamGoals({ leads = [], lang = 'ar', onOpenGoals }) {
   const [now] = useState(() => Date.now());
   const progress = useMemo(() => goalProgress(leads, goals, now), [leads, goals, now]);
   if (!ready) return null;
-  const behind = progress.people.filter((p) => p.rows.some((r) => r.status === 'behind'));
-  if (!progress.team.length && !behind.length) {
+  const sides = SIDES.map((side) => ({ side, ...progress[side.id] })).filter((s) => s.team.length || s.people.some((p) => p.rows.some((r) => r.status === 'behind')));
+  if (!sides.length) {
     return onOpenGoals ? (
       <section className="gl-card" aria-label={L('هدف الشهر', 'Goals this month')}>
         <h3><Target size={18} aria-hidden="true" /> {L('هدف الشهر', 'Goals this month')}</h3>
@@ -68,48 +78,83 @@ export function TeamGoals({ leads = [], lang = 'ar', onOpenGoals }) {
   return (
     <section className="gl-card" aria-label={L('هدف الشهر', 'Goals this month')}>
       <h3><Target size={18} aria-hidden="true" /> {L('هدف الشهر', 'Goals this month')}</h3>
-      {progress.team.length > 0 && <ul className="gl-list">{progress.team.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>}
-      {behind.length > 0 && (
-        <p className="gl-behind">
-          {L('متأخرين عن الإيقاع', 'Behind pace')}: {behind.map((p) => p.name || L('بدون اسم', 'unnamed')).join('، ')}
-          {onOpenGoals && <> · <button type="button" className="gl-link" onClick={onOpenGoals}>{L('التفاصيل', 'Details')}</button></>}
-        </p>
-      )}
+      {sides.map(({ side, team, people }) => {
+        const Icon = sideIcon(side.id);
+        const behind = people.filter((p) => p.rows.some((r) => r.status === 'behind'));
+        return (
+          <div key={side.id} className="gl-side">
+            <h4 className="gl-side__title"><Icon size={14} aria-hidden="true" /> {isAr ? side.ar : side.en}</h4>
+            {team.length > 0 && <ul className="gl-list">{team.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>}
+            {behind.length > 0 && (
+              <p className="gl-behind">
+                {L('متأخرين عن الإيقاع', 'Behind pace')}: {behind.map((p) => p.name || L('بدون اسم', 'unnamed')).join('، ')}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      {onOpenGoals && <p className="gl-note"><button type="button" className="gl-link" onClick={onOpenGoals}>{L('التفاصيل', 'Details')}</button></p>}
     </section>
   );
 }
 
-/** The goals editor: the team's four targets, then each person's (collapsed) */
+/** The goals editor: each side's team target, then each person's (collapsed), for both buyer and seller */
 function Editor({ goals, people, isAr, onSave, onCancel, saving }) {
   const L = (ar, en) => (isAr ? ar : en);
-  const [draft, setDraft] = useState(() => ({ team: { ...goals.team }, people: Object.fromEntries(Object.entries(goals.people).map(([u, t]) => [u, { ...t }])) }));
-  const setTeam = (k, v) => setDraft((d) => ({ ...d, team: { ...d.team, [k]: v } }));
-  const setPerson = (uid, k, v) => setDraft((d) => ({ ...d, people: { ...d.people, [uid]: { ...(d.people[uid] || {}), [k]: v } } }));
+  const [draft, setDraft] = useState(() => ({
+    team: Object.fromEntries(SIDES.map((s) => [s.id, { ...(goals.team?.[s.id] || {}) }])),
+    people: Object.fromEntries(Object.entries(goals.people).map(([u, t]) => [u, Object.fromEntries(SIDES.map((s) => [s.id, { ...(t?.[s.id] || {}) }]))]))
+  }));
+  const setTeam = (sideId, k, v) => setDraft((d) => ({ ...d, team: { ...d.team, [sideId]: { ...d.team[sideId], [k]: v } } }));
+  const setPerson = (uid, sideId, k, v) => setDraft((d) => ({
+    ...d,
+    people: { ...d.people, [uid]: { ...(d.people[uid] || {}), [sideId]: { ...(d.people[uid]?.[sideId] || {}), [k]: v } } }
+  }));
   const field = (value, onChange, id) => (
     <label key={id}><span>{keyName(id, isAr)}</span><input type="text" inputMode="numeric" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder="—" /></label>
   );
+  const save = () => {
+    // capacity isn't split by side; carry each person's existing capacity through untouched
+    const peopleOut = Object.fromEntries(Object.entries(draft.people).map(([uid, sidesVal]) => [uid, { ...sidesVal, ...(goals.people[uid]?.capacity ? { capacity: goals.people[uid].capacity } : {}) }]));
+    onSave({ team: { ...draft.team, ...(goals.team?.capacity ? { capacity: goals.team.capacity } : {}) }, people: peopleOut });
+  };
   return (
     <div className="gl-editor">
-      <h4>{L('هدف الفريق كله (شهريًا)', 'Team goals (monthly)')}</h4>
-      <div className="gl-fields">{GOAL_KEYS.map((k) => field(draft.team[k.id], (v) => setTeam(k.id, v), k.id))}</div>
+      {SIDES.map((side) => {
+        const Icon = sideIcon(side.id);
+        return (
+          <div key={side.id} className="gl-side">
+            <h4 className="gl-side__title"><Icon size={14} aria-hidden="true" /> {L('هدف الفريق كله (شهريًا) — ', 'Team goals (monthly) — ') + (isAr ? side.ar : side.en)}</h4>
+            <div className="gl-fields">{GOAL_KEYS.map((k) => field(draft.team[side.id][k.id], (v) => setTeam(side.id, k.id, v), k.id))}</div>
+          </div>
+        );
+      })}
       <h4>{L('هدف كل بياع', 'Per salesperson')}</h4>
       {people.length === 0 && <p className="gl-note">{L('مفيش أعضاء فريق متسجلين.', 'No team members yet.')}</p>}
       {people.map((p) => (
         <details key={p.uid} className="gl-person">
-          <summary>{p.name || p.uid.slice(0, 6)}{Object.keys(draft.people[p.uid] || {}).some((k) => draft.people[p.uid][k]) ? ' •' : ''}</summary>
-          <div className="gl-fields">{GOAL_KEYS.map((k) => field(draft.people[p.uid]?.[k.id], (v) => setPerson(p.uid, k.id, v), k.id))}</div>
+          <summary>{p.name || p.uid.slice(0, 6)}{SIDES.some((s) => Object.keys(draft.people[p.uid]?.[s.id] || {}).some((k) => draft.people[p.uid][s.id][k])) ? ' •' : ''}</summary>
+          {SIDES.map((side) => {
+            const Icon = sideIcon(side.id);
+            return (
+              <div key={side.id} className="gl-side">
+                <h5 className="gl-side__title"><Icon size={13} aria-hidden="true" /> {isAr ? side.ar : side.en}</h5>
+                <div className="gl-fields">{GOAL_KEYS.map((k) => field(draft.people[p.uid]?.[side.id]?.[k.id], (v) => setPerson(p.uid, side.id, k.id, v), k.id))}</div>
+              </div>
+            );
+          })}
         </details>
       ))}
       <p className="gl-note">{L('الهدف بيتكرر كل شهر. سيب الخانة فاضية لو مفيش هدف.', 'Goals repeat every month. Leave a field empty for no goal.')}</p>
       <div className="gl-actions">
-        <button type="button" className="gl-btn gl-btn--primary" onClick={() => onSave(draft)} disabled={saving}><Check size={16} aria-hidden="true" /> {saving ? L('بيحفظ…', 'Saving…') : L('حفظ الأهداف', 'Save goals')}</button>
+        <button type="button" className="gl-btn gl-btn--primary" onClick={save} disabled={saving}><Check size={16} aria-hidden="true" /> {saving ? L('بيحفظ…', 'Saving…') : L('حفظ الأهداف', 'Save goals')}</button>
         <button type="button" className="gl-btn" onClick={onCancel} disabled={saving}>{L('إلغاء', 'Cancel')}</button>
       </div>
     </div>
   );
 }
 
-/** «الأهداف»: this month's team and per-person goals against the pace (everyone with the reports); managers edit them */
+/** «الأهداف»: this month's team and per-person goals against the pace, split buyer/seller; managers edit them */
 export default function GoalsPanel({ leads = [], members = [], me, canManage = false, lang = 'ar', triggerToast }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
@@ -121,10 +166,10 @@ export default function GoalsPanel({ leads = [], members = [], me, canManage = f
   const monthName = new Date(`${progress.win.from}T12:00:00Z`).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const people = useMemo(() => {
     const byUid = new Map(members.filter((m) => m.uid).map((m) => [m.uid, { uid: m.uid, name: m.name || m.email || '' }]));
-    for (const p of progress.people) if (!byUid.has(p.uid)) byUid.set(p.uid, { uid: p.uid, name: p.name });
+    for (const side of SIDES) for (const p of progress[side.id].people) if (!byUid.has(p.uid)) byUid.set(p.uid, { uid: p.uid, name: p.name });
     return [...byUid.values()];
-  }, [members, progress.people]);
-  const hasGoals = progress.team.length > 0 || progress.people.length > 0;
+  }, [members, progress]);
+  const hasGoals = SIDES.some((s) => progress[s.id].team.length > 0 || progress[s.id].people.length > 0);
 
   const onSave = async (draft) => {
     setSaving(true);
@@ -146,22 +191,31 @@ export default function GoalsPanel({ leads = [], members = [], me, canManage = f
       {editing && <Editor goals={goals} people={people} isAr={isAr} onSave={onSave} onCancel={() => setEditing(false)} saving={saving} />}
 
       {!editing && !hasGoals && ready && (
-        <EmptyState title={L('لسه مفيش أهداف للشهر', 'No goals set yet')} description={canManage ? L('دوس «حدد الأهداف» وحط هدف للفريق ولكل بياع.', 'Press "Set goals".') : L('المدير هيحدد الأهداف.', 'A manager will set them.')} />
+        <EmptyState title={L('لسه مفيش أهداف للشهر', 'No goals set yet')} description={canManage ? L('دوس «حدد الأهداف» وحط هدف للفريق ولكل بياع، لعملاء الشراء وعروض البيع كل واحد لوحده.', 'Press "Set goals".') : L('المدير هيحدد الأهداف.', 'A manager will set them.')} />
       )}
 
-      {!editing && progress.team.length > 0 && (
-        <div className="gl-card">
-          <h4>{L('الفريق كله', 'Whole team')}</h4>
-          <ul className="gl-list">{progress.team.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
-        </div>
-      )}
-
-      {!editing && progress.people.filter((p) => p.rows.length).map((p) => (
-        <div key={p.uid} className="gl-card">
-          <h4>{p.name || people.find((x) => x.uid === p.uid)?.name || p.uid.slice(0, 6)}</h4>
-          <ul className="gl-list">{p.rows.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
-        </div>
-      ))}
+      {!editing && SIDES.map((side) => {
+        const { team, people: sidePeople } = progress[side.id];
+        if (!team.length && !sidePeople.length) return null;
+        const Icon = sideIcon(side.id);
+        return (
+          <section key={side.id} className="pr-side">
+            <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {isAr ? side.ar : side.en}</h2>
+            {team.length > 0 && (
+              <div className="gl-card">
+                <h4>{L('الفريق كله', 'Whole team')}</h4>
+                <ul className="gl-list">{team.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
+              </div>
+            )}
+            {sidePeople.filter((p) => p.rows.length).map((p) => (
+              <div key={p.uid} className="gl-card">
+                <h4>{p.name || people.find((x) => x.uid === p.uid)?.name || p.uid.slice(0, 6)}</h4>
+                <ul className="gl-list">{p.rows.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
+              </div>
+            ))}
+          </section>
+        );
+      })}
     </section>
   );
 }
