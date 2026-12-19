@@ -800,6 +800,28 @@ test('crm_goals: one document, only the known fields, and not deletable', async 
   await assertFails(deleteDoc(doc(mgr, 'crm_goals/current')));
 });
 
+// ── KPI conversion targets (buyer vs. owner) ─────────────────────────────
+const kpiTargets = (over = {}) => ({ buyer: { qualifiedPct: { good: 40, ok: 25 } }, seller: { qualifiedPct: { good: 50, ok: 30 } }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
+
+test('crm_kpi_targets: a manager sets them, staff read them, nobody else writes', async () => {
+  await assertSucceeds(setDoc(doc(as('sales_manager'), 'crm_kpi_targets/current'), kpiTargets()));
+  await assertSucceeds(getDoc(doc(as('sales_agent'), 'crm_kpi_targets/current')));
+  await assertSucceeds(getDoc(doc(as('viewer'), 'crm_kpi_targets/current')));
+  await assertFails(setDoc(doc(as('sales_agent'), 'crm_kpi_targets/current'), kpiTargets()));
+  await assertFails(setDoc(doc(as('viewer'), 'crm_kpi_targets/current'), kpiTargets()));
+  await assertFails(getDoc(doc(guest(), 'crm_kpi_targets/current')));
+  await assertFails(setDoc(doc(guest(), 'crm_kpi_targets/current'), kpiTargets()));
+});
+
+test('crm_kpi_targets: one document, only the known fields, and not deletable', async () => {
+  const mgr = as('sales_manager');
+  await assertFails(setDoc(doc(mgr, 'crm_kpi_targets/other'), kpiTargets()));
+  await assertFails(setDoc(doc(mgr, 'crm_kpi_targets/current'), kpiTargets({ note: 'x' })));
+  await assertFails(setDoc(doc(mgr, 'crm_kpi_targets/current'), kpiTargets({ buyer: 'many' })));
+  await assertSucceeds(setDoc(doc(mgr, 'crm_kpi_targets/current'), kpiTargets()));
+  await assertFails(deleteDoc(doc(mgr, 'crm_kpi_targets/current')));
+});
+
 // ── Department ops (marketing sub-functions: headcount, capacity, budget) ──
 const deptOps = (over = {}) => ({ departments: { photography: { memberUids: ['u1', 'u2'], capacityPerHead: 15, monthlyBudget: 3000 } }, updatedAt: 'x', updatedBy: 'u-sales_manager', ...over });
 

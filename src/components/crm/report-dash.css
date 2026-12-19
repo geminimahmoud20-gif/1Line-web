@@ -159,3 +159,13 @@ button.rd-row:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .rd-score__item span { font-size: var(--ui-fs-2); color: var(--ui-text-2); }
 @media (max-width: 600px) { .rd-score { grid-template-columns: minmax(0, 1fr); } }
 .rd-kpi__group { font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); color: var(--ui-text-3); }
+
+/* Conversion-target editor (buyer vs. owner, on the KPI screen) */
+.rd-kpi-edit__toolbar { display: flex; justify-content: flex-end; }
+.rd-kpi-edit { display: grid; gap: var(--ui-s-3); padding: var(--ui-s-4); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); width: 100%; }
+.rd-kpi-edit__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s-4); }
+@media (max-width: 700px) { .rd-kpi-edit__sides { grid-template-columns: minmax(0, 1fr); } }
+.rd-kpi-edit__side h5 { display: flex; align-items: center; gap: var(--ui-s-2); margin: 0 0 var(--ui-s-2); font-size: var(--ui-fs-3); }
+.rd-kpi-edit__row { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem; align-items: center; gap: var(--ui-s-2); margin-block-end: var(--ui-s-2); font-size: var(--ui-fs-2); }
+.rd-kpi-edit__row input { width: 100%; padding: 4px var(--ui-s-2); border: 1px solid var(--ui-line); border-radius: var(--ui-r-sm); text-align: center; font: inherit; }
+.rd-kpi-edit__actions { display: flex; gap: var(--ui-s-2); }

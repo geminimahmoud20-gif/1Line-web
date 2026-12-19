@@ -620,6 +620,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // KPI CONVERSION TARGETS (crm_kpi_targets/current): the «تأهيل / معاينة / إغلاق» targets of
+    // «المؤشرات», kept separately for buyer clients and owner (seller) offers. Staff read them (the
+    // KPI screen colours against them); a lead manager moves them. One document, two small maps.
+    match /crm_kpi_targets/{targetId} {
+      allow read: if isStaff();
+      allow create, update: if targetId == 'current' && hasPerm('ld.manage')
+        && request.resource.data.keys().hasOnly(['buyer', 'seller', 'updatedAt', 'updatedBy'])
+        && (!('buyer' in request.resource.data) || request.resource.data.buyer is map)
+        && (!('seller' in request.resource.data) || request.resource.data.seller is map);
+      allow delete: if false;
+    }
+
     // 🧭 7e. DEPARTMENT OPS (department_ops/current): headcount, output-per-head, monthly target and
     // budget for each marketing sub-function (photography, content, video, media buying, pages,
     // social, brand) — powers «مركز القرار»'s gap math. Staff read; a lead manager sets it. One

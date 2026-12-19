@@ -9,6 +9,7 @@ import { reachedAny } from './stageHistory.js';
 import { flowReport } from './flowReport.js';
 import { orgReport } from './orgReport.js';
 import { marketingMonthly } from './marketingMonthly.js';
+import { SELLER_CONVERSION_DEFAULTS } from './kpiTargets.js';
 
 const DAY = 86400000;
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
@@ -27,6 +28,19 @@ export const KPI_TARGETS = {
   loadPct: { good: 85, ok: 100, higher: false },
   unassigned: { good: 0, ok: 3, higher: false },
   costPerQualified: null, // no default: set it once the first months show what a qualified client costs
+};
+
+/**
+ * Same KPIs, for owners offering a unit instead of buyers looking for one: a listing is simpler to
+ * qualify and view, so those two targets start higher; fewer actually sell, so the win rate starts
+ * lower. A lead manager can move these three (utils/kpiTargets.js, crm_kpi_targets/current); the rest
+ * stay the operational ones above (reply speed, flow, capacity, marketing cost mean the same either way).
+ */
+export const KPI_TARGETS_SELLER = {
+  ...KPI_TARGETS,
+  qualifiedPct: { ...SELLER_CONVERSION_DEFAULTS.qualifiedPct, higher: true },
+  visitPct: { ...SELLER_CONVERSION_DEFAULTS.visitPct, higher: true },
+  winRate: { ...SELLER_CONVERSION_DEFAULTS.winRate, higher: true },
 };
 
 /** 'good' | 'ok' | 'bad' | 'none' (no value, or no target) */
