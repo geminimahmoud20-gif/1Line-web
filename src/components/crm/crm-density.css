@@ -77,9 +77,17 @@
 .crm-layout.rtl-dir .admin-data-table :is(th, td):last-child { box-shadow: -10px 0 14px -12px rgba(15, 23, 42, 0.28); }
 .crm-layout .admin-data-table thead th:last-child { background: var(--crm-subtle); z-index: 3; }
 
-/* Mobile card layout (data-label rows) must not keep desktop sticky offsets */
+/* Mobile card layout (data-label rows) must not keep desktop sticky offsets. Only .crm-table
+   converts to stacked cards on mobile (index.css) — .admin-data-table never does, it stays a real,
+   horizontally-scrolling table, so its sticky actions column must stay pinned there too: without it,
+   an action like RetargetingHub's WhatsApp send button sits past 3-4 columns of data, off-screen,
+   on every phone. */
 @media (max-width: 760px) {
-  .crm-layout :is(.crm-table, .admin-data-table) :is(th, td) { position: static !important; box-shadow: none !important; }
+  .crm-layout .crm-table :is(th, td) { position: static !important; box-shadow: none !important; }
+  /* The sticky actions column plus the name column already use up most of a phone's width, leaving
+     the WhatsApp button's full label ("إرسال واتساب فوري" / wait-N-days) nowhere to go — collapse it
+     to its icon, same as the topbar chips, so the column stays narrow and name/phone/action all fit. */
+  .retargeting-send-label { display: none; }
 }
 
 /* Legacy App.css badges still at 11.5px (property code, section counters) — lift to the 12px floor */
