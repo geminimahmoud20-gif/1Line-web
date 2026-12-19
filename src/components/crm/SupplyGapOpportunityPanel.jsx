@@ -18,6 +18,14 @@ import { Card, Button, Badge } from '../ui';
 import { matchSellerLeadsToSupplyDeficits } from '../../utils/supplyGapMatcher';
 import './supply-gap-opportunity.css';
 
+// The seller intake form already stores a ready label ("الدور 3", "أرضي"…), not a bare number —
+// prepending "دور" unconditionally doubled up to "دور الدور 3" (same fix as LeadDrawerOverview.jsx).
+const floorLabel = (floor, isAr) => {
+  if (!floor) return '';
+  if (String(floor).startsWith(isAr ? 'الدور' : 'Floor')) return floor;
+  return isAr ? `الدور ${floor}` : `Floor ${floor}`;
+};
+
 const money = (n) => (n ? Number(n).toLocaleString('en-US') : '—');
 const shortMoney = (n, isAr) => {
   if (!n) return '—';
@@ -265,7 +273,7 @@ export default function SupplyGapOpportunityPanel({
                                     )}
                                     {cand.floor && (
                                       <span className="sgo-spec-pill">
-                                        دور {cand.floor}
+                                        {floorLabel(cand.floor, isAr)}
                                       </span>
                                     )}
                                     {cand.finishing && (
