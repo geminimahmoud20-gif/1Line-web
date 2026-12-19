@@ -71,7 +71,8 @@
 .sgo-candidate-card { border: 1px solid var(--crm-line); border-radius: 8px; padding: 12px 14px; background-color: var(--crm-canvas); display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: all 0.15s ease; }
 .sgo-candidate-top-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
 .sgo-candidate-name { font-weight: 700; font-size: var(--crm-text-md); color: var(--crm-ink); }
-.sgo-candidate-phone { font-size: var(--crm-text-sm); color: var(--crm-muted); }
+/* direction:ltr — without it the RTL context reverses the digit order, putting the "+" last */
+.sgo-candidate-phone { font-size: var(--crm-text-sm); color: var(--crm-muted); direction: ltr; }
 
 .sgo-specs-row { display: flex; flex-wrap: wrap; gap: 6px; font-size: var(--crm-text-sm); color: var(--crm-body); margin: 8px 0; }
 .sgo-spec-pill { background: var(--crm-line); padding: 2px 6px; border-radius: 4px; }
@@ -81,8 +82,10 @@
 .sgo-photos { display: flex; align-items: center; gap: 4px; font-size: var(--crm-text-sm); font-weight: 600; color: var(--crm-muted); }
 .sgo-photos.has-photos { color: var(--crm-info); }
 
-.sgo-candidate-actions { display: flex; gap: 6px; border-top: 1px solid var(--crm-line); padding-top: 10px; }
-.sgo-convert-btn { flex: 1; background-color: var(--crm-ink); color: var(--crm-accent); }
+/* flex-wrap so the convert button (its long label never wraps, per the shared .ui-btn nowrap rule)
+   drops to its own line on a narrow card instead of squeezing the icon buttons off its edge */
+.sgo-candidate-actions { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--crm-line); padding-top: 10px; }
+.sgo-convert-btn { flex: 1 1 180px; min-width: 0; background-color: var(--crm-ink); color: var(--crm-accent); }
 .sgo-convert-btn-icon { margin-inline-end: 4px; }
 .sgo-whatsapp-btn { color: var(--crm-positive); }
 
