@@ -4,11 +4,12 @@ import {
   X, Send, MapPin, ShieldCheck, ClipboardList,
   ArrowRight, ArrowLeft, Check, Building2, Home, Store, Briefcase,
   Building, Sprout, Trees, Factory, Warehouse, LandPlot,
-  Wallet, CalendarClock, Shuffle, Zap, Clock, Hourglass, FileText
+  Wallet, CalendarClock, Shuffle, Zap, Clock, Hourglass, FileText, ChevronDown
 } from 'lucide-react';
 import PhoneInputField from '../PhoneInputField';
 import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
 import { getAreas } from '../../utils/areasData';
+import { groupedAreas, shortAreaName, mainAreaOf } from '../../utils/areaLookup';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { nameProblem } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake, rankUnits } from '../../utils/buyerMatch';
@@ -75,6 +76,72 @@ function OptionButton({ checked, onClick, Icon, label, sub }) {
   );
 }
 
+// Area step: a flat ~20-chip list reads as noise, so sub-areas are grouped under their main area
+// (the same main/sub split the CRM's area manager already arranges areas into) — a main area with
+// sub-areas opens into its own short block instead of adding to one long row of near-duplicate chips.
+function AreaGroupChips({ groups, areasList, isAr, L, selectedArea, chooseArea, expandedMainId, setExpandedMainId }) {
+  // expandedMainId: null = follow the current selection's group; '__none' = user explicitly
+  // collapsed it; an id = user explicitly opened that group. Derived here, not synced via effect.
+  const autoMain = selectedArea ? mainAreaOf(selectedArea, areasList) : null;
+  const autoMainId = autoMain && autoMain.id !== selectedArea ? autoMain.id : null;
+  const openGroupId = expandedMainId === null ? autoMainId : (expandedMainId === '__none' ? null : expandedMainId);
+
+  return (
+    <div className="mt-chips mt-chips--areas" role="radiogroup" aria-label={L('المنطقة', 'Area')}>
+      {groups.map(({ main, children }) => {
+        const mainLabel = isAr ? (main.label_ar || main.name_ar) : (main.label_en || main.name_en);
+        if (children.length === 0) {
+          const on = selectedArea === main.id;
+          return (
+            <button key={main.id} type="button" aria-pressed={on} className={`mt-chip${on ? ' is-on' : ''}`} onClick={() => chooseArea(main.id)}>
+              {on ? <Check size={15} aria-hidden="true" /> : <MapPin size={15} aria-hidden="true" />}
+              {mainLabel}
+            </button>
+          );
+        }
+        const isMainSelected = selectedArea === main.id;
+        const isExpanded = openGroupId === main.id;
+        return (
+          <div key={main.id} className="mt-area-group">
+            <button
+              type="button"
+              aria-expanded={isExpanded}
+              className={`mt-chip${isMainSelected ? ' is-on' : ''}${isExpanded ? ' is-expanded' : ''}`}
+              onClick={() => setExpandedMainId(isExpanded ? '__none' : main.id)}
+            >
+              {isMainSelected ? <Check size={15} aria-hidden="true" /> : <MapPin size={15} aria-hidden="true" />}
+              {mainLabel}
+              <ChevronDown size={14} aria-hidden="true" className="mt-area-group-chevron" />
+            </button>
+            {isExpanded && (
+              <div className="mt-area-subchips">
+                <button
+                  type="button"
+                  aria-pressed={isMainSelected}
+                  className={`mt-chip is-small${isMainSelected ? ' is-on' : ''}`}
+                  onClick={() => chooseArea(main.id)}
+                >
+                  {isMainSelected && <Check size={14} aria-hidden="true" />}
+                  {L(`كل ${mainLabel}`, `All of ${mainLabel}`)}
+                </button>
+                {children.map((c) => {
+                  const on = selectedArea === c.id;
+                  return (
+                    <button key={c.id} type="button" aria-pressed={on} className={`mt-chip is-small${on ? ' is-on' : ''}`} onClick={() => chooseArea(c.id)}>
+                      {on && <Check size={14} aria-hidden="true" />}
+                      {shortAreaName(c, areasList, isAr)}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function AddDemandModal({
   isOpen,
   onClose,
@@ -111,6 +178,9 @@ export default function AddDemandModal({
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
   const [hpField, setHpField] = useState('');
   const [step, setStep] = useState(0);
+  // Which main area's sub-areas are expanded on the area step (a long, flat list of ~20 areas
+  // reads as noise; grouping under their main area the CRM already arranges them into keeps it scannable).
+  const [expandedMainId, setExpandedMainId] = useState(null);
 
   // The modal stays mounted (it just returns null) between opens, so without this a visitor who
   // closed it mid-way would reopen it already mid-way next time. Reset during render (React's
@@ -119,6 +189,7 @@ export default function AddDemandModal({
   if (isOpen && !wasOpen) {
     setWasOpen(true);
     setStep(0);
+    setExpandedMainId(null);
   } else if (!isOpen && wasOpen) {
     setWasOpen(false);
   }
@@ -434,17 +505,16 @@ export default function AddDemandModal({
                   )}
 
                   {cur.id === 'area' && (
-                    <div className="mt-chips" role="radiogroup" aria-label={L('المنطقة', 'Area')}>
-                      {getAreas().filter((a) => a.id !== 'all').map((a) => {
-                        const on = formData.area === a.id;
-                        return (
-                          <button key={a.id} type="button" aria-pressed={on} className={`mt-chip${on ? ' is-on' : ''}`} onClick={() => chooseArea(a.id)}>
-                            {on ? <Check size={15} aria-hidden="true" /> : <MapPin size={15} aria-hidden="true" />}
-                            {isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <AreaGroupChips
+                      groups={groupedAreas(getAreas().filter((a) => a.id !== 'all'))}
+                      areasList={getAreas().filter((a) => a.id !== 'all')}
+                      isAr={isAr}
+                      L={L}
+                      selectedArea={formData.area}
+                      chooseArea={chooseArea}
+                      expandedMainId={expandedMainId}
+                      setExpandedMainId={setExpandedMainId}
+                    />
                   )}
 
                   {cur.id === 'budget' && (
