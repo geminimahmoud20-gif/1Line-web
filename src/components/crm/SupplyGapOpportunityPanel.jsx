@@ -14,7 +14,7 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import { Card, Button, Badge } from '../ui';
+import { Card, Button, Badge, KpiRow, KpiTile } from '../ui';
 import { matchSellerLeadsToSupplyDeficits } from '../../utils/supplyGapMatcher';
 import './supply-gap-opportunity.css';
 
@@ -27,11 +27,6 @@ const floorLabel = (floor, isAr) => {
 };
 
 const money = (n) => (n ? Number(n).toLocaleString('en-US') : '—');
-const shortMoney = (n, isAr) => {
-  if (!n) return '—';
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)} ${isAr ? 'مليون ج.م' : 'M EGP'}`;
-  return `${money(n)} ${isAr ? 'ج.م' : 'EGP'}`;
-};
 
 export default function SupplyGapOpportunityPanel({
   properties = [],
@@ -140,38 +135,19 @@ export default function SupplyGapOpportunityPanel({
           </div>
         </div>
 
-        {/* Executive Stats Banner */}
-        <div className="sgo-stats-grid">
-          <div className="sgo-stat-card sgo-stat-card--danger">
-            <div className="sgo-stat-label sgo-stat-label--danger">
-              <AlertOctagon size={14} />
-              {L('مناطق تعاني من عجز حاد', 'Critical Deficit Areas')}
-            </div>
-            <div className="sgo-stat-value sgo-stat-value--danger">
-              {criticalDeficitCount} {L('مناطق', 'areas')}
-            </div>
-          </div>
-
-          <div className="sgo-stat-card sgo-stat-card--positive">
-            <div className="sgo-stat-label sgo-stat-label--positive">
-              <Building2 size={14} />
-              {L('وحدات مرشحة لسد العجز', 'Matched Candidate Units')}
-            </div>
-            <div className="sgo-stat-value sgo-stat-value--positive">
-              {totalOpportunityCount} {L('وحدات مسجلة', 'units')}
-            </div>
-          </div>
-
-          <div className="sgo-stat-card sgo-stat-card--warn">
-            <div className="sgo-stat-label sgo-stat-label--warn">
-              <TrendingUp size={14} />
-              {L('قيمة المعروض غير المستغل', 'Hidden Supply Value')}
-            </div>
-            <div className="sgo-stat-value sgo-stat-value--warn">
-              {shortMoney(totalOpportunityValue, isAr)}
-            </div>
-          </div>
-        </div>
+        {/* Executive Stats Banner — the same KpiTile/KpiRow every other report tab uses, not a
+            bespoke card style of its own (that duplication was its own source of visual noise). */}
+        <KpiRow label={L('أرقام العجز في المعروض', 'Supply gap figures')}>
+          <KpiTile label={L('مناطق تعاني من عجز حاد', 'Critical deficit areas')} value={criticalDeficitCount}
+            unit={L('مناطق', 'areas')} tone="danger" icon={<AlertOctagon size={16} />} />
+          <KpiTile label={L('وحدات مرشحة لسد العجز', 'Matched candidate units')} value={totalOpportunityCount}
+            unit={L('وحدات مسجلة', 'units')} tone="success" icon={<Building2 size={16} />} />
+          <KpiTile label={L('قيمة المعروض غير المستغل', 'Hidden supply value')}
+            value={totalOpportunityValue >= 1e6 ? totalOpportunityValue / 1e6 : totalOpportunityValue}
+            digits={totalOpportunityValue >= 1e6 ? 1 : 0}
+            unit={totalOpportunityValue >= 1e6 ? L('مليون ج.م', 'M EGP') : L('ج.م', 'EGP')}
+            tone="warning" icon={<TrendingUp size={16} />} />
+        </KpiRow>
 
         {/* Deficit Areas List */}
         {displayedDeficits.length === 0 ? (
