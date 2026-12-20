@@ -6,7 +6,9 @@ import {
   Scale,
   AlertTriangle,
   Share2,
-  Phone
+  Phone,
+  CheckCircle2,
+  Hourglass
 } from 'lucide-react';
 import {
   calculateDaysOnMarket,
@@ -15,7 +17,7 @@ import {
   generateCmaReport
 } from '../../utils/propertyDeepReports';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
-import { Badge, Button } from '../ui';
+import { Badge, Button, KpiRow, KpiTile } from '../ui';
 import './property-deep-reports.css';
 
 export default function PropertyDeepReportsPanel({
@@ -87,27 +89,16 @@ export default function PropertyDeepReportsPanel({
       {subTab === 'dom' && (
         <div className="pdr-section">
           {/* Summary KPIs */}
-          <div className="pdr-kpi-grid">
-            <div className="pdr-kpi-card pdr-kpi-card--info">
-              <span className="pdr-kpi-label">{L('متوسط فترة العرض الإجمالية', 'Overall Avg DOM')}</span>
-              <div className="pdr-kpi-value">{domReport.avgDom} {L('يوم', 'days')}</div>
-            </div>
-
-            <div className="pdr-kpi-card pdr-kpi-card--positive">
-              <span className="pdr-kpi-label">{L('مخزون نشط جديد (< 30 يوم)', 'Fresh (< 30d)')}</span>
-              <div className="pdr-kpi-value pdr-kpi-value--positive">{domReport.brackets.freshCount}</div>
-            </div>
-
-            <div className="pdr-kpi-card pdr-kpi-card--warn">
-              <span className="pdr-kpi-label">{L('ناضج وبطيء (30-90 يوم)', 'Mature (30-90d)')}</span>
-              <div className="pdr-kpi-value pdr-kpi-value--warn">{domReport.brackets.matureCount + domReport.brackets.slowCount}</div>
-            </div>
-
-            <div className="pdr-kpi-card pdr-kpi-card--danger">
-              <span className="pdr-kpi-label">{L('مخزون راكد (> 90 يوم)', 'Stale (> 90d)')}</span>
-              <div className="pdr-kpi-value pdr-kpi-value--danger">{domReport.brackets.staleCount}</div>
-            </div>
-          </div>
+          <KpiRow label={L('ملخص أعمار المخزون', 'Days-on-market summary')}>
+            <KpiTile label={L('متوسط فترة العرض الإجمالية', 'Overall avg DOM')} value={domReport.avgDom}
+              unit={L('يوم', 'days')} tone="info" icon={<Clock size={16} />} />
+            <KpiTile label={L('مخزون نشط جديد (< 30 يوم)', 'Fresh (< 30d)')} value={domReport.brackets.freshCount}
+              tone="success" icon={<CheckCircle2 size={16} />} />
+            <KpiTile label={L('ناضج وبطيء (30-90 يوم)', 'Mature (30-90d)')} value={domReport.brackets.matureCount + domReport.brackets.slowCount}
+              tone="warning" icon={<Hourglass size={16} />} />
+            <KpiTile label={L('مخزون راكد (> 90 يوم)', 'Stale (> 90d)')} value={domReport.brackets.staleCount}
+              tone="danger" icon={<AlertTriangle size={16} />} />
+          </KpiRow>
 
           {/* Stale List Warning */}
           {domReport.staleItems.length > 0 && (

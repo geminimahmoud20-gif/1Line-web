@@ -40,25 +40,6 @@
 
 .pdr-section { display: flex; flex-direction: column; gap: 14px; }
 
-.pdr-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
-
-.pdr-kpi-card {
-  background: var(--crm-card);
-  padding: 14px;
-  border-radius: 10px;
-  border: 1px solid var(--crm-line);
-  border-right: 4px solid var(--crm-line);
-}
-.pdr-kpi-card--info { border-right-color: var(--crm-info); }
-.pdr-kpi-card--positive { border-right-color: var(--crm-positive); }
-.pdr-kpi-card--warn { border-right-color: var(--crm-warn); }
-.pdr-kpi-card--danger { border-right-color: var(--crm-danger); }
-
-.pdr-kpi-label { font-size: var(--crm-text-xs); color: var(--crm-muted); }
-.pdr-kpi-value { font-size: var(--crm-text-xl); font-weight: 800; color: var(--crm-ink); margin-top: 4px; }
-.pdr-kpi-value--positive { color: var(--crm-positive); }
-.pdr-kpi-value--warn { color: var(--crm-warn); }
-.pdr-kpi-value--danger { color: var(--crm-danger); }
 
 .pdr-warn-box { background: var(--crm-warn-soft); border: 1px solid var(--crm-warn-line); border-radius: 10px; padding: 14px; }
 .pdr-warn-head { display: flex; align-items: center; gap: 8px; color: var(--crm-warn); font-weight: 700; margin-bottom: 8px; }

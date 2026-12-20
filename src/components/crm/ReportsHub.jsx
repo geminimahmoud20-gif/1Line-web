@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Users, Building, Target, ShieldAlert, Megaphone, Trophy, Calculator, ChevronLeft, ChevronRight, Banknote, LayoutDashboard, Plus, X, Bookmark, Printer, Hourglass, Network, Gauge, Compass } from 'lucide-react';
 import { resolveRange, comparisonRange } from '../../utils/reportPeriods';
 import { loadViews, saveView, removeView } from '../../utils/reportViews';
@@ -90,15 +91,26 @@ export default function ReportsHub({
     ...collectReport(bodyRef.current, isAr ? current.ar : current.en)
   ];
 
+  // Switching the report (a tab, or a saved view) cross-fades the body instead of snapping to the
+  // new content — a plain DOM update, so it needs no state of its own and never blocks a click.
+  const withTransition = (update) => {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !document.startViewTransition) { update(); return; }
+    document.startViewTransition(() => flushSync(update));
+  };
+  const changeTab = (id) => { if (id !== tab) withTransition(() => setTab(id)); };
+
   // Saved views: this period + comparison + tab under a name, on this device
   const [views, setViews] = useState(() => loadViews());
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const applyView = (v) => {
-    setTab(LEGACY[v.tab] || (TABS.some((t) => t.id === v.tab) ? v.tab : 'summary'));
-    setPreset(v.preset || '30');
-    setCustom(v.custom?.from ? v.custom : { from: '', to: '' });
-    setMode(v.mode || 'previous');
+    withTransition(() => {
+      setTab(LEGACY[v.tab] || (TABS.some((t) => t.id === v.tab) ? v.tab : 'summary'));
+      setPreset(v.preset || '30');
+      setCustom(v.custom?.from ? v.custom : { from: '', to: '' });
+      setMode(v.mode || 'previous');
+    });
   };
   const addView = (e) => {
     e.preventDefault();
@@ -127,7 +139,7 @@ export default function ReportsHub({
         {TABS.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => setTab(t.id)}>
+            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => changeTab(t.id)}>
               <Icon size={16} aria-hidden="true" /> {isAr ? t.ar : t.en}
             </button>
           );
@@ -166,7 +178,7 @@ export default function ReportsHub({
 
       <div ref={bodyRef} className="pr-hub__body">
       <SectionBoundary name={`report:${tab}`} resetKey={tab} isAr={isAr}>
-      {tab === 'decisions' && <DecisionCenterPanel leads={leads} properties={properties} demands={demands} members={members} me={me} lang={lang} onJumpTab={setTab} canManage={canManage} triggerToast={triggerToast} />}
+      {tab === 'decisions' && <DecisionCenterPanel leads={leads} properties={properties} demands={demands} members={members} me={me} lang={lang} onJumpTab={changeTab} canManage={canManage} triggerToast={triggerToast} />}
       {tab === 'summary' && <ExecutiveSummaryPanel leads={leads} properties={properties} range={range} prevRange={prevRange} now={now} lang={lang} onOpenLead={onOpenLead} triggerToast={triggerToast} />}
       {tab === 'sales' && (
         <>
