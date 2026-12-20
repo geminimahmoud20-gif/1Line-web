@@ -114,7 +114,8 @@
   body .crm-layout .crm-sidebar, body .crm-layout .crm-topbar,
   body .pr-hub .pr-tabs, body .pr-hub .rv, body .pr-hub .pr-chips, body .pr-hub .pr-compare, body .pr-hub .pr-custom,
   body .pr-hub .pr-hub__actions, body .pr-hub .pr-links, body .pr-hub .pr-block:has(.pr-links), body .pr-hub .pr-toolbar, body .pr-hub .ui-spark { display: none; }
-  body .pr-hub, body .pr-hub .pr-controls, body .pr-hub .xs-card, body .pr-hub .ui-kpi { box-shadow: none; break-inside: avoid; }
+  body .pr-hub, body .pr-hub .pr-controls, body .pr-hub .xs-card, body .pr-hub .ui-kpi,
+  body .pr-hub .rd-card, body .pr-hub .gl-card, body .pr-hub .pr-card { box-shadow: none; break-inside: avoid; }
   body .pr-hub .ui-kpi-row { overflow: visible; flex-wrap: wrap; }
   body .pr-hub .pr-table-wrap { overflow: visible; }
 }
