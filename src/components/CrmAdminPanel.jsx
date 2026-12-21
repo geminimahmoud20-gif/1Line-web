@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { situationKinds, listingByLead } from '../utils/leadSituation';
 import { X, Clock } from 'lucide-react';
 import { loginUser, logAuditEvent, migrateInlineLeadContacts } from '../firebaseService';
@@ -23,7 +23,9 @@ import SmartMatchingHub from './crm/SmartMatchingHub';
 import AICopywriterModal from './crm/AICopywriterModal';
 import AgentCommissionLeaderboard from './crm/AgentCommissionLeaderboard';
 import CampaignReportPanel from './crm/CampaignReportPanel';
-import ReportsHub from './crm/ReportsHub';
+// The reports hub alone is ~250KB of the CRM bundle (10+ report panels) that most tabs never touch —
+// lazy so it only loads when someone actually opens «مركز التقارير».
+const ReportsHub = lazy(() => import('./crm/ReportsHub'));
 import { getAreas } from '../utils/areasData';
 import TeamChatPanel from './crm/TeamChatPanel';
 import { takePendingLead } from '../utils/openLead';
@@ -55,7 +57,7 @@ import { formatWhatsAppPhone } from '../utils/matchingEngine';
 import useFullLeadStats from '../hooks/useFullLeadStats';
 import { useProperties } from '../context/PropertiesContext';
 import { areaFamily } from '../utils/areaLookup';
-import { useConfirm } from './ui';
+import { useConfirm, Skeleton } from './ui';
 import { phoneProblem, nameProblem } from '../utils/contactValidation';
 import { userDisplayName } from '../utils/assignees';
 import { deletePrompt } from '../utils/deleteConfirm';
@@ -1097,23 +1099,25 @@ export const CrmAdminPanel = ({
       {/* 📊 Reports hub: sales, portfolio, demands and services over any dates, plus links to the other reports (managers) */}
       {adminTab === 'performance' && (
         (isSuperRole || perms.includes('ld.manage')) ? (
-          <ReportsHub
-            leads={dashboardLeads}
-            coverage={fullStats.coverage}
-            properties={properties}
-            demands={demands}
-            intake={intake}
-            members={teamMembers}
-            me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }}
-            canManage
-            isFounder={isSuperRole}
-            triggerToast={triggerToast}
-            areaNames={Object.fromEntries(getAreas().map((a) => [a.id, a.name_ar || a.id]))}
-            lang={lang}
-            onOpenTab={onSwitchTab}
-            onOpenLead={(l) => setQuickDrawerLead(l)}
-            onConvertToProperty={onConvertToProperty}
-          />
+          <Suspense fallback={<div className="crm-table-container"><Skeleton lines={6} height={22} /></div>}>
+            <ReportsHub
+              leads={dashboardLeads}
+              coverage={fullStats.coverage}
+              properties={properties}
+              demands={demands}
+              intake={intake}
+              members={teamMembers}
+              me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }}
+              canManage
+              isFounder={isSuperRole}
+              triggerToast={triggerToast}
+              areaNames={Object.fromEntries(getAreas().map((a) => [a.id, a.name_ar || a.id]))}
+              lang={lang}
+              onOpenTab={onSwitchTab}
+              onOpenLead={(l) => setQuickDrawerLead(l)}
+              onConvertToProperty={onConvertToProperty}
+            />
+          </Suspense>
         ) : (
           <div className="crm-table-container">{isAr ? 'مركز التقارير للمدير العام ومديري المبيعات.' : 'Reports are for admins and sales managers.'}</div>
         )
