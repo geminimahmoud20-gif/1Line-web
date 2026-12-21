@@ -15,6 +15,7 @@ import { findDuplicateListingPairs } from './listingDedupe.js';
 import { getOfferListings } from './propertyOffers.js';
 import { STAGE_LABELS } from './performanceReport.js';
 import { commissionForecast } from './commission.js';
+import { LOST_REASONS } from './crmLeadViews.js';
 
 const SEVERITY_RANK = { critical: 0, warning: 1, info: 2 };
 export const sortInsights = (list) => [...list].sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]);
@@ -182,12 +183,14 @@ export function buildDecisionInsights({
     }
   }
   if (cohort.funnel.topLostReason && cohort.funnel.topLostReason.count >= MIN_LOST_REASON) {
+    const reasonObj = LOST_REASONS.find((r) => r.id === cohort.funnel.topLostReason.id);
+    const reasonText = reasonObj ? reasonObj.ar : cohort.funnel.topLostReason.id;
     push({
       id: 'risk-top-lost-reason',
       severity: cohort.funnel.topLostReason.count >= 10 ? 'warning' : 'info',
       category: 'sales',
       title_ar: 'أكتر سبب بيخسرنا عملاء',
-      detail_ar: `«${cohort.funnel.topLostReason.id}» سبب خسارة ${cohort.funnel.topLostReason.count} عميل آخر 30 يوم.`,
+      detail_ar: `«${reasonText}» سبب خسارة ${cohort.funnel.topLostReason.count} عميل آخر 30 يوم.`,
       action_ar: 'راجع السبب ده مع الفريق — ممكن يكون حل واحد يوقف نزيف العملاء',
       tab: 'risk',
     });
@@ -217,7 +220,7 @@ export function buildDecisionInsights({
       id: 'stock-duplicates',
       severity: 'info',
       category: 'ops',
-      title_ar: `${dupPairs.size / 2} زوج عقارات مكررة محتاجة دمج`,
+      title_ar: `${dupPairs.size} عقار مشتبه بتكراره محتاج مراجعة ودمج`,
       detail_ar: 'نفس الوحدة مدخلة أكتر من مرة — بتوهم الفريق والعملاء بمعروض أكبر من الحقيقي.',
       action_ar: 'ادمجهم من أداة «دمج المكررين» في قائمة العقارات',
       tab: 'stock',

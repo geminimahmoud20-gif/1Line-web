@@ -5,7 +5,7 @@
 .cr-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
 .cr-seg { display: inline-flex; border: 1px solid var(--ui-line-strong); border-radius: 10px; overflow: hidden; background: var(--ui-surface); }
 .cr-seg button { min-height: 40px; padding: 0 14px; border: 0; background: transparent; font: inherit; cursor: pointer; color: inherit; }
-.cr-seg button.is-on { background: var(--ui-primary); color: white; }
+.cr-seg button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); }
 .cr-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
 .cr-totals > div { background: var(--ui-surface); border: 1px solid var(--ui-line-strong); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
 .cr-totals b { font-size: 1.4rem; }
@@ -74,5 +74,5 @@
 
 .cr-namebtn { align-self: start; background: none; border: 0; padding: 0; color: var(--ui-accent); font-size: 12px; cursor: pointer; text-decoration: underline; min-height: 24px; }
 .cr-nameform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.cr-nameform input { flex: 1; min-width: 140px; min-height: 36px; padding: 0 8px; border: 1px solid var(--ui-border); border-radius: 8px; background: var(--ui-surface); color: inherit; }
-.cr-nameform button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--ui-accent); color: var(--ui-on-accent); cursor: pointer; }
+.cr-nameform input { flex: 1; min-width: 140px; min-height: 36px; padding: 0 8px; border: 1px solid var(--ui-line-strong); border-radius: 8px; background: var(--ui-surface); color: inherit; }
+.cr-nameform button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--ui-accent); color: var(--crm-on-accent, var(--ui-n900)); cursor: pointer; }

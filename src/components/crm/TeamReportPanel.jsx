@@ -25,7 +25,8 @@ export default function TeamReportPanel({ leads = [], range, prevRange = null, n
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const { tasks } = useTasks();
-  const { avg, rows } = useMemo(() => teamComparison(sellerPerformance(leads, tasks, range, now)), [leads, tasks, range, now]);
+  // Clients nobody holds are not a salesperson: they would show as an «unknown» seller and drag the averages
+  const { avg, rows } = useMemo(() => teamComparison(sellerPerformance(leads, tasks, range, now).filter((s) => s.key !== '—')), [leads, tasks, range, now]);
   const needHelp = rows.filter((r) => r.flags.length > 0);
   const overdue = rows.reduce((a, r) => a + r.tasksOverdue, 0);
   const closed = rows.reduce((a, r) => a + r.closed, 0);

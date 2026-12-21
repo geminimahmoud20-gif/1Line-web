@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Clock,
   Users,
@@ -15,6 +15,7 @@ import {
   generateCmaReport
 } from '../../utils/propertyDeepReports';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
+import { loadExclusiveMap } from '../../services/propertyPrivate';
 import { Badge, Button } from '../ui';
 import './property-deep-reports.css';
 
@@ -29,10 +30,25 @@ export default function PropertyDeepReportsPanel({
   const [subTab, setSubTab] = useState('dom'); // 'dom' | 'demand' | 'exclusivity' | 'cma'
   const [cmaPropId, setCmaPropId] = useState(() => (properties[0]?.id ? String(properties[0].id) : ''));
 
+  const [exclusiveMap, setExclusiveMap] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    loadExclusiveMap().then((m) => { if (alive && m) setExclusiveMap(m); });
+    return () => { alive = false; };
+  }, []);
+
   // 1. Calculations
   const domReport = useMemo(() => calculateDaysOnMarket(properties), [properties]);
   const demandDensity = useMemo(() => calculateBuyerDemandDensity(properties, leads), [properties, leads]);
-  const exclusivityReport = useMemo(() => calculateExclusivityAlerts(properties), [properties]);
+  const mergedForExclusivity = useMemo(() => (
+    exclusiveMap
+      ? properties.map((p) => {
+          const ex = exclusiveMap.get(String(p.id));
+          return ex ? { ...p, ...ex } : p;
+        })
+      : properties
+  ), [properties, exclusiveMap]);
+  const exclusivityReport = useMemo(() => calculateExclusivityAlerts(mergedForExclusivity), [mergedForExclusivity]);
 
   const selectedCmaProp = useMemo(() => {
     return properties.find((p) => String(p.id) === String(cmaPropId)) || properties[0] || null;
@@ -56,30 +72,30 @@ export default function PropertyDeepReportsPanel({
   return (
     <div className="prop-deep-reports pdr-root" dir={isAr ? 'rtl' : 'ltr'}>
       {/* Sub-tabs header */}
-      <div className="pdr-tabs">
-        <button type="button" onClick={() => setSubTab('dom')} className={`pdr-tab ${subTab === 'dom' ? 'is-active' : ''}`}>
+      <div className="pdr-tabs" role="tablist" aria-label={L('تقارير العقارات التفصيلية', 'Property deep reports')}>
+        <button type="button" role="tab" aria-selected={subTab === 'dom'} onClick={() => setSubTab('dom')} className={`pdr-tab ${subTab === 'dom' ? 'is-active' : ''}`}>
           <Clock size={16} />
-          <span>{L('⏳ أعمار المخزون والركود (DOM)', 'Days on Market')}</span>
+          <span>{L('أعمار المخزون والركود (DOM)', 'Days on Market')}</span>
         </button>
 
-        <button type="button" onClick={() => setSubTab('demand')} className={`pdr-tab ${subTab === 'demand' ? 'is-active' : ''}`}>
+        <button type="button" role="tab" aria-selected={subTab === 'demand'} onClick={() => setSubTab('demand')} className={`pdr-tab ${subTab === 'demand' ? 'is-active' : ''}`}>
           <Users size={16} />
-          <span>{L('👥 كثافة طلب المشترين (Demand)', 'Buyer Demand Density')}</span>
+          <span>{L('كثافة طلب المشترين', 'Buyer Demand Density')}</span>
         </button>
 
-        <button type="button" onClick={() => setSubTab('exclusivity')} className={`pdr-tab ${subTab === 'exclusivity' ? 'is-active' : ''}`}>
+        <button type="button" role="tab" aria-selected={subTab === 'exclusivity'} onClick={() => setSubTab('exclusivity')} className={`pdr-tab ${subTab === 'exclusivity' ? 'is-active' : ''}`}>
           <ShieldCheck size={16} />
           <span>
-            {L('🛡️ متابعة الحصريات والعقود', 'Exclusivity Alerts')}
+            {L('متابعة الحصريات والعقود', 'Exclusivity Alerts')}
             {exclusivityReport.criticalCount > 0 && (
               <span className="pdr-tab-badge">{exclusivityReport.criticalCount}</span>
             )}
           </span>
         </button>
 
-        <button type="button" onClick={() => setSubTab('cma')} className={`pdr-tab ${subTab === 'cma' ? 'is-active' : ''}`}>
+        <button type="button" role="tab" aria-selected={subTab === 'cma'} onClick={() => setSubTab('cma')} className={`pdr-tab ${subTab === 'cma' ? 'is-active' : ''}`}>
           <Scale size={16} />
-          <span>{L('📊 التحليل المقارن للمالك (CMA)', 'Comparative Market Analysis')}</span>
+          <span>{L('التحليل المقارن للمالك (CMA)', 'Comparative Market Analysis')}</span>
         </button>
       </div>
 
@@ -94,7 +110,7 @@ export default function PropertyDeepReportsPanel({
             </div>
 
             <div className="pdr-kpi-card pdr-kpi-card--positive">
-              <span className="pdr-kpi-label">{L('مخزون نشط جديد (< 30 يوم)', 'Fresh (< 30d)')}</span>
+              <span className="pdr-kpi-label">{L('مخزون نشط جديد (أقل من 30 يوم)', 'Fresh (< 30d)')}</span>
               <div className="pdr-kpi-value pdr-kpi-value--positive">{domReport.brackets.freshCount}</div>
             </div>
 
@@ -104,7 +120,7 @@ export default function PropertyDeepReportsPanel({
             </div>
 
             <div className="pdr-kpi-card pdr-kpi-card--danger">
-              <span className="pdr-kpi-label">{L('مخزون راكد (> 90 يوم)', 'Stale (> 90d)')}</span>
+              <span className="pdr-kpi-label">{L('مخزون راكد (أكثر من 90 يوم)', 'Stale (> 90d)')}</span>
               <div className="pdr-kpi-value pdr-kpi-value--danger">{domReport.brackets.staleCount}</div>
             </div>
           </div>
@@ -225,6 +241,7 @@ export default function PropertyDeepReportsPanel({
             {/* Select Property */}
             <select
               className="pdr-select"
+              aria-label={L('اختر العقار للتقييم المقارن', 'Select property for CMA')}
               value={cmaPropId}
               onChange={(e) => setCmaPropId(e.target.value)}
             >

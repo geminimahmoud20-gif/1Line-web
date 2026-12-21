@@ -283,7 +283,9 @@ export default function NextStepSheet({
               width: '100%',
               padding: '7px 10px',
               borderRadius: '6px',
-              border: '1px solid var(--ui-line)',
+              border: '1px solid var(--ui-line-strong)',
+              background: 'var(--ui-surface-2)',
+              color: 'var(--ui-text)',
               fontSize: 'var(--crm-text-xs)',
               fontFamily: 'inherit',
               resize: 'vertical',
@@ -332,7 +334,7 @@ export default function NextStepSheet({
                       ? (isLost ? 'var(--ui-danger, var(--crm-danger))' : 'var(--ui-primary)')
                       : (isCurrent ? 'rgba(14, 165, 233, 0.08)' : (isLost ? 'rgba(239, 68, 68, 0.04)' : 'var(--ui-surface-2)')),
                     color: isSelected
-                      ? 'var(--crm-on-dark)'
+                      ? (isLost ? 'var(--ui-on-danger)' : 'var(--ui-on-primary)')
                       : (isLost ? 'var(--ui-danger, var(--crm-danger))' : (isInactive ? 'var(--ui-text-3)' : 'var(--ui-text-2)')),
                     fontSize: 'var(--crm-text-xs)',
                     fontWeight: isSelected ? 700 : 600,

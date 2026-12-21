@@ -294,6 +294,11 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
           ))}
         </div>
       </div>
+      {period !== 'all' && totals.spend > 0 && (
+        <p className="cr-note">
+          {L('تنبيه: الإنفاق المسجّل هو إجمالي الحملة التراكمي (كل الوقت)، بينما العملاء والزيارات مفلترة على الفترة المختارة فقط. لدقة التكلفة والعائد اختر «كل الوقت».', 'Note: recorded spend is lifetime total per campaign while leads and visits are filtered by the selected period. Pick “All time” for exact CPL/ROI.')}
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <EmptyState

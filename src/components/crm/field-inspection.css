@@ -286,32 +286,37 @@
   line-height: 1.4;
 }
 
-/* Uniform Inputs & Selects — overrides global 52px select rule in index.css */
+/* Uniform Inputs & Selects — paired with .ui-select so global 52px rule in index.css is bypassed */
 .field-inspection-card .fi-input,
 .field-inspection-card select.fi-select {
   width: 100%;
-  height: 40px !important;
-  min-height: 40px !important;
-  padding: 0 12px !important;
+  height: var(--ui-control-h, 40px);
+  min-height: var(--ui-control-h, 40px);
+  padding: 0 12px;
   border: 1px solid var(--crm-line-strong);
   border-radius: var(--ui-r-md, 10px);
   font-family: inherit;
-  font-size: 13.5px !important;
+  font-size: 13.5px;
   font-weight: 500;
-  line-height: 1.4 !important;
+  line-height: 1.4;
   text-align: start;
-  background-color: var(--crm-card) !important;
-  color: var(--crm-ink) !important;
+  background-color: var(--crm-card);
+  color: var(--crm-ink);
   box-sizing: border-box;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field-inspection-card select.fi-select {
+  appearance: auto;
+  padding-inline-end: 12px;
 }
 
 :is(.dark-theme, [data-theme="dark"]) .field-inspection-card .fi-input,
 :is(.dark-theme, [data-theme="dark"]) .field-inspection-card select.fi-select,
 :is(.dark-theme, [data-theme="dark"]) .field-inspection-card .fi-textarea {
-  background-color: var(--crm-subtle) !important;
+  background-color: var(--crm-subtle);
   border-color: var(--crm-line-strong);
-  color: var(--crm-ink) !important;
+  color: var(--crm-ink);
 }
 
 .field-inspection-card .fi-textarea {
@@ -345,9 +350,9 @@
 @media (max-width: 1023px), (pointer: coarse) {
   .field-inspection-card .fi-input,
   .field-inspection-card select.fi-select {
-    font-size: 16px !important;
-    min-height: 44px !important;
-    height: 44px !important;
+    font-size: 16px;
+    min-height: var(--ui-touch, 44px);
+    height: var(--ui-touch, 44px);
   }
   .field-inspection-card .fi-textarea {
     font-size: 16px;

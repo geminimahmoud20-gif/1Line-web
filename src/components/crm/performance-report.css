@@ -91,6 +91,11 @@
 
 /* Print / save as PDF: the open report only, on white, without the app around it */
 @media print {
+  /* App.css hides everything but .print-area: show the report again, and let it use the whole page */
+  body .pr-hub, body .pr-hub * { visibility: visible; }
+  body .crm-layout .crm-main-area { margin: 0; }
+  body .pr-hub { position: absolute; inset-block-start: 0; inset-inline: 0; width: 100%; }
+  body .pr-hub .rd-table-wrap { overflow: visible; }
   body .crm-layout .crm-sidebar, body .crm-layout .crm-topbar,
   body .pr-hub .pr-tabs, body .pr-hub .rv, body .pr-hub .pr-chips, body .pr-hub .pr-compare, body .pr-hub .pr-custom,
   body .pr-hub .pr-hub__actions, body .pr-hub .pr-links, body .pr-hub .pr-block:has(.pr-links), body .pr-hub .pr-toolbar, body .pr-hub .ui-spark { display: none; }

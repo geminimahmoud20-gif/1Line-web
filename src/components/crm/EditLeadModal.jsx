@@ -58,22 +58,25 @@ export default function EditLeadModal({
             </div>
 
             <div className="form-group-item">
-              <label>{isAr ? 'رقم الهاتف الأساسي *' : 'Phone *'}</label>
+              <label>{isAr ? 'رقم الهاتف الأساسي' : 'Phone'}</label>
               <input
-                type="text"
+                type="tel"
+                dir="ltr"
+                inputMode="tel"
                 value={leadFormData.phone}
                 onChange={(e) => setLeadFormData({ ...leadFormData, phone: e.target.value })}
-                required
               />
             </div>
 
             <div className="form-group-item">
-              <label>{isAr ? 'رقم الواتساب * (إلزامي)' : 'WhatsApp * (Required)'}</label>
+              <label>{isAr ? 'رقم الواتساب * (أو رقم الهاتف)' : 'WhatsApp * (or Phone)'}</label>
               <input
-                type="text"
+                type="tel"
+                dir="ltr"
+                inputMode="tel"
                 value={leadFormData.whatsapp}
                 onChange={(e) => setLeadFormData({ ...leadFormData, whatsapp: e.target.value })}
-                required
+                required={!leadFormData.phone?.trim()}
               />
             </div>
 
@@ -143,6 +146,7 @@ export default function EditLeadModal({
                 <option value="negotiating">{isAr ? 'تفاوض' : 'Negotiation'}</option>
                 <option value="closing">{isAr ? 'إغلاق (توقيع وحجز)' : 'Closing'}</option>
                 <option value="closed">{isAr ? 'إغلاق' : 'Closed'}</option>
+                <option value="lost">{isAr ? 'صفقة خسرانة' : 'Lost'}</option>
                 <option value="inactive">{isAr ? 'غير متفاعل' : 'Unresponsive'}</option>
               </select>
             </div>

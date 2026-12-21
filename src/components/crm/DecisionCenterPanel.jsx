@@ -7,7 +7,6 @@ import { buildDecisionInsights } from '../../utils/decisionInsights';
 import { getAreas } from '../../utils/areasData';
 import { EmptyState, IconBadge } from '../ui';
 import DecisionSectionMap from './DecisionSectionMap';
-import GrowthSimulatorPanel from './GrowthSimulatorPanel';
 import './report-dash.css';
 
 const CATEGORY_ICON = { marketing: Megaphone, sales: TrendingUp, ops: Building, finance: Banknote, hr: Users };
@@ -90,16 +89,6 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
           })}
         </ul>
       )}
-
-      {/* Integrated Interactive Growth & Bottleneck Simulator */}
-      <GrowthSimulatorPanel
-        leads={leads}
-        properties={properties}
-        demands={demands}
-        members={members}
-        lang={lang}
-        onJumpTab={onJumpTab}
-      />
     </div>
   );
 }

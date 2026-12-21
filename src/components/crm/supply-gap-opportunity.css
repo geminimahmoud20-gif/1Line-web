@@ -46,10 +46,10 @@
 .sgo-deficit-list { display: flex; flex-direction: column; gap: 14px; }
 
 .sgo-area-card { border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04); border: 1px solid var(--crm-line); background-color: var(--crm-card); }
-.sgo-area-card.is-critical { border-color: rgba(239, 68, 68, 0.3); background-color: rgba(254, 242, 242, 0.4); }
+.sgo-area-card.is-critical { border-color: var(--crm-danger-line); background-color: var(--crm-danger-soft); }
 
 .sgo-area-head { padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; cursor: pointer; background-color: var(--crm-canvas); }
-.sgo-area-head.is-critical { background-color: rgba(254, 226, 226, 0.3); }
+.sgo-area-head.is-critical { background-color: var(--crm-danger-soft); }
 .sgo-area-head.is-expanded { border-bottom: 1px solid var(--crm-line); }
 .sgo-area-head-left { display: flex; align-items: center; gap: 10px; }
 .sgo-area-head-right { display: flex; align-items: center; gap: 10px; }
@@ -82,7 +82,7 @@
 .sgo-photos.has-photos { color: var(--crm-info); }
 
 .sgo-candidate-actions { display: flex; gap: 6px; border-top: 1px solid var(--crm-line); padding-top: 10px; }
-.sgo-convert-btn { flex: 1; background-color: var(--crm-ink); color: var(--crm-accent); }
+.sgo-convert-btn { flex: 1; background-color: var(--crm-surface-ink, var(--ui-navy)); color: var(--crm-gold-on-dark); }
 .sgo-convert-btn-icon { margin-inline-end: 4px; }
 .sgo-whatsapp-btn { color: var(--crm-positive); }
 

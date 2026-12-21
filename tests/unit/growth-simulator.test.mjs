@@ -44,7 +44,7 @@ test('extractBaselineFromReports derives real counts, utilization, and deficit a
     demands,
     members: SAMPLE_MEMBERS,
     access: SAMPLE_ACCESS,
-    capacity: { team: { capacity: 20, deals: 3 } },
+    capacity: { team: { capacity: 20, closed: 3 } },
     areas: SAMPLE_AREAS,
     now: NOW,
   });
@@ -106,7 +106,7 @@ test('generateBottleneckSolutions produces 3 actionable scenarios that improve e
     demands: [{ id: 'd1', area: 'new_sohag', status: 'active' }],
     members: SAMPLE_MEMBERS,
     access: SAMPLE_ACCESS,
-    capacity: { team: { capacity: 20, deals: 3 } },
+    capacity: { team: { capacity: 20, closed: 3 } },
     areas: SAMPLE_AREAS,
     now: NOW,
   });

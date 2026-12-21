@@ -17,6 +17,9 @@ export default function CallsReportPanel({ leads = [], range, prevRange = null, 
   if (all.total === 0) {
     return <section className="pr-panel"><EmptyState title={L('لسه مفيش مكالمات متسجّلة', 'No calls recorded yet')} description={L('بعد كل مكالمة من الـ CRM (زرار «اتصل») هيظهر سؤال «ردّ ولا ما ردّش؟». لما النتايج تتجمّع هتشوف هنا أنهي ساعات وأيام العملاء بيردّوا فيها.', 'After each call a question appears; the results build this report.')} /></section>;
   }
+  if (cur.total === 0) {
+    return <section className="pr-panel"><EmptyState title={L('مفيش مكالمات متسجّلة في الفترة دي', 'No calls recorded in this period')} description={L('جرّب تختار فترة أطول لمشاهدة أفضل أوقات الاتصال.', 'Try selecting a wider period to see call answer rates.')} /></section>;
+  }
   const change = prev && prev.total > 0 ? Math.round(((cur.total - prev.total) / prev.total) * 100) : null;
   const pointsDelta = prev && prev.total > 0 ? cur.rate - prev.rate : null;
   const bar = (rate) => ({ width: `${Math.max(rate, rate ? 3 : 0)}%` });

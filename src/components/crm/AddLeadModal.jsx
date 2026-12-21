@@ -47,7 +47,7 @@ export default function AddLeadModal({
     cityOrExpat: 'سوهاج',
     type: 'buyer',
     status: 'new',
-    temperature: 'hot',
+    temperature: '',
     budget: '',
     area: '', // nothing preselected: 'east' was saved even after the area was deleted
     propertyType: 'apartment',
@@ -60,7 +60,7 @@ export default function AddLeadModal({
     nextActionNote: 'مكالمة هاتفية لتأكيد المواصفات والميزانية',
     nextFollowUpAt: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
     notes: '',
-    tags: ['VIP كاش', 'مستعجل للشراء']
+    tags: []
   }));
 
   if (!isOpen) return null;
@@ -221,14 +221,13 @@ export default function AddLeadModal({
 
             {/* Primary Phone */}
             <div className="form-group-item">
-              <label>{isAr ? 'رقم الهاتف الأساسي *' : 'Primary Phone *'}</label>
+              <label>{isAr ? 'رقم الهاتف الأساسي' : 'Primary Phone'}</label>
               <input
                 type="tel"
                 inputMode="tel"
                 dir="ltr"
                 autoComplete="off"
                 maxLength={20}
-                required
                 placeholder="010XXXXXXXX"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -237,14 +236,14 @@ export default function AddLeadModal({
 
             {/* WhatsApp */}
             <div className="form-group-item">
-              <label>{isAr ? 'رقم الواتساب * (إلزامي للتواصل وإرسال العروض):' : 'WhatsApp Number * (Required):'}</label>
+              <label>{isAr ? 'رقم الواتساب * (أو الهاتف):' : 'WhatsApp Number * (or Phone):'}</label>
               <input
                 type="tel"
                 inputMode="tel"
                 dir="ltr"
                 autoComplete="off"
                 maxLength={20}
-                required
+                required={!formData.phone?.trim()}
                 placeholder="010XXXXXXXX"
                 value={formData.whatsapp}
                 onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
@@ -372,6 +371,7 @@ export default function AddLeadModal({
                 value={formData.temperature}
                 onChange={(e) => setFormData({ ...formData, temperature: e.target.value })}
               >
+                <option value="">{isAr ? 'غير محددة' : 'Not set'}</option>
                 <option value="hot">{isAr ? 'ساخن جداً' : 'Hot'}</option>
                 <option value="warm">{isAr ? 'دافئ' : 'Warm'}</option>
                 <option value="cold">{isAr ? 'بارد' : 'Cold'}</option>

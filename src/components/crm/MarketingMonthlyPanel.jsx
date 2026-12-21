@@ -174,7 +174,7 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
         </div>
         <p className="rd-note">
           {L('العملاء محسوبين بشهر وصولهم ومتابَعين لحد النهارده (عميل وصل في أكتوبر واتقفل في نوفمبر بيتحسب صفقة لأكتوبر). التكلفة على عملاء الإعلانات بس، لأن اللي جم من غير إعلان ما كلّفوش.', 'Clients count in the month they arrived. Costs are over clients from ads.')}
-          {loaded && spend === null && ` ${L('الصرف بيظهر ويتعدّل للمديرين بس.', 'Spend is visible to managers only.')}`}
+          {loaded && spend === null && ` ${L('تعذّر تحميل بيانات الصرف (تحقق من الاتصال أو الصلاحية).', 'Could not load spend data (check connection or permissions).')}`}
         </p>
       </section>
     </div>

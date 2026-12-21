@@ -548,7 +548,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'نوع الوحدة' : 'Property Type'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={unitType}
                       onChange={(e) => setUnitType(e.target.value)}
                     >
@@ -612,7 +612,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'الاتجاه والتهوية' : 'Orientation'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={orientation}
                       onChange={(e) => setOrientation(e.target.value)}
                     >
@@ -626,7 +626,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'الإطلالة' : 'View'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={viewQuality}
                       onChange={(e) => setViewQuality(e.target.value)}
                     >
@@ -748,7 +748,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'المصعد (الأسانسير)' : 'Elevator'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={elevator}
                       onChange={(e) => setElevator(e.target.value)}
                     >
@@ -761,7 +761,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'الصرف الصحي' : 'Sewage'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={sewage}
                       onChange={(e) => setSewage(e.target.value)}
                     >
@@ -773,7 +773,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'مدخل العمارة' : 'Entrance'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={buildingEntrance}
                       onChange={(e) => setBuildingEntrance(e.target.value)}
                     >
@@ -798,7 +798,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'مستوى التشطيب الفعلي' : 'Finishing'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={finishingLevel}
                       onChange={(e) => setFinishingLevel(e.target.value)}
                     >
@@ -812,7 +812,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'حالة الحوائط والأسقف' : 'Walls Condition'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={wallsCondition}
                       onChange={(e) => setWallsCondition(e.target.value)}
                     >
@@ -828,7 +828,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'سند الملكية' : 'Deed Status'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={deedType}
                       onChange={(e) => setDeedType(e.target.value)}
                     >
@@ -842,7 +842,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'التصالح (نموذج 10)' : 'Reconciliation'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={reconciliation}
                       onChange={(e) => setReconciliation(e.target.value)}
                     >
@@ -856,7 +856,7 @@ export default function FieldInspectionModal({
                   <div className="fi-field">
                     <label>{isAr ? 'الموقف المالي والأقساط' : 'Financial Clearance'}</label>
                     <select
-                      className="fi-select"
+                      className="fi-select ui-select"
                       value={financialClearance}
                       onChange={(e) => setFinancialClearance(e.target.value)}
                     >

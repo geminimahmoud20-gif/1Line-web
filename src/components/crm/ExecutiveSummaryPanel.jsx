@@ -51,14 +51,14 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
         <KpiTile label={L('عملاء جدد', 'New clients')} value={d.v.newLeads.cur} tone="info" icon={<Users size={16} />}
           delta={pctDelta(d.v.newLeads)} deltaLabel="%" hint={vsText} trend={newSeries} onClick={() => open('newLeads', L('العملاء الجدد', 'New clients'))} />
         <KpiTile label={L('الرد في الميعاد', 'Replied in time')} value={d.v.inTimePct.cur} unit="%" tone={d.v.inTimePct.cur >= 80 ? 'success' : d.v.inTimePct.cur >= 60 ? 'warning' : 'danger'} icon={<Clock size={16} />}
-          delta={pointsDelta(d.v.inTimePct)} hint={L(`نقطة · من ${d.v.replied.cur} رد`, `pts · of ${d.v.replied.cur} replies`)} onClick={() => open('late', L('اتردّ عليهم متأخر', 'Replied late'))} />
+          delta={pointsDelta(d.v.inTimePct)} hint={L(`نقطة · من ${d.v.replied.cur} رد (اضغط لعرض المتأخرين)`, `pts · of ${d.v.replied.cur} replies (tap for late)`)} onClick={() => open('late', L('اتردّ عليهم متأخر', 'Replied late'))} />
         <KpiTile label={L('وصلوا لمعاينة', 'Reached a viewing')} value={d.v.viewings.cur} tone="accent" icon={<Eye size={16} />}
           delta={pctDelta(d.v.viewings)} deltaLabel="%" hint={vsText} onClick={() => open('viewings', L('وصلوا لمعاينة', 'Reached a viewing'))} />
         <KpiTile label={L('صفقات اتقفلت', 'Deals closed')} value={d.v.closed.cur} tone="success" icon={<Handshake size={16} />}
           delta={pctDelta(d.v.closed)} deltaLabel="%" hint={vsText} trend={closedSeries} onClick={() => open('closed', L('الصفقات المقفولة', 'Closed deals'))} />
         <KpiTile label={L('نسبة التحويل', 'Conversion')} value={d.v.conversionPct.cur} unit="%" tone="primary" icon={<Percent size={16} />}
           delta={pointsDelta(d.v.conversionPct)} hint={L('نقطة · من الجديد للإقفال', 'pts · new → closed')} />
-        <KpiTile label={L('العمولة', 'Commission')} value={d.v.commission.cur > 0 ? d.v.commission.cur / 1000 : null} digits={0} unit={L('ألف ج.م', 'K EGP')}
+        <KpiTile label={L('العمولة', 'Commission')} value={d.v.commission.cur > 0 ? d.v.commission.cur / 1000 : null} digits={d.v.commission.cur > 0 && d.v.commission.cur < 10000 ? 1 : 0} unit={L('ألف ج.م', 'K EGP')}
           emptyText={L('لسه مفيش', 'None yet')} tone="warning" icon={<Banknote size={16} />} delta={pctDelta(d.v.commission)} deltaLabel="%" />
       </KpiRow>
 
@@ -92,7 +92,7 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
           {d.funnel.total === 0 ? <EmptyState title={L('مفيش عملاء جدد في الفترة', 'No new clients in this period')} /> : (
             <>
               <ol className="xs-funnel">
-                {d.funnel.rows.filter((r) => r.id !== 'closing').map((r) => (
+                {d.funnel.rows.map((r) => (
                   <li key={r.id} className={d.drop?.id === r.id ? 'is-drop' : ''}>
                     <span className="xs-funnel__label">{isAr ? STAGE_LABELS[r.id].ar : STAGE_LABELS[r.id].en}</span>
                     <span className="xs-funnel__bar" aria-hidden="true"><i style={{ inlineSize: `${Math.max(r.ofAll, r.reached ? 3 : 0)}%` }} /></span>

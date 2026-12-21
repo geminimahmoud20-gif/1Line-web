@@ -55,7 +55,14 @@ export function lostReport(leads = [], { range, prevRange = null } = {}) {
     change: prevTotal > 0 ? Math.round(((list.length - prevTotal) / prevTotal) * 100) : null,
     valueLost: list.reduce((s, l) => s + leadCommission(l).gross, 0),
     close: closeOnes.length,
-    daysToLose: list.length ? Math.round(list.reduce((s, l) => s + Math.max(0, (enteredAt(l, ['lost']) - leadCreatedMs(l)) / DAY), 0) / list.length) : 0,
+    daysToLose: (() => {
+      const valid = list.map((l) => {
+        const created = leadCreatedMs(l);
+        const lostAt = enteredAt(l, ['lost']);
+        return created > 0 && lostAt > 0 ? Math.max(0, (lostAt - created) / DAY) : null;
+      }).filter((v) => v !== null);
+      return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : 0;
+    })(),
     reasons: sorted(count(list, (l) => l.lostReason || 'other'), reasonLabel),
     stages: sorted(count(list, stageBeforeLoss), (id) => id),
     sellers: Object.values(sellers).sort((a, b) => b.count - a.count),

@@ -78,7 +78,7 @@
 .crm-layout .admin-data-table thead th:last-child { background: var(--crm-subtle); z-index: 3; }
 
 /* Mobile card layout (data-label rows) must not keep desktop sticky offsets */
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .crm-layout :is(.crm-table, .admin-data-table) :is(th, td) { position: static !important; box-shadow: none !important; }
 }
 

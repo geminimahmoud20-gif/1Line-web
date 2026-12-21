@@ -248,6 +248,7 @@ export default function ClientDocuments({ lead, isAr = true, onUpdateLead, trigg
                   <div
                     className="cd-card__thumb"
                     onClick={() => setPreviewDoc(doc)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreviewDoc(doc); } }}
                     role="button"
                     tabIndex={0}
                     aria-label={isAr ? `معاينة ${doc.name}` : `Preview ${doc.name}`}
@@ -255,7 +256,14 @@ export default function ClientDocuments({ lead, isAr = true, onUpdateLead, trigg
                     <img src={doc.url} alt={doc.name} loading="lazy" />
                   </div>
                 ) : (
-                  <div className="cd-card__thumb" onClick={() => setPreviewDoc(doc)}>
+                  <div
+                    className="cd-card__thumb"
+                    onClick={() => setPreviewDoc(doc)}
+                    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPreviewDoc(doc); } }}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={isAr ? `معاينة ${doc.name}` : `Preview ${doc.name}`}
+                  >
                     <div className="cd-card__thumb-doc">
                       <cat.Icon size={32} aria-hidden="true" />
                       <span>{doc.fileName || doc.name}</span>
@@ -321,7 +329,7 @@ export default function ClientDocuments({ lead, isAr = true, onUpdateLead, trigg
               <span>
                 {selectedFile
                   ? (isAr ? `الملف المختار: ${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)` : selectedFile.name)
-                  : (isAr ? 'انقر لاختيار ملف (صورة أو PDF حتى 10 ميجا)' : 'Click to select image or PDF (up to 10MB)')}
+                  : (isAr ? 'انقر لاختيار ملف (صورة أو PDF حتى 600 كيلوبايت)' : 'Click to select image or PDF (up to 600 KB)')}
               </span>
               <input type="file" accept="image/*,.pdf,.doc,.docx" onChange={handleFileChange} />
             </label>

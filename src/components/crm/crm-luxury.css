@@ -178,6 +178,9 @@
 .status-pill-lost { background: var(--crm-danger-soft) !important; color: var(--crm-danger) !important; border: 1px solid var(--crm-danger-line) !important; }
 .status-pill-lost .crm-status-dot { background: var(--crm-danger); }
 
+.status-pill-inactive { background: var(--crm-subtle); color: var(--crm-muted); border: 1px solid var(--crm-line-strong); }
+.status-pill-inactive .crm-status-dot { background: var(--crm-muted); }
+
 /* ── Clean Table Next Action Cell ──────────────────────────── */
 .crm-next-action-cell {
   cursor: pointer;

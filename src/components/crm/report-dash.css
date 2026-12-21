@@ -60,7 +60,7 @@
 }
 .rd-alert__go:hover {
   background: var(--tone);
-  color: var(--ui-n0);
+  color: var(--ui-on-primary);
   transform: translateY(-1px);
   box-shadow: var(--ui-sh-2);
   text-decoration: none;

@@ -32,7 +32,7 @@
   background-color: var(--crm-bg-light);
   color: var(--crm-text-light);
   position: relative;
-  overflow-x: hidden;
+  overflow-x: clip;
   transition: background-color 0.25s ease, color 0.25s ease;
   font-family: var(--crm-font) !important;
   letter-spacing: -0.01em;
@@ -112,7 +112,7 @@
   height: 100%;
   width: 100%;
   overflow-y: auto;
-  overflow-x: hidden;
+  overflow-x: clip;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 }

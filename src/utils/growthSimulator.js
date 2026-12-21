@@ -53,8 +53,9 @@ export function extractBaselineFromReports({
   // Funnel conversion rates from real stage history
   const stepMap = Object.fromEntries((funnel.steps || []).map((s) => [s.id, s]));
   const totalReached = stepMap.new?.reached || monthlyLeads || 1;
-  const visitReached = (stepMap.site_visit?.reached || 0) + (stepMap.negotiating?.reached || 0) + (stepMap.closed_won?.reached || 0);
-  const wonReached = stepMap.closed_won?.reached || 0;
+  // `reached` is cumulative (a client who closed also counts as having reached the viewing), so no summing
+  const visitReached = stepMap.site_visit?.reached || 0;
+  const wonReached = stepMap.closed?.reached || 0;
 
   // Use real funnel ratios when sample >= 5, else realistic CRM defaults
   const rawQualifyPct = totalReached >= 5 && stepMap.site_visit
@@ -100,7 +101,7 @@ export function extractBaselineFromReports({
       ))
     : 2.0;
 
-  const targetMonthlyDeals = Math.max(1, Number(capacity?.team?.deals || capacity?.deals) || 2);
+  const targetMonthlyDeals = Math.max(1, Number(capacity?.team?.closed || capacity?.closed) || 2);
 
   const defaultLevers = {
     monthlySpendEgp: Math.max(2000, monthlySpendEgp),

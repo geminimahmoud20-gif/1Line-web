@@ -173,7 +173,7 @@
   .crm-layout .crm-leads .crm-table tbody tr td:first-child { flex: 0 0 28px; align-self: flex-start; }
   .crm-layout .crm-leads .crm-table tbody tr td:nth-child(2) { flex: 1 1 calc(100% - 40px); }
   .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='الجدية والحرارة'], [data-label='Score & Temp'],
-    [data-label='الحالة'], [data-label='Status'], [data-label='المتابعة القادمة'], [data-label='Next Action']) { flex: 0 0 auto; }
+    [data-label='الحالة'], [data-label='Status'], [data-label='المتابعة القادمة'], [data-label='Next Action'], [data-label='المتابعة التالية'], [data-label='Next follow-up']) { flex: 0 0 auto; }
   .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='المسؤول'], [data-label='Agent']) { flex: 1 1 140px; }
   .crm-layout .crm-leads .crm-table tbody tr td.crm-leads__empty-cell { flex: 1 1 100%; }
 }
@@ -259,7 +259,7 @@
   .crm-layout .crm-leads .crm-leads__score { gap: var(--ui-s-2); }
   .crm-layout .crm-leads .crm-leads__temp { min-height: 32px; border: 0; background: var(--ui-surface-2); padding-inline: var(--ui-s-2); font-size: var(--ui-fs-2); }
   /* Follow-up and owner: one quiet line each */
-  .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='المتابعة القادمة'], [data-label='Next Action'], [data-label='المسؤول'], [data-label='Agent']) { flex: 1 1 100%; }
+  .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='المتابعة القادمة'], [data-label='Next Action'], [data-label='المتابعة التالية'], [data-label='Next follow-up'], [data-label='المسؤول'], [data-label='Agent']) { flex: 1 1 100%; }
   .crm-layout .crm-leads .crm-next-action-pill { max-width: 100%; }
   .crm-layout .crm-leads .crm-next-action-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .crm-layout .crm-leads .crm-agent-select-wrap { padding: 0; min-height: 28px; }
@@ -270,8 +270,8 @@
 @media (max-width: 768px) {
   .crm-layout .crm-leads .crm-phone-copy-btn { display: none; }
   .crm-layout .crm-leads .crm-next-action-empty { display: none; }
-  .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='المتابعة القادمة'], [data-label='Next Action']):has(.crm-next-action-empty) { display: none; }
-  .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='المتابعة القادمة'], [data-label='Next Action'], [data-label='المسؤول'], [data-label='Agent']) { flex: 1 1 calc(50% - var(--ui-s-3)); min-width: 0; }
+  .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='المتابعة القادمة'], [data-label='Next Action'], [data-label='المتابعة التالية'], [data-label='Next follow-up']):has(.crm-next-action-empty) { display: none; }
+  .crm-layout .crm-leads .crm-table tbody tr td:is([data-label='المتابعة القادمة'], [data-label='Next Action'], [data-label='المتابعة التالية'], [data-label='Next follow-up'], [data-label='المسؤول'], [data-label='Agent']) { flex: 1 1 calc(50% - var(--ui-s-3)); min-width: 0; }
   .crm-layout .crm-leads .crm-table tbody tr { padding: var(--ui-s-2) var(--ui-s-3) var(--ui-s-3); gap: var(--ui-s-1) var(--ui-s-3); }
   .crm-layout .crm-leads .crm-phone-mono-pill { padding: 0; background: none; border: 0; font-size: var(--ui-fs-3); }
   .crm-layout .crm-leads .crm-lead-chip { min-height: 22px; font-size: var(--ui-fs-1); }

@@ -511,6 +511,7 @@ export default function GrowthSimulatorPanel({
             <Banknote size={18} aria-hidden="true" />
             <span>{L('توقعات التدفق التراكمي لـ 90 يوماً', '90-Day Cumulative Projection')}</span>
           </h3>
+          <div className="rd-table-wrap">
           <table className="gs-proj-table">
             <thead>
               <tr>
@@ -534,6 +535,7 @@ export default function GrowthSimulatorPanel({
               })}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>
