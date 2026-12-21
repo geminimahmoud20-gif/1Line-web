@@ -14,9 +14,10 @@ import { unitDisplayCode } from '../../utils/propertyCode';
 import SubmissionSuccess from '../common/SubmissionSuccess';
 
 const money = (n) => (n ? Number(n).toLocaleString('en-US') : '0');
-// Same floor the number input already advertises (min="10000") — enforced in JS now, since the HTML
-// `min` attribute is only a browser hint and never blocked an actual submit.
-const MIN_OFFER = 10000;
+// Enforced in JS, not just as the HTML `min`/`step` hints: a real offer is at least half a million,
+// in steps of 50,000 (so 550,000 is fine, 525,000 is not).
+const MIN_OFFER = 500000;
+const OFFER_STEP = 50000;
 
 export default function SubmitOfferModal({
   isOpen = false,
@@ -55,11 +56,13 @@ export default function SubmitOfferModal({
     ? (property.title_ar || property.title_en || property.id)
     : (property.title_en || property.title_ar || property.id);
 
-  // Quick discount calculation chips
+  // Quick discount calculation chips — rounded to the nearest valid step, so picking one never
+  // produces a price the form would then reject as "not a multiple of 50,000".
+  const roundToStep = (n) => Math.round(n / OFFER_STEP) * OFFER_STEP;
   const quickDiscounts = [
-    { pct: 5, label: L('خصم 5%', '-5% Discount'), price: Math.round(listPrice * 0.95) },
-    { pct: 10, label: L('خصم 10%', '-10% Discount'), price: Math.round(listPrice * 0.90) },
-    { pct: 15, label: L('خصم 15%', '-15% Discount'), price: Math.round(listPrice * 0.85) }
+    { pct: 5, label: L('خصم 5%', '-5% Discount'), price: roundToStep(listPrice * 0.95) },
+    { pct: 10, label: L('خصم 10%', '-10% Discount'), price: roundToStep(listPrice * 0.90) },
+    { pct: 15, label: L('خصم 15%', '-15% Discount'), price: roundToStep(listPrice * 0.85) }
   ];
 
   const handleSelectDiscount = (discount) => {
@@ -103,6 +106,10 @@ export default function SubmitOfferModal({
     const offerAmount = Number(proposedPrice);
     if (!offerAmount || offerAmount < MIN_OFFER) {
       setErr(L(`أقل سعر مقترح مقبول هو ${money(MIN_OFFER)} ج.م`, `The minimum proposed price is ${money(MIN_OFFER)} EGP`));
+      return;
+    }
+    if (offerAmount % OFFER_STEP !== 0) {
+      setErr(L(`السعر المقترح لازم يكون من مضاعفات ${money(OFFER_STEP)} ج.م`, `The proposed price must be a multiple of ${money(OFFER_STEP)} EGP`));
       return;
     }
 
@@ -240,7 +247,7 @@ export default function SubmitOfferModal({
                 <input
                   type="number"
                   min={MIN_OFFER}
-                  step="10000"
+                  step={OFFER_STEP}
                   dir="ltr"
                   placeholder={L('مثال: 9,000,000', 'e.g. 9000000')}
                   value={proposedPrice}
