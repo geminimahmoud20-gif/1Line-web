@@ -1064,20 +1064,25 @@ export default function PropertyDetailPage({
           </div>
         )}
 
-        {/* 💵 Property Deposit & Reservation Modal */}
-        <DepositModal
-          isOpen={depositModalOpen}
-          onClose={() => setDepositModalOpen(false)}
-          property={property}
-          lang={lang}
-          triggerToast={triggerToast}
-          clientUser={clientUser}
-          onConfirmDeposit={async (leadPayload) => {
-            const result = typeof onAddNewLead === 'function' ? await onAddNewLead(leadPayload) : null;
-            await activateAccountIfMissing(leadPayload.name, String(leadPayload.phone || '').replace(/^\+20/, '0'));
-            return result;
-          }}
-        />
+        {/* 💵 Property Deposit & Reservation Modal — unmounted on close (not just hidden), and
+            keyed on the property, so reopening it for a different unit never shows the previous
+            unit's leftover success screen or submitted reference. */}
+        {depositModalOpen && (
+          <DepositModal
+            key={property?.id}
+            isOpen={depositModalOpen}
+            onClose={() => setDepositModalOpen(false)}
+            property={property}
+            lang={lang}
+            triggerToast={triggerToast}
+            clientUser={clientUser}
+            onConfirmDeposit={async (leadPayload) => {
+              const result = typeof onAddNewLead === 'function' ? await onAddNewLead(leadPayload) : null;
+              await activateAccountIfMissing(leadPayload.name, String(leadPayload.phone || '').replace(/^\+20/, '0'));
+              return result;
+            }}
+          />
+        )}
 
         {/* 📱 Instagram & Facebook 9:16 Social Story Card Modal */}
         <SocialStoryCardModal
@@ -1097,15 +1102,19 @@ export default function PropertyDetailPage({
           lang={lang}
         />
 
-        {/* 🤝 Counter-Offer / Negotiation Modal */}
-        <SubmitOfferModal
-          isOpen={showOfferModal}
-          onClose={() => setShowOfferModal(false)}
-          property={property}
-          isAr={isAr}
-          onSubmitOffer={onAddNewLead}
-          triggerToast={triggerToast}
-        />
+        {/* 🤝 Counter-Offer / Negotiation Modal — unmounted on close, keyed on the property, for the
+            same reason as the deposit modal above: no leftover success screen on a different unit. */}
+        {showOfferModal && (
+          <SubmitOfferModal
+            key={property?.id}
+            isOpen={showOfferModal}
+            onClose={() => setShowOfferModal(false)}
+            property={property}
+            isAr={isAr}
+            onSubmitOffer={onAddNewLead}
+            triggerToast={triggerToast}
+          />
+        )}
 
         {/* 📱 Sticky Mobile Quick Action Bar — shown whenever the inline price card above isn't the
             one on screen (never stacked on top of it) and never while the booking form (the same
