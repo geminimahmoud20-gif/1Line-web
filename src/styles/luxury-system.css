@@ -417,6 +417,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   cursor: pointer;
 }
 .lx-segmented button.is-active { background: var(--navy-900); color: #fff; border-color: var(--navy-900); }
+.dark-theme .lx-segmented button { border-color: rgba(255, 255, 255, 0.18); }
 .dark-theme .lx-segmented button.is-active { background: #D9B97E; color: var(--navy-950); border-color: #D9B97E; }
 .lx-form-note { font-size: 0.82rem; color: var(--muted); text-align: center; margin: 0; }
 .lx-form-note a { color: var(--gold-dark); }
