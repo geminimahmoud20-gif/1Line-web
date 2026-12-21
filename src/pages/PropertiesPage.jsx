@@ -591,6 +591,7 @@ export default function PropertiesPage({
                   compareList={compareList}
                   onToggleCompare={onToggleCompare}
                   onQuickView={onQuickView}
+                  searchContext={filters}
                 />
               )}
             </div>
@@ -671,6 +672,7 @@ export default function PropertiesPage({
                 compareList={compareList}
                 onToggleCompare={onToggleCompare}
                 onQuickView={onQuickView}
+                searchContext={filters}
               />
             )}
           </div>

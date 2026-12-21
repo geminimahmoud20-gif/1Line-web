@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { RotateCcw, Sparkles, SearchX, CheckCircle2, Send } from 'lucide-react';
 import PropertyCard from './PropertyCard';
+import ConsentNote from '../common/ConsentNote';
 import { getWhatsAppUrl } from '../../utils/founderCmsData';
 import { phoneProblem } from '../../utils/contactValidation';
+import { checkFormSpamProtection } from '../../utils/securityShield';
+import { saveLead } from '../../firebaseLazy';
+import { buildZeroResultsDemandLead } from '../../utils/zeroResultsDemand';
 import './ZeroResultsFallback.app.css';
 
 export default function ZeroResultsFallback({
@@ -13,31 +17,50 @@ export default function ZeroResultsFallback({
   onToggleFavorite,
   compareList = [],
   onToggleCompare,
-  onQuickView
+  onQuickView,
+  searchContext = null
 }) {
   const isAr = lang === 'ar';
   const [demandPhone, setDemandPhone] = useState('');
   const [phoneError, setPhoneError] = useState('');
   const [demandNote, setDemandNote] = useState('');
   const [demandSubmitted, setDemandSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [hp, setHp] = useState('');
 
   const handleCustomRequestWhatsApp = () => {
     const noteText = demandNote ? ` المواصفات المطلوبة: ${demandNote}.` : '';
     const phoneText = demandPhone ? ` رقم التواصل: ${demandPhone}.` : '';
-    const msg = isAr 
+    const msg = isAr
       ? `مرحباً 1Line، أبحث عن عقار بمواصفات محددة في سوهاج ولم أجده في الموقع، وأرغب في تسجيل طلب مخصص.${noteText}${phoneText}`
       : `Hello 1Line, I am looking for a custom property in Sohag.${noteText}${phoneText}`;
     window.open(getWhatsAppUrl(msg), '_blank');
   };
 
-  const handleQuickSubmit = (e) => {
+  const handleQuickSubmit = async (e) => {
     e.preventDefault();
-    if (!demandPhone) return;
+    if (!demandPhone || saving) return;
     const phoneErr = phoneProblem(demandPhone, null, isAr);
     if (phoneErr) { setPhoneError(phoneErr); return; }
+    const spam = checkFormSpamProtection(hp, 'zero_results_demand');
+    if (!spam.allowed) { setPhoneError(isAr ? spam.message_ar : spam.message_en); return; }
     setPhoneError('');
-    setDemandSubmitted(true);
+    setSaving(true);
+
+    // Opened in the same click, before the save is awaited, so the user gesture that lets a browser
+    // allow a popup isn't lost — awaiting first would make Safari/iOS block this window outright.
     handleCustomRequestWhatsApp();
+
+    try {
+      await saveLead(buildZeroResultsDemandLead({ phone: demandPhone, note: demandNote, searchContext, isAr }));
+      setDemandSubmitted(true);
+    } catch {
+      setPhoneError(isAr
+        ? 'اتفتح واتساب، بس تسجيل طلبك في النظام اتأخر. ابعت الرسالة على واتساب عشان نتابعك.'
+        : 'WhatsApp opened, but saving your request was delayed. Please send the WhatsApp message so we can follow up.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -80,7 +103,17 @@ export default function ZeroResultsFallback({
               </span>
             </div>
           ) : (
-            <form onSubmit={handleQuickSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <form onSubmit={handleQuickSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} noValidate>
+              <input
+                type="text"
+                name="zero_results_ref_hp"
+                value={hp}
+                onChange={(e) => setHp(e.target.value)}
+                tabIndex="-1"
+                autoComplete="off"
+                aria-hidden="true"
+                style={{ position: 'absolute', opacity: 0, zIndex: -1, pointerEvents: 'none', height: 0 }}
+              />
               <input
                 type="tel"
                 placeholder={isAr ? 'رقم هاتفك أو الواتساب (مثال: 01012345678)' : 'WhatsApp Number'}
@@ -118,12 +151,14 @@ export default function ZeroResultsFallback({
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  style={{ flex: 1, padding: '10px 16px', fontSize: '0.84rem', fontWeight: 800 }}
+                  disabled={saving}
+                  style={{ flex: 1, padding: '10px 16px', fontSize: '0.84rem', fontWeight: 800, opacity: saving ? 0.7 : 1 }}
                 >
                   <Send size={15} />
-                  <span>{isAr ? 'إرسال لمستشار الصفقات الخاصة' : 'Send to VIP Advisor'}</span>
+                  <span>{saving ? (isAr ? 'جارٍ الإرسال...' : 'Sending...') : (isAr ? 'إرسال لمستشار الصفقات الخاصة' : 'Send to VIP Advisor')}</span>
                 </button>
               </div>
+              <ConsentNote isAr={isAr} />
             </form>
           )}
 
