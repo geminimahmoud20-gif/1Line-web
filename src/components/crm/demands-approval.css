@@ -3,3 +3,13 @@
   flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 10px;
   border-radius: 8px; background: var(--crm-warn-soft); color: var(--crm-warn); font-size: var(--crm-text-xs); font-weight: 700;
 }
+
+/* A rejected demand's "restore to pending" / "permanently delete" actions */
+.dmp-restore-btn {
+  padding: 6px 10px; font-size: var(--crm-text-xs); font-weight: 700; border-radius: 8px;
+  background: var(--crm-info-soft); color: var(--crm-info); border: 1px solid var(--crm-info-line);
+}
+.dmp-hard-delete-btn {
+  padding: 6px 10px; font-size: var(--crm-text-xs); border-radius: 8px;
+  background: var(--crm-danger-soft); color: var(--crm-danger); border: 1px solid var(--crm-danger-line);
+}

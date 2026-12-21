@@ -235,6 +235,31 @@ export default function AddDemandModal({
     return a ? (isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)) : id;
   };
 
+  const handleResetAndClose = () => {
+    setSubmittedSuccess(false);
+    setStep(0);
+    setExpandedMainId(null);
+    setFormData({
+      name: '', phone: '', whatsapp: '', type: '', area: '', budget: '',
+      paymentMethod: '', timeframe: '', minSize: '', notes: ''
+    });
+    setPhoneCountry('+20');
+    setWhatsappCountry('+20');
+    setWhatsappSameAsPhone(true);
+    setPhoneError('');
+    setWhatsappError('');
+    onClose();
+  };
+
+  // Escape closes the modal like the visible ✕ button does
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKey = (e) => { if (e.key === 'Escape') handleResetAndClose(); };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleResetAndClose only resets state, no stale-closure risk
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const cur = QUESTIONS[step];
@@ -272,6 +297,7 @@ export default function AddDemandModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setPhoneError('');
     setWhatsappError('');
 
@@ -345,7 +371,9 @@ export default function AddDemandModal({
       budget: budgetNum,
       paymentMethod: formData.paymentMethod,
       timeframe: formData.timeframe,
-      urgency: formData.timeframe === 'immediate' ? 'high' : formData.timeframe === 'within_1_month' ? 'high' : 'medium',
+      // Derived from the same TIMEFRAME_OPTIONS the visitor picked from, so a flexible/no-rush
+      // buyer isn't miscoded as a medium-urgency one.
+      urgency: (TIMEFRAME_OPTIONS.find((o) => o.value === formData.timeframe) || {}).urgency || 'medium',
       minSize: formData.minSize,
       notes: formData.notes,
       timestamp: new Date().toISOString(),
@@ -367,10 +395,6 @@ export default function AddDemandModal({
     }
   };
 
-  const handleResetAndClose = () => {
-    setSubmittedSuccess(false);
-    onClose();
-  };
 
   return (
     <div className="track-modal-backdrop" onClick={handleResetAndClose} style={{ zIndex: 1200 }}>

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getAreas } from '../utils/areasData';
+import { findArea } from '../utils/areaLookup';
 import { recordInArea, areaFromText } from '../utils/areaLookup';
 import { isValidPhoneNumber } from '../utils/securityShield';
 import '../styles/expat-suite.css';
@@ -226,21 +227,22 @@ export const DemandsPortal = ({
     };
   };
 
-  // Helper for robust location label
+  // Helper for robust location label: never show the raw stored id (e.g. "area_mv...") — fall
+  // back to the live areas list, then to a generic label, same as the CRM's own area lookup.
   const getAreaName = (dem) => {
-    if (isAr) {
-      return dem.area_ar || t?.[dem.area] || dem.area || 'محافظة سوهاج';
-    }
-    return dem.area_en || t?.[dem.area] || dem.area || 'Sohag';
+    if (isAr && dem.area_ar) return dem.area_ar;
+    if (!isAr && dem.area_en) return dem.area_en;
+    if (t?.[dem.area]) return t[dem.area];
+    const areaObj = findArea(dem.area, areas);
+    if (areaObj) return isAr ? (areaObj.label_ar || areaObj.name_ar) : (areaObj.label_en || areaObj.name_en);
+    return isAr ? 'محافظة سوهاج' : 'Sohag';
   };
 
-  // Helper for formatting budget neatly
+  // Helper for formatting budget neatly — same parser used to sort/rank demands by budget
+  // elsewhere, so an Arabic-digit or "3 مليون"-style budget renders consistently everywhere.
   const formatBudget = (budget) => {
-    if (typeof budget === 'number') {
-      return budget.toLocaleString('en-US');
-    }
-    const parsed = parseInt(String(budget || 0).replace(/,/g, ''), 10);
-    return isNaN(parsed) ? budget : parsed.toLocaleString('en-US');
+    const parsed = parseMoney(budget);
+    return parsed > 0 ? parsed.toLocaleString('en-US') : budget;
   };
 
   // Handler for referral modal submission
@@ -262,27 +264,30 @@ export const DemandsPortal = ({
       return;
     }
 
+    if (!handleAddNewLead) {
+      triggerToast?.(isAr ? 'حدث خطأ أثناء الإرسال، يرجى المحاولة ثانية' : 'Submission error, please try again', 'error');
+      return;
+    }
+
     isSubmittingRef.current = true;
     setIsSubmittingReferral(true);
     try {
-      if (handleAddNewLead) {
-        await handleAddNewLead({
-          name: trimmedName,
-          phone: trimmedPhone,
-          whatsapp: trimmedPhone,
-          type: 'referral',
-          source: 'Demand Card Referral CTA',
-          notes: `إحالة مالك لطلب مشتري (${referringDemand?.type} - ${referringDemand?.area_ar || referringDemand?.area}): ${referringDemand?.text_ar} | مواصفات الوحدة المرشحة: ${referralForm.propertyNotes || 'لم تُحدد'}`,
-          details: {
-            demandId: referringDemand?.id,
-            demandText: referringDemand?.text_ar,
-            propertyNotes: referralForm.propertyNotes,
-            // This contact is offering a unit against someone else's buyer demand, not buying one themselves —
-            // the seller-side signal isSellerLead() checks, so the CRM shows owner/property fields, not buyer ones.
-            sellerRole: 'owner'
-          }
-        });
-      }
+      await handleAddNewLead({
+        name: trimmedName,
+        phone: trimmedPhone,
+        whatsapp: trimmedPhone,
+        type: 'referral',
+        source: 'Demand Card Referral CTA',
+        notes: `إحالة مالك لطلب مشتري (${referringDemand?.type} - ${referringDemand?.area_ar || referringDemand?.area}): ${referringDemand?.text_ar} | مواصفات الوحدة المرشحة: ${referralForm.propertyNotes || 'لم تُحدد'}`,
+        details: {
+          demandId: referringDemand?.id,
+          demandText: referringDemand?.text_ar,
+          propertyNotes: referralForm.propertyNotes,
+          // This contact is offering a unit against someone else's buyer demand, not buying one themselves —
+          // the seller-side signal isSellerLead() checks, so the CRM shows owner/property fields, not buyer ones.
+          sellerRole: 'owner'
+        }
+      });
       triggerToast?.(isAr ? 'شكراً لك! تم تسجيل ترشيحك وسيتواصل معك مستشار الصفقات لتأكيد المكافأة.' : 'Referral submitted! Our advisor will contact you.', 'success');
       setReferringDemand(null);
       setReferralForm({ name: '', phone: '', propertyNotes: '' });
