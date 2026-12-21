@@ -287,7 +287,7 @@ export function buildDecisionInsights({
   });
   // Only media buying has a real counterpart to compare against (actual ad spend) — see
   // budgetVsSpend's own comment for why the other departments' budgets aren't part of this.
-  const budget = budgetVsSpend(deptRows, spend);
+  const budget = budgetVsSpend(deptRows, spend, now);
   if (budget.over) {
     const pctOver = Math.round(((budget.actual - budget.planned) / budget.planned) * 100);
     push({

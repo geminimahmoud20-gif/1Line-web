@@ -120,7 +120,7 @@ function LinkBuilder({ L, onCopied, properties = [] }) {
 }
 
 /** «تقرير الحملات»: what each ad brought, how far those clients got, and what that cost. */
-export default function CampaignReportPanel({ leads = [], properties = [], lang = 'ar', triggerToast }) {
+export default function CampaignReportPanel({ leads = [], properties = [], lang = 'ar', seesPhones = false, triggerToast }) {
   const isAr = lang === 'ar';
   const L = (ar, en) => (isAr ? ar : en);
   const [by, setBy] = useState('campaign');
@@ -149,16 +149,20 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
   // sessions a campaign actually brought in, not just the leads it converted. Only tracked by utm_campaign,
   // not utm_content, so this is only meaningful grouped "by campaign". A denied/failed read just leaves
   // every campaign at 0 traffic instead of blocking the rest of the report.
-  const [sessionsByCampaign, setSessionsByCampaign] = useState({});
+  const rangeKey = `${range.from}_${range.to}`;
+  const [sessionsState, setSessionsState] = useState({ key: '', data: {} });
   useEffect(() => {
     if (by !== 'campaign') return undefined;
     let alive = true;
     loadAnalyticsDays(range.from, addDays(range.to, 1)).then((res) => {
-      if (!alive || !res?.ok) return;
-      setSessionsByCampaign(sumDays(res.data).totals.campaigns || {});
-    }).catch(() => {});
+      if (!alive) return;
+      setSessionsState({ key: rangeKey, data: res?.ok ? (sumDays(res.data).totals.campaigns || {}) : {} });
+    }).catch(() => {
+      if (alive) setSessionsState({ key: rangeKey, data: {} });
+    });
     return () => { alive = false; };
-  }, [by, range]);
+  }, [by, range, rangeKey]);
+  const sessionsByCampaign = useMemo(() => (sessionsState.key === rangeKey ? sessionsState.data : {}), [sessionsState, rangeKey]);
 
   const rows = useMemo(() => baseRows.map((r) => {
     if (by !== 'campaign') return { ...r, sessions: null, sessionToLeadRate: 0 };
@@ -324,9 +328,9 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
         </div>
       </div>
       <ReportControls ctl={ctl} range={range} now={now} isAr={isAr} showCompare={false} />
-      {ctl.preset !== 'all' && totals.spend > 0 && (
+      {totals.spend > 0 && (
         <p className="cr-note">
-          {L('تنبيه: الإنفاق المسجّل هو إجمالي الحملة التراكمي (كل الوقت)، بينما العملاء والزيارات مفلترة على الفترة المختارة فقط. لدقة التكلفة والعائد اختر «كل الوقت».', 'Note: recorded spend is lifetime total per campaign while leads and visits are filtered by the selected period. Pick “All time” for exact CPL/ROI.')}
+          {L('تنبيه: الإنفاق المسجّل هو إجمالي الحملة التراكمي، بينما العملاء والزيارات مفلترة على الفترة المختارة فقط. للمقارنة الأدق اختر «آخر 90 يوم» أو «من أول السنة».', 'Note: recorded spend is cumulative per campaign while leads and visits are filtered by the selected period. Use a wider period (90d / YTD) for closer CPL/ROI.')}
         </p>
       )}
 
@@ -418,7 +422,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
                         {r.clients.map((c) => (
                           <tr key={c.id}>
                             <td data-label={L('الاسم', 'Name')}>{c.name || L('بدون اسم', 'Unnamed')}</td>
-                            <td data-label={L('الموبايل', 'Phone')}>{c.phone ? <a href={`tel:${c.phone}`} dir="ltr">{c.phone}</a> : '—'}</td>
+                            <td data-label={L('الموبايل', 'Phone')}>{seesPhones && c.phone ? <a href={`tel:${c.phone}`} dir="ltr">{c.phone}</a> : '—'}</td>
                             <td data-label={L('الحالة', 'Status')}>{STAGE_NAMES[c.status] ? L(STAGE_NAMES[c.status].ar, STAGE_NAMES[c.status].en) : (c.status || '—')}</td>
                             <td data-label={L('سبب الضياع', 'Lost reason')}>{c.lostReason ? L(LOST_REASONS.find((x) => x.id === c.lostReason)?.ar || 'سبب آخر', LOST_REASONS.find((x) => x.id === c.lostReason)?.en || 'Other') : '—'}</td>
                           </tr>

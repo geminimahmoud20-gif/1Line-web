@@ -149,6 +149,8 @@ export default function PropertyManagerPanel({
   projects = [],
   shareRef = '',
   canApprove = false,
+  canExport = false,
+  seesPhones = false,
   onConvertToProperty = null
 }) {
   const teamMembers = useTeamMembers(leads);
@@ -1242,6 +1244,8 @@ export default function PropertyManagerPanel({
           leads={leads}
           demands={demands}
           isAr={isAr}
+          canExport={canExport}
+          seesPhones={seesPhones}
           onOpenList={openList}
           onConvertToProperty={handleConvertFromReport}
         />

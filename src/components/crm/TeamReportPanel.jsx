@@ -34,7 +34,12 @@ export default function TeamReportPanel({ leads = [], range, prevRange = null, n
   const { tasks } = useTasks();
   const bySide = useMemo(
     // Clients nobody holds are not a salesperson: they would show as an «unknown» seller and drag the averages
-    () => SIDES.map((side) => ({ side, ...teamComparison(sellerPerformance(leads.filter(side.filter), tasks, range, now).filter((s) => s.key !== '—')) })),
+    () => SIDES.map((side) => {
+      const subset = leads.filter(side.filter);
+      const subsetIds = new Set(subset.map((l) => l.id));
+      const sideTasks = tasks.filter((t) => t?.leadId && subsetIds.has(t.leadId));
+      return { side, ...teamComparison(sellerPerformance(subset, sideTasks, range, now).filter((s) => s.key !== '—')) };
+    }),
     [leads, tasks, range, now]
   );
 

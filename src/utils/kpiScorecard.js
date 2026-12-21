@@ -54,7 +54,8 @@ export function colourOf(value, target) {
  * { items: [{ id, group, value, unit, target, colour, note }], counts: { good, ok, bad } }
  * Conversion and reply speed look at clients who arrived in the last `days` days (30 by default).
  */
-export function kpiScorecard(leads = [], { members = [], access = {}, capacity = {}, spend = {}, days = 30, now = Date.now(), targets = KPI_TARGETS } = {}) {
+export function kpiScorecard(leads = [], { allLeads = null, members = [], access = {}, capacity = {}, spend = {}, days = 30, now = Date.now(), targets = KPI_TARGETS } = {}) {
+  const companyLeads = allLeads || leads;
   const from = now - days * DAY;
   const recent = leads.filter((l) => l && !l.isArchived && leadCreatedMs(l) >= from && leadCreatedMs(l) <= now);
 
@@ -72,8 +73,8 @@ export function kpiScorecard(leads = [], { members = [], access = {}, capacity =
   const won = decided.filter((l) => l.status === 'closed').length;
 
   const flow = flowReport(leads, { now });
-  const org = members.length ? orgReport(leads, members, access, capacity, { now }) : null;
-  const month = marketingMonthly(leads, spend, { months: 1, now }).rows[0];
+  const org = members.length ? orgReport(companyLeads, members, access, capacity, { now }) : null;
+  const month = marketingMonthly(companyLeads, spend, { months: 1, now }).rows[0];
 
   const raw = [
     { id: 'replyOnTime', group: 'speed', value: pct(onTime, judged), unit: '%', note: `${onTime} من ${judged} اترد عليهم في الوقت` },

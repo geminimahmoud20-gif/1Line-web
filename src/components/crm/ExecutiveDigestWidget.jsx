@@ -31,7 +31,7 @@ export default function ExecutiveDigestWidget({
   const handleShareWhatsApp = () => {
     navigator.clipboard?.writeText?.(digest.whatsappDigestText);
     const waUrl = `https://wa.me/?text=${encodeURIComponent(digest.whatsappDigestText)}`;
-    window.open(waUrl, '_blank');
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
     triggerToast?.(isAr ? 'تم فتح واتساب ونسخ الملخص التنفيذي بنجاح!' : 'Executive digest copied & WhatsApp opened!', 'success');
   };
 
@@ -119,7 +119,7 @@ export default function ExecutiveDigestWidget({
       }}>
         {/* New Leads */}
         <div style={{ background: 'rgba(255, 255, 255, 0.08)', borderRadius: '10px', padding: '10px 14px', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-on-dark-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Users size={12} /> {L('عملاء آخر 24 س', 'New (24h)')}
           </span>
           <div style={{ fontSize: 'var(--crm-text-lg)', fontWeight: 800, color: 'var(--crm-info)', marginTop: '2px' }}>
@@ -129,7 +129,7 @@ export default function ExecutiveDigestWidget({
 
         {/* Visits Today */}
         <div style={{ background: 'rgba(255, 255, 255, 0.08)', borderRadius: '10px', padding: '10px 14px', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-on-dark-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Car size={12} /> {L('معاينات اليوم', 'Visits Today')}
           </span>
           <div style={{ fontSize: 'var(--crm-text-lg)', fontWeight: 800, color: 'var(--crm-positive)', marginTop: '2px' }}>
@@ -144,7 +144,7 @@ export default function ExecutiveDigestWidget({
           padding: '10px 14px',
           border: digest.sla.criticalCount > 0 ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(255,255,255,0.1)'
         }}>
-          <span style={{ fontSize: 'var(--crm-text-xs)', color: digest.sla.criticalCount > 0 ? 'var(--crm-danger)' : 'var(--crm-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <span style={{ fontSize: 'var(--crm-text-xs)', color: digest.sla.criticalCount > 0 ? 'var(--crm-danger)' : 'var(--crm-on-dark-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <ShieldAlert size={12} /> {L('تنبيهات SLA الحرجة', 'Critical SLA')}
           </span>
           <div style={{ fontSize: 'var(--crm-text-lg)', fontWeight: 800, color: digest.sla.criticalCount > 0 ? 'var(--crm-danger)' : 'var(--crm-positive-line)', marginTop: '2px' }}>
@@ -154,11 +154,11 @@ export default function ExecutiveDigestWidget({
 
         {/* 30d Cashflow */}
         <div style={{ background: 'rgba(255, 255, 255, 0.08)', borderRadius: '10px', padding: '10px 14px', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-on-dark-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Coins size={12} /> {L('سيولة 30 يوم متوقعة', '30d Expected')}
           </span>
           <div style={{ fontSize: 'var(--crm-text-lg)', fontWeight: 800, color: 'var(--crm-accent)', marginTop: '2px' }}>
-            {digest.cashflow.horizon30d.toLocaleString('en-US')} ج.م
+            {digest.cashflow.horizon30d.toLocaleString('en-US')} {L('ج.م', 'EGP')}
           </div>
         </div>
       </div>

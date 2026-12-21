@@ -165,11 +165,7 @@ export function findUnconvertedSellerLeads(leads = [], properties = [], areas = 
   const candidates = [];
 
   for (const lead of leads || []) {
-    if (!lead || lead.deleted || lead.isDeleted) continue;
-    // Skip rejected/lost leads
-    if (lead.status === 'lost' && (lead.lostReason === 'property_rejected' || lead.lostReasonDetails?.includes('رفض'))) {
-      continue;
-    }
+    if (!lead || lead.deleted || lead.isDeleted || lead.isArchived || lead.status === 'closed' || lead.status === 'lost') continue;
 
     // Check if seller lead. A buyer lead (BuyWizard) also carries details.propertyType
     // (the kind of unit they're after), so that field alone can't tell seller from buyer -
@@ -253,6 +249,7 @@ export function matchSellerLeadsToSupplyDeficits(properties = [], leads = [], de
   const deficits = detectAreaSupplyDeficits(properties, demands, areas);
   const sellerCandidates = findUnconvertedSellerLeads(leads, properties, areas);
 
+  const seenOpportunityIds = new Set();
   let totalOpportunityCount = 0;
   let totalOpportunityValue = 0;
 
@@ -267,18 +264,23 @@ export function matchSellerLeadsToSupplyDeficits(properties = [], leads = [], de
       if (recordInArea(cand.leadRef, deficit.areaId, areas)) {
         return true;
       }
-      // 3. Normalized Arabic text match
+      // 3. Exact normalized Arabic text match (avoid substring overlap like سوهاج vs سوهاج الجديدة)
       const normCandArea = foldAr(cand.areaNameAr);
       const normDeficitArea = foldAr(deficit.areaName);
-      if (normCandArea && normDeficitArea && (normCandArea.includes(normDeficitArea) || normDeficitArea.includes(normCandArea))) {
+      if (normCandArea && normDeficitArea && normCandArea === normDeficitArea) {
         return true;
       }
       return false;
     });
 
     const candidatesValue = matchingLeads.reduce((sum, l) => sum + (l.askingPrice || 0), 0);
-    totalOpportunityCount += matchingLeads.length;
-    totalOpportunityValue += candidatesValue;
+    for (const l of matchingLeads) {
+      if (!seenOpportunityIds.has(l.leadId)) {
+        seenOpportunityIds.add(l.leadId);
+        totalOpportunityCount += 1;
+        totalOpportunityValue += l.askingPrice || 0;
+      }
+    }
 
     return {
       ...deficit,

@@ -49,8 +49,8 @@ const NO_RANGE = new Set(['goals', 'flow', 'org', 'kpi', 'decisions']);
 
 // The reports that live on their own screens, one tap away
 const LINKS = [
-  { tab: 'agents', icon: Trophy, ar: 'فريق المبيعات والعمولات', sub_ar: 'ترتيب البياعين وأهدافهم' },
-  { tab: 'financials', icon: Calculator, ar: 'المالية والأقساط', sub_ar: 'التحصيل والالتزامات' }
+  { tab: 'agents', icon: Trophy, ar: 'فريق المبيعات والعمولات', en: 'Sales team & commissions', sub_ar: 'ترتيب البياعين وأهدافهم', sub_en: 'Salesperson rankings and targets' },
+  { tab: 'financials', icon: Calculator, ar: 'المالية والأقساط', en: 'Financials & installments', sub_ar: 'التحصيل والالتزامات', sub_en: 'Collections and obligations' }
 ];
 
 /** «مركز التقارير»: one place and one date range / comparison for every report (managers) */
@@ -63,6 +63,8 @@ export default function ReportsHub({
   members = [],
   me,
   canManage = false,
+  canExport = false,
+  seesPhones = false,
   areaNames = {},
   lang = 'ar',
   isFounder = false,
@@ -74,6 +76,7 @@ export default function ReportsHub({
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const TABS = useMemo(() => (isFounder ? [DECISIONS_TAB, ...BASE_TABS] : BASE_TABS), [isFounder]);
+  const areas = useMemo(() => getAreas(), []);
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState('summary');
   const [preset, setPreset] = useState('30');
@@ -128,8 +131,10 @@ export default function ReportsHub({
         description={L(`${current.q_ar} اضغط على أي رقم تشوف العملاء اللي وراه.`, 'Tap any number to see the clients behind it.')}
         actions={(
           <div className="pr-hub__actions">
-            <ExportMenu getRows={exportRowsNow} baseName={`1Line_Report_${tab}`} sheetName="Report" label={L('تصدير', 'Export')}
-              onDone={(f, ok) => triggerToast?.(ok ? L('اتصدّر التقرير', 'Exported') : L('التصدير ما نجحش', 'Export failed'), ok ? 'success' : 'error')} />
+            {canExport && (
+              <ExportMenu getRows={exportRowsNow} baseName={`1Line_Report_${tab}`} sheetName="Report" label={L('تصدير', 'Export')}
+                onDone={(f, ok) => triggerToast?.(ok ? L('اتصدّر التقرير', 'Exported') : L('التصدير ما نجحش', 'Export failed'), ok ? 'success' : 'error')} />
+            )}
             <Button variant="secondary" icon={<Printer size={16} aria-hidden="true" />} onClick={() => window.print()}>{L('طباعة / PDF', 'Print / PDF')}</Button>
           </div>
         )}
@@ -182,7 +187,7 @@ export default function ReportsHub({
       {tab === 'summary' && <ExecutiveSummaryPanel leads={leads} properties={properties} range={range} prevRange={prevRange} now={now} lang={lang} onOpenLead={onOpenLead} triggerToast={triggerToast} />}
       {tab === 'sales' && (
         <>
-          <PerformanceReportPanel leads={leads} lang={lang} range={range} prevRange={prevRange} now={now} hide={['team', 'sources']} />
+          <PerformanceReportPanel leads={leads} lang={lang} range={range} prevRange={prevRange} now={now} canExport={canExport} hide={['team', 'sources']} />
           <section className="xs-card" aria-labelledby="hub-money">
             <h2 id="hub-money" className="xs-h">{L('الفلوس: الإعلانات والعمولات والمتوقع', 'Money: ads, commission and forecast')} <small>{L('(كل الوقت، مش الفترة)', '(all time)')}</small></h2>
             <MoneyReportPanel leads={leads} lang={lang} onOpenTab={onOpenTab} />
@@ -208,13 +213,14 @@ export default function ReportsHub({
             properties={properties}
             leads={leads}
             demands={demands}
-            areas={getAreas()}
+            areas={areas}
             lang={lang}
+            seesPhones={seesPhones}
             onConvertToProperty={onConvertToProperty}
             onOpenLead={onOpenLead}
             triggerToast={triggerToast}
           />
-          <PropertyDeepReportsPanel properties={properties} leads={leads} lang={lang} triggerToast={triggerToast} />
+          <PropertyDeepReportsPanel properties={properties} leads={leads} lang={lang} seesPhones={seesPhones} triggerToast={triggerToast} />
           <OperationsReportsPanel part="portfolio" properties={properties} areaNames={areaNames} range={range} prevRange={prevRange} now={now} lang={lang} />
           <OperationsReportsPanel part="demand" demands={demands} intake={intake} areaNames={areaNames} range={range} prevRange={prevRange} now={now} lang={lang} />
         </>
@@ -234,7 +240,7 @@ export default function ReportsHub({
                 <li key={l.tab}>
                   <button type="button" onClick={() => onOpenTab(l.tab)}>
                     <Icon size={18} aria-hidden="true" />
-                    <span><b>{l.ar}</b><small>{l.sub_ar}</small></span>
+                    <span><b>{L(l.ar, l.en)}</b><small>{L(l.sub_ar, l.sub_en)}</small></span>
                     <Go size={16} aria-hidden="true" className="pr-links__go" />
                   </button>
                 </li>

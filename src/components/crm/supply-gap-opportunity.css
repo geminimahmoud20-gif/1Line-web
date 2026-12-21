@@ -52,7 +52,7 @@
 .sgo-area-body { padding: 16px 18px; background-color: var(--crm-card); }
 .sgo-candidates-intro { font-size: var(--crm-text-base); color: var(--crm-muted); margin-bottom: 4px; }
 .sgo-candidates-wrap { display: flex; flex-direction: column; gap: 12px; }
-.sgo-candidates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.sgo-candidates-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 12px; }
 
 .sgo-candidate-card { border: 1px solid var(--crm-line); border-radius: 8px; padding: 12px 14px; background-color: var(--crm-canvas); display: flex; flex-direction: column; justify-content: space-between; gap: 10px; transition: all 0.15s ease; }
 .sgo-candidate-top-row { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }

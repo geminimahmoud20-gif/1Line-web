@@ -57,7 +57,7 @@ import { matchLeadForDownload, downloadLogEntry, downloadFollowUpTask } from '..
 import CallOutcomePrompt from '../components/crm/CallOutcomePrompt';
 import { useProperties } from '../context/PropertiesContext';
 import { canEditInventory, canPublishInventory } from '../utils/accessModel';
-import { canEditProperties, canEditLeadsRole, DESK_BY_ROLE, scopeLeadsForAccess } from '../utils/rbacRules';
+import { canEditProperties, canEditLeadsRole, canExportCsv, DESK_BY_ROLE, scopeLeadsForAccess } from '../utils/rbacRules';
 import { permsOfRole, PERM_IDS, LEGACY_DESK, canAssignTasks } from '../utils/accessModel';
 import { verifyAdminCredentials, checkRateLimit, recordFailedAttempt, resetFailedAttempts } from '../utils/securityShield';
 import { getAreas } from '../utils/areasData';
@@ -210,7 +210,9 @@ export default function CrmPage({
     importLeads: activeRole === 'super_admin' || activeRole === 'sales_manager' || Boolean(userPerms?.includes('ld.import')),
     // Campaigns message clients directly: sales roles that see real numbers
     campaigns: activeRole === 'super_admin' || Boolean(userPerms?.includes('ld.manage')),
-    retarget: activeRole === 'super_admin' || (canEditLeadsRole(activeRole, userPerms) && Boolean(userPerms?.includes('ld.phone')))
+    retarget: activeRole === 'super_admin' || (canEditLeadsRole(activeRole, userPerms) && Boolean(userPerms?.includes('ld.phone'))),
+    exportCsv: activeRole === 'super_admin' || canExportCsv(activeRole, userPerms),
+    seesPhones: activeRole === 'super_admin' || Boolean(userPerms?.includes('ld.phone'))
   };
   // Tasks: one shared subscription for the sidebar badge, the tasks tab and a client's drawer;
   // a manager sees the whole team's, everyone else the tasks assigned to them
@@ -1058,6 +1060,8 @@ export default function CrmPage({
             <PropertyManagerPanel
               shareRef={currentUser?.email || ''}
               canApprove={can.publish}
+              canExport={can.exportCsv}
+              seesPhones={can.seesPhones}
               openRequest={openRequest}
               projects={projects}
               readOnly={!can.editListings}

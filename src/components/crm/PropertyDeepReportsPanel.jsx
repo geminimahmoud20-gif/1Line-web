@@ -17,6 +17,7 @@ import {
   generateCmaReport
 } from '../../utils/propertyDeepReports';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
+import { getNormalizedPropertyStatus } from '../../utils/crmLeadViews';
 import { loadExclusiveMap } from '../../services/propertyPrivate';
 import { Badge, Button, KpiRow, KpiTile } from '../ui';
 import './property-deep-reports.css';
@@ -25,12 +26,18 @@ export default function PropertyDeepReportsPanel({
   properties = [],
   leads = [],
   lang = 'ar',
+  seesPhones = false,
   triggerToast
 }) {
   const isAr = lang === 'ar';
   const L = (ar, en) => (isAr ? ar : en);
   const [subTab, setSubTab] = useState('dom'); // 'dom' | 'demand' | 'exclusivity' | 'cma'
-  const [cmaPropId, setCmaPropId] = useState(() => (properties[0]?.id ? String(properties[0].id) : ''));
+  const activeCmaProperties = useMemo(() => properties.filter((p) => {
+    if (!p || p.deleted || p.isDemo) return false;
+    const st = getNormalizedPropertyStatus(p);
+    return st === 'published' || st === 'under_negotiation';
+  }), [properties]);
+  const [cmaPropId, setCmaPropId] = useState(() => (activeCmaProperties[0]?.id ? String(activeCmaProperties[0].id) : ''));
 
   const [exclusiveMap, setExclusiveMap] = useState(null);
   useEffect(() => {
@@ -51,10 +58,11 @@ export default function PropertyDeepReportsPanel({
       : properties
   ), [properties, exclusiveMap]);
   const exclusivityReport = useMemo(() => calculateExclusivityAlerts(mergedForExclusivity), [mergedForExclusivity]);
+  const urgentExclusivityCount = exclusivityReport.criticalCount + exclusivityReport.expiredCount;
 
   const selectedCmaProp = useMemo(() => {
-    return properties.find((p) => String(p.id) === String(cmaPropId)) || properties[0] || null;
-  }, [properties, cmaPropId]);
+    return activeCmaProperties.find((p) => String(p.id) === String(cmaPropId)) || activeCmaProperties[0] || null;
+  }, [activeCmaProperties, cmaPropId]);
 
   const cmaData = useMemo(() => {
     return selectedCmaProp ? generateCmaReport(selectedCmaProp, properties, isAr) : null;
@@ -62,9 +70,9 @@ export default function PropertyDeepReportsPanel({
 
   const handleCopyOrShareCma = () => {
     if (!cmaData) return;
-    const phone = (selectedCmaProp.contactPhone || selectedCmaProp.phone || '').replace(/[^0-9]/g, '');
+    const phone = seesPhones ? (selectedCmaProp.contactPhone || selectedCmaProp.phone || '').replace(/[^0-9]/g, '') : '';
     if (phone) {
-      window.open(`https://wa.me/${formatWhatsAppPhone(phone)}?text=${encodeURIComponent(cmaData.whatsappCmaText)}`, '_blank');
+      window.open(`https://wa.me/${formatWhatsAppPhone(phone)}?text=${encodeURIComponent(cmaData.whatsappCmaText)}`, '_blank', 'noopener,noreferrer');
     } else {
       navigator.clipboard?.writeText?.(cmaData.whatsappCmaText);
       triggerToast?.(isAr ? 'تم نسخ تقرير الـ CMA للحافظة لمشاركته مع المالك' : 'CMA report copied to clipboard', 'success');
@@ -89,8 +97,8 @@ export default function PropertyDeepReportsPanel({
           <ShieldCheck size={16} />
           <span>
             {L('🛡️ متابعة الحصريات والعقود', 'Exclusivity Alerts')}
-            {exclusivityReport.criticalCount > 0 && (
-              <span className="pdr-tab-badge">{exclusivityReport.criticalCount}</span>
+            {urgentExclusivityCount > 0 && (
+              <span className="pdr-tab-badge">{urgentExclusivityCount}</span>
             )}
           </span>
         </button>
@@ -128,7 +136,7 @@ export default function PropertyDeepReportsPanel({
                   <div key={item.id} className="pdr-row pdr-row--flat">
                     <span className="pdr-row-title">{item.title}</span>
                     <div className="pdr-row-side">
-                      <span className="pdr-row-flag">معروض منذ {item.dom} يوم</span>
+                      <span className="pdr-row-flag">{L(`معروض منذ ${item.dom} يوم`, `Listed ${item.dom}d ago`)}</span>
                       <Button size="xs" variant="secondary" onClick={() => { setCmaPropId(item.id); setSubTab('cma'); }}>
                         {L('تحليل تسعير CMA', 'CMA')}
                       </Button>
@@ -147,28 +155,32 @@ export default function PropertyDeepReportsPanel({
           <h4 className="pdr-card-title">
             {L('مؤشر كثافة طلب المشترين لكل عقار (عدد المشترين المطابقين لمواصفات وميزانية الوحدة)', 'Buyer Demand Density per Listing')}
           </h4>
-          <div className="pdr-list">
-            {demandDensity.slice(0, 10).map((d) => (
-              <div key={d.propertyId} className="pdr-row">
-                <div>
-                  <strong className="pdr-row-title">{d.title}</strong>
-                  <span className="pdr-row-meta">
-                    {L('السعر:', 'Price:')} {d.price.toLocaleString('en-US')} ج.م • {L('متوسط ميزانية طالبي الوحدة:', 'Avg buyer budget:')} {d.avgBuyerBudget ? `${d.avgBuyerBudget.toLocaleString('en-US')} ج.م` : '—'}
-                  </span>
-                </div>
-                <div className="pdr-row-side">
-                  <Badge tone={d.demandLevel === 'high' ? 'success' : d.demandLevel === 'medium' ? 'accent' : 'muted'}>
-                    👥 {d.readyBuyersCount} {L('مشترين جاهزين', 'Ready buyers')}
-                  </Badge>
-                  {d.priceGapPct > 5 && (
-                    <span className="pdr-row-flag">
-                      + {d.priceGapPct}% {L('أعلى من ميزانية المشترين', 'above buyers')}
+          {demandDensity.length === 0 ? (
+            <p className="pdr-card-empty">{L('لا توجد عقارات منشورة لحساب كثافة الطلب حالياً.', 'No published listings available for demand density.')}</p>
+          ) : (
+            <div className="pdr-list">
+              {demandDensity.slice(0, 10).map((d) => (
+                <div key={d.propertyId} className="pdr-row">
+                  <div>
+                    <strong className="pdr-row-title">{d.title}</strong>
+                    <span className="pdr-row-meta">
+                      {L('السعر:', 'Price:')} {d.price.toLocaleString('en-US')} {L('ج.م', 'EGP')} • {L('متوسط ميزانية طالبي الوحدة:', 'Avg buyer budget:')} {d.avgBuyerBudget ? `${d.avgBuyerBudget.toLocaleString('en-US')} ${L('ج.م', 'EGP')}` : '—'}
                     </span>
-                  )}
+                  </div>
+                  <div className="pdr-row-side">
+                    <Badge tone={d.demandLevel === 'high' ? 'success' : d.demandLevel === 'medium' ? 'accent' : 'muted'}>
+                      👥 {d.readyBuyersCount} {L('مشترين جاهزين', 'Ready buyers')}
+                    </Badge>
+                    {d.priceGapPct > 5 && (
+                      <span className="pdr-row-flag">
+                        + {d.priceGapPct}% {L('أعلى من ميزانية المشترين', 'above buyers')}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -184,8 +196,8 @@ export default function PropertyDeepReportsPanel({
                 {L(`إجمالي الوحدات الحصرية: ${exclusivityReport.totalExclusives} وحدة`, `Total Exclusive Listings: ${exclusivityReport.totalExclusives}`)}
               </p>
             </div>
-            {exclusivityReport.criticalCount > 0 && (
-              <Badge tone="danger">⚠️ {exclusivityReport.criticalCount} {L('حصريات تنتهي خلال 15 يوماً', 'expiring in 15d')}</Badge>
+            {urgentExclusivityCount > 0 && (
+              <Badge tone="danger">⚠️ {urgentExclusivityCount} {L('حصريات منتهية أو تنتهي خلال 15 يوماً', 'expired or expiring in 15d')}</Badge>
             )}
           </div>
 
@@ -194,18 +206,18 @@ export default function PropertyDeepReportsPanel({
           ) : (
             <div className="pdr-list">
               {exclusivityReport.alerts.map((al) => (
-                <div key={al.propertyId} className={`pdr-row ${al.status === 'critical' ? 'pdr-row--critical' : ''}`}>
+                <div key={al.propertyId} className={`pdr-row ${al.status === 'critical' || al.status === 'expired' ? 'pdr-row--critical' : ''}`}>
                   <div>
                     <strong className="pdr-row-title">{al.title}</strong>
                     <span className="pdr-row-meta">
-                      {L('المالك:', 'Owner:')} {al.ownerName} ({al.ownerPhone || '—'}) • {L('ينتهي في:', 'Expires:')} {al.exclusiveUntil || '—'}
+                      {L('المالك:', 'Owner:')} {al.ownerName}{seesPhones ? ` (${al.ownerPhone || '—'})` : ''} • {L('ينتهي في:', 'Expires:')} {al.exclusiveUntil || '—'}
                     </span>
                   </div>
                   <div className="pdr-row-side">
-                    <Badge tone={al.status === 'critical' ? 'danger' : al.status === 'warning' ? 'warning' : 'success'}>
+                    <Badge tone={al.status === 'critical' || al.status === 'expired' ? 'danger' : al.status === 'warning' ? 'warning' : 'success'}>
                       {al.daysRemaining !== null ? (al.daysRemaining < 0 ? L('منتهي', 'Expired') : L(`متبقي ${al.daysRemaining} يوم`, `${al.daysRemaining} days left`)) : L('ساري', 'Active')}
                     </Badge>
-                    {al.ownerPhone && (
+                    {seesPhones && al.ownerPhone && (
                       <a href={`tel:${al.ownerPhone}`} className="ui-btn ui-btn--secondary ui-btn--xs">
                         <Phone size={12} /> {L('اتصال بالمالك للتجديد', 'Call Owner')}
                       </a>
@@ -232,12 +244,13 @@ export default function PropertyDeepReportsPanel({
             {/* Select Property */}
             <select
               className="pdr-select"
+              aria-label={L('اختر العقار لتحليل السوق المقارن', 'Select listing for CMA')}
               value={cmaPropId}
               onChange={(e) => setCmaPropId(e.target.value)}
             >
-              {properties.map((p) => (
+              {activeCmaProperties.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.title_ar || p.id} ({Number(p.price || 0).toLocaleString('en-US')} ج.م)
+                  {p.title_ar || p.title_en || p.id} ({Number(p.price || 0).toLocaleString('en-US')} {L('ج.م', 'EGP')})
                 </option>
               ))}
             </select>

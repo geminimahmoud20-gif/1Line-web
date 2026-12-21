@@ -35,9 +35,13 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
   const r = useMemo(() => marketingMonthly(leads, spend || {}), [leads, spend]);
 
   const save = async (next) => {
+    const prev = spend;
     setSpend(next);
     const ok = await saveMonthlySpend(next);
-    if (!ok) triggerToast?.(L('ما اتحفظش، جرّب تاني', 'Not saved'), 'error');
+    if (!ok) {
+      setSpend(prev);
+      triggerToast?.(L('ما اتحفظش، جرّب تاني', 'Not saved'), 'error');
+    }
     return ok;
   };
 

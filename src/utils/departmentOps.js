@@ -101,10 +101,13 @@ export function totalHeadcountShortfall(rows = []) {
  * costs we don't track anywhere, so comparing their "budget" against ad spend would be comparing two
  * unrelated numbers — this deliberately only ever looks at media buying.
  */
-export function budgetVsSpend(rows = [], spend = {}) {
+export function budgetVsSpend(rows = [], spend = {}, now = Date.now()) {
   const mediaBuying = rows.find((r) => r.id === 'media_buying');
   const planned = mediaBuying?.monthlyBudget || 0;
-  const actual = (Number(spend?.meta) || 0) + (Number(spend?.other) || 0);
+  const d = new Date(now);
+  const curMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const entry = spend && ('meta' in spend || 'other' in spend) ? spend : (spend?.[curMonth] || {});
+  const actual = (Number(entry?.meta) || 0) + (Number(entry?.other) || 0);
   return { planned, actual, over: planned > 0 && actual > planned };
 }
 

@@ -49,9 +49,9 @@ export default function OperationsReportsPanel({ part = 'portfolio', properties 
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const opts = { range, prevRange, now, areaNames };
-  const portfolio = useMemo(() => portfolioReport(properties, opts), [properties, range, prevRange, now, areaNames]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dem = useMemo(() => demandsReport(demands, opts), [demands, range, prevRange, now, areaNames]); // eslint-disable-line react-hooks/exhaustive-deps
-  const req = useMemo(() => intakeReport(intake, opts), [intake, range, prevRange, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const portfolio = useMemo(() => (part === 'portfolio' ? portfolioReport(properties, opts) : null), [part, properties, range, prevRange, now, areaNames]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dem = useMemo(() => (part !== 'portfolio' ? demandsReport(demands, opts) : null), [part, demands, range, prevRange, now, areaNames]); // eslint-disable-line react-hooks/exhaustive-deps
+  const req = useMemo(() => (part !== 'portfolio' ? intakeReport(intake, opts) : null), [part, intake, range, prevRange, now]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Exclusive listings (property_private, staff only): read once, only for the portfolio part
   const [exclusiveMap, setExclusiveMap] = useState(null);

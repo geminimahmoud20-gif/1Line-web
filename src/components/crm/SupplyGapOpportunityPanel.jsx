@@ -34,6 +34,7 @@ export default function SupplyGapOpportunityPanel({
   demands = [],
   areas = [],
   lang = 'ar',
+  seesPhones = false,
   onConvertToProperty,
   onOpenLead,
   triggerToast
@@ -235,9 +236,11 @@ export default function SupplyGapOpportunityPanel({
                                       <div className="sgo-candidate-name">
                                         {cand.leadName}
                                       </div>
-                                      <div className="sgo-candidate-phone">
-                                        {cand.phone || L('رقم غير مسجل', 'No phone')}
-                                      </div>
+                                      {seesPhones && (
+                                        <div className="sgo-candidate-phone">
+                                          {cand.phone || L('رقم غير مسجل', 'No phone')}
+                                        </div>
+                                      )}
                                     </div>
                                     <Badge tone="blue" size="sm">
                                       {cand.typeLabelAr}

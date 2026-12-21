@@ -15,17 +15,22 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const members = useTeamMembers();
-  const [drafts, setDrafts] = useState(() => ({ ...(ops?.departments || {}) }));
+  const [edits, setEdits] = useState(null);
   const [busy, setBusy] = useState(false);
+  const drafts = edits ?? (ops?.departments || {});
 
   const setField = (deptId, field, value) => {
-    setDrafts((d) => ({ ...d, [deptId]: { ...d[deptId], [field]: value === '' ? '' : NUM(value, FIELD_MAX[field]) } }));
+    setEdits((prev) => {
+      const base = prev ?? { ...(ops?.departments || {}) };
+      return { ...base, [deptId]: { ...base[deptId], [field]: value === '' ? '' : NUM(value, FIELD_MAX[field]) } };
+    });
   };
   const toggleMember = (deptId, uid) => {
-    setDrafts((d) => {
-      const current = Array.isArray(d[deptId]?.memberUids) ? d[deptId].memberUids : [];
+    setEdits((prev) => {
+      const base = prev ?? { ...(ops?.departments || {}) };
+      const current = Array.isArray(base[deptId]?.memberUids) ? base[deptId].memberUids : [];
       const next = current.includes(uid) ? current.filter((u) => u !== uid) : [...current, uid];
-      return { ...d, [deptId]: { ...d[deptId], memberUids: next } };
+      return { ...base, [deptId]: { ...base[deptId], memberUids: next } };
     });
   };
 
@@ -41,6 +46,7 @@ export default function DepartmentOpsEditor({ ops, onSave, lang = 'ar', triggerT
     );
     const ok = await onSave(clean);
     setBusy(false);
+    if (ok) setEdits(null);
     triggerToast?.(ok ? L('اتحفظت بيانات الأقسام', 'Department data saved') : L('ما اتحفظش، جرّب تاني', 'Not saved, try again'), ok ? 'success' : 'error');
   };
 

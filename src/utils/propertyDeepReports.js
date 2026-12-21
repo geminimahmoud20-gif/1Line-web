@@ -99,7 +99,8 @@ export function calculateBuyerDemandDensity(properties = [], leads = []) {
 
   const activeProperties = properties.filter((p) => {
     if (!p || p.deleted || p.isDemo) return false;
-    return !blockedByApproval(p);
+    const st = getNormalizedPropertyStatus(p);
+    return st === 'published' && !blockedByApproval(p);
   });
 
   return activeProperties.map((prop) => {
@@ -123,7 +124,7 @@ export function calculateBuyerDemandDensity(properties = [], leads = []) {
       return areaMatches && typeMatches && budgetMatches;
     });
 
-    const budgets = matches.map((m) => parseMoney(m.budget) || parseMoney(m.details?.budget) || 0).filter((v) => v > 0);
+    const budgets = matches.map((m) => parseMoney(m.dealValue) || parseMoney(m.budget) || parseMoney(m.details?.budget) || 0).filter((v) => v > 0);
     const avgBuyerBudget = budgets.length > 0 ? Math.round(budgets.reduce((a, b) => a + b, 0) / budgets.length) : 0;
     const priceGapPct = (avgBuyerBudget > 0 && propPrice > 0)
       ? Math.round(((propPrice - avgBuyerBudget) / avgBuyerBudget) * 100)
@@ -148,7 +149,9 @@ export function calculateBuyerDemandDensity(properties = [], leads = []) {
  */
 export function calculateExclusivityAlerts(properties = [], now = Date.now()) {
   const exclusives = properties.filter((p) => {
-    if (!p || p.deleted) return false;
+    if (!p || p.deleted || p.isDemo) return false;
+    const st = getNormalizedPropertyStatus(p);
+    if (st !== 'published' && st !== 'under_negotiation') return false;
     return p.exclusive === true || Boolean(p.exclusiveUntil);
   });
 
@@ -202,9 +205,11 @@ export function generateCmaReport(property, allProperties = [], isAr = true) {
   const areas = getAreas();
   const areaName = areaNameOf(propArea, areas, isAr) || (isAr ? 'سوهاج' : 'Sohag');
 
-  // Find competing units in the same district and asset class
+  // Find competing active units in the same district and asset class
   const peers = allProperties.filter((p) => {
-    if (!p || p.deleted || String(p.id) === String(property.id)) return false;
+    if (!p || p.deleted || p.isDemo || String(p.id) === String(property.id)) return false;
+    const st = getNormalizedPropertyStatus(p);
+    if (st !== 'published' && st !== 'under_negotiation') return false;
     return p.areaKey === propArea && p.type === propType && Number(p.price) > 0 && Number(p.size) > 0;
   });
 
@@ -231,7 +236,16 @@ export function generateCmaReport(property, allProperties = [], isAr = true) {
         ? `💡 *توصية المستشار العقاري لسرعة البيع:* نقترح تعديل السعر إلى *${recommendedTotal.toLocaleString('en-US')} ج.م* لجذب المشترين الجادين وتفادي ركود الوحدة.\n`
         : `✨ عقاركم مسعر بسعر منافس ومرشح لإنهاء الصفقة في أقرب وقت.\n`) +
       `\n🤝 يسعدنا دائماً التنسيق معكم لتحقيق أفضل عائد استثماري.`
-    : `Property Market Analysis Report for ${areaName}`;
+    : `📊 *Comparative Market Analysis (CMA) — 1Line Real Estate*\n\n` +
+      `Hello, regarding your listed property in *${areaName}*:\n` +
+      `• Current asking price: *${propPrice.toLocaleString('en-US')} EGP* (${propSqm.toLocaleString('en-US')} EGP/sqm)\n` +
+      `• District median for similar units in ${areaName}: *${medianPeerSqm.toLocaleString('en-US')} EGP/sqm*\n` +
+      `• Market difference: *${diffPct > 0 ? `+${diffPct}% above district median ⚠️` : diffPct < 0 ? `${Math.abs(diffPct)}% below market (great value) ✅` : 'Right at market median'}*\n` +
+      `• Competing active listings in the area: *${peers.length} units*\n\n` +
+      (diffPct > 5
+        ? `💡 *Advisor recommendation:* Adjust the asking price to *${recommendedTotal.toLocaleString('en-US')} EGP* to attract serious buyers and avoid stagnation.\n`
+        : `✨ Your listing is competitively priced and well-positioned to close soon.\n`) +
+      `\n🤝 We look forward to helping you achieve the best return.`;
 
   return {
     propertyId: String(property.id),

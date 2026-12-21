@@ -122,6 +122,7 @@ export const CrmAdminPanel = ({
   const canEditLeads = isSuperRole || canEditLeadsRole(activeRole, perms);
   const canExport = isSuperRole || canExportCsv(activeRole, perms);
   const canRetarget = isSuperRole || (canEditLeads && seesPhones);
+  const areaNames = useMemo(() => Object.fromEntries(getAreas().map((a) => [a.id, a.name_ar || a.id])), []);
   const myDesk = userDesk || '';
   const leads = useMemo(() => scopeLeadsForAccess(allLeads, { role: activeRole, perms, desk: myDesk }), [allLeads, activeRole, perms, myDesk]);
   const [conflictModalState, setConflictModalState] = useState({ isOpen: false, conflictData: null, pendingUpdate: null });
@@ -1108,7 +1109,7 @@ export const CrmAdminPanel = ({
       {/* 📣 Campaign report: leads, visits and cost per ad campaign (managers) */}
       {adminTab === 'campaigns' && (
         (isSuperRole || perms.includes('ld.manage')) ? (
-          <CampaignReportPanel leads={dashboardLeads} properties={properties} lang={lang} triggerToast={triggerToast} />
+          <CampaignReportPanel leads={dashboardLeads} properties={properties} lang={lang} seesPhones={seesPhones} triggerToast={triggerToast} />
         ) : (
           <div className="crm-table-container">{isAr ? 'تقرير الحملات للمدير العام ومديري المبيعات.' : 'The campaign report is for admins and sales managers.'}</div>
         )
@@ -1127,9 +1128,11 @@ export const CrmAdminPanel = ({
               members={teamMembers}
               me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }}
               canManage
+              canExport={canExport}
+              seesPhones={seesPhones}
               isFounder={isSuperRole}
               triggerToast={triggerToast}
-              areaNames={Object.fromEntries(getAreas().map((a) => [a.id, a.name_ar || a.id]))}
+              areaNames={areaNames}
               lang={lang}
               onOpenTab={onSwitchTab}
               onOpenLead={(l) => setQuickDrawerLead(l)}

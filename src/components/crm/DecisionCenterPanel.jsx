@@ -78,7 +78,7 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
       </p>
       <DecisionPipelineMap insights={insights} deptRows={deptRows} lang={lang} onJumpTab={onJumpTab} />
       <DecisionTrendBar snapshots={snapshots} lang={lang} />
-      {canManage && (
+      {canManage && opsReady && (
         <DepartmentOpsEditor
           ops={ops}
           lang={lang}

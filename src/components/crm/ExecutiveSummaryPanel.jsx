@@ -31,21 +31,26 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
   const [listOf, setListOf] = useState(null); // { id, title, subset }
 
   const bySide = useMemo(() => {
-    const build = (subset) => {
-      const cur = periodMetrics(subset, tasks, range);
-      const prev = prevRange ? periodMetrics(subset, tasks, prevRange) : null;
+    const build = (subset, labels) => {
+      const subsetIds = new Set(subset.map((l) => l.id));
+      const sideTasks = tasks.filter((t) => t?.leadId && subsetIds.has(t.leadId));
+      const cur = periodMetrics(subset, sideTasks, range);
+      const prev = prevRange ? periodMetrics(subset, sideTasks, prevRange) : null;
       const reports = cohortReports(subset, range);
-      const sellers = sellerPerformance(subset, tasks, range, now);
+      const sellers = sellerPerformance(subset, sideTasks, range, now);
       const trend = dailySeries(subset, range);
       return {
         v: compareMetrics(cur, prev),
         trend,
         funnel: reports.funnel,
         drop: biggestDrop(reports.funnel),
-        findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks, range, now })
+        findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks: sideTasks, range, now, stageLabels: labels })
       };
     };
-    return SIDES.map((side) => ({ side, subset: leads.filter(side.filter), data: build(leads.filter(side.filter)) }));
+    return SIDES.map((side) => {
+      const subset = leads.filter(side.filter);
+      return { side, subset, data: build(subset, side.labels) };
+    });
   }, [leads, tasks, range, prevRange, now]);
 
   const open = (subset, id, title) => setListOf({ id, title, subset });
@@ -77,8 +82,17 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
                 delta={pctDelta(d.v.closed)} deltaLabel="%" hint={vsText} trend={closedSeries} onClick={() => open(subset, 'closed', L('الصفقات المقفولة', 'Closed deals'))} />
               <KpiTile label={L('نسبة التحويل', 'Conversion')} value={d.v.conversionPct.cur} unit="%" tone="primary" icon={<Percent size={16} />}
                 delta={pointsDelta(d.v.conversionPct)} hint={L('نقطة · من الجديد للإقفال', 'pts · new → closed')} />
-              <KpiTile label={L('العمولة', 'Commission')} value={d.v.commission.cur > 0 ? d.v.commission.cur / 1000 : null} digits={0} unit={L('ألف ج.م', 'K EGP')}
-                emptyText={L('لسه مفيش', 'None yet')} tone="warning" icon={<Banknote size={16} />} delta={pctDelta(d.v.commission)} deltaLabel="%" />
+              <KpiTile
+                label={L('العمولة', 'Commission')}
+                value={d.v.commission.cur > 0 ? (d.v.commission.cur >= 1000 ? d.v.commission.cur / 1000 : d.v.commission.cur) : null}
+                digits={d.v.commission.cur >= 1000 && d.v.commission.cur < 10000 ? 1 : 0}
+                unit={d.v.commission.cur >= 1000 ? L('ألف ج.م', 'K EGP') : L('ج.م', 'EGP')}
+                emptyText={L('لسه مفيش', 'None yet')}
+                tone="warning"
+                icon={<Banknote size={16} />}
+                delta={pctDelta(d.v.commission)}
+                deltaLabel="%"
+              />
             </KpiRow>
 
             {d.findings.length > 0 && (

@@ -5,6 +5,7 @@ import { EmptyState } from '../ui';
 import './performance-report.css';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
+const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** «الاتصالات»: how often clients answer, and when (from the result the team marks after each call) (managers) */
 export default function CallsReportPanel({ leads = [], range, prevRange = null, lang = 'ar' }) {
@@ -72,7 +73,7 @@ export default function CallsReportPanel({ leads = [], range, prevRange = null, 
         <ul className="pr-funnel">
           {cur.days.map((d) => (
             <li key={d.weekday}>
-              <div className="pr-funnel__top"><span>{WEEKDAYS_AR[d.weekday]}</span><b>{d.rate}% <small>({num(d.calls)})</small></b></div>
+              <div className="pr-funnel__top"><span>{isAr ? WEEKDAYS_AR[d.weekday] : WEEKDAYS_EN[d.weekday]}</span><b>{d.rate}% <small>({num(d.calls)})</small></b></div>
               <div className="pr-bar" aria-hidden="true"><i style={bar(d.rate)} /></div>
             </li>
           ))}

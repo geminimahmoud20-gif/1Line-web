@@ -27,6 +27,8 @@ export default function ListingsReport({
   properties,
   areas,
   isAr,
+  canExport = false,
+  seesPhones = false,
   onOpenList,
   leads = [],
   demands = [],
@@ -81,7 +83,7 @@ export default function ListingsReport({
 
       {/* Deep Analytics: DOM, Demand Density, Exclusivity, CMA */}
       <div style={{ margin: '14px 0' }}>
-        <PropertyDeepReportsPanel properties={properties} leads={leads} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} />
+        <PropertyDeepReportsPanel properties={properties} leads={leads} lang={isAr ? 'ar' : 'en'} seesPhones={seesPhones} triggerToast={triggerToast} />
       </div>
 
       {r.readyHidden > 0 && (
@@ -98,6 +100,7 @@ export default function ListingsReport({
         demands={demands}
         areas={areas}
         lang={isAr ? 'ar' : 'en'}
+        seesPhones={seesPhones}
         onConvertToProperty={onConvertToProperty}
         onOpenLead={onOpenLead}
       />
@@ -128,7 +131,7 @@ export default function ListingsReport({
       <Card padding="flush">
         <div className="crm-lrep__head">
           <CardHeader title={L('حسب المنطقة', 'By area')} />
-          <Button size="sm" variant="secondary" icon={<Download size={14} aria-hidden="true" />} onClick={exportCsv}>{L('تنزيل التقرير', 'Download report')}</Button>
+          {canExport && <Button size="sm" variant="secondary" icon={<Download size={14} aria-hidden="true" />} onClick={exportCsv}>{L('تنزيل التقرير', 'Download report')}</Button>}
         </div>
         <div className="crm-lrep__scroll">
           <table className="crm-lrep__table">

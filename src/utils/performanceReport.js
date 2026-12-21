@@ -180,7 +180,7 @@ const WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع'
  * A handful of plain findings for the manager, most urgent first: [{ tone: 'warn'|'good'|'info', text }].
  * Each needs enough clients behind it to mean something; nothing is said about a handful of leads.
  */
-export function insights({ metrics, prev, funnel, sources = [], sellers = [], leads = [], tasks = [], range, now = Date.now() } = {}) {
+export function insights({ metrics, prev, funnel, sources = [], sellers = [], leads = [], tasks = [], range, now = Date.now(), stageLabels = STAGE_LABELS } = {}) {
   const out = [];
   const warn = (text) => out.push({ tone: 'warn', text });
   const good = (text) => out.push({ tone: 'good', text });
@@ -211,7 +211,7 @@ export function insights({ metrics, prev, funnel, sources = [], sellers = [], le
   }
   if (funnel?.rows) {
     const drop = funnel.rows.slice(1).filter((r, i) => funnel.rows[i].reached >= 5).sort((a, b) => a.ofPrevious - b.ofPrevious)[0];
-    if (drop && drop.ofPrevious < 50) info(`أكبر تسرّب عند «${STAGE_LABELS[drop.id].ar}»: ${drop.ofPrevious}% بس من اللي قبلها وصلوا.`);
+    if (drop && drop.ofPrevious < 50) info(`أكبر تسرّب عند «${(stageLabels[drop.id] || STAGE_LABELS[drop.id]).ar}»: ${drop.ofPrevious}% بس من اللي قبلها وصلوا.`);
     if (funnel.topLostReason && funnel.lost >= 5 && funnel.topLostReason.count / funnel.lost >= 0.4) {
       info(`أكتر سبب خسارة: ${funnel.topLostReason.count} من ${funnel.lost} (${Math.round((funnel.topLostReason.count / funnel.lost) * 100)}%).`);
     }

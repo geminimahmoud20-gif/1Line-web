@@ -33,17 +33,17 @@ export function calculateAdvancedCashflowForecast(leads = [], now = Date.now()) 
     grossPipeline += comm.gross;
     horizon90d += comm.weighted;
 
-    const lastTouch = toMs(l.lastActivityAt) || toMs(l.updatedAt) || now;
-    const isRecent = now - lastTouch <= 14 * DAY_MS;
+    const lastTouch = toMs(l.lastActivityAt) || toMs(l.updatedAt) || toMs(l.createdAt) || 0;
+    const isRecent = lastTouch > 0 && now - lastTouch <= 14 * DAY_MS;
 
     if (st === 'closing') {
-      horizon30d += Math.round(comm.gross * 0.90);
-      horizon60d += Math.round(comm.gross * 0.90);
+      horizon30d += comm.weighted;
+      horizon60d += comm.weighted;
     } else if (st === 'negotiating') {
       if (isRecent) {
-        horizon30d += Math.round(comm.gross * 0.75);
+        horizon30d += comm.weighted;
       }
-      horizon60d += Math.round(comm.gross * 0.75);
+      horizon60d += comm.weighted;
       dealsUnderNegotiation.push({
         id: String(l.id),
         name: l.name || 'عميل',
@@ -52,7 +52,7 @@ export function calculateAdvancedCashflowForecast(leads = [], now = Date.now()) 
         weighted: comm.weighted
       });
     } else if (st === 'site_visit') {
-      horizon60d += Math.round(comm.gross * 0.35);
+      horizon60d += comm.weighted;
     }
   }
 
@@ -109,7 +109,7 @@ export function generateExecutiveDigest({
   const dom = calculateDaysOnMarket(properties, now);
 
   // Compile formatted WhatsApp Executive Briefing
-  const dateStr = new Date(now).toLocaleDateString('ar-EG-u-nu-latn', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const dateStr = new Date(now).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
   const whatsappDigestText = isAr
     ? `🌅 *ملخص الصباح التنفيذي — شركة 1Line للحلول العقارية*\n` +
@@ -133,12 +133,37 @@ export function generateExecutiveDigest({
       `• أفق السيولة لـ 60 يوماً: *${cashflow.horizon60d.toLocaleString('en-US')} ج.م*\n` +
       `• إجمالي عمولات الصفقات المفتوحة: *${cashflow.grossPipeline.toLocaleString('en-US')} ج.م*\n` +
       `• صفقات بمرحلة التفاوض النهائي: *${cashflow.dealsUnderNegotiation.length} صفقات*\n\n` +
-      `🏠 *5. صحة المخزون العقاري:*` +
+      `🏠 *5. صحة المخزون العقاري:*\n` +
       `• إجمالي المعروض النشط: *${dom.totalActive} وحدة* (متوسط العرض: ${dom.avgDom} يوم)\n` +
       `• وحدات راكدة تحتاج تخفيض سعر (>90 يوم): *${dom.brackets.staleCount} وحدة*\n\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `📌 *1Line OS Real Estate Intelligence System*`
-    : `1Line Executive Daily Digest for ${dateStr}`;
+    : `🌅 *1Line Executive Morning Briefing*\n` +
+      `📅 *${dateStr}*\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n\n` +
+      `📥 *1. New Leads (Last 24h):*\n` +
+      `• Total new leads: *${newLeads24h.length}*\n` +
+      `• Top sources: ${topSources}\n\n` +
+      `🚗 *2. Site Visits Scheduled Today:*\n` +
+      `• Total visits: *${visitsToday.length}*\n` +
+      (visitsToday.length > 0
+        ? visitsToday.slice(0, 3).map((v) => `  - ${v.name} (${v.siteVisit?.visitTime || 'Scheduled'}) in ${v.area || 'Sohag'}`).join('\n') + '\n\n'
+        : '  (No visits scheduled for today yet)\n\n') +
+      `⚠️ *3. SLA & Critical Overdue Tasks:*\n` +
+      `• Critical overdue tasks: *${sla.criticalCount}*\n` +
+      (sla.criticalCount > 0
+        ? sla.escalatedTasks.slice(0, 2).map((t) => `  - 🔴 ${t.title} (${t.assigneeName}) • ${t.overdueHours}h overdue`).join('\n') + '\n\n'
+        : '  - ✅ Great discipline: no critical overdue tasks.\n\n') +
+      `💰 *4. Weighted Cashflow Forecast:*\n` +
+      `• 30-day expected cashflow: *${cashflow.horizon30d.toLocaleString('en-US')} EGP*\n` +
+      `• 60-day expected cashflow: *${cashflow.horizon60d.toLocaleString('en-US')} EGP*\n` +
+      `• Gross open pipeline commission: *${cashflow.grossPipeline.toLocaleString('en-US')} EGP*\n` +
+      `• Deals in negotiation: *${cashflow.dealsUnderNegotiation.length}*\n\n` +
+      `🏠 *5. Inventory Health:*\n` +
+      `• Active listings: *${dom.totalActive}* (avg DOM: ${dom.avgDom}d)\n` +
+      `• Stale listings (>90 days): *${dom.brackets.staleCount}*\n\n` +
+      `━━━━━━━━━━━━━━━━━━━━\n` +
+      `📌 *1Line OS Real Estate Intelligence System*`;
 
   return {
     dateStr,

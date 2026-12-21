@@ -30,6 +30,7 @@ export function campaignReport(leads = [], { by = 'campaign', range = null, days
   // spelling of the name) is one person in a campaign. A person is told by their phone; a lead with no phone counts alone.
   const personKey = (l, i) => phoneKey(l.phone) || phoneKey(l.whatsapp) || `lead:${l.id ?? `#${i}`}`;
   for (const [i, l] of leads.entries()) {
+    if (!l || l.isArchived) continue;
     const c = leadCampaign(l);
     if (!c) continue;
     if (outOfRange(leadCreatedMs(l))) continue;

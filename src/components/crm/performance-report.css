@@ -91,7 +91,6 @@
 .pr-links button span { flex: 1; display: grid; min-width: 0; }
 .pr-links button small { color: var(--ui-text-3); font-size: var(--ui-fs-2); }
 .pr-links__go { color: var(--ui-text-3); }
-[dir="ltr"] .pr-links__go { transform: scaleX(-1); }
 .pr-lost { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
 .pr-lost button { width: 100%; min-height: 56px; padding: var(--ui-s-2) var(--ui-s-3); display: grid; gap: 4px; border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); color: var(--ui-text); font: inherit; text-align: start; cursor: pointer; }
 .pr-lost__name { font-weight: var(--ui-fw-semibold); }
@@ -122,7 +121,7 @@
   /* App.css hides everything but .print-area: show the report again, and let it use the whole page */
   body .pr-hub, body .pr-hub * { visibility: visible; }
   body .crm-layout .crm-main-area { margin: 0; }
-  body .pr-hub { position: absolute; inset-block-start: 0; inset-inline: 0; width: 100%; }
+  body .pr-hub { position: static; width: 100%; }
   body .pr-hub .rd-table-wrap { overflow: visible; }
   body .crm-layout .crm-sidebar, body .crm-layout .crm-topbar,
   body .pr-hub .pr-tabs, body .pr-hub .rv, body .pr-hub .pr-chips, body .pr-hub .pr-compare, body .pr-hub .pr-custom,

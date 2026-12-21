@@ -55,25 +55,27 @@ function delta(m, v, compared) {
 const csvCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 /** The sales half of the reports hub: the range and comparison come from the hub's controls (managers) */
-export default function PerformanceReportPanel({ leads = [], lang = 'ar', range, prevRange = null, now, hide = [] }) {
+export default function PerformanceReportPanel({ leads = [], lang = 'ar', range, prevRange = null, now, canExport = false, hide = [] }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const { tasks } = useTasks();
 
   const bySide = useMemo(() => {
-    const build = (subset) => {
-      const cur = periodMetrics(subset, tasks, range);
-      const prev = prevRange ? periodMetrics(subset, tasks, prevRange) : null;
+    const build = (subset, labels) => {
+      const subsetIds = new Set(subset.map((l) => l.id));
+      const sideTasks = tasks.filter((t) => t?.leadId && subsetIds.has(t.leadId));
+      const cur = periodMetrics(subset, sideTasks, range);
+      const prev = prevRange ? periodMetrics(subset, sideTasks, prevRange) : null;
       const reports = cohortReports(subset, range);
       const prevReports = prevRange ? cohortReports(subset, prevRange) : null;
-      const sellers = sellerPerformance(subset, tasks, range, now);
+      const sellers = sellerPerformance(subset, sideTasks, range, now);
       return {
         cur, prev, compared: compareMetrics(cur, prev), reports, prevReports, sellers,
         trend: dailySeries(subset, range), prevTrend: prevRange ? dailySeries(subset, prevRange) : null,
-        findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks, range, now })
+        findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks: sideTasks, range, now, stageLabels: labels })
       };
     };
-    return SIDES.map((side) => ({ side, data: build(leads.filter(side.filter)) }));
+    return SIDES.map((side) => ({ side, data: build(leads.filter(side.filter), side.labels) }));
   }, [leads, tasks, range, prevRange, now]);
 
   const hasPrev = Boolean(prevRange);
@@ -106,9 +108,11 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
 
   return (
     <section className="pr-panel">
-      <div className="pr-toolbar">
-        <button type="button" className="pr-export" onClick={exportCsv}><Download size={16} aria-hidden="true" /> {L('تصدير CSV', 'Export CSV')}</button>
-      </div>
+      {canExport && (
+        <div className="pr-toolbar">
+          <button type="button" className="pr-export" onClick={exportCsv}><Download size={16} aria-hidden="true" /> {L('تصدير CSV', 'Export CSV')}</button>
+        </div>
+      )}
 
       {bySide.map(({ side, data }) => {
         const drop = biggestDrop(data.reports.funnel);

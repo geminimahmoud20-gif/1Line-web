@@ -59,7 +59,7 @@ export function portfolioReport(properties = [], { range, prevRange = null, now 
   return {
     total: real.length - byStatus.trash,
     byStatus,
-    added: pair(real, range, prevRange),
+    added: pair(real.filter((p) => getNormalizedPropertyStatus(p) !== 'trash'), range, prevRange),
     // sold in the period: only listings marked sold since the sale date started being recorded (soldAt) count
     soldIn: pair(real.filter((p) => getNormalizedPropertyStatus(p) === 'sold'), range, prevRange, (p) => toMs(p.soldAt)),
     soldWithDate: real.filter((p) => getNormalizedPropertyStatus(p) === 'sold' && toMs(p.soldAt) > 0).length,
