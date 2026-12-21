@@ -170,7 +170,16 @@ export default function SupplyGapOpportunityPanel({
                 <div key={areaDeficit.areaId} className={`sgo-area-card ${isCritical ? 'is-critical' : ''}`}>
                   {/* Area Card Header */}
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
                     onClick={() => setExpandedAreaId(isExpanded ? '__none' : areaDeficit.areaId)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setExpandedAreaId(isExpanded ? '__none' : areaDeficit.areaId);
+                      }
+                    }}
                     className={`sgo-area-head ${isCritical ? 'is-critical' : ''} ${isExpanded ? 'is-expanded' : ''}`}
                   >
                     <div className="sgo-area-head-left">
@@ -290,6 +299,7 @@ export default function SupplyGapOpportunityPanel({
                                       variant="secondary"
                                       onClick={() => onOpenLead(cand.leadRef)}
                                       title={L('فتح استمارة العميل في CRM', 'Open client lead in CRM')}
+                                      aria-label={L('فتح استمارة العميل في CRM', 'Open client lead in CRM')}
                                     >
                                       <ExternalLink size={14} />
                                     </Button>
@@ -302,6 +312,7 @@ export default function SupplyGapOpportunityPanel({
                                       className="sgo-whatsapp-btn"
                                       onClick={() => handleOpenWhatsApp(cand.phone, cand)}
                                       title={L('مراسلة عبر واتساب', 'Chat on WhatsApp')}
+                                      aria-label={L('مراسلة عبر واتساب', 'Chat on WhatsApp')}
                                     >
                                       <MessageCircle size={14} />
                                     </Button>

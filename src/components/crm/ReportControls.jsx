@@ -4,7 +4,7 @@ import { PRESETS, COMPARES, dayOf, rangeText } from '../../utils/reportPeriods';
 /** Period chips, custom dates and the comparison choice, shared by every report tab. State lives in the hub. */
 export default function ReportControls({ ctl, range, prevRange, now, isAr, showCompare = true }) {
   const L = (ar, en) => (isAr ? ar : en);
-  const { preset, setPreset, custom, setCustom, mode, setMode } = ctl;
+  const { preset, setPreset, setCustom, mode, setMode } = ctl;
 
   // The chip row scrolls horizontally with no visible scrollbar; when every preset doesn't fit
   // (narrow phones, or a long list), a faded edge hints there's more to scroll to — but only the
@@ -41,8 +41,8 @@ export default function ReportControls({ ctl, range, prevRange, now, isAr, showC
       </div>
       {preset === 'custom' && (
         <div className="pr-custom">
-          <label><span>{L('من', 'From')}</span><input type="date" value={custom.from || range.from} max={dayOf(now)} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value, to: c.to || range.to }))} /></label>
-          <label><span>{L('إلى', 'To')}</span><input type="date" value={custom.to || range.to} max={dayOf(now)} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value, from: c.from || range.from }))} /></label>
+          <label><span>{L('من', 'From')}</span><input type="date" value={range.from} max={dayOf(now)} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value, to: c.to || range.to }))} /></label>
+          <label><span>{L('إلى', 'To')}</span><input type="date" value={range.to} max={dayOf(now)} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value, from: c.from || range.from }))} /></label>
         </div>
       )}
       {showCompare && (

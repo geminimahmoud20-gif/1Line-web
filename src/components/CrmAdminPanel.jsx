@@ -173,7 +173,7 @@ export const CrmAdminPanel = ({
   const adminTab = propAdminTab || localAdminTab;
   // Dashboard and reports numbers cover every lead this account may read, not only the newest 150 loaded live
   const { leadsHasMore } = useProperties();
-  const fullStats = useFullLeadStats(allLeads, { enabled: adminTab === 'dashboard' || adminTab === 'performance', hasMore: leadsHasMore });
+  const fullStats = useFullLeadStats(allLeads, { enabled: ['dashboard', 'performance', 'campaigns', 'agents', 'visitor_intelligence', 'analytics'].includes(adminTab), hasMore: leadsHasMore });
   const dashboardLeads = useMemo(() => (fullStats.leads === allLeads ? leads : scopeLeadsForAccess(fullStats.leads, { role: activeRole, perms, desk: myDesk })), [fullStats.leads, allLeads, leads, activeRole, perms, myDesk]);
   const setAdminTab = useCallback((tab) => {
     setLocalAdminTab(tab);
@@ -366,7 +366,8 @@ export const CrmAdminPanel = ({
 
   // Bulk Selection Handlers
   const handleToggleSelectAll = (visibleLeads) => {
-    if (selectedLeadIds.length === visibleLeads.length) {
+    const allSelected = visibleLeads.length > 0 && visibleLeads.every((l) => selectedLeadIds.includes(l.id));
+    if (allSelected) {
       setSelectedLeadIds([]);
     } else {
       setSelectedLeadIds(visibleLeads.map(l => l.id));
@@ -691,7 +692,13 @@ export const CrmAdminPanel = ({
       status: lead.status || 'new',
       temperature: lead.temperature || '',
       assignedTo: assigneeValue(lead),
-      nextFollowUpAt: lead.nextFollowUpAt ? String(lead.nextFollowUpAt).slice(0, 16) : '',
+      // datetime-local reads local time: format the stored UTC instant locally, or every save shifts it by the UTC offset
+      nextFollowUpAt: (() => {
+        const d = lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt) : null;
+        if (!d || Number.isNaN(d.getTime())) return '';
+        const p = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+      })(),
       followUp: lead.followUp || 'Pending Contact'
     });
   };
@@ -712,18 +719,22 @@ export const CrmAdminPanel = ({
       if (nameErr) { triggerToast(nameErr, 'error'); return; }
     }
 
-    const cleanWhatsapp = (leadFormData.whatsapp || leadFormData.phone || '').trim().replace(/[\s\-()]/g, '');
+    // A role that may edit but not see phones gets them masked («010****78»): keep the stored numbers, validate nothing
+    const maskedPhones = /\*/.test(`${leadFormData.phone}${leadFormData.whatsapp}`);
+    const cleanWhatsapp = maskedPhones
+      ? String(editingLead.whatsapp || editingLead.phone || '')
+      : (leadFormData.whatsapp || leadFormData.phone || '').trim().replace(/[\s\-()]/g, '');
     if (!cleanWhatsapp) {
       triggerToast(isAr ? 'رقم الواتساب إلزامي للتواصل!' : 'WhatsApp number is required!', 'error');
       return;
     }
 
-    if (leadFormData.phone && !isValidPhoneNumber(leadFormData.phone)) {
+    if (!maskedPhones && leadFormData.phone && !isValidPhoneNumber(leadFormData.phone)) {
       triggerToast(`${isAr ? 'الرقم الأساسي' : 'Primary phone'}: ${phoneProblem(leadFormData.phone, null, isAr)}`, 'error');
       return;
     }
 
-    if (cleanWhatsapp && !isValidPhoneNumber(cleanWhatsapp)) {
+    if (!maskedPhones && cleanWhatsapp && !isValidPhoneNumber(cleanWhatsapp)) {
       triggerToast(`${isAr ? 'الواتساب' : 'WhatsApp'}: ${phoneProblem(cleanWhatsapp, null, isAr)}`, 'error');
       return;
     }
@@ -741,8 +752,8 @@ export const CrmAdminPanel = ({
     const nowIso = new Date().toISOString();
     const updatedLeadData = {
       name: leadFormData.name.trim(),
-      phone: leadFormData.phone.trim() || cleanWhatsapp,
-      whatsapp: cleanWhatsapp,
+      // masked numbers are not sent back (the update wrapper also strips phones for these roles)
+      ...(maskedPhones ? {} : { phone: leadFormData.phone.trim() || cleanWhatsapp, whatsapp: cleanWhatsapp }),
       email: (leadFormData.email || '').trim(),
       source: leadFormData.source || editingLead.source || 'Direct Entry',
       type: leadFormData.type,
@@ -844,6 +855,13 @@ export const CrmAdminPanel = ({
     areaIds: areaFamily(areaFilter, getAreas()), sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situationById: situations
   }), leadSort), [leads, myDealsOnly, activeRole, currentRoleObj.agentName, leadFilter, temperatureFilter, areaFilter, sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situations, leadSort]);
 
+  // A selection belongs to the list it was made in: changing the view, search or any filter drops it,
+  // so a bulk action never reaches clients that are no longer on screen
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedLeadIds((prev) => (prev.length ? [] : prev));
+  }, [leadFilter, temperatureFilter, areaFilter, searchQuery, sourceFilter, dateFilter, ownerFilter]);
+
   // Fold duplicate leads into the kept one, then delete the others (delete is admin-only in the rules)
   const handleMergeLeads = async (keepId, otherIds) => {
     const keep = leads.find((l) => l.id === keepId);
@@ -893,7 +911,7 @@ export const CrmAdminPanel = ({
     }));
     if (firebaseConnected) {
       const res = await mergeDuplicateGroups(plans);
-      if (res.done) applyLocal(plans);
+      if (res.done && !res.failed) applyLocal(plans);
       if (res.failed) {
         triggerToast(isAr ? `اتدمج ${res.done} عميل، و${res.failed} فشلوا ومتغيرش فيهم حاجة. جرّب تاني.` : `Merged ${res.done}; ${res.failed} failed and were left unchanged.`, 'error');
         return res.done > 0;
@@ -1083,14 +1101,14 @@ export const CrmAdminPanel = ({
             lang={lang}
             triggerToast={triggerToast}
           />
-          {(isSuperRole || perms.includes('ld.manage')) && <SellerReportPanel leads={leads} lang={lang} />}
+          {(isSuperRole || perms.includes('ld.manage')) && <SellerReportPanel leads={dashboardLeads} lang={lang} />}
         </>
       )}
 
       {/* 📣 Campaign report: leads, visits and cost per ad campaign (managers) */}
       {adminTab === 'campaigns' && (
         (isSuperRole || perms.includes('ld.manage')) ? (
-          <CampaignReportPanel leads={leads} properties={properties} lang={lang} triggerToast={triggerToast} />
+          <CampaignReportPanel leads={dashboardLeads} properties={properties} lang={lang} triggerToast={triggerToast} />
         ) : (
           <div className="crm-table-container">{isAr ? 'تقرير الحملات للمدير العام ومديري المبيعات.' : 'The campaign report is for admins and sales managers.'}</div>
         )
@@ -1174,7 +1192,7 @@ export const CrmAdminPanel = ({
         (isSuperRole || perms.includes('ld.manage')) ? (
           <VisitorIntelligencePanel
             properties={properties}
-            leads={leads}
+            leads={dashboardLeads}
             onOpenLead={(lead) => setQuickDrawerLead(lead)}
             lang={lang}
           />

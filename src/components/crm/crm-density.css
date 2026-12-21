@@ -82,7 +82,7 @@
    horizontally-scrolling table, so its sticky actions column must stay pinned there too: without it,
    an action like RetargetingHub's WhatsApp send button sits past 3-4 columns of data, off-screen,
    on every phone. */
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .crm-layout .crm-table :is(th, td) { position: static !important; box-shadow: none !important; }
   /* The sticky actions column plus the name column already use up most of a phone's width, leaving
      the WhatsApp button's full label ("إرسال واتساب فوري" / wait-N-days) nowhere to go — collapse it

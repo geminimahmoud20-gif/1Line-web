@@ -203,7 +203,7 @@ export function buildDecisionInsights({
       id: 'stock-duplicates',
       severity: 'info',
       category: 'ops',
-      title_ar: `${dupPairs.size / 2} زوج عقارات مكررة محتاجة دمج`,
+      title_ar: `${dupPairs.size} عقار مشتبه بتكراره محتاج مراجعة ودمج`,
       detail_ar: 'نفس الوحدة مدخلة أكتر من مرة — بتوهم الفريق والعملاء بمعروض أكبر من الحقيقي.',
       action_ar: 'ادمجهم من أداة «دمج المكررين» في قائمة العقارات',
       tab: 'stock',

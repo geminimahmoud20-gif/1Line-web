@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import {
   Clock,
   Users,
@@ -17,6 +17,7 @@ import {
   generateCmaReport
 } from '../../utils/propertyDeepReports';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
+import { loadExclusiveMap } from '../../services/propertyPrivate';
 import { Badge, Button, KpiRow, KpiTile } from '../ui';
 import './property-deep-reports.css';
 
@@ -31,10 +32,25 @@ export default function PropertyDeepReportsPanel({
   const [subTab, setSubTab] = useState('dom'); // 'dom' | 'demand' | 'exclusivity' | 'cma'
   const [cmaPropId, setCmaPropId] = useState(() => (properties[0]?.id ? String(properties[0].id) : ''));
 
+  const [exclusiveMap, setExclusiveMap] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    loadExclusiveMap().then((m) => { if (alive && m) setExclusiveMap(m); });
+    return () => { alive = false; };
+  }, []);
+
   // 1. Calculations
   const domReport = useMemo(() => calculateDaysOnMarket(properties), [properties]);
   const demandDensity = useMemo(() => calculateBuyerDemandDensity(properties, leads), [properties, leads]);
-  const exclusivityReport = useMemo(() => calculateExclusivityAlerts(properties), [properties]);
+  const mergedForExclusivity = useMemo(() => (
+    exclusiveMap
+      ? properties.map((p) => {
+          const ex = exclusiveMap.get(String(p.id));
+          return ex ? { ...p, ...ex } : p;
+        })
+      : properties
+  ), [properties, exclusiveMap]);
+  const exclusivityReport = useMemo(() => calculateExclusivityAlerts(mergedForExclusivity), [mergedForExclusivity]);
 
   const selectedCmaProp = useMemo(() => {
     return properties.find((p) => String(p.id) === String(cmaPropId)) || properties[0] || null;

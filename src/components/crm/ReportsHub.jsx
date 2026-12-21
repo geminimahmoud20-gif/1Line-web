@@ -139,7 +139,7 @@ export default function ReportsHub({
         {TABS.map((t) => {
           const Icon = t.icon;
           return (
-            <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => changeTab(t.id)}>
+            <button key={t.id} id={`pr-tab-${t.id}`} aria-controls={`pr-panel-${t.id}`} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'is-on' : ''} onClick={() => changeTab(t.id)}>
               <Icon size={16} aria-hidden="true" /> {isAr ? t.ar : t.en}
             </button>
           );
@@ -176,7 +176,7 @@ export default function ReportsHub({
         )}
       </div>
 
-      <div ref={bodyRef} className="pr-hub__body">
+      <div ref={bodyRef} id={`pr-panel-${tab}`} role="tabpanel" aria-labelledby={`pr-tab-${tab}`} className="pr-hub__body">
       <SectionBoundary name={`report:${tab}`} resetKey={tab} isAr={isAr}>
       {tab === 'decisions' && <DecisionCenterPanel leads={leads} properties={properties} demands={demands} members={members} me={me} lang={lang} onJumpTab={changeTab} canManage={canManage} triggerToast={triggerToast} />}
       {tab === 'summary' && <ExecutiveSummaryPanel leads={leads} properties={properties} range={range} prevRange={prevRange} now={now} lang={lang} onOpenLead={onOpenLead} triggerToast={triggerToast} />}
@@ -195,7 +195,10 @@ export default function ReportsHub({
       {tab === 'team' && <TeamReportPanel leads={leads} range={range} prevRange={prevRange} now={now} lang={lang} />}
       {tab === 'marketing' && (
         <>
-          <MarketingMonthlyPanel leads={leads} lang={lang} canManage={canManage} triggerToast={triggerToast} />
+          <section className="xs-card" aria-labelledby="hub-mk-monthly">
+            <h2 id="hub-mk-monthly" className="xs-h">{L('الأداء الشهري والتكلفة', 'Monthly performance & spend')} <small>{L('(آخر 6 شهور، مش الفترة المختارة)', '(last 6 months)')}</small></h2>
+            <MarketingMonthlyPanel leads={leads} lang={lang} canManage={canManage} triggerToast={triggerToast} />
+          </section>
           <MarketingReportPanel leads={leads} range={range} lang={lang} onOpenTab={onOpenTab} />
         </>
       )}

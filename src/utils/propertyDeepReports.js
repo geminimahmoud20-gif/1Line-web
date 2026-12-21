@@ -6,13 +6,11 @@
 //  4. Comparative Market Analysis (CMA) Engine for Sellers
 // =============================================================
 
-import { toMs } from './crmLeadViews.js';
-import { getNormalizedPropertyStatus } from './crmLeadViews.js';
+import { toMs, getNormalizedPropertyStatus, parseMoney, isBuyerLead } from './crmLeadViews.js';
 import { blockedByApproval } from './publishApproval.js';
 import { median } from './marketStats.js';
 import { areaNameOf } from './areaLookup.js';
 import { getAreas } from '../data/propertiesData.js';
-import { parseMoney } from './crmLeadViews.js';
 
 const DAY_MS = 86_400_000;
 
@@ -96,7 +94,7 @@ export function calculateDaysOnMarket(properties = [], now = Date.now()) {
 export function calculateBuyerDemandDensity(properties = [], leads = []) {
   const activeBuyers = leads.filter((l) => {
     if (!l || l.isArchived || l.status === 'closed' || l.status === 'lost') return false;
-    return l.type !== 'seller';
+    return isBuyerLead(l);
   });
 
   const activeProperties = properties.filter((p) => {
@@ -109,13 +107,16 @@ export function calculateBuyerDemandDensity(properties = [], leads = []) {
     const propType = prop.type || '';
     const propArea = prop.areaKey || '';
 
-    // Matching buyers: matching area and type, and budget >= 85% of price
+    // Matching buyers: matching area (including wizard matchAnswers.areas) and type, and budget >= 85% of price
     const matches = activeBuyers.filter((b) => {
       const budget = parseMoney(b.dealValue) || parseMoney(b.budget) || parseMoney(b.details?.budget) || 0;
       const bType = b.propertyType || b.details?.propertyType || '';
       const bArea = b.area || b.details?.area || '';
+      const wizardAreas = Array.isArray(b.details?.matchAnswers?.areas) ? b.details.matchAnswers.areas.filter(Boolean) : [];
 
-      const areaMatches = !bArea || bArea === 'all' || bArea === propArea;
+      const areaMatches = wizardAreas.length > 0
+        ? wizardAreas.includes('all') || wizardAreas.includes(propArea)
+        : !bArea || bArea === 'all' || bArea === propArea;
       const typeMatches = !bType || bType === propType;
       const budgetMatches = budget === 0 || budget >= propPrice * 0.85;
 

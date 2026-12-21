@@ -7,7 +7,7 @@
 import { leadCommission } from './commission.js';
 import { checkSlaEscalations } from './tasks.js';
 import { calculateDaysOnMarket } from './propertyDeepReports.js';
-import { toMs } from './crmLeadViews.js';
+import { toMs, localDayKey } from './crmLeadViews.js';
 
 const DAY_MS = 86_400_000;
 
@@ -77,8 +77,9 @@ export function generateExecutiveDigest({
 } = {}) {
   const yesterdayMs = now - 24 * 3600 * 1000;
 
-  // 1. New Leads in last 24h
+  // 1. New Leads in last 24h (excluding archived)
   const newLeads24h = leads.filter((l) => {
+    if (!l || l.isArchived) return false;
     const created = toMs(l.createdAt) || toMs(l.timestamp);
     return created >= yesterdayMs;
   });
@@ -91,9 +92,10 @@ export function generateExecutiveDigest({
   });
   const topSources = Array.from(sourcesMap.entries()).map(([k, v]) => `${k} (${v})`).join('، ') || '—';
 
-  // 2. Visits scheduled for today
-  const todayKey = new Date(now).toISOString().slice(0, 10);
+  // 2. Visits scheduled for today (local day, not UTC)
+  const todayKey = localDayKey(now);
   const visitsToday = leads.filter((l) => {
+    if (!l || l.isArchived) return false;
     return l.siteVisit?.visitDate === todayKey || l.details?.visitDate === todayKey;
   });
 

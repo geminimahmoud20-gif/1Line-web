@@ -550,7 +550,7 @@ export default function LeadDrawerOverview({
 
       {/* 📋 Field Inspection & Valuation Block — a seller's property is inspected and valued, never a buyer's own file */}
       {isSeller && (
-      <section className="crm-ld__block crm-ld__block--info" aria-labelledby="crm-ld-inspection" style={{ borderRight: '3px solid var(--crm-accent)' }}>
+      <section className="crm-ld__block crm-ld__block--info" aria-labelledby="crm-ld-inspection" style={{ borderInlineStart: '3px solid var(--crm-accent)' }}>
         <div className="crm-ld__block-head">
           <h3 id="crm-ld-inspection" className="crm-ld__h" style={{ color: 'var(--crm-ink)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             <FileText size={16} aria-hidden="true" style={{ color: 'var(--crm-accent)' }} />
@@ -652,18 +652,6 @@ export default function LeadDrawerOverview({
           </div>
         )}
         {words && <p className="cf-words"><small>{L('كتب بنفسه', 'In his words')}</small>{words}</p>}
-          {isSeller && sellerPhotos.length > 0 && (
-            <ul className="crm-ld__photos" aria-label={L('صور العقار', 'Property photos')}>
-              {sellerPhotos.map((p, i) => (
-                <li key={p.url}>
-                  <a href={p.url} target="_blank" rel="noopener noreferrer">
-                    <img src={p.url} alt={p.label || L(`صورة ${i + 1} للعقار`, `Property photo ${i + 1}`)} loading="lazy" />
-                    {p.label && <span>{p.label}</span>}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
           {isSeller && onUpdateLead && <SellerAskingPrice key={lead.id} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} />}
           {isSeller && onConvertToProperty && (
             <Button block icon={<Building size={16} aria-hidden="true" />} onClick={() => onConvertToProperty(lead)}>

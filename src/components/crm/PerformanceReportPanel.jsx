@@ -152,7 +152,7 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
               <AreaChart
                 series={[
                   { id: 'n', label: L('عملاء جدد', 'New clients'), values: data.trend.buckets.map((b) => b.newLeads), tone: 'info' },
-                  ...(data.prevTrend ? [{ id: 'p', label: L('الفترة المقارنة', 'Comparison'), values: data.prevTrend.buckets.slice(0, data.trend.buckets.length).map((b) => b.newLeads), tone: 'neutral' }] : []),
+                  ...(data.prevTrend && data.prevTrend.step === data.trend.step ? [{ id: 'p', label: L('الفترة المقارنة', 'Comparison'), values: data.prevTrend.buckets.slice(0, data.trend.buckets.length).map((b) => b.newLeads), tone: 'neutral' }] : []),
                   { id: 'c', label: L('صفقات', 'Deals'), values: data.trend.buckets.map((b) => b.closed), tone: 'success' }
                 ]}
                 labels={data.trend.buckets.map((b) => dateText(b.day))}

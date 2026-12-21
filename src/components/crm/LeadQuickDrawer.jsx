@@ -160,9 +160,19 @@ export default function LeadQuickDrawer({
   }, [lead, properties]);
   const hasActiveLinkedProperty = Boolean(linkedProperty && isActiveListing(linkedProperty));
 
-  // Every hook above runs on each render; the early return must stay after them (React rules of hooks)
-  // Clock for the decision banner, fixed when the drawer opens
-  const [nowMs] = useState(() => Date.now());
+  // Refresh clock & clear transient per-lead UI state whenever switching leads (Prev/Next navigation)
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const leadIdKey = lead?.id || '';
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setNowMs(Date.now());
+    setInlineBlocker(null);
+    setNewNote('');
+    setShowViewingForm(false);
+    setViewingDateTime('');
+    setSelectedViewingPropId('');
+    setLostOpen(false);
+  }, [leadIdKey]);
   if (!lead) return null;
 
   // Next / Prev lead navigation index
@@ -471,7 +481,7 @@ export default function LeadQuickDrawer({
   };
 
   // Schedule Viewing Action
-  const handleScheduleViewing = (e) => {
+  const handleScheduleViewing = async (e) => {
     e.preventDefault();
     if (!selectedViewingPropId || !viewingDateTime || !onUpdateLead) {
       triggerToast?.(isAr ? 'يرجى اختيار العقار وموعد المعاينة' : 'Please select property & date', 'error');
@@ -482,7 +492,7 @@ export default function LeadQuickDrawer({
     const viewingEntry = `[معاينة مجدولة ${dateFormatted}]: عقار ${matchedProp?.id} — ${matchedProp?.title_ar || matchedProp?.title_en}`;
     const updatedNotes = lead.notes ? `${viewingEntry}\n${lead.notes}` : viewingEntry;
 
-    onUpdateLead(lead.id, {
+    const ok = await onUpdateLead(lead.id, {
       status: 'site_visit',
       nextFollowUpAt: new Date(viewingDateTime).toISOString(),
       notes: updatedNotes,
@@ -490,6 +500,7 @@ export default function LeadQuickDrawer({
       lastActivityAt: new Date().toISOString()
     }, lead.version);
 
+    if (ok === false) return;
     setShowViewingForm(false);
     triggerToast?.(isAr ? 'تمت جدولة المعاينة بنجاح وتحديث موعد المتابعة' : 'Viewing scheduled successfully', 'success');
     trackEvent('crm_viewing_scheduled', { leadId: lead.id, propertyId: selectedViewingPropId });
@@ -551,7 +562,7 @@ export default function LeadQuickDrawer({
   const holderLower = String(holder || '').toLowerCase();
   
   let cleanHolder;
-  if (holderLower.includes('elbaz') || holderLower.includes('moudelbaz') || holderLower.includes('mahmoud') || holderLower.includes('ahmoud')) {
+  if (holderLower.includes('elbaz') || holderLower.includes('moudelbaz')) {
     cleanHolder = isAr ? 'د. محمود الباز' : 'Dr. Mahmoud Elbaz';
   } else {
     const matchedMember = members?.find(m => 
@@ -570,11 +581,9 @@ export default function LeadQuickDrawer({
       || (holder ? (holder.includes('@') ? holder.split('@')[0] : holder).replace(/[0-9._-]+/g, ' ').trim() : null);
   }
 
-  if (!cleanHolder && currentUser) {
-    cleanHolder = currentUser.displayName || (currentUser.email?.includes('elbaz') ? (isAr ? 'د. محمود الباز' : 'Dr. Mahmoud Elbaz') : '');
-  }
+  // An unassigned client has no owner: never show the signed-in user in its place
   if (cleanHolder && (cleanHolder.includes('@') || /^[a-z0-9._-]+$/i.test(cleanHolder))) {
-    if (/elbaz|mahmoud|ahmoud/i.test(cleanHolder)) {
+    if (/elbaz/i.test(cleanHolder)) {
       cleanHolder = isAr ? 'د. محمود الباز' : 'Dr. Mahmoud Elbaz';
     } else {
       cleanHolder = cleanHolder.split('@')[0].replace(/[0-9._-]+/g, ' ').trim();
@@ -709,9 +718,9 @@ export default function LeadQuickDrawer({
                       type="button"
                       onClick={handleApproveHighValue}
                       style={{
-                        background: 'var(--crm-danger)',
-                        border: '1px solid var(--crm-accent)',
-                        color: 'var(--crm-on-dark)',
+                        background: 'var(--ui-danger)',
+                        border: '1px solid var(--ui-danger)',
+                        color: 'var(--ui-on-danger)',
                         borderRadius: '6px',
                         padding: '2px 8px',
                         fontSize: 'var(--crm-text-xs)',
@@ -890,7 +899,7 @@ export default function LeadQuickDrawer({
                   size="sm"
                   variant="secondary"
                   onClick={() => {
-                    setActiveTab('overview');
+                    setActiveTab('client');
                   }}
                 >
                   {isAr ? 'استكمال البيانات بالملف' : 'Fill details'}
@@ -927,6 +936,7 @@ export default function LeadQuickDrawer({
 
           {activeTab === 'work' && (
             <LeadDrawerOverview
+              key={lead.id}
               view="work"
               activeRole={activeRole}
               onOpenClient={() => setActiveTab('client')}

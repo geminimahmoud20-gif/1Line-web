@@ -42,12 +42,12 @@ export default function ExecutiveDigestWidget({
 
   return (
     <div style={{
-      background: 'linear-gradient(135deg, var(--crm-ink) 0%, var(--crm-navy-light) 100%)',
+      background: 'linear-gradient(135deg, var(--crm-surface-ink-deep, var(--ui-navy)) 0%, var(--ui-navy-hover, var(--crm-surface-ink)) 100%)',
       borderRadius: '16px',
       padding: '18px 20px',
-      color: 'var(--crm-card)',
+      color: 'var(--crm-on-dark)',
       border: '1.5px solid var(--crm-accent)',
-      boxShadow: '0 10px 25px -5px rgba(11, 28, 54, 0.3)',
+      boxShadow: 'var(--ui-sh-2)',
       marginBottom: '20px',
       display: 'flex',
       flexDirection: 'column',
@@ -70,10 +70,10 @@ export default function ExecutiveDigestWidget({
             <Sun size={20} />
           </div>
           <div>
-            <h3 style={{ margin: 0, fontSize: 'var(--crm-text-md)', fontWeight: 800, color: 'var(--crm-card)' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--crm-text-md)', fontWeight: 800, color: 'var(--crm-on-dark)' }}>
               {L('ملخص الصباح التنفيذي (Daily Executive Digest)', 'Daily Executive Digest')}
             </h3>
-            <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-line-strong)' }}>{digest.dateStr}</span>
+            <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-on-dark-muted)' }}>{digest.dateStr}</span>
           </div>
         </div>
 
@@ -94,8 +94,8 @@ export default function ExecutiveDigestWidget({
             style={{
               padding: '8px 14px',
               borderRadius: '8px',
-              background: 'rgb(37, 211, 102)',
-              color: 'var(--crm-card)',
+              background: 'var(--brand-whatsapp-solid)',
+              color: 'var(--crm-on-dark)',
               border: 'none',
               fontWeight: 700,
               fontSize: 'var(--crm-text-xs)',

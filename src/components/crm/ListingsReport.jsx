@@ -31,7 +31,8 @@ export default function ListingsReport({
   leads = [],
   demands = [],
   onConvertToProperty = null,
-  onOpenLead = null
+  onOpenLead = null,
+  triggerToast = null
 }) {
   const L = (ar, en) => (isAr ? ar : en);
   const typeLabel = (id) => {
@@ -80,7 +81,7 @@ export default function ListingsReport({
 
       {/* Deep Analytics: DOM, Demand Density, Exclusivity, CMA */}
       <div style={{ margin: '14px 0' }}>
-        <PropertyDeepReportsPanel properties={properties} leads={leads} lang={isAr ? 'ar' : 'en'} />
+        <PropertyDeepReportsPanel properties={properties} leads={leads} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} />
       </div>
 
       {r.readyHidden > 0 && (

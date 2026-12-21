@@ -26,10 +26,14 @@ export function collectReport(root, title = 'التقرير') {
   if (!root) return [];
   const out = [];
   root.querySelectorAll('.ui-kpi').forEach((k) => out.push(row('الأرقام', text(k, '.ui-kpi__label'), text(k, '.ui-kpi__value'), text(k, '.ui-kpi__foot'))));
-  root.querySelectorAll('.pr-card').forEach((k) => out.push(row(headingOf(k, 'الأرقام'), text(k, '.pr-card__label'), text(k, '.pr-card__value'), text(k, '.pr-card__delta'))));
+  root.querySelectorAll('.pr-card, .pdr-kpi-card, .gs-kpi').forEach((k) => out.push(row(headingOf(k, 'الأرقام'), text(k, '.pr-card__label, .pdr-kpi-label, .gs-kpi__label'), text(k, '.pr-card__value, .pdr-kpi-value, .gs-kpi__val'), text(k, '.pr-card__delta, .gs-kpi__sub'))));
+  root.querySelectorAll('.rd-kpi').forEach((k) => out.push(row(headingOf(k, 'المؤشرات'), text(k, '.rd-kpi__label'), text(k, '.rd-kpi__value'), text(k, '.rd-kpi__line'))));
+  root.querySelectorAll('.rd-score__item').forEach((k) => out.push(row('ملخص المؤشرات', text(k, 'span'), text(k, 'strong'))));
+  root.querySelectorAll('.rd-alert').forEach((a) => out.push(row(headingOf(a, 'تنبيهات'), text(a, 'strong'), text(a, 'p'))));
   root.querySelectorAll('.xs-findings li, .pr-findings li').forEach((li) => out.push(row('ملاحظات', text(li))));
   root.querySelectorAll('.xs-funnel li').forEach((li) => out.push(row(headingOf(li, 'القمع'), text(li, '.xs-funnel__label'), text(li, '.xs-funnel__num'))));
   root.querySelectorAll('.ui-bars__row').forEach((b) => out.push(row(headingOf(b, title), text(b, '.ui-bars__label'), text(b, '.ui-bars__value'), text(b, '.ui-bars__note'))));
+  root.querySelectorAll('.gl-row').forEach((g) => out.push(row(headingOf(g, 'الأهداف'), text(g, '.gl-row__name, label'), text(g, '.gl-row__val, strong'), text(g, '.gl-row__sub, small'))));
   root.querySelectorAll('table').forEach((t) => {
     const headers = [...t.querySelectorAll('thead th')].map((th) => th.textContent);
     const body = [...t.querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('th, td')].map((c) => c.textContent));

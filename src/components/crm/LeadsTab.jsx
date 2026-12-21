@@ -20,6 +20,7 @@ import MergeLeadsModal from './MergeLeadsModal';
 import MergeAllModal from './MergeAllModal';
 import { planDuplicateMerges } from '../../utils/dedupePlan';
 import { guardStage, lastOutcomeLabel, outcomesOf } from '../../utils/stageGate';
+import { validateStageTransition } from '../../services/stateMachineEngine';
 import { useTasks } from '../../hooks/useTasks';
 import { nextTaskFor, bucketOf, dueLabel } from '../../utils/tasks';
 import { needsDetails, LEAD_SOURCES, LEAD_SORTS, LOST_REASONS, leadSourceKey, waitingMs, responseSlaMs, escalationLevel, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, getLeadVisitDate, getLeadVisitSlot, isViewingLead, isSellerLead, isAccountLead, isBuyerLead, leadCreatedMs, leadCampaign } from '../../utils/crmLeadViews';
@@ -222,8 +223,16 @@ export default function LeadsTab({
     (visibleColumns.nextAction ? 1 : 0) +
     (visibleColumns.agent ? 1 : 0);
 
-  // The open tasks, for «المتابعة التالية»
+  // The open tasks, for «المتابعة التالية» — indexed once by leadId to avoid O(N*T) scans per render
   const { tasks: allTasks } = useTasks();
+  const nextTaskByLead = useMemo(() => {
+    const map = new Map();
+    for (const l of filteredLeads) {
+      const t = nextTaskFor(allTasks, l.id);
+      if (t) map.set(String(l.id), t);
+    }
+    return map;
+  }, [allTasks, filteredLeads]);
   // Clock for the "no reply for …" badges; ticks once a minute
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -325,7 +334,7 @@ export default function LeadsTab({
       return;
     }
     triggerToast?.(res.leads.length
-      ? (isAr ? `لقينا ${res.leads.length} عميل وضفناهم للقائمة` : `Found ${res.leads.length} and added them to the list`)
+      ? (isAr ? `لقينا ${res.leads.length} عميل وضفناهم للقائمة${hasActiveFilters ? ' (لو مش ظاهرين، امسح الفلاتر)' : ''}` : `Found ${res.leads.length} and added them to the list${hasActiveFilters ? ' (clear filters if hidden)' : ''}`)
       : (isAr ? 'مفيش عميل بالاسم أو الرقم ده' : 'No client matches'), res.leads.length ? 'success' : 'info');
   };
 
@@ -393,42 +402,49 @@ export default function LeadsTab({
 
   const handleBulkStatusChange = async (newStatus) => {
     if (!selectedLeadIds.length || !onUpdateLead) return;
+    // Only the clients on screen: a selection left over from another filter must not be touched
+    const visibleIds = new Set(filteredLeads.map((x) => x.id));
+    const ids = selectedLeadIds.filter((id) => visibleIds.has(id));
     // The stage lock applies to each client: the ones without a logged outcome stay where they are
     let moved = 0;
-    for (const id of selectedLeadIds) {
+    for (const id of ids) {
       const l = leads.find(x => x.id === id);
-      if (l && guardStage(l, { status: newStatus, ...(newStatus === 'lost' ? { lostReason: 'pending' } : {}) }, { role: activeRole })) {
-        await onUpdateLead(id, { 
-          status: newStatus,
-          statusUpdatedAt: new Date().toISOString(),
-          lastActivityAt: new Date().toISOString()
-        }, l.version);
-        moved += 1;
-      }
+      if (!l || !guardStage(l, { status: newStatus, ...(newStatus === 'lost' ? { lostReason: 'pending' } : {}) }, { role: activeRole })) continue;
+      // The same deliverables rule as the client drawer (viewing report, founder sign-off on big deals…)
+      if (!validateStageTransition(l, newStatus, { userRole: activeRole, isFounderApproved: l.isFounderApproved || activeRole === 'super_admin' }).allowed) continue;
+      const ok = await onUpdateLead(id, {
+        status: newStatus,
+        statusUpdatedAt: new Date().toISOString(),
+        lastActivityAt: new Date().toISOString()
+      }, l.version);
+      if (ok !== false) moved += 1;
     }
     const stageNames = Object.fromEntries(STAGE_OPTIONS.map((st) => [st.value, st.ar]));
-    const skipped = selectedLeadIds.length - moved;
+    const skipped = ids.length - moved;
     triggerToast?.(
       isAr
-        ? `اتنقل ${moved} عميل إلى: ${stageNames[newStatus] || newStatus}${skipped ? `. ${skipped} ما اتنقلوش: لازم تسجّل نتيجة النشاط لكل واحد الأول (أو الرجوع للمدير).` : ''}`
-        : `Moved ${moved}${skipped ? `, ${skipped} need an activity outcome first` : ''}`,
+        ? `اتنقل ${moved} عميل إلى: ${stageNames[newStatus] || newStatus}${skipped ? `. ${skipped} ما اتنقلوش: لازم تسجّل نتيجة النشاط أو تستكمل المطلوب للمرحلة لكل واحد (أو الرجوع للمدير).` : ''}`
+        : `Moved ${moved}${skipped ? `, ${skipped} not moved (outcome or stage requirements missing)` : ''}`,
       skipped ? 'info' : 'success'
     );
+    if (moved) setSelectedLeadIds([]);
   };
 
   const handleBulkTempChange = async (newTemp) => {
     if (!selectedLeadIds.length || !onUpdateLead) return;
-    for (const id of selectedLeadIds) {
+    const visibleIds = new Set(filteredLeads.map((x) => x.id));
+    let done = 0;
+    for (const id of selectedLeadIds.filter((i) => visibleIds.has(i))) {
       const l = leads.find(x => x.id === id);
-      if (l) {
-        await onUpdateLead(id, { 
-          temperature: newTemp,
-          lastActivityAt: new Date().toISOString()
-        }, l.version);
-      }
+      if (!l) continue;
+      const ok = await onUpdateLead(id, {
+        temperature: newTemp,
+        lastActivityAt: new Date().toISOString()
+      }, l.version);
+      if (ok !== false) done += 1;
     }
     const tempLabels = { hot: 'ساخن', warm: 'دافئ', cold: 'بارد' };
-    triggerToast?.(isAr ? `تم ضبط حرارة ${selectedLeadIds.length} عميل إلى: ${tempLabels[newTemp] || newTemp}` : `Updated temperature for ${selectedLeadIds.length} leads`, 'success');
+    triggerToast?.(isAr ? `تم ضبط حرارة ${done} عميل إلى: ${tempLabels[newTemp] || newTemp}` : `Updated temperature for ${done} leads`, done ? 'success' : 'error');
   };
 
   return (
@@ -516,8 +532,8 @@ export default function LeadsTab({
       <div className="crm-leads__kpis" role="group" aria-label={isAr ? 'ملخص العملاء' : 'Clients summary'}>
         <button type="button" className={`crm-kpi ${leadFilter === 'all' ? 'is-on' : ''}`} onClick={() => setLeadFilter('all')}>
           <span className="crm-kpi__label">{isAr ? 'إجمالي العملاء' : 'Clients'}</span>
-          <b className="crm-kpi__value">{leads.length}</b>
-          <small>{isAr ? `${filteredLeads.length} ظاهر بالفلتر` : `${filteredLeads.length} shown`}{counts.lost > 0 ? ` · ${counts.lost} ${isAr ? 'خسارة' : 'lost'}` : ''}</small>
+          <b className="crm-kpi__value">{leads.length}{leadsHasMore ? '+' : ''}</b>
+          <small>{isAr ? `${filteredLeads.length} ظاهر بالفلتر` : `${filteredLeads.length} shown`}{counts.lost > 0 ? ` · ${counts.lost} ${isAr ? 'خسارة' : 'lost'}` : ''}{leadsHasMore ? (isAr ? ' · محمّل الأحدث فقط' : ' · newest loaded') : ''}</small>
         </button>
         <button type="button" className={`crm-kpi ${counts.late > 0 ? 'is-danger' : ''} ${leadFilter === 'unanswered' ? 'is-on' : ''}`} onClick={() => setLeadFilter('unanswered')}>
           <span className="crm-kpi__label">{isAr ? 'مستني أول رد' : 'Awaiting reply'}</span>
@@ -797,7 +813,7 @@ export default function LeadsTab({
             <th className="crm-th--check" style={{ width: '36px', textAlign: 'center' }}>
               <input
                 type="checkbox"
-                checked={selectedLeadIds.length > 0 && selectedLeadIds.length === filteredLeads.length}
+                checked={filteredLeads.length > 0 && filteredLeads.every((x) => selectedLeadIds.includes(x.id))}
                 aria-label={isAr ? 'تحديد كل العملاء الظاهرين' : 'Select all visible leads'}
                 onChange={() => handleToggleSelectAll(filteredLeads)}
                 style={{ cursor: 'pointer' }}
@@ -1039,6 +1055,10 @@ export default function LeadsTab({
                             const nextStatus = e.target.value;
                             // The stage lock: the select snaps back (it is controlled by l.status) when refused
                             if (!guardStage(l, { status: nextStatus, ...(nextStatus === 'lost' ? { lostReason: 'pending' } : {}) }, { role: activeRole, toast: triggerToast })) return;
+                            if (nextStatus !== 'lost') {
+                              const check = validateStageTransition(l, nextStatus, { userRole: activeRole, isFounderApproved: l.isFounderApproved || activeRole === 'super_admin' });
+                              if (!check.allowed) { triggerToast?.(check.missingDeliverable, 'error'); return; }
+                            }
                             if (nextStatus === 'lost') { setLostFor(l); return; }
                             if (onUpdateLead) {
                               onUpdateLead(l.id, { 
@@ -1101,7 +1121,7 @@ export default function LeadsTab({
                   {visibleColumns.nextAction && (
                     <td data-label={isAr ? 'المتابعة التالية' : 'Next follow-up'}>
                       {(() => {
-                        const task = nextTaskFor(allTasks, l.id);
+                        const task = nextTaskByLead.get(String(l.id)) || null;
                         const note = formatFollowUp(l.nextActionNote || l.followUp, isAr);
                         const day = localDayKey(now);
                         const taskLate = task ? bucketOf(task, now) === 'overdue' : false;

@@ -82,7 +82,8 @@ export function callStats(leads = [], range) {
     const wd = cairoWeekday(c.ms);
     dayMap.set(wd, [...(dayMap.get(wd) || []), c]);
     const key = c.by || c.n || '—';
-    sellerMap.set(key, { id: key, name: c.n, list: [...(sellerMap.get(key)?.list || []), c] });
+    const prevSeller = sellerMap.get(key);
+    sellerMap.set(key, { id: key, name: c.n || prevSeller?.name || '', list: [...(prevSeller?.list || []), c] });
   }
   const slots = [...slotMap.entries()].sort((a, b) => a[0] - b[0]).map(([b, list]) => ({ from: b * 2, to: b * 2 + 2, calls: list.length, rate: rateOf(list) }));
   return {
