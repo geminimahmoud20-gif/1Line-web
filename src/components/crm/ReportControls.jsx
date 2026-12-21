@@ -7,21 +7,34 @@ export default function ReportControls({ ctl, range, prevRange, now, isAr, showC
   const { preset, setPreset, custom, setCustom, mode, setMode } = ctl;
 
   // The chip row scrolls horizontally with no visible scrollbar; when every preset doesn't fit
-  // (narrow phones, or a long list), a faded edge hints there's more to scroll to.
+  // (narrow phones, or a long list), a faded edge hints there's more to scroll to — but only the
+  // edge that actually hides a chip right now, not both edges just because the row overflows.
+  // `scrollLeft` starts at 0 and grows toward the reading-end side in every evergreen browser,
+  // positive in LTR and negative in RTL, so Math.abs() reads as a 0..max distance either way.
   const chipsRef = useRef(null);
-  const [chipsOverflow, setChipsOverflow] = useState(false);
+  const [fadeLeft, setFadeLeft] = useState(false);
+  const [fadeRight, setFadeRight] = useState(false);
   useEffect(() => {
     const el = chipsRef.current;
     if (!el) return undefined;
-    const check = () => setChipsOverflow(el.scrollWidth > el.clientWidth + 2);
+    const check = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 1) { setFadeLeft(false); setFadeRight(false); return; }
+      const pos = Math.min(max, Math.abs(el.scrollLeft));
+      const canScrollToStart = pos > 1;
+      const canScrollToEnd = pos < max - 1;
+      if (isAr) { setFadeRight(canScrollToStart); setFadeLeft(canScrollToEnd); }
+      else { setFadeLeft(canScrollToStart); setFadeRight(canScrollToEnd); }
+    };
     check();
+    el.addEventListener('scroll', check, { passive: true });
     window.addEventListener('resize', check);
-    return () => window.removeEventListener('resize', check);
-  }, []);
+    return () => { el.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
+  }, [isAr]);
 
   return (
     <div className="pr-controls">
-      <div ref={chipsRef} className={`pr-chips${chipsOverflow ? ' has-overflow' : ''}`} role="group" aria-label={L('الفترة', 'Period')}>
+      <div ref={chipsRef} className={`pr-chips${fadeLeft ? ' fade-left' : ''}${fadeRight ? ' fade-right' : ''}`} role="group" aria-label={L('الفترة', 'Period')}>
         {PRESETS.map((p) => (
           <button key={p.id} type="button" className={preset === p.id ? 'is-on' : ''} aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}>{isAr ? p.ar : p.en}</button>
         ))}
