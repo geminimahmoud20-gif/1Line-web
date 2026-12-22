@@ -9,10 +9,11 @@ import DemandFormModal from './demands/DemandFormModal';
 import DemandMatchModal from './demands/DemandMatchModal';
 import { PROP_TYPE_OPTIONS } from './DemandsManagerPanelData';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
-import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { phoneMatchesQuery, parseMoney } from '../../utils/crmLeadViews';
 import { getAreas } from '../../utils/areasData';
-import { findArea, placeAreas, inArea } from '../../utils/areaLookup';
-import { formatWhatsAppPhone } from '../../utils/matchingEngine';
+import { findArea, placeAreas, inArea, mainAreas } from '../../utils/areaLookup';
+import { formatWhatsAppPhone, scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
+import { liveListings } from '../../utils/marketStats';
 import { recordTimeLabel } from '../../utils/relativeTime';
 import { useConfirm } from '../ui';
 import './demands-approval.css';
@@ -40,8 +41,10 @@ export default function DemandsManagerPanel({
   const isAr = lang === 'ar';
   const canViewPhone = canViewLeadPhone(userRole);
 
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'published' | 'archived'
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'published' | 'rejected'
   const [typeFilter, setTypeFilter] = useState('all');
+  const [areaFilter, setAreaFilter] = useState('all');
+  const [urgencyFilter, setUrgencyFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingDemand, setEditingDemand] = useState(null);
@@ -61,15 +64,20 @@ export default function DemandsManagerPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once, when the list first arrives
   }, [canPublish, hasDemands]);
 
-  // Auto-matching properties algorithm
+  // Auto-matching properties: the same scoring engine (type + area + budget + size + payment,
+  // all firm requirements) used everywhere else in the CRM, over published/priced units only —
+  // a sold, hidden, draft or trashed listing is never offered as a match.
   const getMatchingProperties = (demand) => {
     if (!demand || !properties || properties.length === 0) return [];
-    const b = typeof demand.budget === 'number' ? demand.budget : parseInt(String(demand.budget).replace(/,/g, '')) || 0;
-    return properties.filter(p => {
-      const typeMatch = !demand.type || p.type === demand.type;
-      const areaMatch = !demand.area || inArea(p.areaKey, demand.area, getAreas());
-      const priceMatch = p.price <= (b * 1.25);
-      return typeMatch && (areaMatch || priceMatch);
+    return liveListings(properties).filter((p) => {
+      const fit = scoreForBuyer(p, {
+        propertyType: demand.type,
+        area: demand.area,
+        budget: demand.budget,
+        minSize: demand.minSize,
+        paymentMethod: demand.paymentMethod
+      });
+      return fit && fit.score >= MATCH_THRESHOLD;
     });
   };
 
@@ -77,8 +85,13 @@ export default function DemandsManagerPanel({
   const filteredDemands = useMemo(() => {
     return demands.filter(demand => {
       const currentStatus = demand.status || 'published';
+      // "جميع الطلبات" means every live request; a rejected one is archived, so it only shows
+      // under its own tab, not mixed into the day-to-day list.
+      if (statusFilter === 'all' && currentStatus === 'rejected') return false;
       if (statusFilter !== 'all' && currentStatus !== statusFilter) return false;
       if (typeFilter !== 'all' && demand.type !== typeFilter) return false;
+      if (areaFilter !== 'all' && !inArea(demand.area, areaFilter, getAreas())) return false;
+      if (urgencyFilter !== 'all' && (demand.urgency || 'medium') !== urgencyFilter) return false;
 
       if (searchQuery.trim()) {
         const q = normalizeArabicText(searchQuery);
@@ -91,7 +104,7 @@ export default function DemandsManagerPanel({
       }
       return true;
     });
-  }, [demands, statusFilter, typeFilter, searchQuery]);
+  }, [demands, statusFilter, typeFilter, areaFilter, urgencyFilter, searchQuery]);
 
   const handleExportCsv = () => {
     const headers = {
@@ -133,24 +146,26 @@ export default function DemandsManagerPanel({
   });
 
   // Calculate KPIs in a single memoized pass
-  const { totalDemandsCount, pendingCount, publishedCount, totalPurchasingPower } = useMemo(() => {
+  const { totalDemandsCount, pendingCount, publishedCount, rejectedCount, totalPurchasingPower } = useMemo(() => {
     let pending = 0;
     let published = 0;
+    let rejected = 0;
     let purchasingPower = 0;
     for (let i = 0; i < demands.length; i++) {
       const d = demands[i];
       const st = d.status || 'published';
-      if (d.status === 'pending') pending++;
+      if (st === 'pending') pending++;
+      if (st === 'rejected') rejected++;
       if (st === 'published') {
         published++;
-        const b = typeof d.budget === 'number' ? d.budget : parseInt(String(d.budget).replace(/,/g, ''), 10) || 0;
-        purchasingPower += b;
+        purchasingPower += parseMoney(d.budget);
       }
     }
     return {
       totalDemandsCount: demands.length,
       pendingCount: pending,
       publishedCount: published,
+      rejectedCount: rejected,
       totalPurchasingPower: purchasingPower
     };
   }, [demands]);
@@ -183,7 +198,7 @@ export default function DemandsManagerPanel({
     setEditingDemand(demand);
     setFormData({
       ...demand,
-      budget: typeof demand.budget === 'number' ? demand.budget : parseInt(String(demand.budget).replace(/,/g, '')) || 2500000
+      budget: parseMoney(demand.budget) || demand.budget || ''
     });
     setShowAddModal(true);
   };
@@ -203,11 +218,17 @@ export default function DemandsManagerPanel({
       return;
     }
 
+    const parsedBudget = parseMoney(formData.budget);
+    if (parsedBudget <= 0) {
+      triggerToast?.(isAr ? 'الميزانية غير صحيحة، يرجى كتابة رقم صحيح' : 'Invalid budget, please enter a valid number', 'error');
+      return;
+    }
+
     const demandPayload = {
       ...formData,
       area_ar: areaObj.name_ar || areaObj.label_ar || '',
       area_en: areaObj.name_en || areaObj.label_en || areaObj.name_ar || '',
-      budget: parseInt(String(formData.budget).replace(/,/g, '')) || 2500000,
+      budget: parsedBudget,
       updatedAt: new Date().toISOString()
     };
 
@@ -238,11 +259,27 @@ export default function DemandsManagerPanel({
     );
   };
 
+  // Reject archives the request (status: 'rejected') instead of deleting it, so it still counts
+  // toward supply-gap / area-demand reporting. Permanent delete is a separate, super-admin action.
   const handleQuickReject = async (demandId) => {
-    if (await confirm({ message: isAr ? 'هل أنت متأكد من رفض وحذف هذا الطلب؟' : 'Are you sure you want to reject and delete this request?', tone: 'danger' })) {
+    if (await confirm({ message: isAr ? 'هل أنت متأكد من رفض هذا الطلب؟ هيتحفظ كمؤرشف ومش هيتحذف نهائياً.' : 'Reject this request? It will be archived, not permanently deleted.', tone: 'danger' })) {
+      const res = onUpdateDemand?.(demandId, { status: 'rejected', rejectedAt: new Date().toISOString() });
+      if (res === false) return;
+      triggerToast?.(isAr ? 'تم رفض الطلب وأرشفته' : 'Demand rejected and archived', 'info');
+    }
+  };
+
+  const handleRestoreRejected = (demandId) => {
+    const res = onUpdateDemand?.(demandId, { status: 'pending' });
+    if (res === false) return;
+    triggerToast?.(isAr ? 'تم استرجاع الطلب لقيد المراجعة' : 'Demand restored to pending review', 'success');
+  };
+
+  const handlePermanentDelete = async (demandId) => {
+    if (await confirm({ message: isAr ? 'حذف نهائي لا يمكن التراجع عنه. متأكد؟' : 'This permanently deletes the request and cannot be undone. Continue?', tone: 'danger' })) {
       const res = onDeleteDemand?.(demandId);
       if (res === false) return;
-      triggerToast?.(isAr ? 'تم حذف الطلب' : 'Demand rejected/deleted', 'info');
+      triggerToast?.(isAr ? 'تم حذف الطلب نهائياً' : 'Demand permanently deleted', 'info');
     }
   };
 
@@ -362,6 +399,15 @@ export default function DemandsManagerPanel({
               <span>{isAr ? 'المنشورة لايف' : 'Published'}</span>
               <span className="crm-triage-counter">{publishedCount}</span>
             </button>
+            <button
+              type="button"
+              className={`crm-triage-tab-btn ${statusFilter === 'rejected' ? 'is-active' : ''}`}
+              onClick={() => setStatusFilter('rejected')}
+            >
+              <Trash2 size={13} />
+              <span>{isAr ? 'مرفوضة' : 'Rejected'}</span>
+              <span className="crm-triage-counter">{rejectedCount}</span>
+            </button>
           </div>
 
           {/* Type Filter & Search Box */}
@@ -376,6 +422,30 @@ export default function DemandsManagerPanel({
               {PROP_TYPE_OPTIONS.map(t => (
                 <option key={t.value} value={t.value}>{isAr ? t.label_ar : t.label_en}</option>
               ))}
+            </select>
+
+            <select
+              value={areaFilter}
+              aria-label={isAr ? 'تصفية حسب المنطقة' : 'Filter by area'}
+              onChange={(e) => setAreaFilter(e.target.value)}
+              className="crm-select-custom-pill"
+            >
+              <option value="all">{isAr ? 'كل المناطق' : 'All Areas'}</option>
+              {mainAreas(getAreas()).map(a => (
+                <option key={a.id} value={a.id}>{isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)}</option>
+              ))}
+            </select>
+
+            <select
+              value={urgencyFilter}
+              aria-label={isAr ? 'تصفية حسب الاستعجال' : 'Filter by urgency'}
+              onChange={(e) => setUrgencyFilter(e.target.value)}
+              className="crm-select-custom-pill"
+            >
+              <option value="all">{isAr ? 'كل درجات الاستعجال' : 'All urgency levels'}</option>
+              <option value="high">{isAr ? 'مستعجل كاش' : 'Urgent Cash'}</option>
+              <option value="medium">{isAr ? 'طلب جاد' : 'Serious Buyer'}</option>
+              <option value="low">{isAr ? 'تخطيط استثماري' : 'Future Planning'}</option>
             </select>
 
             <div className="crm-search-pill-wrapper" style={{ minWidth: '220px' }}>
@@ -428,8 +498,9 @@ export default function DemandsManagerPanel({
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(360px, 100%), 1fr))', gap: '18px' }}>
           {filteredDemands.map((demand) => {
             const isPending = demand.status === 'pending';
+            const isRejected = demand.status === 'rejected';
             const urgencyColor = demand.urgency === 'high' ? 'var(--crm-danger)' : demand.urgency === 'medium' ? 'var(--crm-warn)' : 'var(--crm-info)';
-            const budgetNum = typeof demand.budget === 'number' ? demand.budget : parseInt(String(demand.budget).replace(/,/g, '')) || 0;
+            const budgetNum = parseMoney(demand.budget);
 
             return (
               <div 
@@ -695,10 +766,36 @@ export default function DemandsManagerPanel({
                           fontSize: 'var(--crm-text-xs)',
                           borderRadius: '8px'
                         }}
-                        title={isAr ? 'رفض وحذف' : 'Reject'}
+                        title={isAr ? 'رفض وأرشفة' : 'Reject & archive'}
                       >
                         <Trash2 size={13} />
                       </button>
+                    </>
+                  ) : isRejected ? (
+                    <>
+                      <span role="status" className="dmp-awaiting">
+                        {isAr ? 'مرفوض ومؤرشف' : 'Rejected & archived'}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm dmp-restore-btn"
+                        disabled={readOnly}
+                        onClick={() => handleRestoreRejected(demand.id)}
+                        title={isAr ? 'استرجاع الطلب لقيد المراجعة' : 'Restore to pending review'}
+                      >
+                        {isAr ? 'استرجاع' : 'Restore'}
+                      </button>
+                      {onDeleteDemand && (
+                        <button
+                          type="button"
+                          className="btn btn-sm dmp-hard-delete-btn"
+                          disabled={readOnly}
+                          onClick={() => handlePermanentDelete(demand.id)}
+                          title={isAr ? 'حذف نهائي' : 'Permanently delete'}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
                     </>
                   ) : (
                     <>
@@ -707,12 +804,12 @@ export default function DemandsManagerPanel({
                         className="btn btn-sm"
                         disabled={readOnly}
                         onClick={() => handleOpenEdit(demand)}
-                        style={{ 
-                          flex: 1, 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'center', 
-                          gap: '6px', 
+                        style={{
+                          flex: 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
                           fontSize: 'var(--crm-text-xs)',
                           background: 'var(--crm-info-soft)',
                           color: 'var(--crm-info)',
