@@ -15,6 +15,7 @@ import { findArea, placeAreas, inArea, mainAreas } from '../../utils/areaLookup'
 import { formatWhatsAppPhone, scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
 import { liveListings } from '../../utils/marketStats';
 import { recordTimeLabel } from '../../utils/relativeTime';
+import { phoneProblem } from '../../utils/contactValidation';
 import { useConfirm } from '../ui';
 import './demands-approval.css';
 
@@ -85,9 +86,8 @@ export default function DemandsManagerPanel({
   const filteredDemands = useMemo(() => {
     return demands.filter(demand => {
       const currentStatus = demand.status || 'published';
-      // "جميع الطلبات" means every live request; a rejected one is archived, so it only shows
-      // under its own tab, not mixed into the day-to-day list.
-      if (statusFilter === 'all' && currentStatus === 'rejected') return false;
+      // "جميع الطلبات" means active requests (pending + published); rejected & archived have their own tabs.
+      if (statusFilter === 'all' && (currentStatus === 'rejected' || currentStatus === 'archived')) return false;
       if (statusFilter !== 'all' && currentStatus !== statusFilter) return false;
       if (typeFilter !== 'all' && demand.type !== typeFilter) return false;
       if (areaFilter !== 'all' && !inArea(demand.area, areaFilter, getAreas())) return false;
@@ -137,6 +137,8 @@ export default function DemandsManagerPanel({
     area_en: '',
     type: 'apartment',
     budget: 3000000,
+    minSize: '',
+    paymentMethod: '',
     urgency: 'high',
     timestamp: 'الآن',
     clientName: '',
@@ -146,26 +148,30 @@ export default function DemandsManagerPanel({
   });
 
   // Calculate KPIs in a single memoized pass
-  const { totalDemandsCount, pendingCount, publishedCount, rejectedCount, totalPurchasingPower } = useMemo(() => {
+  const { totalDemandsCount, activeDemandsCount, pendingCount, publishedCount, rejectedCount, archivedCount, totalPurchasingPower } = useMemo(() => {
     let pending = 0;
     let published = 0;
     let rejected = 0;
+    let archived = 0;
     let purchasingPower = 0;
     for (let i = 0; i < demands.length; i++) {
       const d = demands[i];
       const st = d.status || 'published';
       if (st === 'pending') pending++;
-      if (st === 'rejected') rejected++;
-      if (st === 'published') {
+      else if (st === 'rejected') rejected++;
+      else if (st === 'archived') archived++;
+      else if (st === 'published') {
         published++;
         purchasingPower += parseMoney(d.budget);
       }
     }
     return {
       totalDemandsCount: demands.length,
+      activeDemandsCount: pending + published,
       pendingCount: pending,
       publishedCount: published,
       rejectedCount: rejected,
+      archivedCount: archived,
       totalPurchasingPower: purchasingPower
     };
   }, [demands]);
@@ -180,6 +186,8 @@ export default function DemandsManagerPanel({
       area_en: '',
       type: 'apartment',
       budget: 3000000,
+      minSize: '',
+      paymentMethod: '',
       urgency: 'high',
       timestamp: new Date().toISOString(),
       createdAt: new Date().toISOString(),
@@ -224,11 +232,20 @@ export default function DemandsManagerPanel({
       return;
     }
 
+    if (formData.phone && formData.phone.trim()) {
+      const pErr = phoneProblem(formData.phone.trim(), null, isAr);
+      if (pErr) {
+        triggerToast?.(pErr, 'error');
+        return;
+      }
+    }
+
     const demandPayload = {
       ...formData,
       area_ar: areaObj.name_ar || areaObj.label_ar || '',
       area_en: areaObj.name_en || areaObj.label_en || areaObj.name_ar || '',
       budget: parsedBudget,
+      ...(formData.minSize ? { minSize: Number(formData.minSize) || '' } : {}),
       updatedAt: new Date().toISOString()
     };
 
@@ -379,7 +396,7 @@ export default function DemandsManagerPanel({
               onClick={() => setStatusFilter('all')}
             >
               <span>{isAr ? 'جميع الطلبات' : 'All'}</span>
-              <span className="crm-triage-counter">{totalDemandsCount}</span>
+              <span className="crm-triage-counter">{activeDemandsCount}</span>
             </button>
             <button
               type="button"
@@ -398,6 +415,15 @@ export default function DemandsManagerPanel({
               <CheckCircle size={13} />
               <span>{isAr ? 'المنشورة لايف' : 'Published'}</span>
               <span className="crm-triage-counter">{publishedCount}</span>
+            </button>
+            <button
+              type="button"
+              className={`crm-triage-tab-btn ${statusFilter === 'archived' ? 'is-active' : ''}`}
+              onClick={() => setStatusFilter('archived')}
+            >
+              <EyeOff size={13} />
+              <span>{isAr ? 'مغلقة / مؤرشفة' : 'Archived'}</span>
+              <span className="crm-triage-counter">{archivedCount}</span>
             </button>
             <button
               type="button"
@@ -771,10 +797,10 @@ export default function DemandsManagerPanel({
                         <Trash2 size={13} />
                       </button>
                     </>
-                  ) : isRejected ? (
+                  ) : (isRejected || demand.status === 'archived') ? (
                     <>
                       <span role="status" className="dmp-awaiting">
-                        {isAr ? 'مرفوض ومؤرشف' : 'Rejected & archived'}
+                        {isRejected ? (isAr ? 'مرفوض ومؤرشف' : 'Rejected & archived') : (isAr ? 'مغلق / مؤرشف' : 'Closed / archived')}
                       </span>
                       <button
                         type="button"

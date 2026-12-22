@@ -204,8 +204,8 @@ export const DemandsPortal = ({
       return {
         className: 'urgent-high',
         label: isAr ? 'عاجل جداً (كاش)' : 'Urgent Cash',
-        dotColor: '#ef4444',
-        accentColor: '#dc2626',
+        dotColor: 'var(--ui-danger)',
+        accentColor: 'var(--ui-danger)',
         hasPulse: true
       };
     }
@@ -213,16 +213,16 @@ export const DemandsPortal = ({
       return {
         className: 'urgent-medium',
         label: isAr ? 'طلب جاد ومؤكد' : 'Verified Demand',
-        dotColor: '#f59e0b',
-        accentColor: '#d97706',
+        dotColor: 'var(--ui-warning)',
+        accentColor: 'var(--ui-warning)',
         hasPulse: false
       };
     }
     return {
       className: 'urgent-low',
       label: isAr ? 'تخطيط استثماري' : 'Future Planning',
-      dotColor: '#10b981',
-      accentColor: '#059669',
+      dotColor: 'var(--ui-success)',
+      accentColor: 'var(--ui-success)',
       hasPulse: false
     };
   };
@@ -277,11 +277,15 @@ export const DemandsPortal = ({
         phone: trimmedPhone,
         whatsapp: trimmedPhone,
         type: 'referral',
+        propertyType: referringDemand?.type || '',
+        area: referringDemand?.area || '',
         source: 'Demand Card Referral CTA',
         notes: `إحالة مالك لطلب مشتري (${referringDemand?.type} - ${referringDemand?.area_ar || referringDemand?.area}): ${referringDemand?.text_ar} | مواصفات الوحدة المرشحة: ${referralForm.propertyNotes || 'لم تُحدد'}`,
         details: {
           demandId: referringDemand?.id,
           demandText: referringDemand?.text_ar,
+          propertyType: referringDemand?.type || '',
+          area: referringDemand?.area || '',
           propertyNotes: referralForm.propertyNotes,
           // This contact is offering a unit against someone else's buyer demand, not buying one themselves —
           // the seller-side signal isSellerLead() checks, so the CRM shows owner/property fields, not buyer ones.

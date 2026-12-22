@@ -63,8 +63,8 @@ export default function DemandFormModal({
                 width: '100%',
                 padding: '10px',
                 borderRadius: '8px',
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.15)',
+                background: 'var(--crm-bg)',
+                border: '1px solid var(--crm-line)',
                 color: 'var(--crm-ink)',
                 fontSize: 'var(--crm-text-base)'
               }}
@@ -83,8 +83,8 @@ export default function DemandFormModal({
                 width: '100%',
                 padding: '10px',
                 borderRadius: '8px',
-                background: 'rgba(255,255,255,0.05)',
-                border: '1px solid rgba(255,255,255,0.15)',
+                background: 'var(--crm-bg)',
+                border: '1px solid var(--crm-line)',
                 color: 'var(--crm-ink)',
                 fontSize: 'var(--crm-text-base)',
                 direction: 'ltr',
@@ -156,6 +156,33 @@ export default function DemandFormModal({
             </div>
           </div>
 
+          {/* Min Size & Payment Method (used by matching engine) */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="form-group-item">
+              <label>{isAr ? 'أقل مساحة مطلوبة (م²)' : 'Min Size (sqm)'}</label>
+              <input
+                type="number"
+                min="0"
+                placeholder={isAr ? 'مثال: 140' : 'e.g. 140'}
+                value={formData.minSize || ''}
+                onChange={(e) => setFormData({ ...formData, minSize: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group-item">
+              <label>{isAr ? 'طريقة الدفع' : 'Payment Method'}</label>
+              <select
+                value={formData.paymentMethod || ''}
+                aria-label={isAr ? 'طريقة الدفع' : 'Payment method'}
+                onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
+              >
+                <option value="">{isAr ? 'غير محدد' : 'Any'}</option>
+                <option value="cash">{isAr ? 'كاش فوري' : 'Cash'}</option>
+                <option value="installment">{isAr ? 'تقسيط' : 'Installments'}</option>
+              </select>
+            </div>
+          </div>
+
           {/* Publishing Status */}
           <div className="form-group-item">
             <label>{isAr ? 'حالة النشر والظهور على الموقع' : 'Listing Status'}</label>
@@ -172,7 +199,7 @@ export default function DemandFormModal({
           </div>
 
           {/* Optional Client Details */}
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '10px', marginTop: '4px' }}>
+          <div style={{ borderTop: '1px solid var(--crm-line)', paddingTop: '10px', marginTop: '4px' }}>
             <small style={{ color: 'var(--crm-accent-text)', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>
               {isAr ? 'بيانات المشتري (خاصة للإدارة فقط)' : 'Confidential Buyer Contact Info (Admin Only)'}
             </small>
@@ -189,7 +216,7 @@ export default function DemandFormModal({
               <div className="form-group-item">
                 <label>{isAr ? 'رقم الهاتف' : 'Phone'}</label>
                 <input
-                  type="text"
+                  type="tel"
                   placeholder="010XXXXXXXX"
                   value={formData.phone || ''}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}

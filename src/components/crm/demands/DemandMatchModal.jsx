@@ -65,9 +65,9 @@ export default function DemandMatchModal({
 
         {/* Matching Properties List */}
         {getMatchingProperties(matchModalDemand).length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px 20px', background: 'rgba(255,255,255,0.02)', borderRadius: '12px', border: '1px dashed rgba(255,255,255,0.1)' }}>
+          <div style={{ textAlign: 'center', padding: '40px 20px', background: 'var(--crm-subtle)', borderRadius: '12px', border: '1px dashed var(--crm-line)' }}>
             <AlertCircle size={32} style={{ color: 'var(--crm-accent-text)', margin: '0 auto 10px' }} />
-            <h4 style={{ color: 'var(--crm-on-dark)', marginBottom: '6px' }}>
+            <h4 style={{ color: 'var(--crm-ink)', marginBottom: '6px' }}>
               {isAr ? 'لم يتم العثور على وحدات مطابقة حالياً' : 'No exact matching units found'}
             </h4>
             <p style={{ color: 'var(--crm-muted)', fontSize: 'var(--crm-text-sm)' }}>
@@ -80,15 +80,16 @@ export default function DemandMatchModal({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: '14px' }}>
             {getMatchingProperties(matchModalDemand).map((p) => {
               const siteOrigin = SITE_URL;
-              const shareText = `أهلاً بك أستاذ ${matchModalDemand.clientName || 'العميل'}، بخصوص طلبك العقاري في منصة 1Line: يسعدنا ترشيح هذا العقار المطابق لطلبك تماماً:\n"${p.title_ar || p.title}"\nالسعر: ${p.price.toLocaleString('en-US')} ج.م في ${p.locationName_ar || p.areaKey}\nالمعاينة والتفاصيل: ${siteOrigin}/properties/${p.id}`;
+              const formattedPrice = (Number(p.price) || 0).toLocaleString('en-US');
+              const shareText = `أهلاً بك أستاذ ${matchModalDemand.clientName || 'العميل'}، بخصوص طلبك العقاري في منصة 1Line: يسعدنا ترشيح هذا العقار المطابق لطلبك تماماً:\n"${p.title_ar || p.title}"\nالسعر: ${formattedPrice} ج.م في ${p.locationName_ar || p.areaKey}\nالمعاينة والتفاصيل: ${siteOrigin}/properties/${p.id}`;
               const cleanPhone = matchModalDemand.phone ? matchModalDemand.phone.replace(/[^0-9]/g, '') : '';
 
               return (
                 <div 
                   key={p.id}
                   style={{
-                    background: 'rgba(15, 23, 42, 0.7)',
-                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    background: 'var(--crm-card)',
+                    border: '1px solid var(--crm-line)',
                     borderRadius: '12px',
                     overflow: 'hidden',
                     display: 'flex',
@@ -102,14 +103,14 @@ export default function DemandMatchModal({
                       alt={p.title_ar} 
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
-                    <span style={{ position: 'absolute', top: '8px', right: '8px', background: 'rgba(15,23,42,0.85)', color: 'var(--crm-accent-text)', fontSize: 'var(--crm-text-xs)', padding: '2px 8px', borderRadius: '8px', fontWeight: 'bold' }}>
-                      {p.price.toLocaleString('en-US')} ج.م
+                    <span style={{ position: 'absolute', top: '8px', right: '8px', background: 'var(--crm-card)', color: 'var(--crm-accent-text)', border: '1px solid var(--crm-line)', fontSize: 'var(--crm-text-xs)', padding: '2px 8px', borderRadius: '8px', fontWeight: 'bold' }}>
+                      {formattedPrice} ج.م
                     </span>
                   </div>
 
                   <div style={{ padding: '12px', flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
                     <div>
-                      <h4 style={{ fontSize: 'var(--crm-text-base)', color: 'var(--crm-on-dark)', margin: '0 0 6px', fontWeight: 'bold', lineHeight: '1.4' }}>
+                      <h4 style={{ fontSize: 'var(--crm-text-base)', color: 'var(--crm-ink)', margin: '0 0 6px', fontWeight: 'bold', lineHeight: '1.4' }}>
                         {isAr ? p.title_ar : p.title_en || p.title_ar}
                       </h4>
                       <small style={{ color: 'var(--crm-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>

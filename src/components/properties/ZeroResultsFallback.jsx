@@ -1,13 +1,27 @@
-import { useState } from 'react';
-import { RotateCcw, Sparkles, SearchX, CheckCircle2, Send } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { RotateCcw, Sparkles, SearchX, CheckCircle2, Send, MessageSquare } from 'lucide-react';
 import PropertyCard from './PropertyCard';
 import ConsentNote from '../common/ConsentNote';
 import { getWhatsAppUrl } from '../../utils/founderCmsData';
-import { phoneProblem } from '../../utils/contactValidation';
+import { phoneProblem, nameProblem } from '../../utils/contactValidation';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
+import { useProperties } from '../../context/PropertiesContext';
+import { getAreas } from '../../utils/areasData';
+import { areaNameOf } from '../../utils/areaLookup';
 import { buildZeroResultsDemandLead } from '../../utils/zeroResultsDemand';
 import './ZeroResultsFallback.app.css';
+
+const TYPE_LABELS_AR = {
+  apartment: 'شقة سكنية',
+  villa: 'فيلا',
+  retail: 'محل تجاري',
+  commercial: 'تجاري',
+  office: 'مكتب / عيادة',
+  administrative: 'إداري',
+  land: 'أرض',
+  building: 'عمارة'
+};
 
 export default function ZeroResultsFallback({
   lang = 'ar',
@@ -21,25 +35,61 @@ export default function ZeroResultsFallback({
   searchContext = null
 }) {
   const isAr = lang === 'ar';
+  const propsCtx = useProperties();
+  const [clientName, setClientName] = useState('');
   const [demandPhone, setDemandPhone] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState(() => (
+    searchContext?.paymentPlan && searchContext.paymentPlan !== 'all' ? searchContext.paymentPlan : ''
+  ));
+  const [publishPublic, setPublishPublic] = useState(false);
   const [phoneError, setPhoneError] = useState('');
   const [demandNote, setDemandNote] = useState('');
-  const [demandSubmitted, setDemandSubmitted] = useState(false);
+  const [submittedRef, setSubmittedRef] = useState('');
   const [saving, setSaving] = useState(false);
   const [hp, setHp] = useState('');
 
-  const handleCustomRequestWhatsApp = () => {
+  const filterChips = useMemo(() => {
+    if (!searchContext) return [];
+    const chips = [];
+    if (searchContext.type && searchContext.type !== 'all') {
+      chips.push(isAr ? (TYPE_LABELS_AR[searchContext.type] || searchContext.type) : searchContext.type);
+    }
+    if (searchContext.area && searchContext.area !== 'all') {
+      chips.push(areaNameOf(searchContext.area, getAreas()) || searchContext.area);
+    }
+    if (searchContext.maxPrice) {
+      chips.push(isAr ? `حتى ${Number(searchContext.maxPrice).toLocaleString('en-US')} ج.م` : `Up to ${Number(searchContext.maxPrice).toLocaleString('en-US')} EGP`);
+    } else if (searchContext.minPrice) {
+      chips.push(isAr ? `من ${Number(searchContext.minPrice).toLocaleString('en-US')} ج.م` : `From ${Number(searchContext.minPrice).toLocaleString('en-US')} EGP`);
+    }
+    if (searchContext.bedrooms && searchContext.bedrooms !== 'all') {
+      chips.push(isAr ? `${searchContext.bedrooms} غرف` : `${searchContext.bedrooms} beds`);
+    }
+    return chips;
+  }, [searchContext, isAr]);
+
+  const canOfferPublicPost = Boolean(
+    searchContext?.type && searchContext.type !== 'all'
+    && searchContext?.area && searchContext.area !== 'all'
+    && (searchContext?.maxPrice || searchContext?.minPrice)
+  );
+
+  const openOptionalWhatsApp = () => {
     const noteText = demandNote ? ` المواصفات المطلوبة: ${demandNote}.` : '';
     const phoneText = demandPhone ? ` رقم التواصل: ${demandPhone}.` : '';
     const msg = isAr
-      ? `مرحباً 1Line، أبحث عن عقار بمواصفات محددة في سوهاج ولم أجده في الموقع، وأرغب في تسجيل طلب مخصص.${noteText}${phoneText}`
-      : `Hello 1Line, I am looking for a custom property in Sohag.${noteText}${phoneText}`;
+      ? `مرحباً 1Line، سجّلت طلباً عقارياً مخصصاً (${submittedRef || 'جديد'}) وأرغب في المتابعة السريعة.${noteText}${phoneText}`
+      : `Hello 1Line, I registered a custom property request (${submittedRef || 'new'}) and would like to follow up.${noteText}${phoneText}`;
     window.open(getWhatsAppUrl(msg), '_blank');
   };
 
   const handleQuickSubmit = async (e) => {
     e.preventDefault();
-    if (!demandPhone || saving) return;
+    if (saving) return;
+    if (clientName.trim()) {
+      const nErr = nameProblem(clientName.trim(), isAr);
+      if (nErr) { setPhoneError(nErr); return; }
+    }
     const phoneErr = phoneProblem(demandPhone, null, isAr);
     if (phoneErr) { setPhoneError(phoneErr); return; }
     const spam = checkFormSpamProtection(hp, 'zero_results_demand');
@@ -47,17 +97,57 @@ export default function ZeroResultsFallback({
     setPhoneError('');
     setSaving(true);
 
-    // Opened in the same click, before the save is awaited, so the user gesture that lets a browser
-    // allow a popup isn't lost — awaiting first would make Safari/iOS block this window outright.
-    handleCustomRequestWhatsApp();
+    const payload = buildZeroResultsDemandLead({
+      name: clientName,
+      phone: demandPhone,
+      paymentMethod,
+      note: demandNote,
+      searchContext,
+      isAr
+    });
 
     try {
-      await saveLead(buildZeroResultsDemandLead({ phone: demandPhone, note: demandNote, searchContext, isAr }));
-      setDemandSubmitted(true);
+      const refCode = `REQ-${String(Date.now()).slice(-6)}`;
+      if (publishPublic && canOfferPublicPost && propsCtx?.handleAddPublicDemand) {
+        const nowIso = new Date().toISOString();
+        const areaId = searchContext.area;
+        const areaLabel = areaNameOf(areaId, getAreas()) || areaId;
+        const budgetVal = Number(searchContext.maxPrice || searchContext.minPrice) || 0;
+        const summaryText = [
+          TYPE_LABELS_AR[searchContext.type] || searchContext.type,
+          areaLabel ? `في ${areaLabel}` : '',
+          budgetVal ? `بميزانية حتى ${budgetVal.toLocaleString('en-US')} ج.م` : '',
+          paymentMethod === 'cash' ? '(كاش)' : paymentMethod === 'installment' ? '(تقسيط)' : '',
+          demandNote.trim()
+        ].filter(Boolean).join(' ');
+
+        await propsCtx.handleAddPublicDemand({
+          id: `dem-pub-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          clientName: payload.name,
+          phone: demandPhone,
+          whatsapp: demandPhone,
+          text_ar: summaryText,
+          area: areaId,
+          area_ar: areaLabel,
+          type: searchContext.type,
+          budget: budgetVal,
+          paymentMethod: paymentMethod || undefined,
+          urgency: paymentMethod === 'cash' ? 'high' : 'medium',
+          timestamp: nowIso,
+          createdAt: nowIso,
+          status: 'pending',
+          source: 'zero_results_search'
+        }, { leadType: 'custom_demand', leadSource: payload.source });
+      } else if (propsCtx?.handleAddNewLead) {
+        await propsCtx.handleAddNewLead(payload);
+      } else {
+        await saveLead(payload);
+      }
+      setSubmittedRef(refCode);
     } catch {
       setPhoneError(isAr
-        ? 'اتفتح واتساب، بس تسجيل طلبك في النظام اتأخر. ابعت الرسالة على واتساب عشان نتابعك.'
-        : 'WhatsApp opened, but saving your request was delayed. Please send the WhatsApp message so we can follow up.');
+        ? 'تعذّر حفظ طلبك الآن، جرّب تاني أو تواصل معنا مباشرة على واتساب.'
+        : 'Could not save your request right now. Please try again or message us on WhatsApp.');
     } finally {
       setSaving(false);
     }
@@ -95,12 +185,40 @@ export default function ZeroResultsFallback({
             </strong>
           </div>
 
-          {demandSubmitted ? (
-            <div style={{ padding: '12px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', color: '#059669', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CheckCircle2 size={20} />
-              <span style={{ fontSize: '0.84rem', fontWeight: 700 }}>
-                {isAr ? 'تم استلام طلبك بنجاح! جاري تحويلك لمستشار الصفقات الخاصة عبر واتساب.' : 'Request received! Redirecting to WhatsApp advisor.'}
-              </span>
+          {filterChips.length > 0 && !submittedRef && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
+              {filterChips.map((chip, idx) => (
+                <span key={idx} style={{
+                  fontSize: '0.76rem',
+                  padding: '3px 10px',
+                  borderRadius: '999px',
+                  background: 'var(--secondary, #f8fafc)',
+                  border: '1px solid var(--border-color)',
+                  color: 'var(--text-primary)'
+                }}>
+                  {chip}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {submittedRef ? (
+            <div style={{ padding: '14px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '8px', color: '#059669', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <CheckCircle2 size={20} />
+                <span style={{ fontSize: '0.86rem', fontWeight: 700 }}>
+                  {isAr ? `تم تسجيل طلبك بنجاح (مرجع ${submittedRef})` : `Request saved (${submittedRef})`}
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-primary)' }}>
+                {isAr
+                  ? 'سيراجع مستشار المبيعات طلبك ويتواصل معك بأقرب وحدات مطابقة خلال ساعات العمل.'
+                  : 'Our advisor will review your criteria and contact you with matching units during business hours.'}
+              </p>
+              <button type="button" className="btn btn-outline" onClick={openOptionalWhatsApp} style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}>
+                <MessageSquare size={14} />
+                <span>{isAr ? 'لو مستعجل: تواصل عبر واتساب الآن' : 'Need urgent help? Chat on WhatsApp'}</span>
+              </button>
             </div>
           ) : (
             <form onSubmit={handleQuickSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} noValidate>
@@ -114,27 +232,71 @@ export default function ZeroResultsFallback({
                 aria-hidden="true"
                 style={{ position: 'absolute', opacity: 0, zIndex: -1, pointerEvents: 'none', height: 0 }}
               />
-              <input
-                type="tel"
-                placeholder={isAr ? 'رقم هاتفك أو الواتساب (مثال: 01012345678)' : 'WhatsApp Number'}
-                value={demandPhone}
-                onChange={(e) => { setDemandPhone(e.target.value); if (phoneError) setPhoneError(''); }}
-                aria-invalid={Boolean(phoneError)}
-                required
-                style={{
-                  width: '100%',
-                  padding: '10px 14px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-color)',
-                  background: 'var(--secondary, #f8fafc)',
-                  fontSize: '0.86rem',
-                  color: 'var(--text-primary)'
-                }}
-              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                <input
+                  type="text"
+                  placeholder={isAr ? 'الاسم (اختياري)' : 'Your name (optional)'}
+                  value={clientName}
+                  onChange={(e) => { setClientName(e.target.value); if (phoneError) setPhoneError(''); }}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--secondary, #f8fafc)',
+                    fontSize: '0.85rem',
+                    color: 'var(--text-primary)'
+                  }}
+                />
+                <input
+                  type="tel"
+                  placeholder={isAr ? 'رقم الموبايل / واتساب *' : 'WhatsApp Number *'}
+                  value={demandPhone}
+                  onChange={(e) => { setDemandPhone(e.target.value); if (phoneError) setPhoneError(''); }}
+                  aria-invalid={Boolean(phoneError)}
+                  required
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--secondary, #f8fafc)',
+                    fontSize: '0.85rem',
+                    color: 'var(--text-primary)'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{isAr ? 'طريقة السداد:' : 'Payment:'}</span>
+                {[
+                  { id: 'cash', label: isAr ? 'كاش' : 'Cash' },
+                  { id: 'installment', label: isAr ? 'تقسيط' : 'Installments' }
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPaymentMethod((prev) => (prev === opt.id ? '' : opt.id))}
+                    style={{
+                      padding: '4px 12px',
+                      borderRadius: '999px',
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                      border: `1px solid ${paymentMethod === opt.id ? 'var(--accent-gold, #d97706)' : 'var(--border-color)'}`,
+                      background: paymentMethod === opt.id ? 'rgba(217, 119, 6, 0.12)' : 'transparent',
+                      color: 'var(--text-primary)',
+                      fontWeight: paymentMethod === opt.id ? 700 : 400
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
               {phoneError && <small role="alert" style={{ color: 'var(--danger, #b42318)', fontWeight: 600 }}>{phoneError}</small>}
               <input
                 type="text"
-                placeholder={isAr ? 'ما الذي تبحث عنه؟ (مثال: شقة في الجمهورية، أو محل في الكوثر تحت 2 مليون)' : 'What are you looking for?'}
+                placeholder={isAr ? 'تفاصيل إضافية؟ (مثال: دور أرضي، تشطيب كامل...)' : 'Any extra details?'}
                 value={demandNote}
                 onChange={(e) => setDemandNote(e.target.value)}
                 style={{
@@ -147,6 +309,23 @@ export default function ZeroResultsFallback({
                   color: 'var(--text-primary)'
                 }}
               />
+
+              {canOfferPublicPost && (
+                <label style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: '0.78rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={publishPublic}
+                    onChange={(e) => setPublishPublic(e.target.checked)}
+                    style={{ marginTop: '3px' }}
+                  />
+                  <span>
+                    {isAr
+                      ? 'انشر مواصفات طلبي (بدون اسمي أو رقمي) في بوابة الطلبات ليراه الملاك والوسطاء بعد مراجعة الإدارة'
+                      : 'Publish my request specs (without name or phone) on the public buyer requests board'}
+                  </span>
+                </label>
+              )}
+
               <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
                 <button
                   type="submit"
@@ -155,7 +334,7 @@ export default function ZeroResultsFallback({
                   style={{ flex: 1, padding: '10px 16px', fontSize: '0.84rem', fontWeight: 800, opacity: saving ? 0.7 : 1 }}
                 >
                   <Send size={15} />
-                  <span>{saving ? (isAr ? 'جارٍ الإرسال...' : 'Sending...') : (isAr ? 'إرسال لمستشار الصفقات الخاصة' : 'Send to VIP Advisor')}</span>
+                  <span>{saving ? (isAr ? 'جارٍ الحفظ...' : 'Saving...') : (isAr ? 'سجّل طلبي الآن' : 'Register My Request')}</span>
                 </button>
               </div>
               <ConsentNote isAr={isAr} />

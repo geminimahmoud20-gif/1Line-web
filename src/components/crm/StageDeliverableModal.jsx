@@ -176,23 +176,23 @@ export default function StageDeliverableModal({
             </div>
 
             {canQuickComplete && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '12px' }}>
+              <div className="crm-sdm-form">
                 {key === 'site_visit_report' && (
-                  <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 'var(--crm-text-sm)' }}>
+                  <label className="crm-sdm-field">
                     <span>ملخص المعاينة ورأي العميل</span>
                     <textarea
                       rows={3}
                       value={feedback}
                       onChange={(e) => setFeedback(e.target.value)}
                       placeholder="مثال: العميل عاين الوحدة وأعجب بالموقع وطلب التفاوض على السعر..."
-                      style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--crm-line)', background: 'var(--crm-bg)', color: 'var(--crm-ink)' }}
+                      className="crm-sdm-input"
                     />
                   </label>
                 )}
 
                 {key === 'gate2_and_written_offer' && (
                   <>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 'var(--crm-text-sm)' }}>
+                    <label className="crm-sdm-field">
                       <span>قيمة عرض الشراء المكتوب (ج.م)</span>
                       <input
                         type="text"
@@ -201,10 +201,10 @@ export default function StageDeliverableModal({
                         value={offerAmount}
                         onChange={(e) => setOfferAmount(e.target.value.replace(/[^0-9]/g, ''))}
                         placeholder="2500000"
-                        style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--crm-line)', background: 'var(--crm-bg)', color: 'var(--crm-ink)' }}
+                        className="crm-sdm-input"
                       />
                     </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--crm-text-sm)', cursor: 'pointer' }}>
+                    <label className="crm-sdm-check">
                       <input type="checkbox" checked={gate2Checked} onChange={(e) => setGate2Checked(e.target.checked)} />
                       <span>تم استيفاء بنود البوابة 2 (تأكيد السعر والتوفر ومذكرة العقار)</span>
                     </label>
@@ -213,7 +213,7 @@ export default function StageDeliverableModal({
 
                 {(key === 'gate3_and_executed_price' || key === 'seller_executed_price') && (
                   <>
-                    <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 'var(--crm-text-sm)' }}>
+                    <label className="crm-sdm-field">
                       <span>السعر المنفذ النهائي (ج.م)</span>
                       <input
                         type="text"
@@ -222,11 +222,11 @@ export default function StageDeliverableModal({
                         value={executedPrice}
                         onChange={(e) => setExecutedPrice(e.target.value.replace(/[^0-9]/g, ''))}
                         placeholder="2400000"
-                        style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--crm-line)', background: 'var(--crm-bg)', color: 'var(--crm-ink)' }}
+                        className="crm-sdm-input"
                       />
                     </label>
                     {key === 'gate3_and_executed_price' && (
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--crm-text-sm)', cursor: 'pointer' }}>
+                      <label className="crm-sdm-check">
                         <input type="checkbox" checked={gate3Checked} onChange={(e) => setGate3Checked(e.target.checked)} />
                         <span>تم توقيع العقد واستيفاء البوابة 3 القانونية</span>
                       </label>
@@ -235,7 +235,7 @@ export default function StageDeliverableModal({
                 )}
 
                 {errorMsg && (
-                  <p style={{ margin: 0, color: 'var(--crm-danger)', fontSize: 'var(--crm-text-xs)' }}>{errorMsg}</p>
+                  <p className="crm-sdm-error">{errorMsg}</p>
                 )}
               </div>
             )}
@@ -262,7 +262,7 @@ export default function StageDeliverableModal({
               إلغاء الأمر
             </button>
             {canQuickComplete ? (
-              <button type="submit" className="crm-btn crm-btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <button type="submit" className="crm-btn crm-btn-primary crm-sdm-submit">
                 <CheckCircle2 size={16} />
                 <span>حفظ المخرج ونقل المرحلة</span>
               </button>

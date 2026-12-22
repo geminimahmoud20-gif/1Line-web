@@ -733,12 +733,43 @@ export function PropertiesProvider({ children }) {
   // Demands Handlers
   const handleAddPublicDemand = useCallback(async (newDemand, opts = {}) => {
     const sanitizedDemand = sanitizeObject(newDemand);
-    rememberMyDemand(sanitizedDemand);
-    setDemands((prev) => {
-      const updated = [sanitizedDemand, ...prev];
-      persistDemands(updated);
-      return updated;
-    });
+    const incomingPhone = normalizePhoneNumber(sanitizedDemand.phone || sanitizedDemand.whatsapp || '');
+    const existingActive = incomingPhone
+      ? demandsRef.current.find((d) => d && ['pending', 'published'].includes(d.status || 'published')
+          && normalizePhoneNumber(d.phone || d.whatsapp || '') === incomingPhone)
+      : null;
+
+    const targetDemandId = existingActive ? existingActive.id : sanitizedDemand.id;
+    if (existingActive) {
+      const nowIso = new Date().toISOString();
+      const refreshFields = {
+        ...(sanitizedDemand.text_ar ? { text_ar: sanitizedDemand.text_ar } : {}),
+        ...(sanitizedDemand.area ? { area: sanitizedDemand.area, area_ar: sanitizedDemand.area_ar || existingActive.area_ar } : {}),
+        ...(sanitizedDemand.type ? { type: sanitizedDemand.type } : {}),
+        ...(sanitizedDemand.budget ? { budget: sanitizedDemand.budget } : {}),
+        ...(sanitizedDemand.paymentMethod ? { paymentMethod: sanitizedDemand.paymentMethod } : {}),
+        ...(sanitizedDemand.urgency ? { urgency: sanitizedDemand.urgency } : {}),
+        updatedAt: nowIso
+      };
+      setDemands((prev) => {
+        const updated = prev.map((d) => (d.id === existingActive.id ? { ...d, ...refreshFields } : d));
+        persistDemands(updated);
+        return updated;
+      });
+      if (isFirebaseActive()) {
+        updateDemandStatus(existingActive.id, refreshFields);
+      }
+    } else {
+      rememberMyDemand(sanitizedDemand);
+      setDemands((prev) => {
+        const updated = [sanitizedDemand, ...prev];
+        persistDemands(updated);
+        return updated;
+      });
+      if (isFirebaseActive()) {
+        saveDemand(sanitizedDemand);
+      }
+    }
 
     handleAddNewLead({
       name: sanitizedDemand.clientName || 'مشتري عقار',
@@ -751,17 +782,13 @@ export function PropertiesProvider({ children }) {
       type: opts.leadType || 'buyer_demand',
       status: 'new',
       details: {
-        demandId: sanitizedDemand.id,
+        demandId: targetDemandId,
         budget: sanitizedDemand.budget,
         propertyType: sanitizedDemand.type,
         area: sanitizedDemand.area,
         ...(opts.matchAnswers ? { matchAnswers: opts.matchAnswers } : {})
       }
     });
-
-    if (isFirebaseActive()) {
-      saveDemand(sanitizedDemand);
-    }
   }, [handleAddNewLead]);
 
   // Only the general manager publishes a buyer request (src/utils/publishApproval.js; the rules
@@ -985,6 +1012,21 @@ export function PropertiesProvider({ children }) {
     // When a deal is won, for this month's commission figures
     if (updatedFields.status === 'closed' && current?.status !== 'closed' && !updatedFields.closedAt) {
       extra.closedAt = nowIso;
+    }
+
+    // Sync linked public demand lifecycle: archive on closed or final lost reasons; restore if reopened
+    const linkedDemandId = current?.details?.demandId;
+    if (linkedDemandId && updatedFields.status && updatedFields.status !== current.status) {
+      const FINAL_LOST_REASONS = new Set(['bought_elsewhere', 'not_serious', 'wrong_number', 'changed_mind']);
+      const reason = updatedFields.lostReason || current.lostReason;
+      if (updatedFields.status === 'closed' || (updatedFields.status === 'lost' && FINAL_LOST_REASONS.has(reason))) {
+        handleUpdateDemand(linkedDemandId, { status: 'archived', archivedAt: nowIso }).catch(() => {});
+      } else if (['closed', 'lost'].includes(current.status) && !['closed', 'lost', 'inactive'].includes(updatedFields.status)) {
+        const linked = demandsRef.current.find((d) => d.id === linkedDemandId);
+        if (linked?.status === 'archived') {
+          handleUpdateDemand(linkedDemandId, { status: 'pending', archivedAt: null }).catch(() => {});
+        }
+      }
     }
     // The activity log is saved with the lead (it used to live only in this browser).
     // Callers that build their own log entry pass activityLogs themselves.

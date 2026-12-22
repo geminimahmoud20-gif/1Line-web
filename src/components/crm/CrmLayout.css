@@ -1054,3 +1054,18 @@
 .crm-group-chevron.is-open { transform: rotate(180deg); }
 .crm-sidebar-subitem-row { display: flex; align-items: center; gap: 8px; }
 
+.crm-sdm-form { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+.crm-sdm-field { display: flex; flex-direction: column; gap: 6px; font-size: var(--crm-text-sm); }
+.crm-sdm-input {
+  width: 100%;
+  padding: 10px;
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--crm-line);
+  background: var(--crm-bg);
+  color: var(--crm-ink);
+}
+.crm-sdm-check { display: flex; align-items: center; gap: 8px; font-size: var(--crm-text-sm); cursor: pointer; }
+.crm-sdm-error { margin: 0; color: var(--crm-danger); font-size: var(--crm-text-xs); }
+.crm-sdm-submit { display: inline-flex; align-items: center; gap: 8px; }
+
+
