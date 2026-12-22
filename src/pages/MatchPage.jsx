@@ -315,7 +315,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                 {step === STEPS - 1 ? 'رشح لي' : 'التالي'}<Next size={17} aria-hidden="true" />
               </button>
             </footer>
-            <p className="mt-trust"><Info size={14} aria-hidden="true" />الترشيح من العقارات المعروضة فعلاً على 1Line، وهيبان ليك أول ما تسيب اسمك ورقمك.</p>
+            <p className="mt-trust"><Info size={14} aria-hidden="true" />نختار لك من العقارات المتاحة فعلاً على 1Line، لتصل إلى الأنسب لميزانيتك بسهولة.</p>
           </section>
         ) : (
           <section aria-labelledby="mt-results">
@@ -323,12 +323,12 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
               <Advisor mood="happy" size={120} />
               <div className="mt-bubble">
                 <p id="mt-results" className="mt-question">
-                  {results.length ? `لقيتلك ${countText(results.length)}، مترتبين من الأنسب لطلبك` : `لسه مفيش ${kind?.ar || 'عقارات'} معروضة تناسب طلبك`}
+                  {results.length ? `جهّزنا لك ${countText(results.length)}، مرتبة من الأقرب لاختياراتك` : `لسه مفيش ${kind?.ar || 'عقارات'} معروضة تناسب طلبك حالياً`}
                 </p>
                 <p className="mt-hint">
                   {unlocked
-                    ? 'نسبة المطابقة محسوبة من إجاباتك. ابعتلنا طلبك ونرشّحلك كمان من العقارات اللي لسه منزلتش على الموقع.'
-                    : 'سيب بياناتك تحت عشان تشوف تفاصيل الترشيحات دي.'}
+                    ? 'نسبة المطابقة محسوبة من إجاباتك. ابعتلنا طلبك ونرشّحلك كمان من العقارات الحصرية اللي لسه منزلتش على الموقع.'
+                    : 'خطوة أخيرة بسيطة وتظهر لك كل التفاصيل والأسعار فوراً.'}
                 </p>
               </div>
             </header>

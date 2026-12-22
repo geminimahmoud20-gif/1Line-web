@@ -114,8 +114,8 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
 
   return (
     <form className="mt-card mt-lead" onSubmit={submit} noValidate>
-      <h2>{noMatch ? 'سيب بياناتك ونشوفلك حل' : 'سيب بياناتك عشان نوريك الترشيحات'}</h2>
-      <p>{noMatch ? 'فريقنا هيتصل بيك بترشيحات أدق ويرتّب المعاينة. من غير أي التزام.' : 'اسمك ورقمك بس، وهتشوف الترشيحات على طول — وفريقنا هيتصل بيك يرتّب المعاينة. من غير أي التزام.'}</p>
+      <h2>{noMatch ? 'خلّينا نوفر لك العقار المناسب' : 'استلم ترشيحاتك المختارة الآن'}</h2>
+      <p>{noMatch ? 'سجّل اسمك ورقمك عشان مستشارنا يبحثلك في العروض الحصرية ويتواصل معاك بأقرب فرصة — بدون أي التزام.' : 'اكتب اسمك ورقمك لتظهر لك الوحدات والأسعار فوراً، مع متابعة مجانية من مستشارنا لو حابب تحجز معاينة.'}</p>
       <div style={{ position: 'absolute', opacity: 0, zIndex: -1, pointerEvents: 'none', height: 0, overflow: 'hidden' }} aria-hidden="true">
         <input type="text" tabIndex="-1" autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
       </div>
@@ -151,7 +151,7 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
         </label>
       )}
       {error && <p className="mt-lead-error" role="alert">{error}</p>}
-      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'بنبعت…' : (noMatch ? 'كلّموني' : 'وريني الترشيحات')}</button>
+      <button type="submit" className="mt-btn is-primary" disabled={busy}>{busy ? 'جارٍ الإرسال…' : (noMatch ? 'سجّل طلبي الآن' : 'اعرض الترشيحات الآن')}</button>
       <ConsentNote isAr />
     </form>
   );
