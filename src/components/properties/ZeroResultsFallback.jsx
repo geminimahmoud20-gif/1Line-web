@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import { RotateCcw, Sparkles, SearchX, CheckCircle2, Send, MessageSquare } from 'lucide-react';
 import PropertyCard from './PropertyCard';
 import ConsentNote from '../common/ConsentNote';
@@ -7,6 +8,7 @@ import { phoneProblem, nameProblem } from '../../utils/contactValidation';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
 import { useProperties } from '../../context/PropertiesContext';
+import { useClientAuth } from '../../context/ClientAuthContext';
 import { getAreas } from '../../utils/areasData';
 import { areaNameOf } from '../../utils/areaLookup';
 import { buildZeroResultsDemandLead } from '../../utils/zeroResultsDemand';
@@ -36,8 +38,9 @@ export default function ZeroResultsFallback({
 }) {
   const isAr = lang === 'ar';
   const propsCtx = useProperties();
-  const [clientName, setClientName] = useState('');
-  const [demandPhone, setDemandPhone] = useState('');
+  const { clientUser, activateClientDirectly } = useClientAuth();
+  const [clientName, setClientName] = useState(() => clientUser?.name || '');
+  const [demandPhone, setDemandPhone] = useState(() => String(clientUser?.whatsapp || clientUser?.phone || '').replace(/^\+20/, '0'));
   const [paymentMethod, setPaymentMethod] = useState(() => (
     searchContext?.paymentPlan && searchContext.paymentPlan !== 'all' ? searchContext.paymentPlan : ''
   ));
@@ -143,6 +146,11 @@ export default function ZeroResultsFallback({
       } else {
         await saveLead(payload);
       }
+      if (!clientUser && typeof activateClientDirectly === 'function') {
+        try {
+          await activateClientDirectly({ name: payload.name, whatsapp: demandPhone, country: '+20' }, { silentToast: true });
+        } catch { /* silent best-effort */ }
+      }
       setSubmittedRef(refCode);
     } catch {
       setPhoneError(isAr
@@ -215,10 +223,15 @@ export default function ZeroResultsFallback({
                   ? 'سيراجع مستشار المبيعات طلبك ويتواصل معك بأقرب وحدات مطابقة خلال ساعات العمل.'
                   : 'Our advisor will review your criteria and contact you with matching units during business hours.'}
               </p>
-              <button type="button" className="btn btn-outline" onClick={openOptionalWhatsApp} style={{ alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}>
-                <MessageSquare size={14} />
-                <span>{isAr ? 'لو مستعجل: تواصل عبر واتساب الآن' : 'Need urgent help? Chat on WhatsApp'}</span>
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <Link to="/account" className="btn btn-primary" style={{ fontSize: '0.8rem', padding: '7px 14px' }}>
+                  {isAr ? 'تابع حالة طلبك في حسابي' : 'Track in My Account'}
+                </Link>
+                <button type="button" className="btn btn-outline" onClick={openOptionalWhatsApp} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem' }}>
+                  <MessageSquare size={14} />
+                  <span>{isAr ? 'لو مستعجل: تواصل عبر واتساب الآن' : 'Need urgent help? Chat on WhatsApp'}</span>
+                </button>
+              </div>
             </div>
           ) : (
             <form onSubmit={handleQuickSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} noValidate>

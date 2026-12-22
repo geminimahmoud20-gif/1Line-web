@@ -17,6 +17,7 @@ import { thumbUrl } from '../../utils/imageThumbs';
 import ProgressRing from './ProgressRing';
 import { ringMessage } from '../../utils/ringMessage';
 import Advisor from '../match/Advisor';
+import { useClientAuth } from '../../context/ClientAuthContext';
 import '../../styles/match-page.css';
 
 const PROP_TYPE_OPTIONS = [
@@ -152,10 +153,11 @@ export default function AddDemandModal({
 }) {
   const isAr = lang === 'ar';
   const L = (ar, en) => (isAr ? ar : en);
+  const { clientUser, activateClientDirectly } = useClientAuth();
 
   const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
+    name: clientUser?.name || '',
+    phone: String(clientUser?.whatsapp || clientUser?.phone || '').replace(/^\+20/, '0'),
     whatsapp: '',
     type: '',
     area: '',
@@ -372,6 +374,11 @@ export default function AddDemandModal({
     try {
       if (onSubmitDemand) {
         await onSubmitDemand(newDemandPayload);
+      }
+      if (!clientUser && typeof activateClientDirectly === 'function') {
+        try {
+          await activateClientDirectly({ name: formData.name.trim(), whatsapp: formData.phone, country: phoneCountry }, { silentToast: true });
+        } catch { /* silent best-effort */ }
       }
       setIsSubmitting(false);
       setSubmittedSuccess(true);

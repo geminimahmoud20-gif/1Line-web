@@ -8,6 +8,7 @@ import { useProperties } from '../../context/PropertiesContext';
 import { kindOf, cleanAnswers, quizDemandText } from '../../utils/buyerMatch';
 import { demandTypeFromKind } from '../../utils/buyerRequest';
 import { checkFormSpamProtection } from '../../utils/securityShield';
+import { useClientAuth } from '../../context/ClientAuthContext';
 
 const numOf = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
 
@@ -20,8 +21,9 @@ const numOf = (v) => Number(String(v ?? '').replace(/\D/g, '')) || 0;
  */
 export default function MatchLeadForm({ answers, message, areaName, noMatch = false, onDone }) {
   const { handleAddNewLead, handleAddPublicDemand } = useProperties();
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const { clientUser, activateClientDirectly } = useClientAuth();
+  const [name, setName] = useState(() => clientUser?.name || '');
+  const [phone, setPhone] = useState(() => String(clientUser?.whatsapp || clientUser?.phone || '').replace(/^\+20/, '0'));
   const [country, setCountry] = useState('+20');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -87,6 +89,11 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
           timestamp: new Date().toISOString()
         }, { type: 'buyer_instant' }, 'رشح لي عقاري');
       }
+      if (!clientUser && typeof activateClientDirectly === 'function') {
+        try {
+          await activateClientDirectly({ name: name.trim(), whatsapp: raw, country }, { silentToast: true });
+        } catch { /* silent best-effort */ }
+      }
       setDone(true);
       onDone?.();
     } catch {
@@ -107,6 +114,9 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
               ? 'واحد من فريق 1Line هيكلمك قريب، وطلبك هيتنشر (بعد مراجعة الإدارة) في صفحة طلبات المشترين عشان مئات الملاك والوسطاء يشوفوه.'
               : 'واحد من فريق 1Line هيكلمك قريب بالترشيحات المناسبة.'}
           </p>
+          <Link to="/account" className="mt-btn is-ghost" style={{ marginTop: '8px', display: 'inline-flex' }}>
+            تابع حالة طلبك في حسابي
+          </Link>
         </div>
       </div>
     );
