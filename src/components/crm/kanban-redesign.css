@@ -1025,6 +1025,7 @@
   border-radius: var(--ui-r-md);
   background: var(--ui-surface-2);
   border: 1px solid var(--ui-line);
+  flex-shrink: 0;
 }
 
 .kb-seg__btn {
@@ -1076,19 +1077,26 @@
 }
 
 .kb-command-bar .crm-kanban__layout {
+  flex: 1 1 auto;
+  justify-content: flex-end;
   flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .kb-command-bar .crm-kanban__search {
   height: 32px;
-  flex: 0 1 190px;
-  min-width: 130px;
+  flex: 0 1 175px;
+  min-width: 120px;
 }
 
 .kb-command-bar .crm-kanban__sort {
-  min-width: 115px;
+  width: auto;
+  flex: 0 0 auto;
+  min-width: 105px;
   height: 32px;
   min-height: 32px;
+  padding-inline: 10px 26px;
 }
 
 .kb-filter-strip {
