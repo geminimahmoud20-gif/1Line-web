@@ -188,15 +188,15 @@ export default function KanbanCard({
         ) : (
           <span className="kb-price-empty">{isAr ? 'بدون ميزانية' : 'No budget'}</span>
         )}
-        {comm.gross > 0 && (
+        {comm.commission > 0 && (
           <span
             className="kb-comm-pill"
             title={isAr
-              ? `العمولة المتوقعة: ${comm.gross.toLocaleString('en-US')} ج.م (${comm.pct}% + رسوم)`
-              : `Expected commission: ${comm.gross.toLocaleString('en-US')} EGP (${comm.pct}% + fees)`}
+              ? `العمولة المتوقعة: ${comm.commission.toLocaleString('en-US')} ج.م (${comm.pct}% بدون رسوم العقود)`
+              : `Expected commission: ${comm.commission.toLocaleString('en-US')} EGP (${comm.pct}% excl. contract fees)`}
           >
             <Banknote size={11} aria-hidden="true" />
-            <span>{isAr ? 'عمولة:' : 'Comm:'} <bdi>{shortMoney(comm.gross, isAr)}</bdi></span>
+            <span>{isAr ? 'عمولة:' : 'Comm:'} <bdi>{shortMoney(comm.commission, isAr)}</bdi></span>
           </span>
         )}
       </div>
