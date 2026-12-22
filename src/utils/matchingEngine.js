@@ -45,9 +45,9 @@ const phoneKey = (phone) => String(phone || '').replace(/[^0-9]/g, '').slice(-10
  * budget (up to 20% above) and a minimum size are firm; rooms, handover and purpose only move the score.
  * @returns {{score: number, reasons: string[], misses: string[], missing: string[]} | null}
  */
-export function scoreForBuyer(property, source) {
+export function scoreForBuyer(property, source, areasCache = null) {
   const { answers, complete } = requestOf(source);
-  const areas = getAreas();
+  const areas = areasCache || getAreas();
   const hard = hardFit(property, answers, areas, { stretch: BUDGET_STRETCH - 1 });
   if ((answers.kind && !hard.kind) || !hard.area || !hard.budget || !hard.size) return null;
   const fit = matchUnit(property, answers, areas, { unknownScore: complete ? 1 : UNKNOWN_CORE, stretch: BUDGET_STRETCH - 1 });
@@ -68,11 +68,13 @@ export function scoreForBuyer(property, source) {
  * @param {Object} property The property being added, sold, or updated
  * @param {Array} leads Registered CRM leads
  * @param {Array} demands Public/Office buyer demands
+ * @param {Array} [areasCache] Optional preloaded areas list
  * @returns {Array} List of matched client profiles with calculated match score, best first. A person
  * registered more than once (same phone) appears once, with the best score.
  */
-export function findMatchingClientsForProperty(property, leads = [], demands = []) {
-  if (!property) return [];
+export function findMatchingClientsForProperty(property, leads = [], demands = [], areasCache = null) {
+  if (!property || property.gate1Passed === false) return [];
+  const areas = areasCache || getAreas();
   const byPhone = new Map();
   const keep = (entry) => {
     const key = phoneKey(entry.phone) || `id:${entry.id}`;
@@ -86,9 +88,11 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
     if (isSellerLead(lead)) return;
     const contactPhone = lead.whatsapp || lead.phone;
     if (!contactPhone) return;
-    // A listing the client turned down is not offered again
+    // A listing or developer the client turned down is not offered again
     if ((lead.details?.matchDismissed || []).includes(property.id)) return;
-    const fit = scoreForBuyer(property, lead);
+    if ((lead.rejectedPropertyIds || []).includes(property.id) || (lead.details?.rejectedPropertyIds || []).includes(property.id)) return;
+    if (property.developerId && ((lead.dislikedDeveloperIds || []).includes(property.developerId) || (lead.details?.dislikedDeveloperIds || []).includes(property.developerId))) return;
+    const fit = scoreForBuyer(property, lead, areas);
     if (!fit || fit.score < MATCH_THRESHOLD) return;
     const { answers } = requestOf(lead);
     keep({
@@ -112,7 +116,7 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
     if (demand.status !== 'published' && demand.status !== 'pending') return;
     const contactPhone = demand.whatsapp || demand.phone;
     if (!contactPhone) return;
-    const fit = scoreForBuyer(property, { propertyType: demand.type, area: demand.area, budget: demand.budget, minSize: demand.minSize, paymentMethod: demand.paymentMethod });
+    const fit = scoreForBuyer(property, { propertyType: demand.type, area: demand.area, budget: demand.budget, minSize: demand.minSize, paymentMethod: demand.paymentMethod }, areas);
     if (!fit || fit.score < MATCH_THRESHOLD) return;
     keep({
       id: demand.id,
@@ -141,11 +145,14 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
  * @returns {{key: string, lead: object|null, name: string, phone: string, budget: number, best: number, total: number,
  *            items: {property: object, score: number, reasons: string[]}[]}[]}
  */
-export function matchBuyersToProperties(leads = [], properties = [], { minScore = MATCH_THRESHOLD, perBuyer = 3 } = {}) {
-  const leadById = new Map(leads.map((l) => [String(l.id), l]));
+export function matchBuyersToProperties(leads = [], properties = [], { minScore = MATCH_THRESHOLD, perBuyer = 3, demands = [] } = {}) {
+  const areas = getAreas();
+  const activeLeads = leads.filter((l) => l && l.status !== 'closed' && l.status !== 'lost' && l.status !== 'inactive' && !l.isArchived && !isSellerLead(l) && (l.whatsapp || l.phone));
+  const activeDemands = demands.filter((d) => d && (d.status === 'published' || d.status === 'pending') && (d.whatsapp || d.phone));
+  const leadById = new Map(activeLeads.map((l) => [String(l.id), l]));
   const rows = new Map();
   for (const property of liveListings(properties)) {
-    for (const m of findMatchingClientsForProperty(property, leads, [])) {
+    for (const m of findMatchingClientsForProperty(property, activeLeads, activeDemands, areas)) {
       if (m.score < minScore) continue;
       const key = phoneKey(m.phone) || `id:${m.id}`;
       let row = rows.get(key);

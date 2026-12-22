@@ -1044,6 +1044,7 @@ export const CrmAdminPanel = ({
         <SmartMatchingHub
           leads={leads}
           properties={properties}
+          demands={demands}
           onUpdateLead={onUpdateLead}
           onOpenLead={(lead) => setQuickDrawerLead(lead)}
           lang={lang}
