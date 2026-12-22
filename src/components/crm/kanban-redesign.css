@@ -1,23 +1,28 @@
-/* Pipeline header (CRM redesign phase 3): page header, KPI row, type chips and search from the UI kit. */
-.crm-kanban { font-family: var(--ui-font); padding-bottom: var(--ui-s-6); }
-.crm-kanban .ui-page-head { margin-bottom: var(--ui-s-4); }
-.crm-kanban .ui-kpi-row { margin-bottom: var(--ui-s-4); }
+/* Pipeline header (CRM redesign phase 3): compact above-the-fold board, exact UI tokens. */
+.crm-kanban {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-family: var(--ui-font);
+  padding-bottom: var(--ui-s-6);
+}
+.crm-kanban .ui-page-head { margin-bottom: 0; align-items: center; gap: var(--ui-s-2) var(--ui-s-4); }
+.crm-kanban .ui-page-head__desc { margin-top: 2px; font-size: var(--ui-fs-1); }
+.crm-kanban .ui-kpi-row { margin-bottom: 8px; gap: var(--ui-s-2); }
 .crm-kanban__kpi-alert .ui-kpi__value { color: var(--ui-danger); }
-.crm-kanban__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-3); margin-bottom: var(--ui-s-3); }
-.crm-kanban__views { display: flex; align-items: center; gap: var(--ui-s-2); overflow-x: auto; scrollbar-width: none; }
-.crm-kanban__views::-webkit-scrollbar { display: none; }
-.crm-kanban__views .ui-chip { flex-shrink: 0; }
 
 .crm-kanban__show-all-btn {
   background: none;
   border: 1px dashed var(--ui-line-strong);
-  border-radius: var(--ui-r-full, 999px);
+  border-radius: var(--ui-r-full);
   padding: 4px 12px;
-  font-size: var(--ui-fs-1, 11px);
+  font-family: var(--ui-font);
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-semibold);
   color: var(--ui-text-2);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: background-color var(--ui-dur-1), color var(--ui-dur-1), border-color var(--ui-dur-1);
 }
 .crm-kanban__show-all-btn:hover {
   background: var(--ui-surface-2);
@@ -30,7 +35,7 @@
 }
 
 @keyframes crmFadeSlide {
-  from { opacity: 0; transform: translateY(-8px); }
+  from { opacity: 0; transform: translateY(-6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
@@ -39,17 +44,25 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-s-2) var(--ui-s-3);
-  margin-bottom: var(--ui-s-3);
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-md);
+  box-shadow: var(--ui-sh-1);
 }
 
 .crm-kanban__views {
   display: flex;
   align-items: center;
-  gap: var(--ui-s-2);
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   min-width: 0;
 }
+.crm-kanban__views::-webkit-scrollbar { display: none; }
+.crm-kanban__views > * { flex-shrink: 0; }
 
 .crm-kanban__layout {
   display: flex;
@@ -57,6 +70,11 @@
   gap: var(--ui-s-2);
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+.crm-kanban__layout-desktop-only {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .crm-kanban__search {
   flex: 0 1 220px; min-width: 140px; max-width: 260px; display: flex; align-items: center; gap: var(--ui-s-2);
@@ -153,26 +171,97 @@
 
 /* Modern sleek pipeline switcher (compact above-the-fold layout) */
 .crm-kanban .crm-kanban__pipeline-selector {
-  display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s-1);
-  width: 100%; padding: var(--ui-s-1); margin-bottom: var(--ui-s-3);
-  border-radius: var(--ui-r-lg); background: var(--ui-surface-2); border: 1px solid var(--ui-line);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  padding: 4px;
+  margin-bottom: 0;
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
 }
 .crm-kanban .crm-kanban__pipeline-tab {
-  display: flex; align-items: center; gap: var(--ui-s-3);
-  padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md);
-  border: 1px solid transparent; background: transparent; cursor: pointer; text-align: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: var(--ui-r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: start;
+  font-family: var(--ui-font);
   transition: background var(--ui-dur-1), border-color var(--ui-dur-1), box-shadow var(--ui-dur-1);
 }
 .crm-kanban .crm-kanban__pipeline-tab:hover { background: var(--ui-surface); }
 .crm-kanban .crm-kanban__pipeline-tab.is-active {
-  background: var(--ui-surface); border-color: var(--ui-primary);
+  background: var(--ui-surface);
+  border-color: var(--ui-primary);
   box-shadow: var(--ui-sh-1);
 }
 .crm-kanban .crm-kanban__pipeline-tab.is-seller.is-active {
   border-color: var(--ui-accent);
 }
+.crm-kanban .pipeline-tab__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ui-r-sm);
+  font-size: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  flex-shrink: 0;
+}
+.crm-kanban .pipeline-tab__title {
+  font-size: var(--ui-fs-3);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+  line-height: 1.3;
+}
+.crm-kanban .pipeline-tab__desc {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+  margin-top: 1px;
+}
+.crm-kanban .pipeline-tab__badge {
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-bold);
+  padding: 2px 9px;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface);
+  color: var(--ui-text-2);
+  border: 1px solid var(--ui-line);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.crm-kanban .crm-kanban__pipeline-tab.is-active .pipeline-tab__badge {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+  border-color: transparent;
+}
+.crm-kanban .crm-kanban__pipeline-tab.is-seller.is-active .pipeline-tab__badge {
+  background: var(--ui-accent);
+  color: var(--ui-on-primary);
+  border-color: transparent;
+}
 @media (max-width: 720px) {
   .crm-kanban .crm-kanban__pipeline-selector { grid-template-columns: minmax(0, 1fr); }
+  .crm-kanban .pipeline-tab__desc { display: none; }
+}
+
+/* Quick next-stage action on card */
+.kb-btn--next {
+  background: var(--ui-primary-tint);
+  border-color: color-mix(in srgb, var(--ui-primary) 28%, var(--ui-line));
+  color: var(--ui-primary-text);
+}
+.kb-btn--next:hover:not(:disabled) {
+  background: var(--ui-primary);
+  border-color: var(--ui-primary);
+  color: var(--ui-on-primary);
 }
 
 /* Stage column accent top borders & drag states (token-based, no inline styles) */
@@ -212,8 +301,8 @@
 /* Independent scrollable columns on desktop so stage headers stay pinned */
 @media (min-width: 768px) {
   .crm-kanban .kanban-stage-column:not(.is-collapsed) {
-    max-height: calc(100vh - 210px);
-    min-height: 460px;
+    max-height: calc(100vh - 190px);
+    min-height: 440px;
   }
   .crm-kanban .kanban-cards-container {
     flex: 1;

@@ -8,7 +8,8 @@ import AreaOptions from '../common/AreaOptions';
 import { EMPTY_KANBAN_FILTERS, hasActiveKanbanFilters, activeKanbanFilterCount, matchesKanbanFilters } from '../../utils/kanbanFilters';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, pipelineOverviewOf, phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, pipelineOverviewOf, phoneMatchesQuery, firstContactPatch } from '../../utils/crmLeadViews';
+import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { pipelineKind, askingPriceOf } from '../../utils/leadPipeline';
 import { ownerMessageFor } from '../../utils/ownerMessages';
@@ -441,15 +442,16 @@ export default function KanbanPipeline({
     if (!validation.allowed) {
       setBlockerModal({ isOpen: true, blockerInfo: validation, lead });
       if (triggerToast) triggerToast(validation.missingDeliverable, 'error');
-      return false;
+      return null;
     }
-    return true;
+    return validation;
   };
 
   const commitStageMove = (lead, targetStageId, { extraUpdates = {}, isBack = false, toastMsg = '' } = {}) => {
     if (!lead || !targetStageId || boardColumnOf(lead.status) === targetStageId) return false;
     if (targetStageId === 'lost') { setLostFor(lead); return false; }
-    if (!stageOk(lead, targetStageId)) return false;
+    const validation = stageOk(lead, targetStageId);
+    if (!validation) return false;
     if (!onUpdateLead) return false;
 
     const prevStageId = lead.status || 'new';
@@ -468,11 +470,6 @@ export default function KanbanPipeline({
         lastOutcomeAt: entry.at
       };
     }
-
-    const validation = validateStageTransition(lead, targetStageId, {
-      userRole: activeRole,
-      isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin'
-    });
 
     const stageObj = stagesOfLead(lead).find((s) => s.id === targetStageId);
     const stageTitle = isAr ? stageObj?.title_ar || targetStageId : stageObj?.title_en || targetStageId;
@@ -506,7 +503,8 @@ export default function KanbanPipeline({
         isBack ? 'info' : 'success',
         {
           onUndo: () => {
-            onUpdateLead(lead.id, { status: prevStageId, _undo: true, lastActivityAt: new Date().toISOString() }, (lead.version || 0) + 1);
+            const undoAt = new Date().toISOString();
+            onUpdateLead(lead.id, { status: prevStageId, statusUpdatedAt: undoAt, _undo: true, lastActivityAt: undoAt }, (lead.version || 0) + 1);
           },
           undoLabel: isAr ? 'تراجع' : 'Undo',
           duration: 6000
@@ -600,12 +598,16 @@ export default function KanbanPipeline({
     const cleanPhone = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
     const propTitle = getLocalizedPropertyType(lead.propertyType || lead.details?.propertyType);
     const areaTitle = getLocalizedArea(lead.area || lead.details?.area || lead.location);
+    auditContactUse(lead, 'whatsapp');
+    const contactPatch = firstContactPatch(lead);
+    if (contactPatch && onUpdateLead) onUpdateLead(lead.id, contactPatch, lead.version);
     // An owner gets an owner's message for his stage (valuation, exclusive contract…), not a buyer's request wording
+    const requestSummary = propTitle ? `${propTitle} في ${areaTitle}` : `طلبكم العقاري في ${areaTitle}`;
     const text = isSellerLead(lead)
-      ? ownerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle }).msg
+      ? ownerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property') }).msg
       : isAr
-      ? `مرحباً أ. ${lead.name || 'العميل الكريم'}، معك مستشار شركة 1Line للحلول العقارية بسوهاج بخصوص طلبكم (${propTitle} في ${areaTitle}). يسعدنا تزويدك بالتفاصيل.`
-      : `Hello ${lead.name}, this is 1Line Real Estate following up on your request for ${propTitle} in ${areaTitle}.`;
+      ? `مرحباً أ. ${lead.name || 'العميل الكريم'}، معك مستشار شركة 1Line للحلول العقارية بسوهاج بخصوص ${requestSummary}. يسعدنا تزويدك بالتفاصيل.`
+      : `Hello ${lead.name || ''}, this is 1Line Real Estate following up on your request${propTitle ? ` for ${propTitle}` : ''} in ${areaTitle}.`;
     window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
   };
 
@@ -963,10 +965,10 @@ export default function KanbanPipeline({
         style={{
           display: 'grid',
           gridTemplateColumns: isPhone ? 'minmax(0, 1fr)' : PIPELINE_STAGES.map((s) => {
-            if (collapsedStages.includes(s.id)) return '54px';
+            if (collapsedStages.includes(s.id)) return '50px';
             const empty = !(leadsByStage[s.id] || []).length;
-            if (compact) return empty ? 'minmax(140px, 0.5fr)' : 'minmax(180px, 1fr)';
-            return empty ? 'minmax(220px, 0.7fr)' : 'minmax(280px, 1fr)';
+            if (compact) return empty ? 'minmax(145px, 0.55fr)' : 'minmax(205px, 1fr)';
+            return empty ? 'minmax(195px, 0.65fr)' : 'minmax(255px, 1fr)';
           }).join(' ')
         }}
       >
@@ -1178,6 +1180,29 @@ export default function KanbanPipeline({
                             </>
                           )}
                           <span>{area}</span>
+                          {(() => {
+                            const rawSize = lead.details?.minSize || lead.details?.size || lead.size;
+                            const rawFin = lead.details?.financing || lead.financing;
+                            const finLabel = rawFin === 'cash' || rawFin === 'كاش'
+                              ? (isAr ? 'كاش' : 'Cash')
+                              : (rawFin === 'installments' || rawFin === 'تقسيط' ? (isAr ? 'تقسيط' : 'Installments') : '');
+                            return (
+                              <>
+                                {rawSize && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{rawSize} {isAr ? 'م²' : 'm²'}</span>
+                                  </>
+                                )}
+                                {finLabel && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{finLabel}</span>
+                                  </>
+                                )}
+                              </>
+                            );
+                          })()}
                           {pipelineKind(lead) !== 'seller' && (
                             <><span aria-hidden="true" className="kb-meta-score-sep">·</span><span className="kb-meta-score" title={leadScore(lead).reasons.join(' • ')}>{isAr ? `اهتمام ${leadScore(lead).score}%` : `${leadScore(lead).score}% score`}</span></>
                           )}
@@ -1236,6 +1261,17 @@ export default function KanbanPipeline({
                           {onOpenLead && (
                             <button type="button" className="kb-btn" onClick={() => onOpenLead(lead)} title={isAr ? 'افتح ملف العميل وسجّل مكالمة' : 'Open the lead'}>
                               <FolderOpen size={14} aria-hidden="true" /><span>{isAr ? 'فتح' : 'Open'}</span>
+                            </button>
+                          )}
+                          {stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && (
+                            <button
+                              type="button"
+                              className="kb-btn kb-btn--next"
+                              onClick={() => handleMoveToNextStage(lead)}
+                              title={isAr ? `نقل سريع لـ«${stagesOfLead(lead)[stageIndex + 1].title_ar}»` : `Advance to ${stagesOfLead(lead)[stageIndex + 1].title_en}`}
+                            >
+                              {isAr ? <ChevronLeft size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                              <span>{isAr ? 'التالي' : 'Next'}</span>
                             </button>
                           )}
 
