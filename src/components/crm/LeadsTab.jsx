@@ -466,7 +466,7 @@ export default function LeadsTab({
   };
 
   return (
-    <div className={cx('crm-table-container crm-leads', compact && 'is-compact')}>
+    <div className={cx('crm-leads', compact && 'is-compact')}>
       {lostFor && (
         <LostReasonModal
           lead={lostFor}
