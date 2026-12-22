@@ -136,6 +136,9 @@ export default function KanbanPipeline({
   const phoneStageId = PIPELINE_STAGES.some((st) => st.id === phoneStage) ? phoneStage : PIPELINE_STAGES[0].id;
   const [searchQuery, setSearchQuery] = useState('');
   const [kanbanFilters, setKanbanFilters] = useState(EMPTY_KANBAN_FILTERS);
+  const [tempFilter, setTempFilter] = useState('all');
+  const [ownerFilter, setOwnerFilter] = useState('all');
+  const [boardSort, setBoardSort] = useState('attention');
   // «محتاج قرار»: show only the deals that need a person today
   const [onlyAttention, setOnlyAttention] = useState(false);
   const [collapsedStages, setCollapsedStages] = useState(() => {
@@ -314,11 +317,29 @@ export default function KanbanPipeline({
     menu.style.left = `${Math.round(left)}px`;
     menu.style.visibility = 'visible';
   };
+  const boardOwners = useMemo(() => {
+    const names = new Set();
+    leads.forEach((l) => {
+      if (l.isArchived) return;
+      const o = l.ownerName || l.claimedBy || (l.assignedTo && l.assignedTo !== 'Unassigned' ? l.assignedTo : '');
+      if (o) names.add(o);
+    });
+    return [...names].sort((a, b) => a.localeCompare(b, 'ar'));
+  }, [leads]);
+
+  const ownerOfLead = (l) => l.ownerName || l.claimedBy || (l.assignedTo && l.assignedTo !== 'Unassigned' ? l.assignedTo : '');
+
   const filteredLeads = useMemo(() => {
     return leads.filter(l => {
       // Archived (hidden test or duplicate) requests stay out of the board
       if (l.isArchived) return false;
       if (!matchesType(l, filterType)) return false;
+      if (tempFilter !== 'all' && (l.temperature || '') !== tempFilter) return false;
+      if (ownerFilter === 'unassigned') {
+        if (ownerOfLead(l)) return false;
+      } else if (ownerFilter !== 'all') {
+        if (ownerOfLead(l) !== ownerFilter) return false;
+      }
       if (searchQuery.trim()) {
         const q = normalizeArabicText(searchQuery);
         const qDigits = q.replace(/\D/g, '');
@@ -331,7 +352,7 @@ export default function KanbanPipeline({
       if (!matchesKanbanFilters(l, kanbanFilters, allAreas, getLeadBudget(l))) return false;
       return true;
     });
-  }, [leads, filterType, searchQuery, kanbanFilters, allAreas]);
+  }, [leads, filterType, tempFilter, ownerFilter, searchQuery, kanbanFilters, allAreas]);
 
   // Clock for overdue calculations
   const [now, setNow] = useState(() => Date.now());
@@ -370,9 +391,10 @@ export default function KanbanPipeline({
   const decisions = useMemo(() => decisionList(filteredLeads.filter(isOpenLead), { now, worth: getLeadBudget, limit: 5 }), [filteredLeads, now]);
 
   // Pre-grouped leads & metrics by stage in a single O(N) pass
-  const { leadsByStage, stageStatsMap } = useMemo(() => {
+  const { leadsByStage, stageStatsMap, totalBoardCount } = useMemo(() => {
     const groups = {};
     const stats = {};
+    let totalCount = 0;
     PIPELINE_STAGES.forEach((s) => {
       groups[s.id] = [];
       stats[s.id] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
@@ -386,6 +408,7 @@ export default function KanbanPipeline({
       }
       groups[st].push(l);
       stats[st].count += 1;
+      totalCount += 1;
       const b = getLeadBudget(l);
       stats[st].totalVolume += b;
       if (b > 0) {
@@ -394,10 +417,20 @@ export default function KanbanPipeline({
         stats[st].unbudgetedCount += 1;
       }
     });
-    // Urgent deals lead each column, so the first five cards are the ones to act on
-    Object.keys(groups).forEach((k) => { groups[k] = sortByAttention(groups[k], { now, worth: getLeadBudget }); });
-    return { leadsByStage: groups, stageStatsMap: stats };
-  }, [filteredLeads, PIPELINE_STAGES, onlyAttention, now]);
+    Object.keys(groups).forEach((k) => {
+      if (boardSort === 'value') {
+        groups[k] = [...groups[k]].sort((a, b) => getLeadBudget(b) - getLeadBudget(a));
+      } else if (boardSort === 'score') {
+        groups[k] = [...groups[k]].sort((a, b) => leadScore(b).score - leadScore(a).score);
+      } else if (boardSort === 'recent') {
+        const ts = (x) => new Date(x.lastActivityAt || x.statusUpdatedAt || x.createdAt || 0).getTime() || 0;
+        groups[k] = [...groups[k]].sort((a, b) => ts(b) - ts(a));
+      } else {
+        groups[k] = sortByAttention(groups[k], { now, worth: getLeadBudget });
+      }
+    });
+    return { leadsByStage: groups, stageStatsMap: stats, totalBoardCount: totalCount };
+  }, [filteredLeads, PIPELINE_STAGES, onlyAttention, now, boardSort]);
 
   // Clients who only registered an account: counted apart so none is forgotten
   const accountCount = useMemo(() => leads.filter((l) => !l.isArchived && isOpenLead(l) && matchesType(l, 'account')).length, [leads]);
@@ -836,11 +869,16 @@ export default function KanbanPipeline({
               {isAr ? 'الكل معروض (انقر للعودة للمسار)' : 'Showing all (click to exit)'}
             </Chip>
           )}
-          {hasActiveKanbanFilters(kanbanFilters) && (
+          {(hasActiveKanbanFilters(kanbanFilters) || tempFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
             <button
               type="button"
               className="crm-kanban__show-all-btn"
-              onClick={() => setKanbanFilters(EMPTY_KANBAN_FILTERS)}
+              onClick={() => {
+                setKanbanFilters(EMPTY_KANBAN_FILTERS);
+                setTempFilter('all');
+                setOwnerFilter('all');
+                setSearchQuery('');
+              }}
             >
               {isAr ? 'مسح الفلاتر ×' : 'Clear filters ×'}
             </button>
@@ -858,6 +896,17 @@ export default function KanbanPipeline({
               placeholder={isAr ? 'اسم أو تليفون...' : 'Name or phone...'}
             />
           </label>
+          <select
+            className="ui-select crm-kanban__sort"
+            aria-label={isAr ? 'ترتيب البطاقات' : 'Sort cards'}
+            value={boardSort}
+            onChange={(e) => setBoardSort(e.target.value)}
+          >
+            <option value="attention">{isAr ? 'ترتيب: الأولوية' : 'Sort: Priority'}</option>
+            <option value="value">{isAr ? 'الأعلى قيمة' : 'Highest value'}</option>
+            <option value="score">{isAr ? 'الأعلى جدية' : 'Highest score'}</option>
+            <option value="recent">{isAr ? 'الأحدث نشاطاً' : 'Most recent'}</option>
+          </select>
           {/* Columns to toggle only exist in the desktop board; the phone view already shows one stage at a time */}
           <div className="crm-kanban__layout-desktop-only">
             <Chip pressed={compact} onClick={toggleCompact} icon={<Rows3 size={14} aria-hidden="true" />}>
@@ -873,65 +922,135 @@ export default function KanbanPipeline({
               </Chip>
             )}
           </div>
-          <details className="kb-more crm-kanban__filter" onToggle={placeMenu}>
-            <summary className="ui-chip" aria-label={isAr ? 'فلتر المنطقة والمساحة والسعر' : 'Area, size & price filter'}>
-              <Filter size={14} aria-hidden="true" />
-              {isAr ? 'فلتر' : 'Filter'}
-              {activeKanbanFilterCount(kanbanFilters) > 0 && (
-                <span className="ui-count">{activeKanbanFilterCount(kanbanFilters)}</span>
-              )}
-            </summary>
-            <div className="kb-menu kb-menu--filter">
-              <Field label={isAr ? 'المنطقة' : 'Area'} hideLabel>
-                <select
-                  className="ui-select"
-                  value={kanbanFilters.areaId}
-                  onChange={(e) => setKanbanFilters((f) => ({ ...f, areaId: e.target.value }))}
-                >
-                  <option value="">{isAr ? 'كل المناطق' : 'All areas'}</option>
-                  <AreaOptions areas={allAreas} isAr={isAr} />
-                </select>
-              </Field>
-              <div className="kb-menu--filter__row">
-                <Input
-                  type="number" min="0" inputMode="numeric"
-                  label={isAr ? 'أقل مساحة (م²)' : 'Min size (m²)'}
-                  value={kanbanFilters.minSize}
-                  onChange={(e) => setKanbanFilters((f) => ({ ...f, minSize: e.target.value }))}
-                />
-                <Input
-                  type="number" min="0" inputMode="numeric"
-                  label={isAr ? 'أعلى مساحة (م²)' : 'Max size (m²)'}
-                  value={kanbanFilters.maxSize}
-                  onChange={(e) => setKanbanFilters((f) => ({ ...f, maxSize: e.target.value }))}
-                />
-              </div>
-              <div className="kb-menu--filter__row">
-                <Input
-                  type="number" min="0" inputMode="numeric"
-                  label={isAr ? 'أقل سعر (ج.م)' : 'Min price (EGP)'}
-                  value={kanbanFilters.minPrice}
-                  onChange={(e) => setKanbanFilters((f) => ({ ...f, minPrice: e.target.value }))}
-                />
-                <Input
-                  type="number" min="0" inputMode="numeric"
-                  label={isAr ? 'أعلى سعر (ج.م)' : 'Max price (EGP)'}
-                  value={kanbanFilters.maxPrice}
-                  onChange={(e) => setKanbanFilters((f) => ({ ...f, maxPrice: e.target.value }))}
-                />
-              </div>
-              {hasActiveKanbanFilters(kanbanFilters) && (
-                <button
-                  type="button"
-                  className="kb-menu--filter__clear"
-                  onClick={() => setKanbanFilters(EMPTY_KANBAN_FILTERS)}
-                >
-                  {isAr ? 'مسح الفلاتر' : 'Clear filters'}
-                </button>
-              )}
-            </div>
-          </details>
+          {(() => {
+            const totalActiveFilterCount = activeKanbanFilterCount(kanbanFilters) + (tempFilter !== 'all' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0);
+            return (
+              <details className="kb-more crm-kanban__filter" onToggle={placeMenu}>
+                <summary className="ui-chip" aria-label={isAr ? 'فلتر المسار' : 'Pipeline filters'}>
+                  <Filter size={14} aria-hidden="true" />
+                  {isAr ? 'فلتر' : 'Filter'}
+                  {totalActiveFilterCount > 0 && (
+                    <span className="ui-count">{totalActiveFilterCount}</span>
+                  )}
+                </summary>
+                <div className="kb-menu kb-menu--filter">
+                  <div className="kb-menu--filter__row">
+                    <Field label={isAr ? 'الاهتمام' : 'Temp'} hideLabel>
+                      <select
+                        className="ui-select"
+                        aria-label={isAr ? 'درجة الاهتمام' : 'Temperature'}
+                        value={tempFilter}
+                        onChange={(e) => setTempFilter(e.target.value)}
+                      >
+                        <option value="all">{isAr ? 'كل الحرارات' : 'Any temp'}</option>
+                        <option value="hot">{isAr ? 'ساخن 🔥' : 'Hot'}</option>
+                        <option value="warm">{isAr ? 'دافئ' : 'Warm'}</option>
+                        <option value="cold">{isAr ? 'بارد' : 'Cold'}</option>
+                      </select>
+                    </Field>
+                    <Field label={isAr ? 'المسؤول' : 'Agent'} hideLabel>
+                      <select
+                        className="ui-select"
+                        aria-label={isAr ? 'المسؤول' : 'Agent'}
+                        value={ownerFilter}
+                        onChange={(e) => setOwnerFilter(e.target.value)}
+                      >
+                        <option value="all">{isAr ? 'كل المسؤولين' : 'All agents'}</option>
+                        <option value="unassigned">{isAr ? 'من غير مسؤول' : 'Unassigned'}</option>
+                        {boardOwners.map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))}
+                      </select>
+                    </Field>
+                  </div>
+                  <Field label={isAr ? 'المنطقة' : 'Area'} hideLabel>
+                    <select
+                      className="ui-select"
+                      value={kanbanFilters.areaId}
+                      onChange={(e) => setKanbanFilters((f) => ({ ...f, areaId: e.target.value }))}
+                    >
+                      <option value="">{isAr ? 'كل المناطق' : 'All areas'}</option>
+                      <AreaOptions areas={allAreas} isAr={isAr} />
+                    </select>
+                  </Field>
+                  <div className="kb-menu--filter__row">
+                    <Input
+                      type="number" min="0" inputMode="numeric"
+                      label={isAr ? 'أقل مساحة (م²)' : 'Min size (m²)'}
+                      value={kanbanFilters.minSize}
+                      onChange={(e) => setKanbanFilters((f) => ({ ...f, minSize: e.target.value }))}
+                    />
+                    <Input
+                      type="number" min="0" inputMode="numeric"
+                      label={isAr ? 'أعلى مساحة (م²)' : 'Max size (m²)'}
+                      value={kanbanFilters.maxSize}
+                      onChange={(e) => setKanbanFilters((f) => ({ ...f, maxSize: e.target.value }))}
+                    />
+                  </div>
+                  <div className="kb-menu--filter__row">
+                    <Input
+                      type="number" min="0" inputMode="numeric"
+                      label={isAr ? 'أقل سعر (ج.م)' : 'Min price (EGP)'}
+                      value={kanbanFilters.minPrice}
+                      onChange={(e) => setKanbanFilters((f) => ({ ...f, minPrice: e.target.value }))}
+                    />
+                    <Input
+                      type="number" min="0" inputMode="numeric"
+                      label={isAr ? 'أعلى سعر (ج.م)' : 'Max price (EGP)'}
+                      value={kanbanFilters.maxPrice}
+                      onChange={(e) => setKanbanFilters((f) => ({ ...f, maxPrice: e.target.value }))}
+                    />
+                  </div>
+                  {totalActiveFilterCount > 0 && (
+                    <button
+                      type="button"
+                      className="kb-menu--filter__clear"
+                      onClick={() => {
+                        setKanbanFilters(EMPTY_KANBAN_FILTERS);
+                        setTempFilter('all');
+                        setOwnerFilter('all');
+                      }}
+                    >
+                      {isAr ? 'مسح الفلاتر' : 'Clear filters'}
+                    </button>
+                  )}
+                </div>
+              </details>
+            );
+          })()}
         </div>
+      </div>
+
+      {/* Interactive 5-stage funnel progress bar */}
+      <div className="crm-kanban__funnel" role="navigation" aria-label={isAr ? 'توزيع مراحل البيع' : 'Stage funnel'}>
+        {PIPELINE_STAGES.slice(0, PROGRESS_COUNT).map((st) => {
+          const stCount = stageStatsMap[st.id]?.count || 0;
+          const pct = totalBoardCount > 0 ? Math.round((stCount / totalBoardCount) * 100) : 0;
+          return (
+            <button
+              key={st.id}
+              type="button"
+              className="crm-kanban__funnel-step"
+              data-stage-id={st.id}
+              onClick={() => {
+                if (isPhone) {
+                  setPhoneStage(st.id);
+                } else {
+                  if (collapsedStages.includes(st.id)) toggleStageCollapse(st.id);
+                  const col = boardRef.current?.querySelector(`[data-stage-id="${st.id}"]`);
+                  col?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
+              }}
+              title={isAr ? `انتقل إلى ${st.title_ar} (${stCount})` : `Jump to ${st.title_en} (${stCount})`}
+            >
+              <span className="crm-kanban__funnel-name">{isAr ? st.title_ar : st.title_en}</span>
+              <span className="crm-kanban__funnel-nums">
+                <b>{stCount}</b>
+                <small>{pct}%</small>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* On a phone one stage fills the screen, picked from the row of stages above it */}
@@ -1057,6 +1176,12 @@ export default function KanbanPipeline({
                       {isAr ? `${attention.byStage[stage.id].count} محتاج قرار` : `${attention.byStage[stage.id].count} need action`}
                     </button>
                   )}
+                  <progress
+                    className="kb-col-meter"
+                    value={totalBoardCount > 0 ? Math.round((count / totalBoardCount) * 100) : 0}
+                    max={100}
+                    aria-label={isAr ? `نسبة المرحلة ${stage.title_ar}` : `${stage.title_en} share`}
+                  />
                 </div>
                 <div className="kanban-stage-actions">
                   <span className="kanban-stage-count-pill">
@@ -1113,6 +1238,11 @@ export default function KanbanPipeline({
                         draggable
                         onDragStart={(e) => handleDragStart(e, lead.id)}
                         onDragEnd={handleDragEnd}
+                        onClick={(e) => {
+                          if (e.target.closest('button, a, details, summary, input, select')) return;
+                          if (onOpenLead) onOpenLead(lead);
+                          else onOpenEditLead?.(lead);
+                        }}
                         data-stage={stage.id}
                         className={`kb-card animate-fadeIn ${draggedLeadId === lead.id ? 'is-dragging' : ''} ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}`}
                         aria-label={`${leadName} — ${isAr ? stage.title_ar : stage.title_en}`}
@@ -1244,6 +1374,17 @@ export default function KanbanPipeline({
                         {lead.siteVisit && (
                           <p className="kb-flag"><Car size={13} aria-hidden="true" />{isAr ? 'معاينة:' : 'Visit:'} {lead.siteVisit.visitDate} ({lead.siteVisit.visitTime})</p>
                         )}
+                        {(() => {
+                          const ownerName = ownerOfLead(lead);
+                          const cleanNote = lead.notes ? String(lead.notes).split('\n').map((s) => s.trim()).find((s) => s && !s.startsWith('[')) : '';
+                          if (!ownerName && !cleanNote) return null;
+                          return (
+                            <div className="kb-card-foot-meta">
+                              {ownerName && <span className="kb-owner">{ownerName}</span>}
+                              {cleanNote && <span className="kb-note" title={cleanNote}>{cleanNote}</span>}
+                            </div>
+                          );
+                        })()}
 
                         {isAccountLead(lead) && onUpdateLead && (
                           <div className="kb-classify" role="group" aria-label={isAr ? 'حدّد نوع العميل' : 'Set the client type'}>

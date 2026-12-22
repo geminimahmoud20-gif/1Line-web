@@ -317,3 +317,148 @@
     text-overflow: ellipsis;
   }
 }
+
+/* Sort control inside toolbar */
+.crm-kanban__sort {
+  min-width: 135px;
+  height: 36px;
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-semibold);
+}
+
+/* Interactive 5-stage funnel distribution bar */
+.crm-kanban__funnel {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.crm-kanban__funnel-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--ui-line);
+  border-inline-start: 3px solid var(--ui-primary);
+  background: var(--ui-surface);
+  font-family: var(--ui-font);
+  cursor: pointer;
+  text-align: start;
+  transition: background-color var(--ui-dur-1), border-color var(--ui-dur-1);
+}
+
+.crm-kanban__funnel-step[data-stage-id="new"] { border-inline-start-color: var(--ui-info); }
+.crm-kanban__funnel-step[data-stage-id="contacted"] { border-inline-start-color: var(--ui-primary); }
+.crm-kanban__funnel-step[data-stage-id="site_visit"] { border-inline-start-color: var(--ui-accent); }
+.crm-kanban__funnel-step[data-stage-id="negotiating"] { border-inline-start-color: var(--ui-warning); }
+.crm-kanban__funnel-step[data-stage-id="closed"] { border-inline-start-color: var(--ui-success); }
+
+.crm-kanban__funnel-step:hover {
+  background: var(--ui-surface-hover);
+  border-color: var(--ui-line-strong);
+}
+
+.crm-kanban__funnel-name {
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-semibold);
+  color: var(--ui-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crm-kanban__funnel-nums {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.crm-kanban__funnel-nums b {
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.crm-kanban__funnel-nums small {
+  font-size: 0.7rem;
+  color: var(--ui-text-3);
+}
+
+@media (max-width: 768px) {
+  .crm-kanban__funnel {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .crm-kanban__funnel::-webkit-scrollbar { display: none; }
+  .crm-kanban__funnel-step { flex: 0 0 auto; }
+}
+
+/* Column share progress bar */
+.kb-col-meter {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-line);
+  overflow: hidden;
+  appearance: none;
+}
+
+.kb-col-meter::-webkit-progress-bar {
+  background: var(--ui-line);
+  border-radius: var(--ui-r-full);
+}
+
+.kb-col-meter::-webkit-progress-value {
+  background: var(--ui-primary);
+  border-radius: var(--ui-r-full);
+}
+
+.kb-col-meter::-moz-progress-bar {
+  background: var(--ui-primary);
+  border-radius: var(--ui-r-full);
+}
+
+/* Card click pointer & owner/note footer meta */
+.crm-kanban .kb-card {
+  cursor: pointer;
+}
+
+.kb-card-foot-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.kb-owner {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  font-size: 0.7rem;
+  font-weight: var(--ui-fw-semibold);
+  color: var(--ui-text-2);
+}
+
+.kb-note {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-2);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding-inline-start: 7px;
+  border-inline-start: 2px solid var(--ui-accent);
+}
