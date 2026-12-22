@@ -22,7 +22,7 @@ import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
 import NextStepSheet from './NextStepSheet';
 import { sellerRoleOf, SELLER_ROLE_LABEL } from '../../utils/sellerRole';
-import { dueLabel, MAX_CALL_ATTEMPTS } from '../../utils/tasks';
+import { dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
 import { sourceText } from '../../utils/crmLabels';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
 import { scoreForBuyer } from '../../utils/matchingEngine';
@@ -315,7 +315,8 @@ export default function LeadQuickDrawer({
       activityLogs: newLogs,
       notes: updatedNotes,
       lastActivityAt: nowIso,
-      lastContactedAt: nowIso
+      lastContactedAt: nowIso,
+      ...(firstContactPatch(lead) || {})
     };
 
     const changingStage = newStage && newStage !== lead.status;
@@ -337,15 +338,24 @@ export default function LeadQuickDrawer({
       patch._bypassGate = true;
       patch._forceStage = true;
       patch.status = newStage;
+      patch.statusUpdatedAt = nowIso;
       if (newStage === 'lost') {
         patch.lostReason = meta.lostReason || 'other';
         patch.lostAt = nowIso;
         if (meta.lostNote) patch.lostNote = meta.lostNote;
+      } else if (lead.status === 'lost') {
+        patch.lostReason = null;
+        patch.lostNote = null;
+        patch.lostAt = null;
       }
       if (validation.nextTask) {
         patch.latestHandoffTask = validation.nextTask;
         const crmTask = handoffToCrmTask(validation.nextTask, lead, currentUser);
         if (crmTask) addTask(crmTask).catch(() => {});
+      }
+      if (newStage !== 'lost') {
+        const playbookTasks = generatePlaybookTasksForStage(lead, newStage, currentUser);
+        playbookTasks.forEach((pt) => addTask(pt).catch(() => {}));
       }
     }
 
@@ -729,22 +739,13 @@ export default function LeadQuickDrawer({
               lead.isFounderApproved ? (
                 <Badge tone="success">{isAr ? '✓ معتمدة من المؤسس (د. محمود الباز)' : '✓ Founder Approved'}</Badge>
               ) : (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <div className="crm-ld__founder-pending">
                   <Badge tone="danger">{isAr ? '⚠️ بانتظار اعتماد المؤسس (+5M)' : 'Pending Founder Approval'}</Badge>
                   {activeRole === 'super_admin' && (
                     <button
                       type="button"
                       onClick={handleApproveHighValue}
-                      style={{
-                        background: 'var(--ui-danger)',
-                        border: '1px solid var(--ui-danger)',
-                        color: 'var(--ui-on-danger)',
-                        borderRadius: '6px',
-                        padding: '2px 8px',
-                        fontSize: 'var(--crm-text-xs)',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
+                      className="crm-ld__founder-approve-btn"
                     >
                       {isAr ? 'اعتماد الصفقة الآن ✍️' : 'Approve Now'}
                     </button>
@@ -778,18 +779,8 @@ export default function LeadQuickDrawer({
             </section>
           )}
           {linkedProperty && (linkedProperty.approval === 'rejected' || linkedProperty.status === 'rejected') && (
-            <div style={{
-              margin: '0 0 12px',
-              padding: '10px 14px',
-              borderRadius: '10px',
-              background: 'rgba(239, 68, 68, 0.08)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--crm-danger)', fontSize: 'var(--crm-text-xs)', fontWeight: 700 }}>
+            <div className="crm-ld__rejected-banner">
+              <div className="crm-ld__rejected-banner-text">
                 <ShieldAlert size={16} />
                 <span>{isAr ? 'تم رفض العقار المربوط بهذا العميل من قِبل الإدارة.' : 'Property from this lead was rejected by management.'}</span>
               </div>
@@ -878,32 +869,24 @@ export default function LeadQuickDrawer({
           </section>
 
           {inlineBlocker && (
-            <div style={{
-              margin: '8px 0 16px',
-              padding: '12px 14px',
-              borderRadius: '10px',
-              background: 'rgba(234, 179, 8, 0.1)',
-              border: '1px solid rgba(234, 179, 8, 0.35)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--crm-warning)', fontWeight: 'bold', fontSize: 'var(--crm-text-sm)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div className="crm-ld__blocker">
+              <div className="crm-ld__blocker-head">
+                <div className="crm-ld__blocker-title">
                   <span>⚠️ {isAr ? 'مطلوب استكمال المخرج:' : 'Required deliverable:'}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setInlineBlocker(null)}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--crm-muted)', padding: '2px', fontSize: 'var(--crm-text-base)' }}
+                  className="crm-ld__blocker-close"
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
                 >
                   ✕
                 </button>
               </div>
-              <p style={{ margin: 0, fontSize: 'var(--crm-text-xs)', color: 'var(--crm-ink)', lineHeight: 1.5 }}>
+              <p className="crm-ld__blocker-msg">
                 {inlineBlocker.missingDeliverable}
               </p>
-              <div style={{ display: 'flex', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+              <div className="crm-ld__blocker-actions">
                 {inlineBlocker.deliverableKey === 'founder_high_value_approval' && activeRole === 'super_admin' && (
                   <Button
                     size="sm"

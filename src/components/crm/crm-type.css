@@ -2,14 +2,16 @@
    The base was the site's 17px body text, so any element without its own size (lists, paragraphs,
    table cells of the older panels) came out large next to the 13–14px kit components. Loaded last. */
 .crm-layout { font-size: var(--ui-fs-3); line-height: 1.55; }
-.crm-layout :is(p, li, dd, dt, td, th, label, summary, small) { line-height: 1.55; }
+.crm-layout p { line-height: 1.72; color: var(--ui-text-2); }
+.crm-layout :is(li, dd, dt) { line-height: 1.62; }
+.crm-layout :is(td, th, label, summary, small) { line-height: 1.45; }
 .crm-layout small { font-size: var(--ui-fs-1); }
-.crm-content-area h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: 0; }
-.crm-content-area h2 { font-size: 1.0625rem; font-weight: 700; letter-spacing: 0; }
-.crm-content-area h3 { font-size: 0.9375rem; font-weight: 650; letter-spacing: 0; }
-.crm-content-area h4 { font-size: 0.875rem; font-weight: 600; letter-spacing: 0; }
-.crm-content-area .ui-page-head__title { font-size: 1.25rem; }
-.crm-content-area .ui-page-head__desc { font-size: var(--ui-fs-2); }
+.crm-content-area h1 { font-size: 1.375rem; font-weight: 750; letter-spacing: 0; line-height: 1.35; }
+.crm-content-area h2 { font-size: 1.125rem; font-weight: 700; letter-spacing: 0; line-height: 1.4; }
+.crm-content-area h3 { font-size: 1rem; font-weight: 650; letter-spacing: 0; line-height: 1.45; }
+.crm-content-area h4 { font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; line-height: 1.45; }
+.crm-content-area .ui-page-head__title { font-size: 1.375rem; line-height: 1.35; }
+.crm-content-area .ui-page-head__desc { font-size: var(--ui-fs-2); line-height: 1.65; color: var(--ui-text-2); }
 
 /* Phones: form fields stay 16px so iOS Safari does not zoom in on focus */
 @media (max-width: 1023px), (pointer: coarse) {

@@ -1034,6 +1034,25 @@ export default function LeadsTab({
                         <span className="crm-lead-spec-sub">
                           {getLocalizedPropertyType(l.details?.propertyType || l.propertyType || l.type)} • {getLocalizedArea(l.details?.area || l.area || l.details?.district || '')}
                         </span>
+                        {(() => {
+                          const rawSize = l.details?.minSize || l.details?.size || l.size;
+                          const rawFin = l.details?.financing || l.financing;
+                          const finLabel = rawFin === 'cash' || rawFin === 'كاش'
+                            ? (isAr ? 'كاش' : 'Cash')
+                            : (rawFin === 'installments' || rawFin === 'تقسيط' ? (isAr ? 'تقسيط' : 'Installments') : (rawFin || ''));
+                          if (!rawSize && !finLabel) return null;
+                          return (
+                            <div className="crm-lead-req__specs">
+                              {rawSize && <span className="crm-lead-chip">{rawSize} {isAr ? 'م²' : 'm²'}</span>}
+                              {finLabel && <span className="crm-lead-chip is-financing">{finLabel}</span>}
+                            </div>
+                          );
+                        })()}
+                        {l.notes && String(l.notes).trim() && (
+                          <div className="crm-lead-req__note" title={String(l.notes).trim()}>
+                            {String(l.notes).trim()}
+                          </div>
+                        )}
                         {leadFilter !== 'viewing_request' && isViewingLead(l) && (
                           <div className="crm-lead-visit-wrap">
                             {renderVisitBadge(l)}

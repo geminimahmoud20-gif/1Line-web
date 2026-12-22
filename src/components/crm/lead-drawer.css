@@ -378,3 +378,100 @@
 .crm-ld__role-hint { font-size: var(--ui-fs-2); color: var(--ui-text-3); }
 .crm-ld__role-missing { border: 1px solid var(--ui-warning); background: var(--ui-warning-tint); color: var(--ui-text); border-radius: var(--ui-r-full); padding: 2px var(--ui-s-3); font: var(--ui-fw-medium) var(--ui-fs-1) / 1.6 var(--ui-font); cursor: pointer; }
 .crm-ld__role-missing:hover { border-color: var(--ui-text-3); }
+
+/* Founder high-value deal approval pill */
+.crm-ld__founder-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.crm-ld__founder-approve-btn {
+  background: var(--ui-danger);
+  border: 1px solid var(--ui-danger);
+  color: var(--ui-on-danger);
+  border-radius: var(--ui-r-sm);
+  padding: 2px 8px;
+  font-size: var(--ui-fs-1);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.crm-ld__founder-approve-btn:hover {
+  opacity: 0.92;
+}
+
+/* Rejected property banner */
+.crm-ld__rejected-banner {
+  margin: 0 0 var(--ui-s-3);
+  padding: var(--ui-s-2) var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-danger-tint);
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 35%, var(--ui-border));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  flex-wrap: wrap;
+}
+
+.crm-ld__rejected-banner-text {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-danger-text);
+  font-size: var(--ui-fs-1);
+  font-weight: 700;
+}
+
+/* Inline stage deliverable blocker */
+.crm-ld__blocker {
+  margin: var(--ui-s-2) 0 var(--ui-s-4);
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-warning-tint);
+  border: 1px solid color-mix(in srgb, var(--ui-warning) 35%, var(--ui-border));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.crm-ld__blocker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ui-warning-text);
+  font-weight: 700;
+  font-size: var(--ui-fs-2);
+}
+
+.crm-ld__blocker-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crm-ld__blocker-close {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--ui-text-2);
+  padding: 2px 6px;
+  font-size: var(--ui-fs-3);
+  line-height: 1;
+}
+
+.crm-ld__blocker-msg {
+  margin: 0;
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text);
+  line-height: 1.65;
+}
+
+.crm-ld__blocker-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
