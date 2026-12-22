@@ -14,19 +14,22 @@ export default function DemandFormModal({
 }) {
   return (
     <div className="track-modal-backdrop" onClick={() => setShowAddModal(false)} style={{ zIndex: 1200 }}>
-      <div 
-        className="track-modal-card" 
-        onClick={(e) => e.stopPropagation()} 
-        style={{ 
-          maxWidth: '650px', 
-          width: '95%', 
-          maxHeight: '90vh', 
+      <div
+        className="track-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isAr ? 'نموذج طلب المشتري' : 'Buyer demand form'}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: '650px',
+          width: '95%',
+          maxHeight: '90vh',
           overflowY: 'auto',
           borderRadius: '20px',
           border: '1px solid var(--crm-accent)'
         }}
       >
-        <button type="button" className="modal-close-btn" onClick={() => setShowAddModal(false)}>
+        <button type="button" className="modal-close-btn" onClick={() => setShowAddModal(false)} aria-label={isAr ? 'إغلاق' : 'Close'}>
           <X size={20} />
         </button>
 

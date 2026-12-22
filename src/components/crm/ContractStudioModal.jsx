@@ -167,12 +167,15 @@ export default function ContractStudioModal({
         }
       }}
     >
-      <div 
-        className="deposit-modal-card" 
+      <div
+        className="deposit-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="contract-studio-title"
         onClick={(e) => e.stopPropagation()}
         style={{ maxWidth: '640px', width: '94%' }}
       >
-        <button type="button" className="modal-close-btn" onClick={onClose}>
+        <button type="button" className="modal-close-btn" onClick={onClose} aria-label={isAr ? 'إغلاق' : 'Close'}>
           <X size={20} />
         </button>
 
@@ -182,7 +185,7 @@ export default function ContractStudioModal({
             <FileText size={24} style={{ color: 'var(--crm-ink)' }} />
           </div>
           <div>
-            <h3>{isAr ? 'نماذج الحجز المبدئي' : 'Preliminary reservation forms'}</h3>
+            <h3 id="contract-studio-title">{isAr ? 'نماذج الحجز المبدئي' : 'Preliminary reservation forms'}</h3>
             <p>{isAr ? 'استمارة حجز مبدئي بالعربي تتطبع أو تتحفظ PDF للمراجعة والتوقيع. مش عقد نهائي، ويُفضَّل يراجعه محامي قبل التوقيع.' : 'A preliminary reservation form to review and sign. Not a final contract; have a lawyer review it.'}</p>
           </div>
         </div>

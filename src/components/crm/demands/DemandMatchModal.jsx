@@ -11,19 +11,22 @@ export default function DemandMatchModal({
 }) {
   return (
     <div className="track-modal-backdrop" onClick={() => setMatchModalDemand(null)} style={{ zIndex: 1200 }}>
-      <div 
-        className="track-modal-card" 
-        onClick={(e) => e.stopPropagation()} 
-        style={{ 
-          maxWidth: '850px', 
-          width: '95%', 
-          maxHeight: '90vh', 
+      <div
+        className="track-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="demand-match-title"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          maxWidth: '850px',
+          width: '95%',
+          maxHeight: '90vh',
           overflowY: 'auto',
           borderRadius: '20px',
           border: '1px solid var(--crm-accent)'
         }}
       >
-        <button type="button" className="modal-close-btn" onClick={() => setMatchModalDemand(null)}>
+        <button type="button" className="modal-close-btn" onClick={() => setMatchModalDemand(null)} aria-label={isAr ? 'إغلاق' : 'Close'}>
           <X size={20} />
         </button>
 
@@ -31,7 +34,7 @@ export default function DemandMatchModal({
           <div className="track-icon-wrap" style={{ background: 'linear-gradient(135deg, var(--crm-positive-solid), var(--crm-positive-solid))' }}>
             <Home size={22} style={{ color: 'var(--crm-on-dark)' }} />
           </div>
-          <h3>{isAr ? 'العقارات المتاحة المطابقة لطلب المشتري' : 'Matching Inventory Units'}</h3>
+          <h3 id="demand-match-title">{isAr ? 'العقارات المتاحة المطابقة لطلب المشتري' : 'Matching Inventory Units'}</h3>
           <p>
             {isAr 
               ? 'محرك المطابقة الذكي يبحث في محفظة العقارات الموثقة بسوهاج لاقتراح أنسب الوحدات للمشتري فوراً.' 

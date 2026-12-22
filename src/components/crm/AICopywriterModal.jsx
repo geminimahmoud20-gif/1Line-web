@@ -263,11 +263,18 @@ WhatsApp / Direct Call: ${getDynamicPhone()}
         }
       }}
     >
-      <div className="property-form-modal-card animate-fadeIn" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '820px', borderRadius: '20px', overflow: 'hidden' }}>
+      <div
+        className="property-form-modal-card animate-fadeIn"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ai-copywriter-title"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: '820px', borderRadius: '20px', overflow: 'hidden' }}
+      >
         <div className="modal-form-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Wand2 size={22} className="text-gold" />
-            <h3 style={{ margin: 0, fontSize: 'var(--crm-text-lg)', fontWeight: '800' }}>
+            <h3 id="ai-copywriter-title" style={{ margin: 0, fontSize: 'var(--crm-text-lg)', fontWeight: '800' }}>
               {isAr ? 'مُولّد الإعلانات التسويقية بالذكاء الاصطناعي' : 'AI Real Estate Copywriter'}
             </h3>
           </div>

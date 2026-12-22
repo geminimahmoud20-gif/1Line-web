@@ -111,15 +111,22 @@ export default function SiteVisitModal({
 
   return (
     <div className="track-modal-backdrop" onClick={onClose}>
-      <div className="property-form-modal-card animate-fadeIn" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '620px', background: 'var(--crm-card)', border: '1px solid var(--crm-line)', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
+      <div
+        className="property-form-modal-card animate-fadeIn"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="site-visit-title"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: '620px', background: 'var(--crm-card)', border: '1px solid var(--crm-line)', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}
+      >
         <div className="modal-form-header" style={{ borderBottom: '1px solid var(--crm-line)', padding: '16px 20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Car size={20} style={{ color: 'var(--crm-accent-text)' }} />
-            <h3 style={{ margin: 0, color: 'var(--crm-ink)', fontSize: 'var(--crm-text-lg)', fontWeight: 700 }}>
+            <h3 id="site-visit-title" style={{ margin: 0, color: 'var(--crm-ink)', fontSize: 'var(--crm-text-lg)', fontWeight: 700 }}>
               {isAr ? `معاينة ميدانية: ${lead.name}` : `Site Visit: ${lead.name}`}
             </h3>
           </div>
-          <button type="button" className="drawer-close-btn" onClick={onClose} aria-label="Close" style={{ color: 'var(--crm-muted)' }}>
+          <button type="button" className="drawer-close-btn" onClick={onClose} aria-label={isAr ? 'إغلاق' : 'Close'} style={{ color: 'var(--crm-muted)' }}>
             <X size={18} />
           </button>
         </div>
