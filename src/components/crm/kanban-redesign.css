@@ -829,3 +829,178 @@
   padding: 7px 10px;
 }
 
+/* ── Retin-inspired Compact Card Proportions & Typography ── */
+.crm-kanban {
+  gap: 8px;
+}
+
+.crm-kanban .crm-kanban__pipeline-tab {
+  padding: 6px 12px;
+}
+
+.crm-kanban .pipeline-tab__desc {
+  display: none;
+}
+
+.crm-kanban .kb-card {
+  padding: 10px 12px;
+  gap: 6px;
+}
+
+.crm-kanban .kb-card-head {
+  align-items: center;
+  gap: 8px;
+}
+
+.crm-kanban .kb-avatar {
+  width: 30px;
+  height: 30px;
+  font-size: 0.7rem;
+}
+
+.crm-kanban .kb-name {
+  font-size: var(--ui-fs-3);
+  font-weight: var(--ui-fw-bold);
+  line-height: 1.25;
+}
+
+.crm-kanban .kb-meta {
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kb-card-price-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.kb-price-tag {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-info);
+  font-variant-numeric: tabular-nums;
+}
+
+.kb-price-tag small {
+  font-size: 0.68rem;
+  font-weight: var(--ui-fw-semibold);
+  color: var(--ui-text-3);
+}
+
+.kb-price-empty {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+}
+
+.kb-card-contact-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-2);
+}
+
+.kb-card-contact-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.kb-card-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface-2);
+  color: var(--ui-text-2);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.kb-pulse {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--ui-r-sm);
+  font-size: 0.74rem;
+  line-height: 1.3;
+  background: var(--ui-surface-2);
+  color: var(--ui-text-2);
+  min-width: 0;
+}
+
+.kb-pulse svg { flex-shrink: 0; }
+
+.kb-pulse__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ui-text-3);
+}
+
+.kb-pulse__text {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--ui-fw-semibold);
+}
+
+.kb-pulse.is-danger {
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
+}
+
+.kb-pulse.is-warn {
+  background: var(--ui-warning-tint);
+  color: var(--ui-warning);
+}
+
+.kb-pulse.is-good {
+  background: var(--ui-success-tint);
+  color: var(--ui-success);
+}
+.kb-pulse.is-good .kb-pulse__dot { background: var(--ui-success); }
+
+.kb-pulse.is-bad {
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
+}
+.kb-pulse.is-bad .kb-pulse__dot { background: var(--ui-danger); }
+
+.kb-pulse.is-info {
+  background: var(--ui-info-tint);
+  color: var(--ui-info);
+}
+.kb-pulse.is-info .kb-pulse__dot { background: var(--ui-info); }
+
+.crm-kanban .kb-card-tags {
+  gap: 4px;
+  padding-top: 0;
+}
+
+.crm-kanban .kb-actions {
+  margin-top: 2px;
+  padding-top: 6px;
+}
+
+.crm-kanban .kb-actions .kb-btn {
+  height: 28px;
+  font-size: 0.72rem;
+}
+
+
