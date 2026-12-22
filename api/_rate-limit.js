@@ -17,3 +17,37 @@ export function createRateLimiter({ max, windowMs }, now = () => Date.now()) {
 
 /** The caller's address as Vercel passes it */
 export const clientIp = (request) => (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+
+/**
+ * Distributed rate limiter for Vercel serverless routes: uses Upstash Redis REST
+ * when UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN are configured, and
+ * falls back cleanly to the in-memory limiter otherwise.
+ */
+export function createDistributedRateLimiter({ max, windowMs, prefix = 'rl' }, now = () => Date.now()) {
+  const local = createRateLimiter({ max, windowMs }, now);
+  return async (key) => {
+    const url = process.env.UPSTASH_REDIS_REST_URL;
+    const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+    if (!url || !token) return local(key);
+    try {
+      const redisKey = `${prefix}:${key}`;
+      const res = await fetch(`${url}/pipeline`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify([
+          ['INCR', redisKey],
+          ['PEXPIRE', redisKey, String(windowMs), 'NX']
+        ])
+      });
+      if (!res.ok) return local(key);
+      const data = await res.json();
+      const count = Number(data?.[0]?.result || 0);
+      return count > max;
+    } catch {
+      return local(key);
+    }
+  };
+}

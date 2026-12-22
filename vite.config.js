@@ -33,7 +33,7 @@ export default defineConfig({
   build: {
     outDir: getSafeOutDir(),
     emptyOutDir: false,
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
         // Only split stable, always-needed vendors. jsPDF/html2canvas and leaflet are left to the
@@ -43,6 +43,9 @@ export default defineConfig({
           if (!id.includes('node_modules') || id.includes('.css')) return;
           if (/[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) {
             return 'vendor-react';
+          }
+          if (id.includes('lucide-react')) {
+            return 'vendor-icons';
           }
           if (id.includes('firebase')) {
             return 'vendor-firebase';

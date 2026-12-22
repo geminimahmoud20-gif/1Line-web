@@ -932,23 +932,16 @@
 /* Footer */
 .crm-footer {
   padding: 16px 28px;
-  border-top: 1px solid var(--crm-border-light);
-  background: rgba(255, 255, 255, 0.6);
+  border-top: 1px solid var(--ui-line);
+  background: var(--ui-surface);
   font-size: var(--crm-text-xs);
-  color: #64748b;
+  color: var(--ui-text-3);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: auto;
-}
-
-[data-theme="dark"] .crm-footer,
-.dark-theme .crm-footer {
-  background: rgba(13, 26, 45, 0.5);
-  border-top-color: var(--crm-border-dark);
-  color: #94a3b8;
 }
 
 /* ==========================================================================

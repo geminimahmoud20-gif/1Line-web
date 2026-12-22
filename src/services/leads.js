@@ -446,9 +446,19 @@ const restoredCreatedAt = (value) => {
 export const fetchAllLeadsForBackup = async () => {
   if (!isFirebaseConfigured() || !db) return null;
   try {
-    const leadsSnap = await getDocs(query(collection(db, 'leads'), orderBy('createdAt', 'desc')));
-    if (leadsSnap.empty) return [];
-    const leadDocs = leadsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const leadDocs = [];
+    let lastDoc = null;
+    while (true) {
+      const q = lastDoc
+        ? query(collection(db, 'leads'), orderBy('createdAt', 'desc'), startAfter(lastDoc), limit(500))
+        : query(collection(db, 'leads'), orderBy('createdAt', 'desc'), limit(500));
+      const snap = await getDocs(q);
+      if (snap.empty) break;
+      snap.docs.forEach((d) => leadDocs.push({ id: d.id, ...d.data() }));
+      if (snap.docs.length < 500) break;
+      lastDoc = snap.docs[snap.docs.length - 1];
+    }
+    if (leadDocs.length === 0) return [];
 
     // Fetch matching lead_contacts docs in chunks of 30 to re-attach private contact numbers
     const ids = leadDocs.map((l) => l.id);
