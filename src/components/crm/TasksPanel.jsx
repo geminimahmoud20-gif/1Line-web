@@ -26,7 +26,7 @@ import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
 import Drawer from '../ui/Drawer';
 import Modal from '../ui/Modal';
-import { PageHeader } from '../ui';
+import { PageHeader, useConfirm } from '../ui';
 import './tasks-panel.css';
 
 const SECTIONS = [
@@ -992,6 +992,7 @@ export default function TasksPanel({
 }) {
   const isAr = lang === 'ar';
   const { tasks, ready } = useTasks();
+  const confirm = useConfirm();
 
   // Resolve properties catalog (from prop or context fallback)
   let contextProps = [];
@@ -1148,7 +1149,13 @@ export default function TasksPanel({
       triggerToast?.(isAr ? 'معندكش صلاحية تحذف المهام دي' : "You can't delete these tasks", 'error');
       return;
     }
-    if (!window.confirm(isAr ? `متأكد إنك عايز تحذف ${deletable.length} مهمة؟` : `Delete ${deletable.length} tasks?`)) return;
+    const ok = await confirm({
+      title: isAr ? `حذف ${deletable.length} مهمة؟` : `Delete ${deletable.length} tasks?`,
+      message: isAr ? 'مش هتقدر ترجّع المهام المحذوفة.' : 'Deleted tasks cannot be restored.',
+      confirmLabel: isAr ? 'احذف' : 'Delete',
+      tone: 'danger'
+    });
+    if (!ok) return;
     const results = await Promise.all(deletable.map((t) => removeTask(t.id)));
     if (results.every(Boolean)) {
       triggerToast?.(

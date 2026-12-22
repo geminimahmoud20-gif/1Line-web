@@ -5,8 +5,7 @@ const WORD_AR = { up: 'العجز بيكبر', down: 'العجز بيصغر', fl
 const WORD_EN = { up: 'Shortfall is growing', down: 'Shortfall is shrinking', flat: 'Shortfall is steady' };
 
 /**
- * «اتجاه العجز»: مركز القرار بيوريك اللحظة الحالية بس - الخط ده بيجاوب على سؤال مختلف: من آخر
- * كام يوم، إحنا ماشيين لفين؟ مبني على لقطات يومية محفوظة (decision_snapshots)، مش حساب حي.
+ * «اتجاه العجز»: trend over recorded daily snapshots (decision_snapshots).
  */
 export default function DecisionTrendBar({ snapshots = [], lang = 'ar' }) {
   const isAr = lang !== 'en';
@@ -21,11 +20,11 @@ export default function DecisionTrendBar({ snapshots = [], lang = 'ar' }) {
   const poly = trend.points.map((v, i) => `${i * stepX},${h - (v / max) * h}`).join(' ');
 
   return (
-    <div className={`rd-alert ui-tone-${tone}`} style={{ alignItems: 'center' }}>
-      <svg width={w} height={h} aria-hidden="true" style={{ flexShrink: 0 }}>
-        <polyline points={poly} fill="none" stroke="var(--tone)" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+    <div className={`dc-trend ui-tone-${tone}`}>
+      <svg width={w} height={h} aria-hidden="true" className="dc-trend__spark">
+        <polyline points={poly} fill="none" stroke="var(--tone)" strokeWidth="2.25" strokeLinejoin="round" strokeLinecap="round" />
       </svg>
-      <div className="rd-alert__body">
+      <div className="dc-trend__body">
         <strong>{WORD[trend.direction]}</strong>
         <p>
           {isAr

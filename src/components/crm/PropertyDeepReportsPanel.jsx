@@ -233,11 +233,11 @@ export default function PropertyDeepReportsPanel({
       {/* 4. COMPARATIVE MARKET ANALYSIS (CMA) */}
       {subTab === 'cma' && (
         <div className="pdr-card">
-          <div style={{ marginBottom: '14px' }}>
+          <div className="pdr-cma-intro">
             <h4 className="pdr-card-title">
               {L('مولّد تقرير التحليل المقارن للسوق (CMA) المخصص لمشاركته مع المالك', 'Comparative Market Analysis (CMA) for Property Owner')}
             </h4>
-            <p className="pdr-card-sub" style={{ margin: '4px 0 10px' }}>
+            <p className="pdr-card-sub pdr-card-sub--cma">
               {L('اختر العقار لتوليد تقرير فني يقارن سعر المالك بمتوسط الحي ورسالة واتساب مقنعة لتعديل السعر.', 'Select a listing to generate market comparison & WhatsApp justification text.')}
             </p>
 

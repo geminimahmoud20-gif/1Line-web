@@ -3,7 +3,7 @@ import { TrendingDown, TrendingUp, Info, AlertTriangle } from 'lucide-react';
 import { moneyReport } from '../../utils/moneyReport';
 import { loadCampaignSpend } from '../../firebaseLazy';
 import { campaignLabel } from '../../utils/crmLabels';
-import { EmptyState } from '../ui';
+import { Badge, EmptyState } from '../ui';
 
 const SPEND_KEY = 'crm_campaign_spend_v1';
 const readLocalSpend = () => { try { return JSON.parse(localStorage.getItem(SPEND_KEY) || '{}') || {}; } catch { return {}; } };
@@ -11,10 +11,11 @@ const num = (n) => Number(n || 0).toLocaleString('en-US');
 const egp = (n, isAr) => `${num(n)} ${isAr ? 'ج.م' : 'EGP'}`;
 
 /** «القمع والفلوس»: what the ads cost, what they brought, what a deal cost, what it paid, and what is still coming. */
-export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab }) {
+export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, now: externalNow = null }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
-  const [now] = useState(() => Date.now());
+  const [localNow] = useState(() => Date.now());
+  const now = externalNow || localNow;
   const [spend, setSpend] = useState(readLocalSpend);
   useEffect(() => {
     let alive = true;
@@ -112,7 +113,13 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab })
             <>
               <p className="pr-note">{L('أكتر حملات رجّعت فلوس:', 'Paying back best:')}</p>
               <ul className="pr-team">
-                {campaigns.best.map((c) => <li key={c.key}><span className="pr-team__name">{campaignLabel(c.campaign)}</span><span>{c.returnPerEgp} {L('ج.م لكل ١ ج.م', 'EGP per 1 EGP')}</span><span>{egp(c.spend, isAr)}</span></li>)}
+                {campaigns.best.map((c) => (
+                  <li key={c.key}>
+                    <span className="pr-team__name">{campaignLabel(c.campaign)}</span>
+                    <Badge tone="success">{c.returnPerEgp} {L('ج.م لكل ١ ج.م', 'EGP per 1 EGP')}</Badge>
+                    <span>{egp(c.spend, isAr)}</span>
+                  </li>
+                ))}
               </ul>
             </>
           )}
@@ -120,7 +127,13 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab })
             <>
               <p className="pr-note">{L('صرفت فلوس وماحدش وصل لمعاينة (راجع جودتها أو وقّفها):', 'Spent money, nobody reached a viewing (review or stop):')}</p>
               <ul className="pr-team">
-                {campaigns.bleeding.map((c) => <li key={c.key}><span className="pr-team__name">{campaignLabel(c.campaign)}</span><span>{num(c.leads)} {L('عميل', 'clients')}</span><span>{egp(c.spend, isAr)}</span></li>)}
+                {campaigns.bleeding.map((c) => (
+                  <li key={c.key}>
+                    <span className="pr-team__name">{campaignLabel(c.campaign)}</span>
+                    <Badge tone="danger">{num(c.leads)} {L('عميل بدون معاينة', 'clients, 0 viewings')}</Badge>
+                    <span>{egp(c.spend, isAr)}</span>
+                  </li>
+                ))}
               </ul>
             </>
           )}

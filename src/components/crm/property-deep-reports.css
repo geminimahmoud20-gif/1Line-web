@@ -106,3 +106,6 @@
   border-radius: 6px;
   border: 1px solid var(--crm-line);
 }
+.pdr-cma-intro { margin-bottom: var(--ui-s-3); }
+.pdr-card-sub--cma { margin: var(--ui-s-1) 0 var(--ui-s-3); }
+.crm-lrep__deep { margin-block: var(--ui-s-3); }

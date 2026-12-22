@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { TrendingUp, TrendingDown, Info } from 'lucide-react';
+import { TrendingUp, TrendingDown, Info, CheckCircle2 } from 'lucide-react';
 import { callStats, slotLabel, WEEKDAYS_AR, MIN_SLOT_CALLS, MIN_TOTAL_CALLS } from '../../utils/callOutcomes';
 import { EmptyState } from '../ui';
 import './performance-report.css';
@@ -55,7 +55,7 @@ export default function CallsReportPanel({ leads = [], range, prevRange = null, 
         <h3>{L('أحسن وقت للاتصال', 'Best time to call')}</h3>
         {cur.best.length === 0 ? <p className="pr-note">{L(`مفيش فترة فيها ${MIN_SLOT_CALLS} مكالمات على الأقل في المدى ده.`, 'No time slot has enough calls yet.')}</p> : (
           <ul className="pr-findings">
-            {cur.best.map((s) => <li key={s.from} className="is-good"><span>{slotLabel(s.from, s.to)} — {L('الرد', 'answered')} {s.rate}% ({num(s.calls)} {L('مكالمة', 'calls')})</span></li>)}
+            {cur.best.map((s) => <li key={s.from} className="is-good"><CheckCircle2 size={18} aria-hidden="true" /><span>{slotLabel(s.from, s.to)} — {L('الرد', 'answered')} {s.rate}% ({num(s.calls)} {L('مكالمة', 'calls')})</span></li>)}
           </ul>
         )}
         <ul className="pr-funnel">

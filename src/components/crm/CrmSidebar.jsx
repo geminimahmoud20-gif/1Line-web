@@ -4,6 +4,7 @@ import LogoEmblem from '../LogoEmblem';
 import { usePreferences } from '../../context/PreferencesContext';
 import { CRM_ROLES } from './crmRoles';
 import { isInboxActive, needsAction } from '../../utils/inboxView';
+import { useConfirm } from '../ui';
 
 export default function CrmSidebar({
   activeTab,
@@ -351,13 +352,17 @@ export default function CrmSidebar({
     ];
   }, [workspaceMode, openLeadsCount, unassignedInboxCount, properties.length, pendingDemandsCount, demands.length, projects.length, activeRole, canRetarget, canCampaigns, canWorkRequests, tasksBadge, chatBadge]);
 
-  const handleItemClick = (id) => {
+  const confirm = useConfirm();
+  const handleItemClick = async (id) => {
     if (id !== 'properties' && typeof window !== 'undefined' && window.__oneline_is_editing_property) {
-      const ok = window.confirm(
-        isAr
+      const ok = await confirm({
+        title: isAr ? 'مسودة عقار مفتوحة' : 'Unsaved property draft',
+        message: isAr
           ? 'لديك شاشة إدخال عقار مفتوحة. هل تود الانتقال؟ (سيتم حفظ مسودتك تلقائياً لاسترجاعها عند العودة)'
-          : 'You have a property form open. Navigate away? (Your draft is saved automatically).'
-      );
+          : 'You have a property form open. Navigate away? (Your draft is saved automatically).',
+        confirmLabel: isAr ? 'انتقال' : 'Leave',
+        tone: 'warning'
+      });
       if (!ok) return;
     }
     setActiveTab(id);

@@ -10,14 +10,15 @@ import './seller-report.css';
 import './performance-report.css';
 
 /** «أداء البياعين»: reply speed, visits, closings and what is waiting, per person or team. */
-export default function SellerReportPanel({ leads = [], lang = 'ar' }) {
-  const isAr = lang === 'ar';
+export default function SellerReportPanel({ leads = [], lang = 'ar', externalRange = null }) {
+  const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const [now] = useState(() => Date.now());
   const [preset, setPreset] = useState('30');
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [mode, setMode] = useState('none');
-  const range = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
+  const localRange = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
+  const range = externalRange || localRange;
   const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
 
   const rows = useMemo(() => {
@@ -37,7 +38,7 @@ export default function SellerReportPanel({ leads = [], lang = 'ar' }) {
         <p>{L('سرعة الرد، والمعاينات، والإغلاق، واللي مستني رد دلوقتي، لكل بياع أو فريق.', 'Reply speed, visits, closings and what is waiting, per person or team.')}</p>
       </header>
 
-      <ReportControls ctl={ctl} range={range} now={now} isAr={isAr} showCompare={false} />
+      {!externalRange && <ReportControls ctl={ctl} range={range} now={now} isAr={isAr} showCompare={false} />}
 
       {rows.length === 0 ? (
         <EmptyState icon={<Gauge size={22} />} title={L('مفيش عملاء في الفترة دي', 'No leads in this period')} description={L('أول ما عملاء يتوزعوا على البياعين هتظهر أرقامهم هنا.', 'Numbers appear once leads are assigned.')} />

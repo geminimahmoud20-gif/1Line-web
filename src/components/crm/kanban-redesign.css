@@ -58,21 +58,20 @@
   flex-wrap: nowrap;
   white-space: nowrap;
 }
-.crm-kanban__topscroll { display: none; }
 .crm-kanban__search {
   flex: 0 1 220px; min-width: 140px; max-width: 260px; display: flex; align-items: center; gap: var(--ui-s-2);
   height: 36px; padding: 0 12px;
-  background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md, 8px); color: var(--ui-text-3);
-  transition: all 0.2s ease;
+  background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); color: var(--ui-text-3);
+  transition: border-color var(--ui-dur-1), box-shadow var(--ui-dur-1), color var(--ui-dur-1);
 }
 .crm-kanban__search:focus-within {
   border-color: var(--ui-primary);
-  box-shadow: 0 0 0 3px rgba(11, 28, 54, 0.08);
-  color: var(--ui-primary);
+  box-shadow: var(--ui-sh-focus);
+  color: var(--ui-primary-text);
 }
 .crm-kanban__search input {
   flex: 1; min-width: 0; height: 100%; border: none; outline: none; box-shadow: none;
-  background: transparent; font: var(--ui-fw-regular) var(--ui-fs-2, 12px) / 1 var(--ui-font); color: var(--ui-text);
+  background: transparent; font: var(--ui-fw-regular) var(--ui-fs-2) / 1 var(--ui-font); color: var(--ui-text);
 }
 .crm-kanban__search input:focus,
 .crm-kanban__search input:focus-visible {
@@ -86,7 +85,7 @@
   white-space: normal;
   word-break: break-word;
   line-height: 1.3;
-  font-size: var(--ui-fs-3, 0.95rem);
+  font-size: var(--ui-fs-3);
 }
 /* Narrow (compact) columns: the title gets the full width, count and fold button go under it */
 .kanban-board-scroll-container.is-compact .kanban-stage-header { flex-wrap: wrap; row-gap: var(--ui-s-1); }
@@ -96,14 +95,8 @@
   .crm-kanban__search { flex: 1 1 100%; }
 }
 
-/* Area/size/price filter: one chip-sized trigger next to the other toolbar chips - the popover
-   it opens (reusing the card "…" menu's .kb-more/.kb-menu plumbing: placeMenu, and the
-   document-wide outside-click/Esc/scroll close in KanbanPipeline.jsx) takes no layout space
-   until opened, so the toolbar's own width never grows. */
 .crm-kanban__filter { position: relative; }
-.crm-kanban__filter > summary {
-  list-style: none;
-}
+.crm-kanban__filter > summary { list-style: none; }
 .crm-kanban__filter > summary::-webkit-details-marker { display: none; }
 .crm-kanban__filter[open] > summary {
   background: var(--ui-primary); border-color: var(--ui-primary); color: var(--ui-on-primary);
@@ -128,10 +121,14 @@
 
 /* Board layout controls: compact view, collapse/expand all, top scrollbar, "show more" per column */
 .crm-kanban__topscroll {
-  overflow-x: auto; overflow-y: hidden; height: 14px; margin-bottom: var(--ui-s-2);
+  overflow-x: auto; overflow-y: hidden; height: 12px; margin-bottom: var(--ui-s-2);
   scrollbar-width: thin;
 }
 .crm-kanban__topscroll > div { height: 1px; }
+.crm-kanban__topscroll::-webkit-scrollbar { height: 8px; }
+.crm-kanban__topscroll::-webkit-scrollbar-thumb { background: var(--ui-line-strong); border-radius: var(--ui-r-full); }
+.crm-kanban__topscroll::-webkit-scrollbar-track { background: var(--ui-surface-2); border-radius: var(--ui-r-full); }
+
 .kanban-stage-more {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-s-1);
   width: 100%; min-height: 36px; padding: 0 var(--ui-s-3);
@@ -145,7 +142,6 @@
 .kanban-board-scroll-container.is-compact .kanban-stage-column { padding: var(--ui-s-2); min-height: 0; }
 .kanban-board-scroll-container.is-compact .kanban-cards-container { gap: var(--ui-s-2); }
 .kanban-board-scroll-container.is-compact .kb-card { padding: var(--ui-s-2); }
-/* Compact keeps type, area, value and warnings; drops follow-up lines and the score */
 .kanban-board-scroll-container.is-compact .kb-flag:not(.kb-flag--danger):not(.kb-flag--warn),
 .kanban-board-scroll-container.is-compact .kb-meta-score,
 .kanban-board-scroll-container.is-compact .kanban-stage-volume-note,
@@ -154,6 +150,61 @@
 .kanban-board-scroll-container.is-compact .kb-actions .kb-btn:not(.kb-btn--wa):not(.kb-btn--icon) { width: 30px; padding: 0; }
 .kanban-board-scroll-container > .kanban-stage-column { min-width: 0; }
 .kanban-board-scroll-container.is-compact .kb-actions .kb-btn--wa { flex: 1; }
-.crm-kanban__topscroll::-webkit-scrollbar { height: 10px; }
-.crm-kanban__topscroll::-webkit-scrollbar-thumb { background: var(--ui-line-strong); border-radius: 999px; }
-.crm-kanban__topscroll::-webkit-scrollbar-track { background: var(--ui-surface-2, transparent); border-radius: 999px; }
+
+/* Modern sleek pipeline switcher (compact above-the-fold layout) */
+.crm-kanban .crm-kanban__pipeline-selector {
+  display: inline-grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s-1);
+  width: 100%; padding: var(--ui-s-1); margin-bottom: var(--ui-s-3);
+  border-radius: var(--ui-r-lg); background: var(--ui-surface-2); border: 1px solid var(--ui-line);
+}
+.crm-kanban .crm-kanban__pipeline-tab {
+  display: flex; align-items: center; gap: var(--ui-s-3);
+  padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md);
+  border: 1px solid transparent; background: transparent; cursor: pointer; text-align: start;
+  transition: background var(--ui-dur-1), border-color var(--ui-dur-1), box-shadow var(--ui-dur-1);
+}
+.crm-kanban .crm-kanban__pipeline-tab:hover { background: var(--ui-surface); }
+.crm-kanban .crm-kanban__pipeline-tab.is-active {
+  background: var(--ui-surface); border-color: var(--ui-primary);
+  box-shadow: var(--ui-sh-1);
+}
+.crm-kanban .crm-kanban__pipeline-tab.is-seller.is-active {
+  border-color: var(--ui-accent);
+}
+@media (max-width: 720px) {
+  .crm-kanban .crm-kanban__pipeline-selector { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Stage column accent top borders & drag states (token-based, no inline styles) */
+.kanban-stage-column[data-stage-id="new"] { border-top: 3px solid var(--ui-info); }
+.kanban-stage-column[data-stage-id="contacted"] { border-top: 3px solid var(--ui-primary); }
+.kanban-stage-column[data-stage-id="site_visit"] { border-top: 3px solid var(--ui-accent); }
+.kanban-stage-column[data-stage-id="negotiating"] { border-top: 3px solid var(--ui-warning); }
+.kanban-stage-column[data-stage-id="closed"] { border-top: 3px solid var(--ui-success); }
+.kanban-stage-column[data-stage-id="inactive"] { border-top: 3px solid var(--ui-text-3); }
+.kanban-stage-column[data-stage-id="lost"] { border-top: 3px solid var(--ui-danger); }
+
+.kanban-stage-actions { display: flex; align-items: center; gap: 6px; }
+.kanban-stage-collapsed-count {
+  background: var(--ui-surface); color: var(--ui-text);
+  border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-full);
+  padding: 2px 7px; font-size: var(--ui-fs-1); font-weight: var(--ui-fw-bold);
+}
+.kanban-stage-collapsed-title {
+  writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: var(--ui-fs-1); font-weight: var(--ui-fw-bold);
+  color: var(--ui-text-2); letter-spacing: 0.03em; white-space: nowrap; margin-top: var(--ui-s-2);
+}
+[dir="ltr"] .kanban-stage-collapsed-title { transform: none; }
+.kb-card.is-dragging { opacity: 0.45; transform: scale(0.98); }
+.kb-high-value-pill--danger {
+  background: var(--ui-danger-tint); border-color: color-mix(in srgb, var(--ui-danger) 35%, transparent);
+  color: var(--ui-danger); font-weight: var(--ui-fw-bold);
+}
+.kb-menu-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--ui-text-3); }
+.kb-menu-dot[data-stage-id="new"] { background: var(--ui-info); }
+.kb-menu-dot[data-stage-id="contacted"] { background: var(--ui-primary-text); }
+.kb-menu-dot[data-stage-id="site_visit"] { background: var(--ui-accent); }
+.kb-menu-dot[data-stage-id="negotiating"] { background: var(--ui-warning); }
+.kb-menu-dot[data-stage-id="closed"] { background: var(--ui-success); }
+.kb-menu-dot[data-stage-id="lost"] { background: var(--ui-danger); }

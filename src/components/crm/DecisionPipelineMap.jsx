@@ -2,16 +2,20 @@ import { Fragment, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { categorySummary } from '../../utils/decisionInsights';
 import { pipelineCurves } from '../../utils/pipelineCurves';
 
-const TONE_HEX = { critical: '#dc2626', warning: '#d97706', info: '#2563eb', ok: '#059669' };
 const WORD_AR = { critical: 'عاجل', warning: 'تنبيه', info: 'ملحوظة', ok: 'تمام' };
 const WORD_EN = { critical: 'Critical', warning: 'Warning', info: 'Note', ok: 'OK' };
 const TAB = { marketing: 'marketing', sales: 'flow', ops: 'stock', finance: 'sales', hr: 'org' };
-const toneOf = (severity) => ({ critical: 'danger', warning: 'warning', info: 'info', ok: 'success' }[severity]);
+const toneOf = (severity) => ({ critical: 'danger', warning: 'warning', info: 'info', ok: 'success' }[severity] || 'neutral');
 
-function CategoryCard({ row, title, subtitle, word, onClick, setRef, step }) {
+function CategoryCard({ row, title, subtitle, word, onClick, setRef, step, featured = false }) {
   const tone = toneOf(row.severity);
   return (
-    <button ref={setRef} type="button" className={`dpm-card dpm-card--category ui-tone-${tone}`} onClick={onClick}>
+    <button
+      ref={setRef}
+      type="button"
+      className={`dpm-card dpm-card--category ui-tone-${tone} ${featured ? 'dpm-card--output' : ''}`.trim()}
+      onClick={onClick}
+    >
       {step && <span className="dpm-card__step" aria-hidden="true">{step}</span>}
       <span className="dpm-card__badge">{row.severity === 'ok' ? '✓' : row.count}</span>
       <strong className="dpm-card__title">{title}</strong>
@@ -34,20 +38,14 @@ function DeptCard({ dept, step, isAr, onClick, setRef }) {
   );
 }
 
-/** A small chevron between two consecutive steps, pointing the way reading continues (start → end). */
 function StepArrow({ isAr }) {
   return <span className="dpm-step-arrow" aria-hidden="true">{isAr ? '◂' : '▸'}</span>;
 }
 
 /**
- * «مركز القرار» كخط إنتاج: مدخلات تحت (المخزون + تقسيمات التسويق) بتتغذى بالمالية والموارد
- * البشرية في النص، وبتطلع نتيجة واحدة فوق (المبيعات) - منظور ثلاثي (isometric) بيوضح اتجاه
- * التدفق من تحت لفوق، بخطوط حقيقية بتتجمع من كل كارت لحد ما توصل للنتيجة، ملوّنة بحالة كل كارت.
- *
- * الخطوط بترسم في SVG برّه `.dpm-board` المحوّل بمنظور ثلاثي عمدًا: مراكز الكروت بتتحسب بـ
- * getBoundingClientRect (إحداثيات الشاشة النهائية بعد أي تحويل)، فلو الـ SVG نفسه كان جوه العنصر
- * المحوّل كان هياخد نفس تحويل الـ rotateX مرة تانية ويطلع غلط - الحل إنه يقعد في عنصر مش متحوّل،
- * ومكانه وحجمه بس بيتظبطوا على مكان وحجم اللوحة.
+ * «خريطة تدفق الشركة»: clean, crisp 2D layered pipeline (no 3D perspective blur).
+ * Top: Output (Sales) | Middle: Fuel (Finance & HR) | Bottom: Inputs (Stock + Marketing sequence).
+ * SVG Bezier connectors use CSS tone classes (no hardcoded hexes).
  */
 export default function DecisionPipelineMap({ insights = [], deptRows = [], lang = 'ar', onJumpTab }) {
   const isAr = lang !== 'en';
@@ -86,15 +84,15 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
         const c = center(el);
         const dept = deptRows.find((d) => d.id === key);
         const severity = key === 'ops' ? rowOf('ops').severity : (dept?.gap > 0 ? (dept.capacity === 0 ? 'critical' : 'warning') : 'ok');
-        inputs.push({ x: c.x, top: c.top, color: TONE_HEX[severity] });
+        inputs.push({ x: c.x, top: c.top, color: toneOf(severity) });
       }
       const financeC = center(financeEl);
       const hrC = center(hrEl);
       const salesC = center(salesEl);
       setCurves(pipelineCurves({
         inputs,
-        finance: { x: financeC.x, top: financeC.top, color: TONE_HEX[rowOf('finance').severity] },
-        hr: { x: hrC.x, top: hrC.top, color: TONE_HEX[rowOf('hr').severity] },
+        finance: { x: financeC.x, top: financeC.top, color: toneOf(rowOf('finance').severity) },
+        hr: { x: hrC.x, top: hrC.top, color: toneOf(rowOf('hr').severity) },
         sales: { x: salesC.x, bottom: salesC.bottom },
       }));
     };
@@ -109,11 +107,14 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
   return (
     <div className="dpm" dir={isAr ? 'rtl' : 'ltr'} ref={wrapRef}>
       <svg className="dpm-lines" style={{ left: box.left, top: box.top, width: box.w, height: box.h }} aria-hidden="true">
-        {curves.map((c, i) => <path key={i} d={c.d} stroke={c.color} />)}
+        {curves.map((c, i) => <path key={i} d={c.d} className={`ui-tone-${c.color}`} />)}
       </svg>
       <div className="dpm-board" ref={boardRef}>
         <div className="dpm-tier dpm-tier--inputs">
-          <p className="dpm-tier__label">{isAr ? 'المدخلات: تسلسل العمل من المخزون لحد ما الوحدة تتسوّق بالكامل' : 'Inputs: the real sequence, from inventory to the unit being fully marketed'}</p>
+          <div className="dpm-tier__head">
+            <span className="dpm-tier__tag">{isAr ? '١. المدخلات' : '1. Inputs'}</span>
+            <p className="dpm-tier__label">{isAr ? 'تسلسل العمل من المخزون لحد ما الوحدة تتسوّق بالكامل' : 'Sequence from inventory to full unit marketing'}</p>
+          </div>
           <div className="dpm-row dpm-row--sequence">
             <CategoryCard row={rowOf('ops')} title={isAr ? 'المخزون' : 'Inventory'} subtitle={isAr ? 'المعروض مقابل الطلب' : 'Supply vs demand'} word={WORD[rowOf('ops').severity]} onClick={jump(TAB.ops)} setRef={(el) => registerNode('ops', el)} step={1} />
             {deptRows.map((d, i) => (
@@ -126,7 +127,10 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
         </div>
 
         <div className="dpm-tier dpm-tier--fuel">
-          <p className="dpm-tier__label">{isAr ? 'التغذية: مين بيموّل ومين بينفّذ' : 'Fuel: who funds it, who executes it'}</p>
+          <div className="dpm-tier__head">
+            <span className="dpm-tier__tag">{isAr ? '٢. التغذية' : '2. Fuel'}</span>
+            <p className="dpm-tier__label">{isAr ? 'مين بيموّل ومين بينفّذ' : 'Who funds it, who executes it'}</p>
+          </div>
           <div className="dpm-row dpm-row--fuel">
             <CategoryCard row={rowOf('finance')} title={isAr ? 'المالية' : 'Finance'} subtitle={isAr ? 'الميزانية مقابل المصروف' : 'Budget vs actual spend'} word={WORD[rowOf('finance').severity]} onClick={jump(TAB.finance)} setRef={(el) => registerNode('finance', el)} />
             <CategoryCard row={rowOf('hr')} title={isAr ? 'الموارد البشرية' : 'HR'} subtitle={isAr ? 'العدد مقابل الحمل' : 'Headcount vs load'} word={WORD[rowOf('hr').severity]} onClick={jump(TAB.hr)} setRef={(el) => registerNode('hr', el)} />
@@ -134,9 +138,12 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
         </div>
 
         <div className="dpm-tier dpm-tier--output">
-          <p className="dpm-tier__label">{isAr ? 'النتيجة: المبيعات' : 'Output: sales'}</p>
+          <div className="dpm-tier__head">
+            <span className="dpm-tier__tag">{isAr ? '٣. النتيجة' : '3. Output'}</span>
+            <p className="dpm-tier__label">{isAr ? 'تحويل الفرص لصفقات' : 'Converting opportunities into deals'}</p>
+          </div>
           <div className="dpm-row dpm-row--output">
-            <CategoryCard row={rowOf('sales')} title={isAr ? 'المبيعات' : 'Sales'} subtitle={isAr ? 'ليدز → زيارات → صفقات' : 'Leads → visits → deals'} word={WORD[rowOf('sales').severity]} onClick={jump(TAB.sales)} setRef={(el) => registerNode('sales', el)} />
+            <CategoryCard row={rowOf('sales')} title={isAr ? 'المبيعات' : 'Sales'} subtitle={isAr ? 'ليدز → زيارات → صفقات' : 'Leads → visits → deals'} word={WORD[rowOf('sales').severity]} onClick={jump(TAB.sales)} setRef={(el) => registerNode('sales', el)} featured />
           </div>
         </div>
       </div>

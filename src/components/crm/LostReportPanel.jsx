@@ -3,7 +3,7 @@ import { TrendingUp, TrendingDown, Users, Building } from 'lucide-react';
 import { lostReport } from '../../utils/lostReport';
 import { STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
 import { isSellerLead } from '../../utils/crmLeadViews';
-import { EmptyState } from '../ui';
+import { Badge, EmptyState } from '../ui';
 import './performance-report.css';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -82,26 +82,31 @@ export default function LostReportPanel({ leads = [], range, prevRange = null, l
 
                 <div className="pr-block"><h3>{L('وجايين منين؟', 'From which source?')}</h3><Bars rows={r.sources} total={r.total} /></div>
 
-                <div className="pr-block">
-                  <h3>{L('أكبر الخسائر (القريبين الأول)', 'Biggest losses (close ones first)')}</h3>
-                  <ul className="pr-lost">
-                    {r.top.map(({ lead, reason, stage, commission, close }) => (
-                      <li key={lead.id}>
-                        <button type="button" onClick={() => onOpenLead?.(lead)}>
-                          <span className="pr-lost__name">{lead.name || L('عميل', 'Client')}</span>
-                          <span className="pr-lost__meta">
-                            {close && <span className="pr-pill is-warn">{L('كان قريب', 'was close')}</span>}
-                            <span className="pr-pill">{stageName(stage)}</span>
-                            <span className="pr-pill">{r.reasons.find((x) => x.id === reason)?.label}</span>
-                            {lead.ownerName && <span className="pr-pill">{lead.ownerName}</span>}
-                            {commission > 0 && <span className="pr-pill">{num(commission)} {L('ج', 'EGP')}</span>}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="pr-note">{L('دوس على العميل يفتح ملفه عشان تحاول معاه تاني أو تراجع سبب الخسارة.', 'Open a client to try again or review the reason.')}</p>
-                </div>
+                {r.top.length > 0 && (
+                  <div className="pr-block">
+                    <h3>{L('أكبر الخسائر (القريبين الأول)', 'Biggest losses (close ones first)')}</h3>
+                    <ul className="pr-lost">
+                      {r.top.map(({ lead, reason, stage, commission, close }) => {
+                        const reasonText = r.reasons.find((x) => x.id === reason)?.label;
+                        return (
+                          <li key={lead.id}>
+                            <button type="button" onClick={() => onOpenLead?.(lead)}>
+                              <span className="pr-lost__name">{lead.name || L('عميل', 'Client')}</span>
+                              <span className="pr-lost__meta">
+                                {close && <Badge tone="danger">{L('كان قريب', 'was close')}</Badge>}
+                                <Badge tone="neutral">{stageName(stage)}</Badge>
+                                {reasonText && <Badge tone="warning">{reasonText}</Badge>}
+                                {lead.ownerName && <Badge tone="info">{lead.ownerName}</Badge>}
+                                {commission > 0 && <Badge tone="accent">{num(commission)} {L('ج', 'EGP')}</Badge>}
+                              </span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="pr-note">{L('دوس على العميل يفتح ملفه عشان تحاول معاه تاني أو تراجع سبب الخسارة.', 'Open a client to try again or review the reason.')}</p>
+                  </div>
+                )}
               </>
             )}
           </div>

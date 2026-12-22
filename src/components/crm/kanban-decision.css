@@ -36,10 +36,10 @@
 .kb-decide__sub-label { font-weight: var(--ui-fw-bold); color: var(--ui-text); }
 .kb-decide__row.is-danger .kb-decide__sub-label { color: var(--ui-danger); }
 .kb-decide__sub-dot { display: none; }
-.kb-decide__sub-next { color: #0B1C36; font-weight: 500; line-height: 1.35; white-space: normal; }
+.kb-decide__sub-next { color: var(--ui-text-2); font-weight: var(--ui-fw-medium); line-height: 1.35; white-space: normal; }
 .kb-decide__wa {
   flex-shrink: 0; width: var(--ui-touch); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-  background: var(--ui-green-tint); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); color: var(--ui-success);
+  background: var(--ui-success-tint); border: 1px solid color-mix(in srgb, var(--ui-success) 25%, var(--ui-line)); border-radius: var(--ui-r-md); color: var(--ui-success);
 }
 .kb-decide__wa:hover { border-color: var(--ui-success); }
 
@@ -65,31 +65,31 @@
 /* Card situation: what happened last with the client (outcome / converted / not suitable) */
 .kb-situation {
   display: flex; align-items: center; gap: 6px;
-  padding: 4px 8px; border-radius: var(--ui-r-sm, 6px);
-  font-size: var(--ui-fs-1, 11px); line-height: 1.35; margin-top: 5px;
+  padding: 4px 8px; border-radius: var(--ui-r-sm);
+  font-size: var(--ui-fs-1); line-height: 1.35; margin-top: 4px;
   background: var(--ui-surface-2); border: 1px solid var(--ui-line);
-  color: var(--ui-text-2); transition: all 0.15s ease;
+  color: var(--ui-text-2); transition: background var(--ui-dur-1), border-color var(--ui-dur-1);
 }
 .kb-situation__dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; background: var(--ui-text-3); }
 .kb-situation__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kb-situation__prefix { font-weight: 700; color: var(--ui-text); margin-inline-end: 2px; }
+.kb-situation__prefix { font-weight: var(--ui-fw-bold); color: var(--ui-text); margin-inline-end: 2px; }
 .kb-situation__time { font-size: 10px; color: var(--ui-text-3); white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 
-.kb-situation.is-good { background: var(--ui-success-tint, rgba(16, 185, 129, 0.08)); border-color: rgba(16, 185, 129, 0.28); color: var(--ui-text); }
-.kb-situation.is-good .kb-situation__dot { background: var(--ui-success, #10b981); }
-.kb-situation.is-good .kb-situation__prefix { color: var(--ui-success, #059669); }
+.kb-situation.is-good { background: var(--ui-success-tint); border-color: color-mix(in srgb, var(--ui-success) 28%, var(--ui-line)); color: var(--ui-text); }
+.kb-situation.is-good .kb-situation__dot { background: var(--ui-success); }
+.kb-situation.is-good .kb-situation__prefix { color: var(--ui-success); }
 
-.kb-situation.is-bad { background: var(--ui-danger-tint, rgba(239, 68, 68, 0.08)); border-color: rgba(239, 68, 68, 0.28); color: var(--ui-text); }
-.kb-situation.is-bad .kb-situation__dot { background: var(--ui-danger, #ef4444); }
-.kb-situation.is-bad .kb-situation__prefix { color: var(--ui-danger, #dc2626); }
+.kb-situation.is-bad { background: var(--ui-danger-tint); border-color: color-mix(in srgb, var(--ui-danger) 28%, var(--ui-line)); color: var(--ui-text); }
+.kb-situation.is-bad .kb-situation__dot { background: var(--ui-danger); }
+.kb-situation.is-bad .kb-situation__prefix { color: var(--ui-danger); }
 
-.kb-situation.is-warn { background: var(--ui-warning-tint, rgba(245, 158, 11, 0.08)); border-color: rgba(245, 158, 11, 0.28); color: var(--ui-text); }
-.kb-situation.is-warn .kb-situation__dot { background: var(--ui-warning, #f59e0b); }
-.kb-situation.is-warn .kb-situation__prefix { color: var(--ui-warning, #d97706); }
+.kb-situation.is-warn { background: var(--ui-warning-tint); border-color: color-mix(in srgb, var(--ui-warning) 28%, var(--ui-line)); color: var(--ui-text); }
+.kb-situation.is-warn .kb-situation__dot { background: var(--ui-warning); }
+.kb-situation.is-warn .kb-situation__prefix { color: var(--ui-warning); }
 
-.kb-situation.is-info { background: rgba(11, 28, 54, 0.06); border-color: rgba(11, 28, 54, 0.22); color: var(--ui-text); }
-.kb-situation.is-info .kb-situation__dot { background: #0B1C36; }
-.kb-situation.is-info .kb-situation__prefix { color: #0B1C36; }
+.kb-situation.is-info { background: var(--ui-primary-tint); border-color: color-mix(in srgb, var(--ui-primary) 22%, var(--ui-line)); color: var(--ui-text); }
+.kb-situation.is-info .kb-situation__dot { background: var(--ui-primary-text); }
+.kb-situation.is-info .kb-situation__prefix { color: var(--ui-primary-text); }
 
 /* Quiet cards: actions appear on hover or focus (always there on touch screens and on cards that need action) */
 @media (hover: hover) and (pointer: fine) {

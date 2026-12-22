@@ -120,15 +120,16 @@ function LinkBuilder({ L, onCopied, properties = [] }) {
 }
 
 /** «تقرير الحملات»: what each ad brought, how far those clients got, and what that cost. */
-export default function CampaignReportPanel({ leads = [], properties = [], lang = 'ar', seesPhones = false, triggerToast }) {
-  const isAr = lang === 'ar';
+export default function CampaignReportPanel({ leads = [], properties = [], lang = 'ar', seesPhones = false, triggerToast, externalRange = null }) {
+  const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const [by, setBy] = useState('campaign');
   const [now] = useState(() => Date.now());
   const [preset, setPreset] = useState('30');
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [mode, setMode] = useState('none');
-  const range = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
+  const localRange = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
+  const range = externalRange || localRange;
   const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
   const [spend, setSpend] = useState(readSpend);
   const [openRow, setOpenRow] = useState(null); // the one row.key whose client list is shown
@@ -327,7 +328,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
           ))}
         </div>
       </div>
-      <ReportControls ctl={ctl} range={range} now={now} isAr={isAr} showCompare={false} />
+      {!externalRange && <ReportControls ctl={ctl} range={range} now={now} isAr={isAr} showCompare={false} />}
       {totals.spend > 0 && (
         <p className="cr-note">
           {L('تنبيه: الإنفاق المسجّل هو إجمالي الحملة التراكمي، بينما العملاء والزيارات مفلترة على الفترة المختارة فقط. للمقارنة الأدق اختر «آخر 90 يوم» أو «من أول السنة».', 'Note: recorded spend is cumulative per campaign while leads and visits are filtered by the selected period. Use a wider period (90d / YTD) for closer CPL/ROI.')}

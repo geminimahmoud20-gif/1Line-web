@@ -115,14 +115,19 @@ export default function KanbanPipeline({
   const sameNumber = useMemo(() => duplicatesById(leads), [leads]);
   const propertiesByLead = useMemo(() => listingByLead(properties, leads), [properties, leads]);
   const [draggedLeadId, setDraggedLeadId] = useState(null);
+  const [dragOverStageId, setDragOverStageId] = useState(null);
   const [schedulingVisitLead, setSchedulingVisitLead] = useState(null);
   const [inspectionLead, setInspectionLead] = useState(null);
-  const [leadToDelete, setLeadToDelete] = useState(null);
   // A lead dropped on «خسارة» asks why first
   const [lostFor, setLostFor] = useState(null);
   const [blockerModal, setBlockerModal] = useState(null);
   // Two separate pipelines: requests (buyers) and offers (owners and brokers), each with its own stages and card
-  const [filterType, setFilterType] = useState('buyer');
+  const [filterType, setFilterTypeState] = useState('buyer');
+  const lastPipelineRef = useRef('buyer');
+  const setFilterType = (next) => {
+    if (next === 'buyer' || next === 'seller') lastPipelineRef.current = next;
+    setFilterTypeState(next);
+  };
   const isPhone = useMediaQuery('(max-width: 640px)');
   const [phoneStage, setPhoneStage] = useState('new');
   // Columns read as an owner's pipeline when only owners or brokers are shown
@@ -404,14 +409,20 @@ export default function KanbanPipeline({
     [filteredLeads]
   );
 
-  // Drag & Drop Handlers
+  // Drag & Drop + Unified Stage Transition Handlers
   const handleDragStart = (e, leadId) => {
     setDraggedLeadId(leadId);
     e.dataTransfer.setData('text/plain', leadId);
   };
 
-  const handleDragOver = (e) => {
+  const handleDragEnd = () => {
+    setDraggedLeadId(null);
+    setDragOverStageId(null);
+  };
+
+  const handleDragOver = (e, stageId) => {
     e.preventDefault();
+    if (stageId && dragOverStageId !== stageId) setDragOverStageId(stageId);
   };
 
   const STAGE_DEFAULT_OUTCOMES = {
@@ -419,139 +430,6 @@ export default function KanbanPipeline({
     site_visit: { id: 'viewing_set', ar: 'تم تحديد موعد معاينة' },
     negotiating: { id: 'offer', ar: 'تقديم عرض وتفاوض' },
     closed: { id: 'agreed', ar: 'اتفاق وحجز' }
-  };
-
-  const handleDrop = (e, targetStageId) => {
-    e.preventDefault();
-    const leadId = e.dataTransfer.getData('text/plain') || draggedLeadId;
-    if (leadId) {
-      const targetLead = leads.find(l => l.id === leadId);
-      if (targetLead && boardColumnOf(targetLead.status) === targetStageId) { setDraggedLeadId(null); return; }
-      if (targetLead && targetStageId === 'lost') { setLostFor(targetLead); setDraggedLeadId(null); return; }
-      if (targetLead && !stageOk(targetLead, targetStageId)) { setDraggedLeadId(null); return; }
-      if (targetLead && onUpdateLead) {
-        const defOutcome = STAGE_DEFAULT_OUTCOMES[targetStageId];
-        let outcomePatch = {};
-        if (defOutcome && !targetLead.outcomes?.some((o) => o.id === defOutcome.id)) {
-          const entry = {
-            id: defOutcome.id,
-            at: new Date().toISOString(),
-            by: String(currentUser?.uid || ''),
-            n: String(currentUser?.displayName || 'مسؤول المبيعات').slice(0, 40)
-          };
-          outcomePatch = {
-            outcomes: [...(targetLead.outcomes || []), entry].slice(-30),
-            lastOutcome: defOutcome.id,
-            lastOutcomeAt: entry.at
-          };
-        }
-
-        const validation = validateStageTransition(targetLead, targetStageId, {
-          userRole: activeRole,
-          isFounderApproved: targetLead.isFounderApproved || activeRole === 'super_admin'
-        });
-
-        const prevStageId = targetLead.status || 'new';
-        const stageObj = PIPELINE_STAGES.find((s) => s.id === targetStageId);
-        const stageTitle = isAr ? stageObj?.title_ar || targetStageId : stageObj?.title_en || targetStageId;
-
-        const updates = { 
-          status: targetStageId,
-          statusUpdatedAt: new Date().toISOString(),
-          lastActivityAt: new Date().toISOString(),
-          ...outcomePatch,
-          ...(prevStageId === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {})
-        };
-        if (validation.nextTask) {
-          updates.latestHandoffTask = validation.nextTask;
-          const crmTask = handoffToCrmTask(validation.nextTask, targetLead, currentUser);
-          if (crmTask) {
-            addTask(crmTask).catch(() => {});
-          }
-        }
-        // Spawn automated Playbook Tasks for this stage
-        const playbookTasks = generatePlaybookTasksForStage(targetLead, targetStageId, currentUser);
-        if (playbookTasks.length > 0) {
-          playbookTasks.forEach((pt) => { addTask(pt).catch(() => {}); });
-        }
-        onUpdateLead(leadId, updates, targetLead.version);
-
-        if (triggerToast) {
-          triggerToast(
-            isAr ? `تم نقل العميل بنجاح إلى مرحلة ${stageTitle}` : `Lead moved to ${stageTitle}`,
-            'success',
-            {
-              onUndo: () => {
-                onUpdateLead(leadId, { status: prevStageId, _undo: true, lastActivityAt: new Date().toISOString() });
-              },
-              undoLabel: isAr ? 'تراجع' : 'Undo',
-              duration: 6000
-            }
-          );
-        }
-      }
-    }
-    setDraggedLeadId(null);
-  };
-
-  // Quick Move to Next Stage
-  const handleMoveToNextStage = (lead) => {
-    const currentIndex = PIPELINE_STAGES.findIndex(s => s.id === boardColumnOf(lead.status));
-    if (currentIndex >= 0 && currentIndex < PROGRESS_COUNT - 1) {
-      const prevStageId = lead.status || 'new';
-      const nextStage = PIPELINE_STAGES[currentIndex + 1];
-      if (!stageOk(lead, nextStage.id)) return;
-
-      const defOutcome = STAGE_DEFAULT_OUTCOMES[nextStage.id];
-      let outcomePatch = {};
-      if (defOutcome && !lead.outcomes?.some((o) => o.id === defOutcome.id)) {
-        const entry = {
-          id: defOutcome.id,
-          at: new Date().toISOString(),
-          by: String(currentUser?.uid || ''),
-          n: String(currentUser?.displayName || 'مسؤول المبيعات').slice(0, 40)
-        };
-        outcomePatch = {
-          outcomes: [...(lead.outcomes || []), entry].slice(-30),
-          lastOutcome: defOutcome.id,
-          lastOutcomeAt: entry.at
-        };
-      }
-
-      const validation = validateStageTransition(lead, nextStage.id, {
-        userRole: activeRole,
-        isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin'
-      });
-
-      const stageTitle = isAr ? nextStage.title_ar : nextStage.title_en;
-
-      if (onUpdateLead) {
-        const updates = { 
-          status: nextStage.id,
-          statusUpdatedAt: new Date().toISOString(),
-          lastActivityAt: new Date().toISOString(),
-          ...outcomePatch
-        };
-        if (validation.nextTask) {
-          updates.latestHandoffTask = validation.nextTask;
-        }
-        onUpdateLead(lead.id, updates, lead.version);
-
-        if (triggerToast) {
-          triggerToast(
-            isAr ? `تم نقل العميل إلى مرحلة: ${stageTitle}` : `Moved to ${stageTitle}`,
-            'success',
-            {
-              onUndo: () => {
-                onUpdateLead(lead.id, { status: prevStageId, _undo: true, lastActivityAt: new Date().toISOString() });
-              },
-              undoLabel: isAr ? 'تراجع' : 'Undo',
-              duration: 6000
-            }
-          );
-        }
-      }
-    }
   };
 
   // Blocks a transition that is missing its mandatory deliverable, showing StageDeliverableModal instead
@@ -568,83 +446,133 @@ export default function KanbanPipeline({
     return true;
   };
 
-  // Quick Move to Previous Stage
-  const handleMoveToPrevStage = (lead) => {
-    const currentIndex = PIPELINE_STAGES.findIndex(s => s.id === boardColumnOf(lead.status));
-    if (currentIndex > 0 && currentIndex < PROGRESS_COUNT) {
-      const currentStageId = lead.status || 'new';
-      const prevStage = PIPELINE_STAGES[currentIndex - 1];
-      if (!stageOk(lead, prevStage.id)) return;
-      if (onUpdateLead) {
-        onUpdateLead(lead.id, { 
-          status: prevStage.id,
-          statusUpdatedAt: new Date().toISOString(),
-          lastActivityAt: new Date().toISOString()
-        }, lead.version);
-        if (triggerToast) {
-          triggerToast(
-            isAr ? `تم إرجاع العميل إلى مرحلة: ${prevStage.title_ar}` : `Moved back to ${prevStage.title_en}`,
-            'info',
-            {
-              onUndo: () => {
-                onUpdateLead(lead.id, { status: currentStageId, _undo: true, lastActivityAt: new Date().toISOString() });
-              },
-              undoLabel: isAr ? 'تراجع' : 'Undo',
-              duration: 6000
-            }
-          );
-        }
-      }
-    }
-  };
+  const commitStageMove = (lead, targetStageId, { extraUpdates = {}, isBack = false, toastMsg = '' } = {}) => {
+    if (!lead || !targetStageId || boardColumnOf(lead.status) === targetStageId) return false;
+    if (targetStageId === 'lost') { setLostFor(lead); return false; }
+    if (!stageOk(lead, targetStageId)) return false;
+    if (!onUpdateLead) return false;
 
-  // Direct Move to Any Specific Stage
-  const handleMoveToSpecificStage = (lead, targetStageId) => {
-    if (!lead || !targetStageId || boardColumnOf(lead.status) === targetStageId) return;
-    if (!stageOk(lead, targetStageId)) return;
-    if (targetStageId === 'lost') { setLostFor(lead); return; }
     const prevStageId = lead.status || 'new';
-    // stageOk already confirmed this transition is allowed; re-run it only to read .nextTask
+    const defOutcome = !isBack ? STAGE_DEFAULT_OUTCOMES[targetStageId] : null;
+    let outcomePatch = {};
+    if (defOutcome && !lead.outcomes?.some((o) => o.id === defOutcome.id)) {
+      const entry = {
+        id: defOutcome.id,
+        at: new Date().toISOString(),
+        by: String(currentUser?.uid || ''),
+        n: String(currentUser?.displayName || 'مسؤول المبيعات').slice(0, 40)
+      };
+      outcomePatch = {
+        outcomes: [...(lead.outcomes || []), entry].slice(-30),
+        lastOutcome: defOutcome.id,
+        lastOutcomeAt: entry.at
+      };
+    }
+
     const validation = validateStageTransition(lead, targetStageId, {
       userRole: activeRole,
       isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin'
     });
 
-    if (onUpdateLead) {
-      const updates = { 
-        status: targetStageId,
-        statusUpdatedAt: new Date().toISOString(),
-        lastActivityAt: new Date().toISOString(),
-        ...(prevStageId === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {})
-      };
-      if (validation.nextTask) {
-        updates.latestHandoffTask = validation.nextTask;
-      }
-      onUpdateLead(lead.id, updates, lead.version);
-      const targetStage = PIPELINE_STAGES.find(s => s.id === targetStageId);
-      if (triggerToast) {
-        triggerToast(
-          isAr ? `تم نقل العميل مباشرة إلى مرحلة: ${targetStage?.title_ar || targetStageId}` : `Moved to ${targetStage?.title_en || targetStageId}`,
-          'success',
-          {
-            onUndo: () => {
-              onUpdateLead(lead.id, { status: prevStageId, _undo: true, lastActivityAt: new Date().toISOString() });
-            },
-            undoLabel: isAr ? 'تراجع' : 'Undo',
-            duration: 6000
-          }
-        );
+    const stageObj = stagesOfLead(lead).find((s) => s.id === targetStageId);
+    const stageTitle = isAr ? stageObj?.title_ar || targetStageId : stageObj?.title_en || targetStageId;
+    const nowIso = new Date().toISOString();
+
+    const updates = {
+      status: targetStageId,
+      statusUpdatedAt: nowIso,
+      lastActivityAt: nowIso,
+      ...outcomePatch,
+      ...(prevStageId === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {}),
+      ...extraUpdates
+    };
+    if (validation.nextTask) {
+      updates.latestHandoffTask = validation.nextTask;
+      const crmTask = handoffToCrmTask(validation.nextTask, lead, currentUser);
+      if (crmTask) addTask(crmTask).catch(() => {});
+    }
+    if (!isBack) {
+      const playbookTasks = generatePlaybookTasksForStage(lead, targetStageId, currentUser);
+      if (playbookTasks.length > 0) {
+        playbookTasks.forEach((pt) => { addTask(pt).catch(() => {}); });
       }
     }
+
+    onUpdateLead(lead.id, updates, lead.version);
+
+    if (triggerToast) {
+      triggerToast(
+        toastMsg || (isAr ? `تم نقل العميل بنجاح إلى مرحلة ${stageTitle}` : `Lead moved to ${stageTitle}`),
+        isBack ? 'info' : 'success',
+        {
+          onUndo: () => {
+            onUpdateLead(lead.id, { status: prevStageId, _undo: true, lastActivityAt: new Date().toISOString() }, (lead.version || 0) + 1);
+          },
+          undoLabel: isAr ? 'تراجع' : 'Undo',
+          duration: 6000
+        }
+      );
+    }
+    return true;
+  };
+
+  const handleDrop = (e, targetStageId) => {
+    e.preventDefault();
+    const leadId = e.dataTransfer.getData('text/plain') || draggedLeadId;
+    if (leadId) {
+      const targetLead = leads.find((l) => l.id === leadId);
+      commitStageMove(targetLead, targetStageId);
+    }
+    setDraggedLeadId(null);
+    setDragOverStageId(null);
+  };
+
+  const handleMoveToNextStage = (lead) => {
+    const list = stagesOfLead(lead);
+    const currentIndex = list.findIndex((s) => s.id === boardColumnOf(lead.status));
+    if (currentIndex >= 0 && currentIndex < PROGRESS_COUNT - 1) {
+      commitStageMove(lead, list[currentIndex + 1].id);
+    }
+  };
+
+  const handleMoveToPrevStage = (lead) => {
+    const list = stagesOfLead(lead);
+    const currentIndex = list.findIndex((s) => s.id === boardColumnOf(lead.status));
+    if (currentIndex > 0 && currentIndex < PROGRESS_COUNT) {
+      const prevStage = list[currentIndex - 1];
+      commitStageMove(lead, prevStage.id, {
+        isBack: true,
+        toastMsg: isAr ? `تم إرجاع العميل إلى مرحلة: ${prevStage.title_ar}` : `Moved back to ${prevStage.title_en}`
+      });
+    }
+  };
+
+  const handleMoveToSpecificStage = (lead, targetStageId) => {
+    commitStageMove(lead, targetStageId);
+  };
+
+  const handleDeleteLead = async (lead) => {
+    if (!onDeleteLead || !lead) return;
+    const ok = await confirm({
+      title: isAr ? 'تأكيد حذف العميل' : 'Confirm Delete Lead',
+      message: isAr
+        ? `هل أنت متأكد من حذف العميل "${lead.name || 'بدون اسم'}" نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`
+        : `Permanently delete lead "${lead.name || 'Unnamed'}"? This cannot be undone.`,
+      confirmLabel: isAr ? 'حذف نهائي' : 'Delete',
+      tone: 'danger'
+    });
+    if (!ok) return;
+    onDeleteLead(lead.id);
+    triggerToast?.(isAr ? 'تم حذف العميل بنجاح من مسار المبيعات' : 'Lead deleted successfully', 'info');
   };
 
   // Test or duplicate deals: archived (hidden here and in the inbox, restorable from the leads table)
   const handleArchive = async (lead) => {
     if (!onUpdateLead) return;
     if (!(await confirm(archivePrompt({ name: lead.name, isAr })))) return;
-    onUpdateLead(lead.id, { isArchived: true, lastActivityAt: new Date().toISOString() });
+    onUpdateLead(lead.id, { isArchived: true, lastActivityAt: new Date().toISOString() }, lead.version);
     triggerToast?.(isAr ? 'اتنقل للأرشيف واتخفى من المسار' : 'Archived', 'info', {
-      onUndo: () => onUpdateLead(lead.id, { isArchived: false, lastActivityAt: new Date().toISOString() }),
+      onUndo: () => onUpdateLead(lead.id, { isArchived: false, lastActivityAt: new Date().toISOString() }, (lead.version || 0) + 1),
       undoLabel: isAr ? 'تراجع' : 'Undo',
       duration: 6000
     });
@@ -662,7 +590,7 @@ export default function KanbanPipeline({
     const label = CLIENT_TYPES.find((t) => t.id === type);
     onUpdateLead(lead.id, { type, lastActivityAt: new Date().toISOString() }, lead.version);
     triggerToast?.(isAr ? `اتحدّد: ${label?.ar || type}` : `Set to ${label?.en || type}`, 'success', {
-      onUndo: () => onUpdateLead(lead.id, { type: prev, _undo: true, lastActivityAt: new Date().toISOString() }),
+      onUndo: () => onUpdateLead(lead.id, { type: prev, _undo: true, lastActivityAt: new Date().toISOString() }, (lead.version || 0) + 1),
       undoLabel: isAr ? 'تراجع' : 'Undo',
       duration: 6000
     });
@@ -675,19 +603,25 @@ export default function KanbanPipeline({
     // An owner gets an owner's message for his stage (valuation, exclusive contract…), not a buyer's request wording
     const text = isSellerLead(lead)
       ? ownerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle }).msg
-      : isAr 
+      : isAr
       ? `مرحباً أ. ${lead.name || 'العميل الكريم'}، معك مستشار شركة 1Line للحلول العقارية بسوهاج بخصوص طلبكم (${propTitle} في ${areaTitle}). يسعدنا تزويدك بالتفاصيل.`
       : `Hello ${lead.name}, this is 1Line Real Estate following up on your request for ${propTitle} in ${areaTitle}.`;
     window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   const handleScheduleVisit = (leadId, visitDetails) => {
-    if (onUpdateLead) {
-      onUpdateLead(leadId, {
-        status: 'site_visit',
-        siteVisit: visitDetails,
-        followUp: `معاينة مجدولة يوم ${visitDetails.visitDate} الساعة ${visitDetails.visitTime}`
-      });
+    const lead = leads.find((l) => l.id === leadId);
+    const visitPatch = {
+      siteVisit: visitDetails,
+      followUp: `معاينة مجدولة يوم ${visitDetails.visitDate} الساعة ${visitDetails.visitTime}`
+    };
+    if (lead && boardColumnOf(lead.status) !== 'site_visit') {
+      const moved = commitStageMove(lead, 'site_visit', { extraUpdates: visitPatch });
+      if (!moved && onUpdateLead) {
+        onUpdateLead(leadId, { ...visitPatch, lastActivityAt: new Date().toISOString() }, lead.version);
+      }
+    } else if (onUpdateLead && lead) {
+      onUpdateLead(leadId, { ...visitPatch, lastActivityAt: new Date().toISOString() }, lead.version);
     }
   };
 
@@ -892,9 +826,18 @@ export default function KanbanPipeline({
               {isAr ? `عرض الكل (${leads.filter((l) => isOpenLead(l)).length})` : `All (${leads.filter((l) => isOpenLead(l)).length})`}
             </button>
           ) : (
-            <Chip pressed onClick={() => setFilterType('seller')}>
+            <Chip pressed onClick={() => setFilterType(lastPipelineRef.current)}>
               {isAr ? 'الكل معروض (انقر للعودة للمسار)' : 'Showing all (click to exit)'}
             </Chip>
+          )}
+          {hasActiveKanbanFilters(kanbanFilters) && (
+            <button
+              type="button"
+              className="crm-kanban__show-all-btn"
+              onClick={() => setKanbanFilters(EMPTY_KANBAN_FILTERS)}
+            >
+              {isAr ? 'مسح الفلاتر ×' : 'Clear filters ×'}
+            </button>
           )}
         </div>
 
@@ -996,6 +939,18 @@ export default function KanbanPipeline({
         </div>
       )}
 
+      {/* Synced top horizontal scrollbar when board overflows */}
+      {!isPhone && boardWidth > 0 && (
+        <div
+          ref={topBarRef}
+          className="crm-kanban__topscroll"
+          onScroll={() => syncScroll(topBarRef.current, boardRef.current)}
+          aria-hidden="true"
+        >
+          <div ref={topTrackRef} />
+        </div>
+      )}
+
       {/* Kanban Stages Board */}
       <div
         ref={boardRef}
@@ -1003,7 +958,6 @@ export default function KanbanPipeline({
         onScroll={() => syncScroll(boardRef.current, topBarRef.current)}
         style={{
           display: 'grid',
-          // Empty columns stay wide enough so stage names never truncate
           gridTemplateColumns: isPhone ? 'minmax(0, 1fr)' : PIPELINE_STAGES.map((s) => {
             if (collapsedStages.includes(s.id)) return '54px';
             const empty = !(leadsByStage[s.id] || []).length;
@@ -1015,21 +969,24 @@ export default function KanbanPipeline({
         {(isPhone ? PIPELINE_STAGES.filter((st) => st.id === phoneStageId) : PIPELINE_STAGES).map((stage) => {
           const isCollapsed = !isPhone && collapsedStages.includes(stage.id);
           const allStageLeads = leadsByStage[stage.id] || [];
-          const isOpen = openStages.includes(stage.id);
+          const isFilteringActive = Boolean(searchQuery.trim() || hasActiveKanbanFilters(kanbanFilters) || onlyAttention);
+          const isOpen = isFilteringActive || openStages.includes(stage.id);
           const stageLeads = isOpen ? allStageLeads : allStageLeads.slice(0, CARDS_PER_STAGE);
           const hiddenCount = allStageLeads.length - stageLeads.length;
           const { count, totalVolume, unbudgetedCount } = stageStatsMap[stage.id] || { count: 0, totalVolume: 0, unbudgetedCount: 0 };
+          const isDragOver = dragOverStageId === stage.id;
 
           if (isCollapsed) {
             return (
               <div
                 key={stage.id}
-                className="kanban-stage-column is-collapsed"
-                onDragOver={handleDragOver}
+                data-stage-id={stage.id}
+                className={`kanban-stage-column is-collapsed${isDragOver ? ' is-dragover' : ''}`}
+                onDragOver={(e) => handleDragOver(e, stage.id)}
+                onDragLeave={() => setDragOverStageId((prev) => (prev === stage.id ? null : prev))}
                 onDrop={(e) => handleDrop(e, stage.id)}
                 onClick={() => toggleStageCollapse(stage.id)}
                 title={isAr ? `انقر لتوسيع مرحلة "${stage.title_ar}" (${count} صفقات)` : `Click to expand "${stage.title_en}" (${count})`}
-                style={{ borderTop: `3px solid ${stage.color}` }}
               >
                 <button
                   type="button"
@@ -1043,28 +1000,11 @@ export default function KanbanPipeline({
                   <ChevronRight size={14} style={{ transform: isAr ? 'rotate(180deg)' : 'none' }} />
                 </button>
 
-                <span style={{
-                  background: 'var(--crm-card)',
-                  color: stage.color,
-                  border: `1px solid ${stage.color}`,
-                  borderRadius: '12px',
-                  padding: '2px 6px',
-                  fontSize: 'var(--crm-text-xs)',
-                  fontWeight: 800
-                }}>
+                <span className="kanban-stage-collapsed-count">
                   {count}
                 </span>
 
-                <div style={{
-                  writingMode: 'vertical-rl',
-                  transform: isAr ? 'rotate(180deg)' : 'none',
-                  fontSize: 'var(--crm-text-xs)',
-                  fontWeight: 700,
-                  color: 'var(--crm-ink)',
-                  letterSpacing: '0.04em',
-                  whiteSpace: 'nowrap',
-                  marginTop: '10px'
-                }}>
+                <div className="kanban-stage-collapsed-title">
                   {isAr ? stage.title_ar : stage.title_en}
                 </div>
               </div>
@@ -1074,10 +1014,15 @@ export default function KanbanPipeline({
           return (
             <div
               key={stage.id}
-              className="kanban-stage-column"
-              onDragOver={handleDragOver}
+              data-stage-id={stage.id}
+              className={`kanban-stage-column${isDragOver ? ' is-dragover' : ''}`}
+              onDragOver={(e) => handleDragOver(e, stage.id)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget)) {
+                  setDragOverStageId((prev) => (prev === stage.id ? null : prev));
+                }
+              }}
               onDrop={(e) => handleDrop(e, stage.id)}
-              style={{ borderTop: `3px solid ${stage.color}` }}
             >
               {/* Stage Header */}
               <div className="kanban-stage-header">
@@ -1107,7 +1052,7 @@ export default function KanbanPipeline({
                     </button>
                   )}
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <div className="kanban-stage-actions">
                   <span className="kanban-stage-count-pill">
                     {count}
                   </span>
@@ -1161,12 +1106,13 @@ export default function KanbanPipeline({
                         key={lead.id}
                         draggable
                         onDragStart={(e) => handleDragStart(e, lead.id)}
+                        onDragEnd={handleDragEnd}
                         data-stage={stage.id}
-                        className={`kb-card animate-fadeIn ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}`}
+                        className={`kb-card animate-fadeIn ${draggedLeadId === lead.id ? 'is-dragging' : ''} ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}`}
                         aria-label={`${leadName} — ${isAr ? stage.title_ar : stage.title_en}`}
                       >
                         <div className="kb-card-top">
-                          {(filterType === 'investor' || filterType === 'account') && <span className="kb-type">{typeBadge.label}</span>}
+                          {(filterType === 'all' || filterType === 'investor' || filterType === 'account') && <span className="kb-type">{typeBadge.label}</span>}
                           {/* The offers board holds owners and brokers: each card says which (owner, valuation request, broker) */}
                           {filterType === 'seller' && <span className="kb-type">{isAr ? clientRoleOf(lead).ar : clientRoleOf(lead).en}</span>}
                           {lead.brokerId && (
@@ -1193,13 +1139,7 @@ export default function KanbanPipeline({
                           )}
                           {isPropRejected && (
                             <span
-                              className="kb-high-value-pill"
-                              style={{
-                                background: 'rgba(239, 68, 68, 0.12)',
-                                borderColor: 'rgba(239, 68, 68, 0.35)',
-                                color: 'var(--crm-danger)',
-                                fontWeight: 700
-                              }}
+                              className="kb-high-value-pill kb-high-value-pill--danger"
                               title={isAr ? 'تم رفض العقار المربوط بهذا العميل من الإدارة' : 'Property was rejected by management'}
                             >
                               <ShieldAlert size={11} aria-hidden="true" />
@@ -1310,12 +1250,14 @@ export default function KanbanPipeline({
                                   {isAr ? `انقل لـ«${stagesOfLead(lead)[stageIndex + 1].title_ar}»` : `Move to ${stagesOfLead(lead)[stageIndex + 1].title_en}`}
                                 </button>
                               )}
-                              {/* Direct Jump To Any Stage */}
+                              {/* Direct Jump To Any Stage (excluding current and next-stage which has its own button above) */}
                               <div className="kb-menu-header">
                                 <span className="kb-menu-header-label">
                                   {isAr ? 'نقل مباشر إلى مرحلة:' : 'Direct Move to:'}
                                 </span>
-                                {stagesOfLead(lead).filter(s => s.id !== boardColumnOf(lead.status)).map(targetStage => (
+                                {stagesOfLead(lead)
+                                  .filter((s, idx) => s.id !== boardColumnOf(lead.status) && !(stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && idx === stageIndex + 1))
+                                  .map((targetStage) => (
                                   <button
                                     key={targetStage.id}
                                     type="button"
@@ -1324,7 +1266,7 @@ export default function KanbanPipeline({
                                       handleMoveToSpecificStage(lead, targetStage.id);
                                     }}
                                   >
-                                    <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: targetStage.color, flexShrink: 0 }} />
+                                    <span className="kb-menu-dot" data-stage-id={targetStage.id} aria-hidden="true" />
                                     <span>{isAr ? targetStage.title_ar : targetStage.title_en}</span>
                                   </button>
                                 ))}
@@ -1347,7 +1289,7 @@ export default function KanbanPipeline({
                                 </button>
                               )}
                               {onDeleteLead && (
-                                <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); setLeadToDelete(lead); }}>
+                                <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); handleDeleteLead(lead); }}>
                                   <Trash2 size={14} aria-hidden="true" />{isAr ? 'حذف العميل' : 'Delete'}
                                 </button>
                               )}
@@ -1403,57 +1345,6 @@ export default function KanbanPipeline({
           triggerToast={triggerToast}
           currentUser={currentUser}
         />
-      )}
-
-      {/* Delete Confirmation Modal */}
-      {leadToDelete && (
-        <div className="track-modal-backdrop" onClick={() => setLeadToDelete(null)}>
-          <div className="property-form-modal-card animate-fadeIn" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '440px', width: '90%', background: 'var(--crm-card)', border: '1px solid var(--crm-line)', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)' }}>
-            <div className="modal-form-header" style={{ borderBottom: '1px solid var(--crm-line)', padding: '16px 20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Trash2 size={20} style={{ color: 'var(--crm-danger)' }} />
-                <h3 style={{ margin: 0, color: 'var(--crm-ink)', fontSize: 'var(--crm-text-lg)', fontWeight: 700 }}>
-                  {isAr ? 'تأكيد حذف العميل' : 'Confirm Delete Lead'}
-                </h3>
-              </div>
-              <button type="button" className="drawer-close-btn" onClick={() => setLeadToDelete(null)}>✕</button>
-            </div>
-            <div style={{ padding: '20px' }}>
-              <p style={{ color: 'var(--crm-body)', fontSize: 'var(--crm-text-base)', lineHeight: '1.6', margin: '0 0 20px 0' }}>
-                {isAr 
-                  ? `هل أنت متأكد من رغبتك في حذف العميل "${leadToDelete.name || 'بدون اسم'}" نهائياً من خط أنابيب المبيعات؟ لا يمكن التراجع عن هذا الإجراء.`
-                  : `Are you sure you want to permanently delete lead "${leadToDelete.name || 'Unnamed'}"? This action cannot be undone.`}
-              </p>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  onClick={() => setLeadToDelete(null)}
-                  style={{ background: 'var(--crm-subtle)', border: '1px solid var(--crm-line-strong)', color: 'var(--crm-body)' }}
-                >
-                  {isAr ? 'إلغاء' : 'Cancel'}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    if (onDeleteLead) {
-                      onDeleteLead(leadToDelete.id);
-                      if (triggerToast) {
-                        triggerToast(isAr ? 'تم حذف العميل بنجاح من مسار المبيعات' : 'Lead deleted successfully', 'info');
-                      }
-                    }
-                    setLeadToDelete(null);
-                  }}
-                  style={{ background: 'var(--crm-danger-solid)', color: 'var(--crm-on-dark)', border: 'none' }}
-                >
-                  <Trash2 size={15} />
-                  <span>{isAr ? 'تأكيد الحذف' : 'Delete'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* 1Line OS Lost Reason Modal */}
