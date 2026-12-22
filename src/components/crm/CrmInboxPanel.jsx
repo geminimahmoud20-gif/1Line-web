@@ -484,7 +484,7 @@ export default function CrmInboxPanel({
     if (!onUpdateLead || !reassignTo) return;
     const member = reassignTo === '__none__' ? null : assignees.find((m) => (m.uid || `name:${m.name}`) === reassignTo);
     if (reassignTo !== '__none__' && !member) return;
-    onUpdateLead(lead.id, reassignUpdates(lead, member));
+    onUpdateLead(lead.id, reassignUpdates(lead, member), lead.version);
     setReassigningLeadId(null);
     setReassignTo('');
     triggerToast?.(
@@ -499,9 +499,9 @@ export default function CrmInboxPanel({
   const handleArchive = async (lead) => {
     if (!onUpdateLead) return;
     if (!(await confirm(archivePrompt({ name: lead.name, isAr })))) return;
-    onUpdateLead(lead.id, { isArchived: true, lastActivityAt: new Date().toISOString() });
+    onUpdateLead(lead.id, { isArchived: true, lastActivityAt: new Date().toISOString() }, lead.version);
     triggerToast?.(isAr ? 'الطلب اتخفى من الوارد واتنقل للأرشيف' : 'Request archived', 'info', {
-      onUndo: () => onUpdateLead(lead.id, { isArchived: false, lastActivityAt: new Date().toISOString() }),
+      onUndo: () => onUpdateLead(lead.id, { isArchived: false, lastActivityAt: new Date().toISOString() }, (lead.version || 0) + 1),
       undoLabel: isAr ? 'تراجع' : 'Undo'
     });
   };

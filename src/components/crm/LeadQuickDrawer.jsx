@@ -257,13 +257,15 @@ export default function LeadQuickDrawer({
     const noteEntry = `[${timeStr}] تم تحديث المرحلة إلى: "${isAr ? stageObj?.label_ar : stageObj?.label_en}"`;
     const updatedNotes = lead.notes ? `${noteEntry}\n${lead.notes}` : noteEntry;
 
+    const nowIso = new Date().toISOString();
     const updates = {
       status: newStatus,
+      statusUpdatedAt: nowIso,
       _bypassGate: true,
       _forceStage: true,
-      ...(newStatus === 'lost' ? { ...lostFields, lostAt: new Date().toISOString() } : (lead.status === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {})),
+      ...(newStatus === 'lost' ? { ...lostFields, lostAt: nowIso } : (lead.status === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {})),
       notes: updatedNotes,
-      lastActivityAt: new Date().toISOString(),
+      lastActivityAt: nowIso,
       ...(nextHandoff ? { latestHandoffTask: nextHandoff } : {})
     };
 
@@ -443,7 +445,8 @@ export default function LeadQuickDrawer({
         ? 'هل أنت متأكد من الحذف النهائي للعميل؟ سيتم مسح سجل المكالمات والمتابعات بالكامل. إذا كان العميل غير مهتم، يفضل نقله لمرحلة «خسارة» مع ذكر السبب لحفظ السجل.'
         : 'Are you sure you want to permanently delete this lead? All call logs and history will be lost.',
       confirmLabel: isAr ? 'تأكيد الحذف النهائي' : 'Delete',
-      cancelLabel: isAr ? 'إلغاء' : 'Cancel'
+      cancelLabel: isAr ? 'إلغاء' : 'Cancel',
+      tone: 'danger'
     });
     if (!ok) return;
     onDeleteLead(lead.id);
@@ -487,17 +490,32 @@ export default function LeadQuickDrawer({
       triggerToast?.(isAr ? 'يرجى اختيار العقار وموعد المعاينة' : 'Please select property & date', 'error');
       return;
     }
+    const validation = validateStageTransition(lead, 'site_visit', {
+      userRole: activeRole,
+      isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin'
+    });
+    if (!validation.allowed) {
+      setInlineBlocker({
+        targetStatus: 'site_visit',
+        deliverableKey: validation.deliverableKey,
+        missingDeliverable: validation.missingDeliverable
+      });
+      triggerToast?.(validation.missingDeliverable, 'error');
+      return;
+    }
     const matchedProp = properties.find(p => p.id === selectedViewingPropId);
     const dateFormatted = new Date(viewingDateTime).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US');
     const viewingEntry = `[معاينة مجدولة ${dateFormatted}]: عقار ${matchedProp?.id} — ${matchedProp?.title_ar || matchedProp?.title_en}`;
     const updatedNotes = lead.notes ? `${viewingEntry}\n${lead.notes}` : viewingEntry;
+    const nowIso = new Date().toISOString();
 
     const ok = await onUpdateLead(lead.id, {
       status: 'site_visit',
+      statusUpdatedAt: nowIso,
       nextFollowUpAt: new Date(viewingDateTime).toISOString(),
       notes: updatedNotes,
       viewingPropertyId: selectedViewingPropId,
-      lastActivityAt: new Date().toISOString()
+      lastActivityAt: nowIso
     }, lead.version);
 
     if (ok === false) return;
@@ -607,7 +625,7 @@ export default function LeadQuickDrawer({
     const prev = lead.type || 'account';
     onUpdateLead?.(lead.id, { type, lastActivityAt: new Date().toISOString() }, lead.version);
     triggerToast?.(isAr ? 'اتحدّد نوع العميل' : 'Client type set', 'success', {
-      onUndo: () => onUpdateLead?.(lead.id, { type: prev, _undo: true, lastActivityAt: new Date().toISOString() }),
+      onUndo: () => onUpdateLead?.(lead.id, { type: prev, _undo: true, lastActivityAt: new Date().toISOString() }, (lead.version || 0) + 1),
       undoLabel: isAr ? 'تراجع' : 'Undo',
       duration: 6000
     });
