@@ -30,7 +30,7 @@ import { useProperties } from '../../context/PropertiesContext';
 import LeadTableRowActions from './LeadTableRowActions';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { leadScore, LEAD_SCORE_HIGH } from '../../utils/crmLeadViews';
-import { PageHeader, Button, Chip, Select, Badge, Avatar, EmptyState } from '../ui';
+import { PageHeader, Button, Chip, Select, Badge, EmptyState } from '../ui';
 import { cx } from '../ui/cx';
 import './leads-tab.css';
 import './client-card.css';
@@ -555,44 +555,37 @@ export default function LeadsTab({
         )}
       />
 
-      {/* Desktop: the numbers that decide the day, each one a shortcut to its list */}
+      {/* Compact KPI summary strip (clicking filters the table) */}
       <div className="crm-leads__kpis" role="group" aria-label={isAr ? 'ملخص العملاء' : 'Clients summary'}>
         <button type="button" className={`crm-kpi ${leadFilter === 'all' ? 'is-on' : ''}`} onClick={() => setLeadFilter('all')}>
-          <span className="crm-kpi__label">{isAr ? 'إجمالي العملاء' : 'Clients'}</span>
-          <b className="crm-kpi__value">{leads.length}{leadsHasMore ? '+' : ''}</b>
-          <small>{isAr ? `${filteredLeads.length} ظاهر بالفلتر` : `${filteredLeads.length} shown`}{counts.lost > 0 ? ` · ${counts.lost} ${isAr ? 'خسارة' : 'lost'}` : ''}{leadsHasMore ? (isAr ? ' · محمّل الأحدث فقط' : ' · newest loaded') : ''}</small>
+          <div className="crm-kpi__top">
+            <span className="crm-kpi__label">{isAr ? 'إجمالي العملاء' : 'Clients'}</span>
+            <b className="crm-kpi__value">{leads.length}{leadsHasMore ? '+' : ''}</b>
+          </div>
+          <small>{isAr ? `${filteredLeads.length} ظاهر` : `${filteredLeads.length} shown`}{counts.lost > 0 ? ` · ${counts.lost} ${isAr ? 'خسارة' : 'lost'}` : ''}</small>
         </button>
         <button type="button" className={`crm-kpi ${counts.late > 0 ? 'is-danger' : ''} ${leadFilter === 'unanswered' ? 'is-on' : ''}`} onClick={() => setLeadFilter('unanswered')}>
-          <span className="crm-kpi__label">{isAr ? 'مستني أول رد' : 'Awaiting reply'}</span>
-          <b className="crm-kpi__value">{counts.unanswered}</b>
-          <small>{counts.late > 0 ? (isAr ? `${counts.late} اتأخر الرد عليهم` : `${counts.late} waiting too long`) : (isAr ? 'مفيش حد اتأخر' : 'Nobody late')}</small>
+          <div className="crm-kpi__top">
+            <span className="crm-kpi__label">{isAr ? 'مستني أول رد' : 'Awaiting reply'}</span>
+            <b className="crm-kpi__value">{counts.unanswered}</b>
+          </div>
+          <small>{counts.late > 0 ? (isAr ? `${counts.late} اتأخر الرد عليهم` : `${counts.late} waiting too long`) : (isAr ? 'الكل في الوقت' : 'All on time')}</small>
         </button>
         <button type="button" className={`crm-kpi ${counts.overdue > 0 ? 'is-warn' : ''} ${leadFilter === 'due' ? 'is-on' : ''}`} onClick={() => setLeadFilter('due')}>
-          <span className="crm-kpi__label">{isAr ? 'متابعات النهارده' : 'Follow-ups today'}</span>
-          <b className="crm-kpi__value">{counts.due}</b>
+          <div className="crm-kpi__top">
+            <span className="crm-kpi__label">{isAr ? 'متابعات النهارده' : 'Follow-ups today'}</span>
+            <b className="crm-kpi__value">{counts.due}</b>
+          </div>
           <small>{counts.overdue > 0 ? (isAr ? `${counts.overdue} متأخرة` : `${counts.overdue} overdue`) : (isAr ? 'في ميعادها' : 'On time')}</small>
         </button>
         <div className="crm-kpi is-static">
-          <span className="crm-kpi__label">{isAr ? 'نسبة الإغلاق' : 'Win rate'}</span>
-          <b className="crm-kpi__value"><bdi>{kpiStats.winRate}%</bdi></b>
-          <small>{kpiStats.decided > 0 ? (isAr ? `${kpiStats.won} من ${kpiStats.decided} قرار نهائي` : `${kpiStats.won} of ${kpiStats.decided} decided`) : (isAr ? 'من القرارات النهائية' : 'Of final decisions')}</small>
+          <div className="crm-kpi__top">
+            <span className="crm-kpi__label">{isAr ? 'نسبة الإغلاق' : 'Win rate'}</span>
+            <b className="crm-kpi__value"><bdi>{kpiStats.winRate}%</bdi></b>
+          </div>
+          <small>{kpiStats.decided > 0 ? (isAr ? `${kpiStats.won} من ${kpiStats.decided} قرار` : `${kpiStats.won} of ${kpiStats.decided} decided`) : (isAr ? 'من القرارات النهائية' : 'Final decisions')}</small>
         </div>
       </div>
-
-      {(counts.late > 0 || counts.due > 0) && (
-        <div className="crm-leads__urgent" role="status">
-          {counts.late > 0 && (
-            <button type="button" className="crm-leads__urgent-btn is-late" onClick={() => setLeadFilter('unanswered')}>
-              {isAr ? `${counts.late} عميل اتأخر الرد عليه` : `${counts.late} waiting too long`}
-            </button>
-          )}
-          {counts.due > 0 && (
-            <button type="button" className="crm-leads__urgent-btn" onClick={() => setLeadFilter('due')}>
-              {isAr ? `${counts.due} متابعة النهارده أو متأخرة` : `${counts.due} follow-ups due`}
-            </button>
-          )}
-        </div>
-      )}
 
       <div className="crm-leads__views" role="group" aria-label={isAr ? 'عرض العملاء' : 'Client views'}>
         <Chip pressed={leadFilter === 'all'} count={counts.all} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
@@ -913,12 +906,9 @@ export default function LeadsTab({
                     <div className="crm-skeleton-line" style={{ width: '18px', height: '18px', borderRadius: '4px' }} />
                   </td>
                   <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <div className="crm-skeleton-avatar" />
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div className="crm-skeleton-line" style={{ width: '120px', height: '14px' }} />
-                        <div className="crm-skeleton-line" style={{ width: '80px', height: '11px' }} />
-                      </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      <div className="crm-skeleton-line" style={{ width: '120px', height: '14px' }} />
+                      <div className="crm-skeleton-line" style={{ width: '80px', height: '11px' }} />
                     </div>
                   </td>
                   {visibleColumns.requirements && <td><div className="crm-skeleton-line" style={{ width: '100px', height: '14px' }} /></td>}
@@ -980,7 +970,6 @@ export default function LeadsTab({
                   {/* Client Info + 360 Trigger */}
                   <td data-label={isAr ? 'الاسم والملف' : 'Name & Profile'}>
                     <div className="crm-client-identity-wrap">
-                      <Avatar name={l.name || ''} size="sm" />
                       <div className="crm-client-identity-meta">
                         <div className="crm-client-identity-row">
                           <button
@@ -1272,9 +1261,6 @@ export default function LeadsTab({
                   {visibleColumns.agent && (
                     <td data-label={isAr ? 'المسؤول' : 'Agent'}>
                       <div className="crm-agent-select-wrap">
-                        <div className="crm-agent-avatar-sm">
-                          {(l.ownerName || l.claimedBy || (l.assignedTo && l.assignedTo !== 'Unassigned' ? l.assignedTo : '—')).charAt(0)}
-                        </div>
                         <select 
                           disabled={!canEdit}
                           value={assigneeValue(l)}

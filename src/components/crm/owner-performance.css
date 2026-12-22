@@ -1,5 +1,5 @@
-.op { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: 14px; margin: 0 0 12px; overflow: hidden; }
-.op__toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; background: none; border: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
+.op { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); margin: 0; overflow: hidden; }
+.op__toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; background: none; border: 0; font: inherit; font-size: var(--ui-fs-2); font-weight: 600; color: var(--ui-text-2); cursor: pointer; }
 .op__chev { margin-inline-start: auto; transition: transform .15s; }
 .op__chev.is-open { transform: rotate(180deg); }
 .op__scroll { overflow-x: auto; border-top: 1px solid var(--ui-line); }
@@ -31,9 +31,9 @@
 .op__tile.is-good dd { color: var(--ui-success); }
 @media (max-width: 640px) { .op__funnel { gap: 4px; } }
 
-.op-wrap { margin: 0 0 12px; }
+.op-wrap { margin: 0; }
 .op-wrap > .op { margin: 0; }
-.op__modes { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ui-text-3) 12%, transparent); }
+.op__modes { display: inline-flex; gap: 4px; padding: 3px; margin-bottom: 6px; border-radius: 999px; background: color-mix(in srgb, var(--ui-text-3) 12%, transparent); }
 .op__mode { padding: 5px 14px; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 13px; color: var(--ui-text-2); cursor: pointer; }
 .op__mode.is-on { background: var(--ui-surface); color: var(--ui-text); font-weight: 700; box-shadow: 0 1px 2px color-mix(in srgb, var(--ui-text) 15%, transparent); }
 .op__period { padding: 12px 0 4px; }

@@ -21,8 +21,7 @@ const agoLabel = (ms, now, isAr) => {
  * (tap a row to open that person's clients). With a person picked: their stages, what is waiting,
  * how fast they first reply, and what they closed or lost.
  */
-function Current({ isAr, leads, owners, ownerFilter, onPickOwner, onOpenLead, now: externalNow = null }) {
-  const [open, setOpen] = useState(false);
+function Current({ isAr, leads, owners, ownerFilter, onPickOwner, onOpenLead, now: externalNow = null, open = false, onToggleOpen }) {
   const [localNow] = useState(() => Date.now());
   const now = externalNow || localNow;
   const picked = ownerFilter && ownerFilter !== 'all';
@@ -40,10 +39,10 @@ function Current({ isAr, leads, owners, ownerFilter, onPickOwner, onOpenLead, no
   if (!picked) {
     return (
       <section className="op" aria-label={isAr ? 'أداء الفريق' : 'Team performance'}>
-        <button type="button" className="op__toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <BarChart3 size={16} aria-hidden="true" />
+        <button type="button" className="op__toggle" aria-expanded={open} onClick={onToggleOpen}>
+          <BarChart3 size={15} aria-hidden="true" />
           <span>{isAr ? 'أداء المسؤولين' : 'Team performance'}</span>
-          <ChevronDown size={16} aria-hidden="true" className={cx('op__chev', open && 'is-open')} />
+          <ChevronDown size={15} aria-hidden="true" className={cx('op__chev', open && 'is-open')} />
         </button>
         {open && (
           <div className="op__scroll">
@@ -226,13 +225,20 @@ function Period({ isAr, leads, tasks, people, ownerFilter, onPickOwner }) {
 /** «الوضع الحالي» (stages and what is waiting now) or «خلال فترة» (what was done in a chosen period) */
 export default function OwnerPerformance(props) {
   const [mode, setMode] = useState('now');
+  const [open, setOpen] = useState(false);
+  const picked = props.ownerFilter && props.ownerFilter !== 'all';
+  const showModes = picked || open;
   return (
     <div className="op-wrap">
-      <div className="op__modes" role="tablist" aria-label={props.isAr ? 'نوع العرض' : 'View'}>
-        <button type="button" role="tab" aria-selected={mode === 'now'} className={cx('op__mode', mode === 'now' && 'is-on')} onClick={() => setMode('now')}>{props.isAr ? 'الوضع الحالي' : 'Right now'}</button>
-        <button type="button" role="tab" aria-selected={mode === 'period'} className={cx('op__mode', mode === 'period' && 'is-on')} onClick={() => setMode('period')}>{props.isAr ? 'خلال فترة' : 'In a period'}</button>
-      </div>
-      {mode === 'now' ? <Current {...props} /> : (
+      {showModes && (
+        <div className="op__modes" role="tablist" aria-label={props.isAr ? 'نوع العرض' : 'View'}>
+          <button type="button" role="tab" aria-selected={mode === 'now'} className={cx('op__mode', mode === 'now' && 'is-on')} onClick={() => setMode('now')}>{props.isAr ? 'الوضع الحالي' : 'Right now'}</button>
+          <button type="button" role="tab" aria-selected={mode === 'period'} className={cx('op__mode', mode === 'period' && 'is-on')} onClick={() => setMode('period')}>{props.isAr ? 'خلال فترة' : 'In a period'}</button>
+        </div>
+      )}
+      {mode === 'now' || !showModes ? (
+        <Current {...props} open={open} onToggleOpen={() => setOpen((v) => !v)} />
+      ) : (
         <section className="op" aria-label={props.isAr ? 'أداء خلال فترة' : 'Performance in a period'}>
           <Period isAr={props.isAr} leads={props.leads} tasks={props.tasks || []} people={props.people || []} ownerFilter={props.ownerFilter} onPickOwner={props.onPickOwner} />
         </section>
