@@ -284,6 +284,33 @@
   min-width: 150px;
 }
 
+.crm-leads__active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.crm-leads__active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--ui-radius-pill);
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 35%, var(--ui-border));
+  background: var(--ui-accent-tint);
+  color: var(--ui-accent-text);
+  font-size: var(--ui-fs-1);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.crm-leads__active-pill:hover {
+  background: color-mix(in srgb, var(--ui-accent-tint) 80%, var(--ui-accent));
+  border-color: var(--ui-accent);
+}
+
 /* ---------- Bulk Action Bar ---------- */
 .crm-leads__bulk {
   display: flex;

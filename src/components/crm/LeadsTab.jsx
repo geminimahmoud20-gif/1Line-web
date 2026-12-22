@@ -781,6 +781,47 @@ export default function LeadsTab({
         </div>
       </div>
 
+      {(searchQuery.trim() || temperatureFilter !== 'all' || ownerFilter !== 'all' || sourceFilter !== 'all' || dateFilter !== 'all' || areaFilter !== 'all') && (
+        <div className="crm-leads__active-filters" role="region" aria-label={isAr ? 'الفلاتر النشطة' : 'Active filters'}>
+          {searchQuery.trim() && (
+            <button type="button" className="crm-leads__active-pill" onClick={() => setSearchQuery('')}>
+              <span>{isAr ? `بحث: ${searchQuery.trim()}` : `Search: ${searchQuery.trim()}`}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+          {temperatureFilter !== 'all' && (
+            <button type="button" className="crm-leads__active-pill" onClick={() => setTemperatureFilter('all')}>
+              <span>{isAr ? `الاهتمام: ${TEMPERATURES[temperatureFilter]?.ar || temperatureFilter}` : `Temp: ${TEMPERATURES[temperatureFilter]?.en || temperatureFilter}`}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+          {ownerFilter !== 'all' && setOwnerFilter && (
+            <button type="button" className="crm-leads__active-pill" onClick={() => setOwnerFilter('all')}>
+              <span>{isAr ? `المسؤول: ${ownerOptions.find((o) => o.value === ownerFilter)?.label || ownerFilter}` : `Owner: ${ownerOptions.find((o) => o.value === ownerFilter)?.label || ownerFilter}`}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+          {sourceFilter !== 'all' && setSourceFilter && (
+            <button type="button" className="crm-leads__active-pill" onClick={() => setSourceFilter('all')}>
+              <span>{isAr ? `المصدر: ${LEAD_SOURCES.find((s) => s.id === sourceFilter)?.ar || sourceFilter}` : `Source: ${LEAD_SOURCES.find((s) => s.id === sourceFilter)?.en || sourceFilter}`}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+          {dateFilter !== 'all' && setDateFilter && (
+            <button type="button" className="crm-leads__active-pill" onClick={() => setDateFilter('all')}>
+              <span>{isAr ? `الفترة: ${dateFilter}` : `Date: ${dateFilter}`}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+          {areaFilter !== 'all' && (
+            <button type="button" className="crm-leads__active-pill" onClick={() => setAreaFilter('all')}>
+              <span>{isAr ? `المنطقة: ${getLocalizedArea(areaFilter)}` : `Area: ${getLocalizedArea(areaFilter)}`}</span>
+              <X size={13} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
+
       {visibleSelectedIds.length > 0 && (
         <div className="crm-leads__bulk" role="region" aria-label={isAr ? 'إجراءات على المحدد' : 'Bulk actions'}>
           <span className="crm-leads__bulk-count">
@@ -1295,20 +1336,32 @@ export default function LeadsTab({
           )}
         </tbody>
       </table>
-      {filteredLeads.length > visibleLeads.length && (
+      {(filteredLeads.length > 0 || leadsHasMore) && (
         <div className="crm-leads__more-rows">
-          <Button variant="secondary" onClick={() => setPageLimit((p) => p + PAGE_SIZE)}>
+          <span>
             {isAr
-              ? `عرض ${Math.min(PAGE_SIZE, filteredLeads.length - visibleLeads.length)} عميل إضافي (متبقي ${filteredLeads.length - visibleLeads.length})`
-              : `Show ${Math.min(PAGE_SIZE, filteredLeads.length - visibleLeads.length)} more (${filteredLeads.length - visibleLeads.length} left)`}
-          </Button>
-        </div>
-      )}
-      {leadsHasMore && (
-        <div className="crm-leads__more-rows">
-          <Button variant="secondary" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={loadMoreLeads}>
-            {isAr ? `اعرض عملاء أقدم (ظاهر أحدث ${leads.length})` : `Load older clients (showing newest ${leads.length})`}
-          </Button>
+              ? `ظاهر ${visibleLeads.length} من أصل ${filteredLeads.length} عميل`
+              : `Showing ${visibleLeads.length} of ${filteredLeads.length} clients`}
+          </span>
+          <div className="crm-leads__head-actions">
+            {filteredLeads.length > visibleLeads.length && (
+              <Button variant="secondary" size="sm" onClick={() => setPageLimit((p) => p + PAGE_SIZE)}>
+                {isAr
+                  ? `عرض ${Math.min(PAGE_SIZE, filteredLeads.length - visibleLeads.length)} عميل إضافي`
+                  : `Show ${Math.min(PAGE_SIZE, filteredLeads.length - visibleLeads.length)} more`}
+              </Button>
+            )}
+            {filteredLeads.length > visibleLeads.length && filteredLeads.length - visibleLeads.length <= 250 && (
+              <Button variant="ghost" size="sm" onClick={() => setPageLimit(filteredLeads.length)}>
+                {isAr ? 'عرض الكل' : 'Show all'}
+              </Button>
+            )}
+            {leadsHasMore && (
+              <Button variant="secondary" size="sm" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={loadMoreLeads}>
+                {isAr ? `تحميل عملاء أقدم (محمّل ${leads.length})` : `Load older clients (${leads.length} loaded)`}
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>
