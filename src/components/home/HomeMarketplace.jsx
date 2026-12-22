@@ -64,7 +64,7 @@ export default function HomeMarketplace({
         <div className="hx-seg" role="tablist" aria-label={lang === 'ar' ? 'نوع العرض' : 'Listing view'}>
           {[
             { id: 'properties', icon: Building, ar: 'العقارات المعروضة', en: 'Properties', count: showPropertiesCount ? activePublished.length : 0 },
-            { id: 'demands', icon: Users, ar: 'طلبات المشترين الكاش', en: 'Cash buyer demands', count: showDemandsCount ? realDemands.length : 0 }
+            { id: 'demands', icon: Users, ar: 'طلبات المشترين', en: 'Buyer demands', count: showDemandsCount ? realDemands.length : 0 }
           ].map(({ id, icon: Icon, ar, en, count }) => (
             <button
               key={id}

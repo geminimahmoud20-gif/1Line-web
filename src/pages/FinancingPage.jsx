@@ -71,7 +71,7 @@ export default function FinancingPage({ lang = 'ar' }) {
       {/* 🧮 Interactive Calculator Engine (Front and Center) */}
       <div className="financing-main-content">
         <div className="financing-content-container">
-          <MortgageRoiCalculator lang={lang} />
+          <MortgageRoiCalculator lang={lang} showCatalogLink />
         </div>
       </div>
 

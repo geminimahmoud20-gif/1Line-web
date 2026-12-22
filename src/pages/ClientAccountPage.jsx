@@ -405,7 +405,7 @@ export default function ClientAccountPage({
             className={`account-tab-btn ${activeTab === 'favorites' ? 'active' : ''}`}
             onClick={() => setActiveTab('favorites')}
           >
-            <Heart size={16} fill={activeTab === 'favorites' ? '#ef4444' : 'none'} color={activeTab === 'favorites' ? '#ef4444' : 'currentColor'} />
+            <Heart size={16} fill={activeTab === 'favorites' ? 'var(--ui-danger)' : 'none'} color={activeTab === 'favorites' ? 'var(--ui-danger)' : 'currentColor'} />
             <span>{isAr ? 'المفضلة' : 'Saved'}</span>
             <span className="tab-pill-count">{favoriteProperties.length}</span>
           </button>
@@ -415,7 +415,7 @@ export default function ClientAccountPage({
             className={`account-tab-btn ${activeTab === 'compare' ? 'active' : ''}`}
             onClick={() => setActiveTab('compare')}
           >
-            <Scale size={16} color={activeTab === 'compare' ? '#d97706' : 'currentColor'} />
+            <Scale size={16} color={activeTab === 'compare' ? 'var(--ui-warning)' : 'currentColor'} />
             <span>{isAr ? 'المقارنة' : 'Compare'}</span>
             <span className="tab-pill-count">{compareList.length}</span>
           </button>
@@ -425,7 +425,7 @@ export default function ClientAccountPage({
             className={`account-tab-btn ${activeTab === 'inquiries' ? 'active' : ''}`}
             onClick={() => setActiveTab('inquiries')}
           >
-            <Calendar size={16} color={activeTab === 'inquiries' ? '#059669' : 'currentColor'} />
+            <Calendar size={16} color={activeTab === 'inquiries' ? 'var(--ui-success)' : 'currentColor'} />
             <span>{isAr ? 'طلباتي' : 'Requests'}</span>
             <span className="tab-pill-count">{totalInquiriesCount}</span>
           </button>
@@ -436,7 +436,7 @@ export default function ClientAccountPage({
               className={`account-tab-btn ${activeTab === 'listings' ? 'active' : ''}`}
               onClick={() => setActiveTab('listings')}
             >
-              <Building size={16} color={activeTab === 'listings' ? '#059669' : 'currentColor'} />
+              <Building size={16} color={activeTab === 'listings' ? 'var(--ui-success)' : 'currentColor'} />
               <span>{isAr ? 'وحداتي' : 'My Units'}</span>
               <span className="tab-pill-count">{clientListings.length}</span>
             </button>

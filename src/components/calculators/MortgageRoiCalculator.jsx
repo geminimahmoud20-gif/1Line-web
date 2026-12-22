@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Calculator, TrendingUp, Sparkles, Copy, Check, Building2, Landmark, Handshake, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Calculator, TrendingUp, Sparkles, Copy, Check, Building2, Landmark, Handshake, ShieldCheck, Search } from 'lucide-react';
 import { trackEvent } from '../../utils/visitorTracker';
 import { getWhatsAppUrl, getDynamicPhone } from '../../utils/founderCmsData';
 import { formatCurrencyPrice } from '../../utils/currencyAndBenchmark';
@@ -21,7 +22,8 @@ export default function MortgageRoiCalculator({
   // opens on the same monthly figure the listing shows instead of inventing a 12% bank rate.
   initialInterestRate = 12,
   initialMonthlyRent = 18000,
-  rentIsEstimate = true
+  rentIsEstimate = true,
+  showCatalogLink = false
 }) {
   const [activeTab, setActiveTab] = useState('mortgage'); // 'mortgage' | 'roi'
   const [price, setPrice] = useState(initialPrice);
@@ -671,11 +673,22 @@ export default function MortgageRoiCalculator({
 
               {/* Action Buttons */}
               <div className="calc-card-footer" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {showCatalogLink && Number(price) > 0 && (
+                  <Link
+                    to={`/properties?maxPrice=${Math.round(Number(price))}&paymentPlan=installments`}
+                    className="btn btn-primary btn-full calc-cta-btn"
+                  >
+                    <Search size={16} />
+                    <span>{isAr ? 'اعرض عقارات تناسب القسط ده' : 'Show properties fitting this plan'}</span>
+                  </Link>
+                )}
+
                 <a
                   href={getWhatsAppUrl(`مرحباً 1Line، أريد الاستفسار عن تمويل عقار بقيمة ${formatCurrency(price)} وقسط شهري ${formatCurrency(monthlyInstallment)} بنظام ${interestRate}% لمدة ${years} سنوات.`)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn btn-primary btn-full calc-cta-btn"
+                  className={showCatalogLink ? 'btn btn-outline btn-full' : 'btn btn-primary btn-full calc-cta-btn'}
+                  style={showCatalogLink ? { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' } : undefined}
                 >
                   <Sparkles size={16} className="text-gold" />
                   <span>{isAr ? 'طلب موافقة تمويل مبدئية فورية' : 'Request Instant Pre-Approval'}</span>

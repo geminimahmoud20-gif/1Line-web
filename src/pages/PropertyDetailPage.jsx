@@ -1139,12 +1139,12 @@ export default function PropertyDetailPage({
                     onClick={() => setShowOfferModal(true)}
                     title={isAr ? 'قدّم عرض سعر تفاوضي' : 'Make an offer'}
                     style={{
-                      background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
-                      color: '#ffffff',
+                      background: 'var(--ui-accent)',
+                      color: 'var(--ui-on-primary)',
                       fontWeight: 800,
                       fontSize: '0.8rem',
                       padding: '8px 12px',
-                      borderRadius: '10px',
+                      borderRadius: 'var(--ui-r-md)',
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: '4px',
