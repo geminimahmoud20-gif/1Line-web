@@ -523,3 +523,8 @@
   .crm-layout .crm-leads.is-compact .crm-table tbody tr.crm-lead-row > td:last-child .ui-icon-btn,
   .crm-layout .crm-leads.is-compact .crm-table tbody tr.crm-lead-row > td:last-child button { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
 }
+
+.crm-th--check, .crm-td--check { width: 36px; text-align: center; }
+.crm-check-input { cursor: pointer; }
+.crm-th--schedule { min-width: 150px; }
+.crm-lead-visit-wrap { margin-top: 5px; }

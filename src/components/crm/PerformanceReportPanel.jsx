@@ -40,15 +40,15 @@ const SIDES = [
 ];
 
 /** How a number moved against the comparison: the text, and good / bad / flat */
-function delta(m, v, compared) {
+function delta(m, v, compared, L = (ar) => ar) {
   if (!compared) return null;
   const { cur, prev, change } = v;
   if (m.points) {
     const d = cur - prev;
-    return { text: d === 0 ? 'زي ما هو' : `${d > 0 ? '+' : ''}${d} نقطة`, tone: d === 0 ? 'flat' : (d > 0) !== Boolean(m.lowerBetter) ? 'good' : 'bad', up: d > 0 };
+    return { text: d === 0 ? L('زي ما هو', 'No change') : `${d > 0 ? '+' : ''}${d} ${L('نقطة', 'pts')}`, tone: d === 0 ? 'flat' : (d > 0) !== Boolean(m.lowerBetter) ? 'good' : 'bad', up: d > 0 };
   }
-  if (change === null) return { text: cur > 0 ? 'جديد' : '—', tone: 'flat', up: cur > 0 };
-  if (change === 0) return { text: 'زي ما هو', tone: 'flat', up: false };
+  if (change === null) return { text: cur > 0 ? L('جديد', 'new') : '—', tone: 'flat', up: cur > 0 };
+  if (change === 0) return { text: L('زي ما هو', 'No change'), tone: 'flat', up: false };
   return { text: `${change > 0 ? '+' : ''}${change}%`, tone: (change > 0) !== Boolean(m.lowerBetter) ? 'good' : 'bad', up: change > 0 };
 }
 
@@ -89,7 +89,7 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
       rows.push([L('المؤشر', 'Metric'), rangeText(range), prevRange ? rangeText(prevRange) : '', L('التغيير', 'Change')]);
       for (const m of METRICS) {
         const v = data.compared[m.id];
-        const d = delta(m, v, hasPrev);
+        const d = delta(m, v, hasPrev, L);
         rows.push([L(m.ar, m.en), m.fmt(v.cur), hasPrev ? m.fmt(v.prev) : '', d?.text || '']);
       }
       rows.push([], [L('المصدر', 'Source'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('معاينة %', 'Viewing %'), L('اتقفلت', 'Closed')]);

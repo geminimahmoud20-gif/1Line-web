@@ -701,16 +701,20 @@ export default function KanbanPipeline({
             />
           </KpiRow>
 
-          {/* The few deals to act on first, most urgent on top */}
+          {/* The few deals to act on first — collapsible bar so the board stays above the fold */}
           {decisions.length > 0 && !onlyAttention && (
-            <section className="kb-decide" aria-label={isAr ? 'قرارات النهارده' : 'Decisions for today'}>
-              <h2 className="kb-decide__title"><Zap size={15} aria-hidden="true" />{isAr ? 'ابدأ بيهم النهارده' : 'Start with these today'}
+            <details className="kb-decide" aria-label={isAr ? 'قرارات النهارده' : 'Decisions for today'}>
+              <summary className="kb-decide__title">
+                <Zap size={15} aria-hidden="true" />
+                <span>{isAr ? 'ابدأ بيهم النهارده' : 'Start with these today'}</span>
+                <span className="kb-decide__count">{decisions.length}</span>
                 {attention.count > decisions.length && (
-                  <button type="button" className="kb-decide__all" onClick={() => setOnlyAttention(true)}>
-                    {isAr ? `عرض الكل (${attention.count})` : `All ${attention.count}`}
+                  <button type="button" className="kb-decide__all" onClick={(e) => { e.preventDefault(); setOnlyAttention(true); }}>
+                    {isAr ? `تصفية الكل (${attention.count})` : `Filter all (${attention.count})`}
                   </button>
                 )}
-              </h2>
+                <ChevronDown size={15} className="kb-decide__chev" aria-hidden="true" />
+              </summary>
               <ul className="kb-decide__list">
                 {decisions.map(({ lead, value, signal }) => (
                   <li key={lead.id} className={`kb-decide__row is-${signal.tone}`}>
@@ -737,7 +741,7 @@ export default function KanbanPipeline({
                   </li>
                 ))}
               </ul>
-            </section>
+            </details>
           )}
         </div>
       )}

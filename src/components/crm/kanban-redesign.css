@@ -208,3 +208,23 @@
 .kb-menu-dot[data-stage-id="negotiating"] { background: var(--ui-warning); }
 .kb-menu-dot[data-stage-id="closed"] { background: var(--ui-success); }
 .kb-menu-dot[data-stage-id="lost"] { background: var(--ui-danger); }
+
+/* Independent scrollable columns on desktop so stage headers stay pinned */
+@media (min-width: 768px) {
+  .crm-kanban .kanban-stage-column:not(.is-collapsed) {
+    max-height: calc(100vh - 210px);
+    min-height: 460px;
+  }
+  .crm-kanban .kanban-cards-container {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-inline-end: 2px;
+    scrollbar-width: thin;
+  }
+  .crm-kanban .crm-kanban__pipeline-tab .pipeline-tab__desc {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

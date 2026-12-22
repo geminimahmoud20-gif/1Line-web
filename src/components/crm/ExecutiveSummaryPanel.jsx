@@ -29,6 +29,7 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
   const L = (ar, en) => (isAr ? ar : en);
   const { tasks } = useTasks();
   const [listOf, setListOf] = useState(null); // { id, title, subset }
+  const [sideFilter, setSideFilter] = useState('all'); // 'all' | 'buyer' | 'seller'
 
   const bySide = useMemo(() => {
     const build = (subset, labels) => {
@@ -58,12 +59,25 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
   const vsText = prevRange ? L('عن الفترة المقارنة', 'vs comparison') : undefined;
   const toneIcon = { warn: AlertTriangle, good: CheckCircle2, info: Lightbulb };
   const Go = isAr ? ChevronLeft : ChevronRight;
+  const visibleSides = sideFilter === 'all' ? bySide : bySide.filter((x) => x.side.id === sideFilter);
 
   return (
     <section className="xs" aria-label={L('الملخص التنفيذي', 'Executive summary')}>
       <ExecutiveDigestWidget leads={leads} properties={properties} tasks={tasks} lang={lang} triggerToast={triggerToast} />
 
-      {bySide.map(({ side, subset, data: d }) => {
+      <div className="xs-seg" role="group" aria-label={L('تصفية حسب نوع العميل', 'Filter by side')}>
+        {[
+          { id: 'all', label: L('الكل (الشراء والبيع)', 'All (Buyers & Sellers)') },
+          { id: 'buyer', label: L('عملاء الشراء', 'Buyer clients') },
+          { id: 'seller', label: L('عروض البيع (الملاك)', 'Sell offers (owners)') }
+        ].map((opt) => (
+          <button key={opt.id} type="button" className={sideFilter === opt.id ? 'is-on' : ''} onClick={() => setSideFilter(opt.id)}>
+            {opt.label}
+          </button>
+        ))}
+      </div>
+
+      {visibleSides.map(({ side, subset, data: d }) => {
         const newSeries = d.trend.buckets.map((b) => b.newLeads);
         const closedSeries = d.trend.buckets.map((b) => b.closed);
         const Icon = side.icon;

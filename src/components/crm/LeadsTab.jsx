@@ -20,9 +20,11 @@ import MergeLeadsModal from './MergeLeadsModal';
 import MergeAllModal from './MergeAllModal';
 import { planDuplicateMerges } from '../../utils/dedupePlan';
 import { guardStage, lastOutcomeLabel, outcomesOf } from '../../utils/stageGate';
-import { validateStageTransition } from '../../services/stateMachineEngine';
+import StageDeliverableModal from './StageDeliverableModal';
+import { validateStageTransition, handoffToCrmTask } from '../../services/stateMachineEngine';
+import { addTask } from '../../firebaseLazy';
 import { useTasks } from '../../hooks/useTasks';
-import { nextTaskFor, bucketOf, dueLabel } from '../../utils/tasks';
+import { nextTaskFor, bucketOf, dueLabel, generatePlaybookTasksForStage } from '../../utils/tasks';
 import { needsDetails, LEAD_SOURCES, LEAD_SORTS, LOST_REASONS, leadSourceKey, waitingMs, responseSlaMs, escalationLevel, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, getLeadVisitDate, getLeadVisitSlot, isViewingLead, isSellerLead, isAccountLead, isBuyerLead, leadCreatedMs, leadCampaign } from '../../utils/crmLeadViews';
 import { useProperties } from '../../context/PropertiesContext';
 import LeadTableRowActions from './LeadTableRowActions';
@@ -35,6 +37,7 @@ import './client-card.css';
 import PhoneText from './PhoneText';
 import { auditPhoneCopy } from '../../utils/contactAudit';
 const MORE_FILTER_KEYS = ['incomplete', 'converted', 'not_fit', 'qualified', 'account', 'stale', 'dupes', 'archived', 'won', 'inactive', 'lost'];
+const PAGE_SIZE = 50;
 
 const COLUMN_OPTIONS = [
   { key: 'requirements', ar: 'المواصفات والميزانية', en: 'Requirements & budget' },
@@ -55,14 +58,9 @@ const TEMPERATURES = {
 
 const FIVE_MIN = 5 * 60 * 1000;
 
-/** A new client nobody answered yet: counts down the first five minutes (it hands over to «بدون رد» when it ends) */
-function FiveMinuteTimer({ since, isAr }) {
-  const [t, setT] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setT(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  const left = FIVE_MIN - (t - since);
+/** A new client nobody answered yet: counts down the first five minutes using shared parent clock */
+function FiveMinuteTimer({ since, now, isAr }) {
+  const left = FIVE_MIN - (now - since);
   if (!since || left <= 0) return null;
   const m = Math.floor(left / 60000);
   const sec = String(Math.floor((left % 60000) / 1000)).padStart(2, '0');
@@ -134,9 +132,19 @@ export default function LeadsTab({
   canCloseDeals = true
 }) {
   const [lostFor, setLostFor] = useState(null);
+  const [blockerModal, setBlockerModal] = useState(null);
   const [mergeGroup, setMergeGroup] = useState(null);
   const [mergeAllOpen, setMergeAllOpen] = useState(false);
+  const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
   const mergePlans = useMemo(() => (mergeAllOpen ? planDuplicateMerges(leads) : []), [mergeAllOpen, leads]);
+
+  useEffect(() => {
+    setPageLimit(PAGE_SIZE);
+  }, [leadFilter, temperatureFilter, sourceFilter, dateFilter, areaFilter, ownerFilter, searchQuery, leadSort]);
+
+  const visibleLeads = useMemo(() => filteredLeads.slice(0, pageLimit), [filteredLeads, pageLimit]);
+  const visibleIdSet = useMemo(() => new Set(filteredLeads.map((x) => x.id)), [filteredLeads]);
+  const visibleSelectedIds = useMemo(() => selectedLeadIds.filter((id) => visibleIdSet.has(id)), [selectedLeadIds, visibleIdSet]);
 
   // Column Visibility state & persistence
   const DEFAULT_VISIBLE_COLUMNS = {
@@ -233,12 +241,16 @@ export default function LeadsTab({
     }
     return map;
   }, [allTasks, filteredLeads]);
-  // Clock for the "no reply for …" badges; ticks once a minute
+  // Clock for the "no reply for …" badges; ticks every minute, or every second only while a visible lead is under 5m
   const [now, setNow] = useState(() => Date.now());
+  const hasActiveFiveMin = useMemo(
+    () => visibleLeads.some((l) => { const w = waitingMs(l, now); return w > 0 && w < FIVE_MIN; }),
+    [visibleLeads, now]
+  );
   useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60000);
+    const t = setInterval(() => setNow(Date.now()), hasActiveFiveMin ? 1000 : 60000);
     return () => clearInterval(t);
-  }, []);
+  }, [hasActiveFiveMin]);
   const counts = useMemo(() => {
     const open = leads.filter((l) => !l.isArchived && l.status !== 'lost');
     const viewings = open.filter(isViewingLead);
@@ -366,8 +378,9 @@ export default function LeadsTab({
     const unanswered = counts.unanswered || 0;
     const won = leads.filter(l => l.status === 'closed').length;
     const lost = leads.filter(l => l.status === 'lost').length;
-    const winRate = (won + lost) > 0 ? Math.round((won / (won + lost)) * 100) : 0;
-    return { total, hot, due, unanswered, won, winRate };
+    const decided = won + lost;
+    const winRate = decided > 0 ? Math.round((won / decided) * 100) : 0;
+    return { total, hot, due, unanswered, won, decided, winRate };
   }, [leads, counts]);
 
   // The temperature is picked from a list in the row (one tap to open, one to choose), not cycled
@@ -401,26 +414,32 @@ export default function LeadsTab({
   };
 
   const handleBulkStatusChange = async (newStatus) => {
-    if (!selectedLeadIds.length || !onUpdateLead) return;
-    // Only the clients on screen: a selection left over from another filter must not be touched
-    const visibleIds = new Set(filteredLeads.map((x) => x.id));
-    const ids = selectedLeadIds.filter((id) => visibleIds.has(id));
-    // The stage lock applies to each client: the ones without a logged outcome stay where they are
+    if (!visibleSelectedIds.length || !onUpdateLead) return;
     let moved = 0;
-    for (const id of ids) {
+    for (const id of visibleSelectedIds) {
       const l = leads.find(x => x.id === id);
       if (!l || !guardStage(l, { status: newStatus, ...(newStatus === 'lost' ? { lostReason: 'pending' } : {}) }, { role: activeRole })) continue;
-      // The same deliverables rule as the client drawer (viewing report, founder sign-off on big deals…)
-      if (!validateStageTransition(l, newStatus, { userRole: activeRole, isFounderApproved: l.isFounderApproved || activeRole === 'super_admin' }).allowed) continue;
-      const ok = await onUpdateLead(id, {
+      const check = validateStageTransition(l, newStatus, { userRole: activeRole, isFounderApproved: l.isFounderApproved || activeRole === 'super_admin' });
+      if (!check.allowed) continue;
+      const nowIso = new Date().toISOString();
+      const updates = {
         status: newStatus,
-        statusUpdatedAt: new Date().toISOString(),
-        lastActivityAt: new Date().toISOString()
-      }, l.version);
+        ...(l.status === 'lost' && newStatus !== 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {}),
+        statusUpdatedAt: nowIso,
+        lastActivityAt: nowIso
+      };
+      if (check.nextTask) {
+        updates.latestHandoffTask = check.nextTask;
+        const crmTask = handoffToCrmTask(check.nextTask, l, null);
+        if (crmTask) addTask(crmTask).catch(() => {});
+      }
+      const playbookTasks = generatePlaybookTasksForStage(l, newStatus, null);
+      if (playbookTasks.length > 0) playbookTasks.forEach((pt) => addTask(pt).catch(() => {}));
+      const ok = await onUpdateLead(id, updates, l.version);
       if (ok !== false) moved += 1;
     }
     const stageNames = Object.fromEntries(STAGE_OPTIONS.map((st) => [st.value, st.ar]));
-    const skipped = ids.length - moved;
+    const skipped = visibleSelectedIds.length - moved;
     triggerToast?.(
       isAr
         ? `اتنقل ${moved} عميل إلى: ${stageNames[newStatus] || newStatus}${skipped ? `. ${skipped} ما اتنقلوش: لازم تسجّل نتيجة النشاط أو تستكمل المطلوب للمرحلة لكل واحد (أو الرجوع للمدير).` : ''}`
@@ -431,10 +450,9 @@ export default function LeadsTab({
   };
 
   const handleBulkTempChange = async (newTemp) => {
-    if (!selectedLeadIds.length || !onUpdateLead) return;
-    const visibleIds = new Set(filteredLeads.map((x) => x.id));
+    if (!visibleSelectedIds.length || !onUpdateLead) return;
     let done = 0;
-    for (const id of selectedLeadIds.filter((i) => visibleIds.has(i))) {
+    for (const id of visibleSelectedIds) {
       const l = leads.find(x => x.id === id);
       if (!l) continue;
       const ok = await onUpdateLead(id, {
@@ -483,6 +501,15 @@ export default function LeadsTab({
           isAr={isAr}
           onCancel={() => setMergeAllOpen(false)}
           onConfirm={async () => { const ok = await onMergeAllDuplicates(mergePlans); if (ok) setMergeAllOpen(false); return ok; }}
+        />
+      )}
+      {blockerModal && (
+        <StageDeliverableModal
+          isOpen={blockerModal.isOpen}
+          blockerInfo={blockerModal.blockerInfo}
+          lead={blockerModal.lead}
+          onClose={() => setBlockerModal(null)}
+          onOpenDeliverableAction={(lead) => setQuickDrawerLead(lead)}
         />
       )}
       {importOpen && (
@@ -548,7 +575,7 @@ export default function LeadsTab({
         <div className="crm-kpi is-static">
           <span className="crm-kpi__label">{isAr ? 'نسبة الإغلاق' : 'Win rate'}</span>
           <b className="crm-kpi__value"><bdi>{kpiStats.winRate}%</bdi></b>
-          <small>{counts.archived > 0 ? (isAr ? `${counts.archived} مؤرشف` : `${counts.archived} archived`) : (isAr ? 'من القرارات النهائية' : 'Of final decisions')}</small>
+          <small>{kpiStats.decided > 0 ? (isAr ? `${kpiStats.won} من ${kpiStats.decided} قرار نهائي` : `${kpiStats.won} of ${kpiStats.decided} decided`) : (isAr ? 'من القرارات النهائية' : 'Of final decisions')}</small>
         </div>
       </div>
 
@@ -690,6 +717,11 @@ export default function LeadsTab({
         >
           {isAr ? 'فلاتر' : 'Filters'}{activeFilterCount ? ` (${activeFilterCount})` : ''}
         </Button>
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" icon={<RotateCcw size={15} aria-hidden="true" />} onClick={resetFilters}>
+            {isAr ? 'امسح الفلاتر' : 'Clear filters'}
+          </Button>
+        )}
         <div id="crm-leads-filters" className={cx('crm-leads__filters', showFilters && 'is-open')}>
           <Select
             hideLabel
@@ -745,18 +777,13 @@ export default function LeadsTab({
             onChange={(e) => setAreaFilter(e.target.value)}
             options={[{ value: 'all', label: isAr ? 'كل المناطق' : 'All areas' }, ...getAreas().filter((a) => a.id !== 'all').map((a) => ({ value: a.id, label: isAr ? a.name_ar : (a.name_en || a.name_ar) }))]}
           />
-          {hasActiveFilters && (
-            <Button variant="ghost" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={resetFilters}>
-              {isAr ? 'امسح الفلاتر' : 'Clear filters'}
-            </Button>
-          )}
         </div>
       </div>
 
-      {selectedLeadIds.length > 0 && (
+      {visibleSelectedIds.length > 0 && (
         <div className="crm-leads__bulk" role="region" aria-label={isAr ? 'إجراءات على المحدد' : 'Bulk actions'}>
           <span className="crm-leads__bulk-count">
-            {isAr ? `${selectedLeadIds.length} عميل محدد` : `${selectedLeadIds.length} selected`}
+            {isAr ? `${visibleSelectedIds.length} عميل محدد` : `${visibleSelectedIds.length} selected`}
           </span>
           {canEdit && (
             <span className="ui-select-wrap">
@@ -810,18 +837,18 @@ export default function LeadsTab({
         <table className="crm-table" data-kbd="leads">
         <thead>
           <tr>
-            <th className="crm-th--check" style={{ width: '36px', textAlign: 'center' }}>
+            <th className="crm-th--check">
               <input
                 type="checkbox"
+                className="crm-check-input"
                 checked={filteredLeads.length > 0 && filteredLeads.every((x) => selectedLeadIds.includes(x.id))}
                 aria-label={isAr ? 'تحديد كل العملاء الظاهرين' : 'Select all visible leads'}
                 onChange={() => handleToggleSelectAll(filteredLeads)}
-                style={{ cursor: 'pointer' }}
               />
             </th>
             <th className="crm-th--client">{isAr ? 'العميل والملف الشخصي' : 'Client Profile'}</th>
             {visibleColumns.requirements && <th className="crm-th--specs">{isAr ? 'المواصفات والميزانية' : 'Requirements'}</th>}
-            {leadFilter === 'viewing_request' && <th style={{ minWidth: '150px' }}>{isAr ? 'الميعاد المطلوب' : 'Requested Schedule'}</th>}
+            {leadFilter === 'viewing_request' && <th className="crm-th--schedule">{isAr ? 'الميعاد المطلوب' : 'Requested Schedule'}</th>}
             {visibleColumns.score && <th className="crm-th--score">{isAr ? 'الجدية والحرارة' : 'Score & Temp'}</th>}
             {visibleColumns.status && <th className="crm-th--status">{isAr ? 'الحالة' : 'Status'}</th>}
             {visibleColumns.lastOutcome && <th className="crm-th--outcome">{isAr ? 'آخر نتيجة' : 'Last outcome'}</th>}
@@ -871,7 +898,7 @@ export default function LeadsTab({
               </td>
             </tr>
           ) : (
-            filteredLeads.map((l, rowIndex) => {
+            visibleLeads.map((l, rowIndex) => {
               const isSelected = selectedLeadIds.includes(l.id);
               const temp = l.temperature || '';
               const waited = waitingMs(l, now);
@@ -893,13 +920,13 @@ export default function LeadsTab({
                   }}
                 >
                   {/* Checkbox */}
-                  <td style={{ textAlign: 'center' }}>
+                  <td className="crm-td--check">
                     <input
                       type="checkbox"
+                      className="crm-check-input"
                       checked={isSelected}
                       onChange={() => handleToggleSelectOne(l.id)}
                       aria-label={isAr ? `تحديد ${l.name || 'العميل'}` : `Select ${l.name || 'lead'}`}
-                      style={{ cursor: 'pointer' }}
                     />
                   </td>
 
@@ -931,11 +958,15 @@ export default function LeadsTab({
                               type="button"
                               className="crm-phone-copy-btn"
                               title={isAr ? 'نسخ رقم الهاتف' : 'Copy phone'}
-                              onClick={(e) => {
+                              onClick={async (e) => {
                                 e.stopPropagation();
-                                navigator.clipboard?.writeText(l.phone || l.whatsapp);
-                                auditPhoneCopy(l.id, 'leads');
-                                triggerToast?.(isAr ? 'تم نسخ الرقم بنجاح' : 'Phone copied', 'success');
+                                try {
+                                  await navigator.clipboard.writeText(l.phone || l.whatsapp);
+                                  auditPhoneCopy(l.id, 'leads');
+                                  triggerToast?.(isAr ? 'تم نسخ الرقم بنجاح' : 'Phone copied', 'success');
+                                } catch {
+                                  triggerToast?.(isAr ? 'تعذّر نسخ الرقم' : 'Could not copy phone', 'error');
+                                }
                               }}
                             >
                               <Copy size={14} />
@@ -954,7 +985,7 @@ export default function LeadsTab({
                           {leadCreatedMs(l) > 0 && now - leadCreatedMs(l) > 60000 && (
                             <span className="crm-lead-age" title={isAr ? 'من إمتى العميل اتضاف' : 'When the client was added'}>{isAr ? `من ${fmtWait(now - leadCreatedMs(l))}` : `${fmtWait(now - leadCreatedMs(l))} ago`}</span>
                           )}
-                          {waited > 0 && waited < FIVE_MIN && <FiveMinuteTimer since={leadCreatedMs(l)} isAr={isAr} />}
+                          {waited > 0 && waited < FIVE_MIN && <FiveMinuteTimer since={leadCreatedMs(l)} now={now} isAr={isAr} />}
                           {waited >= FIVE_MIN && (
                             <span
                               className={`crm-lead-chip ${escalationLevel(l, now) === 2 ? 'is-late is-escalated' : waited > responseSlaMs(l) ? 'is-late' : 'is-waiting'}`}
@@ -998,7 +1029,7 @@ export default function LeadsTab({
                           {getLocalizedPropertyType(l.details?.propertyType || l.propertyType || l.type)} • {getLocalizedArea(l.details?.area || l.area || l.details?.district || '')}
                         </span>
                         {leadFilter !== 'viewing_request' && isViewingLead(l) && (
-                          <div style={{ marginTop: '5px' }}>
+                          <div className="crm-lead-visit-wrap">
                             {renderVisitBadge(l)}
                           </div>
                         )}
@@ -1053,27 +1084,40 @@ export default function LeadsTab({
                           onChange={(e) => {
                             const prevStatus = l.status || 'new';
                             const nextStatus = e.target.value;
-                            // The stage lock: the select snaps back (it is controlled by l.status) when refused
                             if (!guardStage(l, { status: nextStatus, ...(nextStatus === 'lost' ? { lostReason: 'pending' } : {}) }, { role: activeRole, toast: triggerToast })) return;
                             if (nextStatus !== 'lost') {
                               const check = validateStageTransition(l, nextStatus, { userRole: activeRole, isFounderApproved: l.isFounderApproved || activeRole === 'super_admin' });
-                              if (!check.allowed) { triggerToast?.(check.missingDeliverable, 'error'); return; }
+                              if (!check.allowed) {
+                                setBlockerModal({ isOpen: true, blockerInfo: check, lead: l });
+                                triggerToast?.(check.missingDeliverable, 'error');
+                                return;
+                              }
                             }
                             if (nextStatus === 'lost') { setLostFor(l); return; }
                             if (onUpdateLead) {
-                              onUpdateLead(l.id, { 
-                                status: nextStatus, 
+                              const check = validateStageTransition(l, nextStatus, { userRole: activeRole, isFounderApproved: l.isFounderApproved || activeRole === 'super_admin' });
+                              const nowIso = new Date().toISOString();
+                              const updates = {
+                                status: nextStatus,
                                 ...(l.status === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {}),
-                                statusUpdatedAt: new Date().toISOString(),
-                                lastActivityAt: new Date().toISOString()
-                              }, l.version);
+                                statusUpdatedAt: nowIso,
+                                lastActivityAt: nowIso
+                              };
+                              if (check.nextTask) {
+                                updates.latestHandoffTask = check.nextTask;
+                                const crmTask = handoffToCrmTask(check.nextTask, l, null);
+                                if (crmTask) addTask(crmTask).catch(() => {});
+                              }
+                              const playbookTasks = generatePlaybookTasksForStage(l, nextStatus, null);
+                              if (playbookTasks.length > 0) playbookTasks.forEach((pt) => addTask(pt).catch(() => {}));
+                              onUpdateLead(l.id, updates, l.version);
                               const stageNames = Object.fromEntries(STAGE_OPTIONS.map((st) => [st.value, isAr ? st.ar : st.en]));
                               triggerToast?.(
                                 isAr ? `تم تغيير مرحلة (${l.name || 'العميل'}) إلى: ${stageNames[nextStatus] || nextStatus}` : `Status changed to ${stageNames[nextStatus] || nextStatus}`,
                                 'info',
                                 {
                                   onUndo: () => {
-                                    onUpdateLead(l.id, { status: prevStatus, _undo: true, lastActivityAt: new Date().toISOString() });
+                                    onUpdateLead(l.id, { status: prevStatus, _undo: true, statusUpdatedAt: new Date().toISOString(), lastActivityAt: new Date().toISOString() }, (l.version || 0) + 1);
                                   },
                                   undoLabel: isAr ? 'تراجع' : 'Undo',
                                   duration: 6000
@@ -1183,7 +1227,7 @@ export default function LeadsTab({
                                 'success',
                                 {
                                   onUndo: () => {
-                                    onUpdateLead(l.id, { ...assignmentUpdates(l, prevValue, teamMembers), assignedTo: l.assignedTo || 'Unassigned', lastActivityAt: new Date().toISOString() });
+                                    onUpdateLead(l.id, { ...assignmentUpdates(l, prevValue, teamMembers), lastActivityAt: new Date().toISOString() }, (l.version || 0) + 1);
                                   },
                                   undoLabel: isAr ? 'تراجع' : 'Undo',
                                   duration: 6000
@@ -1226,6 +1270,15 @@ export default function LeadsTab({
           )}
         </tbody>
       </table>
+      {filteredLeads.length > visibleLeads.length && (
+        <div className="crm-leads__more-rows">
+          <Button variant="secondary" onClick={() => setPageLimit((p) => p + PAGE_SIZE)}>
+            {isAr
+              ? `عرض ${Math.min(PAGE_SIZE, filteredLeads.length - visibleLeads.length)} عميل إضافي (متبقي ${filteredLeads.length - visibleLeads.length})`
+              : `Show ${Math.min(PAGE_SIZE, filteredLeads.length - visibleLeads.length)} more (${filteredLeads.length - visibleLeads.length} left)`}
+          </Button>
+        </div>
+      )}
       {leadsHasMore && (
         <div className="crm-leads__more-rows">
           <Button variant="secondary" icon={<RotateCcw size={16} aria-hidden="true" />} onClick={loadMoreLeads}>

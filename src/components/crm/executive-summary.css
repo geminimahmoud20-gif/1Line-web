@@ -8,6 +8,17 @@
 .xs-h small { font-weight: var(--ui-fw-regular); font-size: var(--ui-fs-2); color: var(--ui-text-3); }
 .xs-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--ui-s-4); }
 @media (max-width: 900px) { .xs-grid { grid-template-columns: minmax(0, 1fr); } }
+.xs-seg {
+  display: inline-flex; flex-wrap: wrap; gap: var(--ui-s-1); justify-self: start;
+  padding: var(--ui-s-1); border-radius: var(--ui-r-lg);
+  background: var(--ui-surface-2); border: 1px solid var(--ui-line);
+}
+.xs-seg button {
+  min-height: 34px; padding: 0 var(--ui-s-3); border: 0; border-radius: var(--ui-r-md);
+  background: transparent; color: var(--ui-text-2); font: inherit; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold); cursor: pointer;
+}
+.xs-seg button:hover { background: var(--ui-surface); color: var(--ui-text); }
+.xs-seg button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); box-shadow: var(--ui-sh-1); }
 
 .xs-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
 .xs-findings li { display: flex; align-items: flex-start; gap: var(--ui-s-2); padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-surface-2); font-size: var(--ui-fs-3); line-height: 1.6; color: var(--ui-text); }

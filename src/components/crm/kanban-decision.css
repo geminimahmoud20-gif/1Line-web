@@ -1,15 +1,26 @@
 /* Pipeline v2: decisions first. Uses the dashboard's tokens only (no raw colours). */
 
-/* "Start with these today" strip */
+/* "Start with these today" collapsible strip */
 .kb-decide {
-  margin-bottom: var(--ui-s-4); padding: var(--ui-s-3) var(--ui-s-4);
+  margin-bottom: var(--ui-s-3); padding: var(--ui-s-2) var(--ui-s-4);
   background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); box-shadow: var(--ui-sh-1);
 }
+.kb-decide[open] { padding-bottom: var(--ui-s-3); }
 .kb-decide__title {
-  display: flex; align-items: center; gap: var(--ui-s-2); margin: 0 0 var(--ui-s-2);
+  display: flex; align-items: center; gap: var(--ui-s-2); margin: 0;
+  min-height: 36px; cursor: pointer; list-style: none;
   font: var(--ui-fw-bold) var(--ui-fs-3) / var(--ui-lh-tight) var(--ui-font); color: var(--ui-text);
 }
-.kb-decide__title svg { color: var(--ui-warning); }
+.kb-decide__title::-webkit-details-marker { display: none; }
+.kb-decide__title svg:first-child { color: var(--ui-warning); flex-shrink: 0; }
+.kb-decide__count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 22px; padding: 0 7px; border-radius: var(--ui-r-full);
+  background: var(--ui-warning-tint); color: var(--ui-warning); font-size: var(--ui-fs-1); font-weight: var(--ui-fw-bold);
+}
+.kb-decide__chev { margin-inline-start: 4px; color: var(--ui-text-3); transition: transform var(--ui-dur-1); }
+.kb-decide[open] .kb-decide__chev { transform: rotate(180deg); }
+.kb-decide[open] .kb-decide__title { margin-bottom: var(--ui-s-2); }
 .kb-decide__all {
   margin-inline-start: auto; background: none; border: 0; cursor: pointer; padding: var(--ui-s-1) var(--ui-s-2);
   font: var(--ui-fw-semibold) var(--ui-fs-1) / 1 var(--ui-font); color: var(--ui-info); border-radius: var(--ui-r-sm);

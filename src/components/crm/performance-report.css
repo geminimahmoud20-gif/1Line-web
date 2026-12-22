@@ -164,6 +164,9 @@
   background: var(--ui-surface-2); border: 1px solid var(--ui-line);
   scrollbar-width: thin; scroll-snap-type: x proximity;
 }
+@media (min-width: 900px) {
+  .pr-hub .pr-tabs { flex-wrap: wrap; overflow-x: visible; }
+}
 .pr-hub .pr-tabs button {
   flex: none; min-height: 38px; padding: 0 var(--ui-s-3);
   border-radius: var(--ui-r-md); border: 1px solid transparent;
