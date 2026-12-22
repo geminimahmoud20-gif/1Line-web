@@ -1,5 +1,5 @@
 import RowMenu from './RowMenu';
-import { firstContactPatch } from '../../utils/crmLeadViews';
+import { firstContactPatch, isSellerLead } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
 import {
   Eye,
@@ -32,7 +32,7 @@ export default function LeadTableRowActions({
   handleDeleteLeadClick
 }) {
   return (
-    <div className="crm-action-group" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+    <div className="crm-action-group">
       {/* Call: one tap, and it counts as the first reply (same as the drawer's call button) */}
       {(lead.phone || lead.whatsapp) && (
         <a
@@ -80,8 +80,8 @@ export default function LeadTableRowActions({
         items={[
           { id: 'profile', icon: <User size={13} />, label: isAr ? 'ملف العميل' : 'Client profile', onSelect: () => onViewingProfileLead?.(lead) },
           canEdit && { id: 'edit', icon: <Edit3 size={13} />, label: isAr ? 'تعديل البيانات' : 'Edit Lead', onSelect: () => onOpenEditLead?.(lead) },
-          { id: 'dispatch', icon: <Send size={13} />, label: isAr ? 'إحالة لمسؤول مبيعات' : 'Dispatch', onSelect: () => onDispatchLeadClick?.(lead) },
-          onConvertToProperty && canEdit && { id: 'convert', icon: <Building size={13} />, label: isAr ? 'تحويل لعقار معروض' : 'Convert', onSelect: () => onConvertToProperty(lead) },
+          canEdit && { id: 'dispatch', icon: <Send size={13} />, label: isAr ? 'إحالة لمسؤول مبيعات' : 'Dispatch', onSelect: () => onDispatchLeadClick?.(lead) },
+          onConvertToProperty && canEdit && isSellerLead(lead) && { id: 'convert', icon: <Building size={13} />, label: isAr ? 'تحويل لعقار معروض' : 'Convert', onSelect: () => onConvertToProperty(lead) },
           canClaimLead?.(lead) && { id: 'claim', icon: <UserPlus size={13} />, label: isAr ? 'استلام العميل' : 'Claim', onSelect: () => handleClaimLead?.(lead.id) },
           canEdit && {
             id: 'archive',
@@ -96,7 +96,7 @@ export default function LeadTableRowActions({
                 'info',
                 {
                   onUndo: () => {
-                    if (onUpdateLead) onUpdateLead(lead.id, { isArchived: prevArchived, lastActivityAt: new Date().toISOString() });
+                    if (onUpdateLead) onUpdateLead(lead.id, { isArchived: prevArchived, lastActivityAt: new Date().toISOString() }, (lead.version || 0) + 1);
                   },
                   undoLabel: isAr ? 'تراجع' : 'Undo',
                   duration: 6000

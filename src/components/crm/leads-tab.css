@@ -528,3 +528,4 @@
 .crm-check-input { cursor: pointer; }
 .crm-th--schedule { min-width: 150px; }
 .crm-lead-visit-wrap { margin-top: 5px; }
+.crm-action-group { display: flex; align-items: center; gap: 6px; }

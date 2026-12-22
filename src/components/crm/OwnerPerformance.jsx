@@ -21,9 +21,10 @@ const agoLabel = (ms, now, isAr) => {
  * (tap a row to open that person's clients). With a person picked: their stages, what is waiting,
  * how fast they first reply, and what they closed or lost.
  */
-function Current({ isAr, leads, owners, ownerFilter, onPickOwner, onOpenLead }) {
+function Current({ isAr, leads, owners, ownerFilter, onPickOwner, onOpenLead, now: externalNow = null }) {
   const [open, setOpen] = useState(false);
-  const [now] = useState(() => Date.now());
+  const [localNow] = useState(() => Date.now());
+  const now = externalNow || localNow;
   const picked = ownerFilter && ownerFilter !== 'all';
   const row = useMemo(() => owners.find((o) => o.key === ownerFilter), [owners, ownerFilter]);
   const stats = useMemo(

@@ -212,12 +212,19 @@ export default function AddLeadModal({
         }
       }}
     >
-      <div className="property-form-modal-card animate-fadeIn" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '720px', width: '95%' }}>
+      <div
+        className="property-form-modal-card animate-fadeIn"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-lead-title"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: '720px', width: '95%' }}
+      >
         <div className="modal-form-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <UserPlus size={22} className="text-gold" />
             <div>
-              <h3 style={{ margin: 0 }}>
+              <h3 id="add-lead-title" style={{ margin: 0 }}>
                 {isAr ? 'إضافة عميل جديد يدوياً إلى قاعدة البيانات' : 'Register New Lead Manually'}
               </h3>
               <small style={{ color: 'var(--crm-muted)' }}>
@@ -225,7 +232,7 @@ export default function AddLeadModal({
               </small>
             </div>
           </div>
-          <button type="button" className="drawer-close-btn" onClick={onClose}>✕</button>
+          <button type="button" className="drawer-close-btn" onClick={onClose} aria-label={isAr ? 'إغلاق' : 'Close'}>✕</button>
         </div>
 
         <form onSubmit={handleSubmit} style={{ padding: '20px' }}>

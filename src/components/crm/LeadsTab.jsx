@@ -654,6 +654,7 @@ export default function LeadsTab({
           onPickView={setLeadFilter}
           onOpenLead={setQuickDrawerLead}
           leadFilter={leadFilter}
+          now={now}
         />
       )}
 
@@ -824,7 +825,12 @@ export default function LeadsTab({
               ]}
             />
           )}
-          <Button variant="secondary" size="sm" icon={<Download size={16} aria-hidden="true" />} onClick={handleBulkExportSelected}>{isAr ? 'تصدير' : 'Export'}</Button>
+          {canExport && (
+            <ExportMenu
+              label={isAr ? 'تصدير' : 'Export'}
+              onExport={(format) => handleBulkExportSelected(format)}
+            />
+          )}
           {(canDeleteLeads ?? isSuperAdmin) && (
             <Button variant="danger" size="sm" icon={<Trash2 size={16} aria-hidden="true" />} onClick={handleBulkDelete}>{isAr ? 'حذف' : 'Delete'}</Button>
           )}

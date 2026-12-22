@@ -52,7 +52,9 @@ import useOpenRequest from '../hooks/useOpenRequest';
 import { LEAD_EXPORT_HEADERS, makeLeadFormatters } from './crm/leadFormatters';
 import CrmLoginGate from './crm/CrmLoginGate';
 import useLeadKeyboardTriage from './crm/useLeadKeyboardTriage';
-import { filterLeads, sortLeads, duplicatesById, buildMergedLead } from '../utils/crmLeadViews';
+import { filterLeads, sortLeads, duplicatesById, buildMergedLead, firstContactPatch } from '../utils/crmLeadViews';
+import { guardStage } from '../utils/stageGate';
+import { validateStageTransition } from '../services/stateMachineEngine';
 import { formatWhatsAppPhone } from '../utils/matchingEngine';
 import useFullLeadStats from '../hooks/useFullLeadStats';
 import { useProperties } from '../context/PropertiesContext';
@@ -384,9 +386,9 @@ export const CrmAdminPanel = ({
   };
 
   const handleBulkAssign = (newAgent, people = []) => {
-    if (selectedLeadIds.length === 0 || !newAgent) return;
-    // A person by name (utils/assignees): allowed when their desk is one this role may assign to,
-    // or, for a manager who assigns anywhere, whatever their desk
+    const visibleIds = new Set(filteredLeads.map((x) => x.id));
+    const targetIds = selectedLeadIds.filter((id) => visibleIds.has(id));
+    if (targetIds.length === 0 || !newAgent) return;
     const person = personFor(newAgent, people);
     const desks = assignableDesks(activeRole, myDesk || null);
     const deskAllowed = (value) => desks.some((d) => d.value === value);
@@ -395,14 +397,13 @@ export const CrmAdminPanel = ({
       if (triggerToast) triggerToast(isAr ? 'صلاحياتك الحالية لا تسمح بتعيين العملاء' : 'Your role cannot assign leads', 'error');
       return;
     }
-    const priorAssignments = selectedLeadIds.map(id => {
+    const priorAssignments = targetIds.map(id => {
       const found = leads.find(l => l.id === id);
       return {
-        id, assignedTo: found?.assignedTo || 'Unassigned', version: found?.version,
+        id, assignedTo: found?.assignedTo || 'Unassigned', version: found?.version || 0,
         owner: { ownerName: found?.ownerName || null, claimedBy: found?.claimedBy || null, ownerUid: found?.ownerUid || null }
       };
     });
-    const targetIds = [...selectedLeadIds];
 
     targetIds.forEach(id => {
       const leadItem = leads.find(l => l.id === id);
@@ -424,8 +425,8 @@ export const CrmAdminPanel = ({
         'success',
         {
           onUndo: () => {
-            priorAssignments.forEach(({ id, assignedTo, owner }) => {
-              if (onUpdateLead) onUpdateLead(id, { assignedTo, ...owner });
+            priorAssignments.forEach(({ id, assignedTo, owner, version }) => {
+              if (onUpdateLead) onUpdateLead(id, { assignedTo, ...owner, lastActivityAt: new Date().toISOString() }, version + 1);
             });
           },
           undoLabel: isAr ? 'تراجع' : 'Undo',
@@ -437,15 +438,16 @@ export const CrmAdminPanel = ({
   };
 
   const handleBulkDelete = async () => {
-    if (selectedLeadIds.length === 0) return;
+    const visibleIds = new Set(filteredLeads.map((x) => x.id));
+    const idsToDelete = selectedLeadIds.filter((id) => visibleIds.has(id));
+    if (idsToDelete.length === 0) return;
     if (!mayDeleteLeads) {
       if (triggerToast) {
         triggerToast(isAr ? 'غير مصرح لك بحذف العملاء (تتطلب صلاحية Super Admin)' : 'Unauthorized: requires Super Admin', 'error');
       }
       return;
     }
-    if (await confirm(deletePrompt({ names: leads.filter((l) => selectedLeadIds.includes(l.id)).map((l) => l.name), isAr }))) {
-      const idsToDelete = [...selectedLeadIds];
+    if (await confirm(deletePrompt({ names: leads.filter((l) => idsToDelete.includes(l.id)).map((l) => l.name), isAr }))) {
       setSelectedLeadIds([]);
       if (onDeleteLead) {
         onDeleteLead(idsToDelete);
@@ -505,9 +507,11 @@ export const CrmAdminPanel = ({
     }
   };
 
-  const handleBulkExportSelected = () => {
-    if (selectedLeadIds.length === 0) return;
-    exportLeadRows(leads.filter(l => selectedLeadIds.includes(l.id)), 'Selected_Leads_Export', 'bulk_selection');
+  const handleBulkExportSelected = (format = 'csv') => {
+    const visibleIds = new Set(filteredLeads.map((x) => x.id));
+    const rows = filteredLeads.filter((l) => selectedLeadIds.includes(l.id) && visibleIds.has(l.id));
+    if (rows.length === 0) return;
+    exportLeadRows(rows, 'Selected_Leads_Export', 'bulk_selection', format);
   };
 
   const handleLoginSubmit = async (e) => {
@@ -751,6 +755,17 @@ export const CrmAdminPanel = ({
     }
 
     const nowIso = new Date().toISOString();
+    const statusChanged = leadFormData.status !== (editingLead.status || 'new');
+    if (statusChanged) {
+      if (!guardStage(editingLead, { status: leadFormData.status, ...(leadFormData.status === 'lost' ? { lostReason: editingLead.lostReason || 'pending' } : {}) }, { role: activeRole, toast: triggerToast })) return;
+      if (leadFormData.status !== 'lost') {
+        const check = validateStageTransition(editingLead, leadFormData.status, { userRole: activeRole, isFounderApproved: editingLead.isFounderApproved || activeRole === 'super_admin' });
+        if (!check.allowed) {
+          triggerToast(check.missingDeliverable, 'error');
+          return;
+        }
+      }
+    }
     const updatedLeadData = {
       name: leadFormData.name.trim(),
       // masked numbers are not sent back (the update wrapper also strips phones for these roles)
@@ -763,6 +778,8 @@ export const CrmAdminPanel = ({
       propertyType: leadFormData.propertyType,
       notes: leadFormData.notes,
       status: leadFormData.status,
+      ...(statusChanged ? { statusUpdatedAt: nowIso } : {}),
+      ...(statusChanged && editingLead.status === 'lost' && leadFormData.status !== 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {}),
       temperature: leadFormData.temperature || '',
       // A changed owner only; a person keeps their name on the lead (utils/assignees)
       ...(leadFormData.assignedTo !== assigneeValue(editingLead) ? assignmentUpdates(editingLead, leadFormData.assignedTo, teamMembers) : { assignedTo: editingLead.assignedTo || 'Unassigned' }),
@@ -813,7 +830,12 @@ export const CrmAdminPanel = ({
 
   const onWhatsAppClick = (lead) => {
     // Counts as contacting the client (first reply time, last contact)
-    if (onUpdateLead && lead?.id) onUpdateLead(lead.id, { lastContactedAt: new Date().toISOString() }, lead.version);
+    if (onUpdateLead && lead?.id) {
+      onUpdateLead(lead.id, {
+        ...(firstContactPatch(lead) || {}),
+        lastContactedAt: new Date().toISOString()
+      }, lead.version);
+    }
     auditContactUse(lead, 'whatsapp');
     if (handleWhatsAppAction) {
       handleWhatsAppAction(lead);

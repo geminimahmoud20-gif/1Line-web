@@ -36,16 +36,23 @@ export default function EditLeadModal({
         if (e.target === e.currentTarget && mouseDownOnBackdropRef.current) setEditingLead(null);
       }}
     >
-      <div className="property-form-modal-card" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '640px' }}>
+      <div
+        className="property-form-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-lead-title"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: '640px', width: '95%' }}
+      >
         <div className="modal-form-header">
-          <h3>{isAr ? 'تعديل وتصحيح بيانات العميل' : 'Edit Lead Details'}</h3>
-          <button type="button" className="drawer-close-btn" onClick={() => setEditingLead(null)} aria-label="Close">
+          <h3 id="edit-lead-title">{isAr ? 'تعديل وتصحيح بيانات العميل' : 'Edit Lead Details'}</h3>
+          <button type="button" className="drawer-close-btn" onClick={() => setEditingLead(null)} aria-label={isAr ? 'إغلاق' : 'Close'}>
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSaveLeadEdits} className="property-cms-form">
-          <div className="cms-form-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+          <div className="cms-form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
             <div className="form-group-item">
               <label>{isAr ? 'اسم العميل *' : 'Full Name *'}</label>
               <input
@@ -91,6 +98,7 @@ export default function EditLeadModal({
                 <option value="seller">{isAr ? 'عرض بيع' : 'Seller'}</option>
                 <option value="broker">{isAr ? 'وسيط عقاري' : 'Broker'}</option>
                 <option value="investor">{isAr ? 'مستثمر' : 'Investor'}</option>
+                <option value="account">{isAr ? 'حساب جديد (لم يحدد)' : 'Account only'}</option>
                 <option value="request">{isAr ? 'طلب مخصص' : 'Special Request'}</option>
               </select>
             </div>
