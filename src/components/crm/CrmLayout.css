@@ -722,31 +722,19 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
-  color: #334155;
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text-2);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--ui-dur-1), color var(--ui-dur-1), border-color var(--ui-dur-1);
   flex-shrink: 0;
 }
 
-[data-theme="dark"] .crm-topbar-toggle-btn,
-.dark-theme .crm-topbar-toggle-btn {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
-}
-
 .crm-topbar-toggle-btn:hover {
-  background: #e2e8f0;
-  color: #0f172a;
-}
-
-[data-theme="dark"] .crm-topbar-toggle-btn:hover,
-.dark-theme .crm-topbar-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
+  background: var(--ui-surface-hover);
+  border-color: var(--ui-line-strong);
+  color: var(--ui-text);
 }
 
 /* Breadcrumb Navigation */
@@ -766,7 +754,7 @@
   border: none;
   font: inherit;
   padding: 0;
-  color: var(--crm-muted, #64748b);
+  color: var(--ui-text-3);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -776,11 +764,11 @@
 }
 
 .crm-breadcrumb-root:hover {
-  color: var(--crm-accent-text, #b48c36);
+  color: var(--ui-accent-text);
 }
 
 .crm-breadcrumb-separator {
-  color: var(--crm-line-strong, #94a3b8);
+  color: var(--ui-line-strong);
   font-size: var(--crm-text-xs);
   display: inline-flex;
   align-items: center;
@@ -791,7 +779,7 @@
   border: none;
   font: inherit;
   padding: 0;
-  color: var(--crm-ink, #0f172a);
+  color: var(--ui-text);
   font-weight: 700;
 }
 
@@ -804,14 +792,14 @@
 
 .crm-topbar-search-input {
   width: 100%;
-  background: #f1f5f9;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-r-md);
   padding: 7px 34px 7px 12px;
   font-size: var(--crm-text-sm);
-  color: #0f172a;
+  color: var(--ui-text);
   outline: none;
-  transition: all 0.2s ease;
+  transition: background-color var(--ui-dur-1), border-color var(--ui-dur-1), box-shadow var(--ui-dur-1);
 }
 
 .rtl-dir .crm-topbar-search-input {
@@ -822,24 +810,10 @@
   padding: 7px 12px 7px 34px;
 }
 
-[data-theme="dark"] .crm-topbar-search-input,
-.dark-theme .crm-topbar-search-input {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
-}
-
 .crm-topbar-search-input:focus {
-  background: #ffffff;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
-}
-
-[data-theme="dark"] .crm-topbar-search-input:focus,
-.dark-theme .crm-topbar-search-input:focus {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--crm-gold);
-  box-shadow: 0 0 0 2px var(--crm-gold-glow);
+  background: var(--ui-surface);
+  border-color: var(--ui-info);
+  box-shadow: var(--ui-sh-focus);
 }
 
 /* Topbar Right Actions */
@@ -855,27 +829,21 @@
   position: relative;
   width: 36px;
   height: 36px;
-  border-radius: 8px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  color: #475569;
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text-2);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-[data-theme="dark"] .crm-notif-btn,
-.dark-theme .crm-notif-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  transition: background-color var(--ui-dur-1), color var(--ui-dur-1), border-color var(--ui-dur-1);
 }
 
 .crm-notif-btn:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: var(--ui-surface-2);
+  border-color: var(--ui-line-strong);
+  color: var(--ui-text);
 }
 
 .crm-notif-badge {
@@ -885,8 +853,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ef4444;
-  box-shadow: 0 0 6px rgba(239, 68, 68, 0.7);
+  background: var(--ui-danger);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--ui-danger) 65%, transparent);
 }
 
 /* Dropdown Menu styling */
@@ -895,20 +863,13 @@
   top: calc(100% + 8px);
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-sh-2);
   z-index: 1000;
   overflow: hidden;
   animation: crm-dropdown-fade 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-[data-theme="dark"] .crm-dropdown-card,
-.dark-theme .crm-dropdown-card {
-  background: #0d1a2d;
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 @keyframes crm-dropdown-fade {
@@ -1067,3 +1028,37 @@
     display: none;
   }
 }
+
+/* ── Sidebar structural helpers (replacing inline styles) ── */
+.crm-brand-emblem-box {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ui-accent) 22%, transparent), color-mix(in srgb, var(--ui-info) 35%, transparent));
+  padding: 6px;
+  border-radius: var(--ui-r-md);
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 32%, transparent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.crm-brand-accent { color: var(--ui-accent); }
+.crm-sidebar-collapsed-mode { display: flex; justify-content: center; padding: 6px 0; }
+.crm-sidebar-collapsed-mode .crm-sidebar-item { justify-content: center; width: 44px; height: 40px; padding: 0; }
+.crm-sidebar-workspace-wrap { padding: 0 12px 10px; }
+.crm-sidebar-search-clear {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 8px;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--crm-on-dark-faint);
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+}
+.crm-group-chevron {
+  transition: transform 0.2s ease;
+  color: var(--crm-on-dark-faint);
+}
+.crm-group-chevron.is-open { transform: rotate(180deg); }
+.crm-sidebar-subitem-row { display: flex; align-items: center; gap: 8px; }
+

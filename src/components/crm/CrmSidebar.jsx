@@ -415,20 +415,12 @@ export default function CrmSidebar({
               title={isAr ? 'اللوحة الرئيسية للتحكم' : 'CRM Dashboard'}
               aria-label={isAr ? 'اللوحة الرئيسية للتحكم' : 'CRM Dashboard'}
             >
-              <div style={{
-                background: 'linear-gradient(135deg, rgba(217, 119, 6, 0.2), rgba(13, 72, 161, 0.4))',
-                padding: '6px',
-                borderRadius: '8px',
-                border: '1px solid rgba(217, 119, 6, 0.3)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
+              <div className="crm-brand-emblem-box">
                 <LogoEmblem size={24} />
               </div>
               <div className="crm-brand-title">
                 <span className="crm-brand-text" dir="ltr">
-                  <span style={{ color: 'var(--crm-warn)' }}>1</span>LINE
+                  <span className="crm-brand-accent">1</span>LINE
                 </span>
                 <span className="crm-brand-badge">PRO COMMAND</span>
               </div>
@@ -447,12 +439,11 @@ export default function CrmSidebar({
 
           {/* Collapsed Workspace Mode Toggle */}
           {collapsed && (
-            <div style={{ display: 'flex', justifyContent: 'center', padding: '6px 0' }}>
+            <div className="crm-sidebar-collapsed-mode">
               <button
                 type="button"
                 onClick={() => toggleWorkspaceMode(workspaceMode === 'sales' ? 'full' : 'sales')}
                 className="crm-sidebar-item"
-                style={{ justifyContent: 'center', width: '44px', height: '40px', padding: 0 }}
                 title={workspaceMode === 'sales' ? (isAr ? 'مساحة العمل: تركيز المبيعات (انقر للتحكم الشامل)' : 'Sales Focus (Click for Full Command)') : (isAr ? 'مساحة العمل: التحكم الشامل (انقر لتركيز المبيعات)' : 'Full Command (Click for Sales Focus)')}
               >
                 {workspaceMode === 'sales' ? <Target size={18} aria-hidden="true" /> : <LayoutGrid size={18} aria-hidden="true" />}
@@ -462,7 +453,7 @@ export default function CrmSidebar({
 
           {/* Workspace Switcher (Segmented Control) */}
           {!collapsed && (
-            <div style={{ padding: '0 12px 10px' }}>
+            <div className="crm-sidebar-workspace-wrap">
               <div className="crm-workspace-pill-group">
                 <button
                   type="button"
@@ -503,18 +494,7 @@ export default function CrmSidebar({
                   <button
                     type="button"
                     onClick={() => setFilterQuery('')}
-                    style={{
-                      position: 'absolute',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      [isAr ? 'left' : 'right']: '8px',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--crm-on-dark-faint)', /* sidebar is always dark — fixed light tone, not a theme token */
-                      cursor: 'pointer',
-                      padding: 0,
-                      display: 'flex'
-                    }}
+                    className="crm-sidebar-search-clear"
                   >
                     <X size={12} />
                   </button>
@@ -636,12 +616,7 @@ export default function CrmSidebar({
                   {!collapsed && (
                     <ChevronDown
                       size={14}
-                      className="crm-group-chevron"
-                      style={{
-                        transform: systemExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.2s ease',
-                        color: 'var(--crm-on-dark-faint)' /* always-dark sidebar */
-                      }}
+                      className={`crm-group-chevron ${systemExpanded ? 'is-open' : ''}`}
                     />
                   )}
                 </button>
@@ -654,7 +629,7 @@ export default function CrmSidebar({
                       onClick={() => handleSubItemClick('team')}
                       className={`crm-sidebar-subitem ${activeTab === 'system' && systemSubTab === 'team' ? 'is-active' : ''}`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="crm-sidebar-subitem-row">
                         <UserCog size={13} />
                         <span>{isAr ? 'الفريق والصلاحيات' : 'Team & roles'}</span>
                       </div>
@@ -665,7 +640,7 @@ export default function CrmSidebar({
                       onClick={() => handleSubItemClick('areas')}
                       className={`crm-sidebar-subitem ${activeTab === 'system' && systemSubTab === 'areas' ? 'is-active' : ''}`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="crm-sidebar-subitem-row">
                         <MapPin size={13} />
                         <span>{isAr ? 'المناطق والأحياء' : 'Districts CMS'}</span>
                       </div>
@@ -676,7 +651,7 @@ export default function CrmSidebar({
                       onClick={() => handleSubItemClick('corporate')}
                       className={`crm-sidebar-subitem ${activeTab === 'system' && systemSubTab === 'corporate' ? 'is-active' : ''}`}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div className="crm-sidebar-subitem-row">
                         <Award size={13} />
                         <span>{isAr ? 'هوية الشركة والمؤسس' : 'Corporate CMS'}</span>
                       </div>

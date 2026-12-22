@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, Calendar, Car, Clock, Edit3, Trash2, ChevronRight, ChevronLeft, AlertTriangle, Search, FolderOpen, MoreHorizontal, ShieldAlert, TrendingUp, Users, Archive, Hourglass, CopyPlus, ArrowLeft, ArrowRight, Zap, FileText, Filter, Plus, Flame, Phone, Wallet, Sparkles, CheckCircle2, MapPin, Handshake, CheckCheck, PauseCircle, XCircle } from 'lucide-react';
 import SiteVisitModal from './SiteVisitModal';
 import FieldInspectionModal from './FieldInspectionModal';
+import KanbanCard from './KanbanCard';
 import './crm-kanban.css';
 import { getAreas } from '../../utils/areasData';
 import AreaOptions from '../common/AreaOptions';
@@ -195,13 +196,13 @@ export default function KanbanPipeline({
     return !prev;
   });
 
-  // Executive summary toggle: can collapse KPI cards and decisions strip to give board full height
+  // Executive summary toggle: collapsed by default so the Kanban board sits above the fold
   const [showExecutiveSummary, setShowExecutiveSummary] = useState(() => {
     try {
       const saved = localStorage.getItem('crm_kanban_exec_summary');
-      return saved !== null ? saved === '1' : true;
+      return saved === '1';
     } catch {
-      return true;
+      return false;
     }
   });
   const toggleExecutiveSummary = () => setShowExecutiveSummary((prev) => {
@@ -1329,271 +1330,47 @@ export default function KanbanPipeline({
                     const situation = leadSituation(lead, linkedProp);
 
                     const stageIndex = PIPELINE_STAGES.findIndex(s => s.id === boardColumnOf(lead.status));
-                    const closeMenu = (e) => e.currentTarget.closest('details')?.removeAttribute('open');
-                    const leadName = lead.name?.trim() || (isAr ? 'عميل بدون اسم' : 'Unnamed lead');
 
-                    // Neutral card (audit DEF-10): the stage colour lives only on the column rule;
-                    // state that needs attention is a single icon line, not another coloured box.
                     return (
-                      <article
+                      <KanbanCard
                         key={lead.id}
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, lead.id)}
+                        lead={lead}
+                        stage={stage}
+                        stagesForLead={stagesOfLead(lead)}
+                        stageIndex={stageIndex}
+                        isAr={isAr}
+                        now={now}
+                        filterType={filterType}
+                        budget={budget}
+                        propType={propType}
+                        area={area}
+                        typeBadge={typeBadge}
+                        inStage={inStage}
+                        stalled={stalled}
+                        signal={signal}
+                        isOverdue={isOverdue}
+                        isPropRejected={isPropRejected}
+                        situation={situation}
+                        sameNumber={sameNumber}
+                        ownerName={ownerOfLead(lead)}
+                        isDragging={draggedLeadId === lead.id}
+                        onDragStart={handleDragStart}
                         onDragEnd={handleDragEnd}
-                        onClick={(e) => {
-                          if (e.target.closest('button, a, details, summary, input, select')) return;
-                          if (onOpenLead) onOpenLead(lead);
-                          else onOpenEditLead?.(lead);
-                        }}
-                        data-stage={stage.id}
-                        className={`kb-card animate-fadeIn ${draggedLeadId === lead.id ? 'is-dragging' : ''} ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}`}
-                        aria-label={`${leadName} — ${isAr ? stage.title_ar : stage.title_en}`}
-                      >
-                        <div className="kb-card-head">
-                          <span className="kb-avatar" data-stage={stage.id} aria-hidden="true">
-                            {leadInitials(leadName)}
-                          </span>
-                          <div className="kb-card-identity">
-                            <button
-                              type="button"
-                              className="kb-name"
-                              onClick={() => (onOpenLead ? onOpenLead(lead) : onOpenEditLead?.(lead))}
-                              title={isAr ? 'فتح المعاينة السريعة للعميل' : 'Open lead'}
-                            >
-                              {leadName}
-                            </button>
-                            <p className="kb-meta">
-                              {propType && (
-                                <>
-                                  <span>{propType}</span>
-                                  <span aria-hidden="true">·</span>
-                                </>
-                              )}
-                              <span>{area}</span>
-                              {(() => {
-                                const rawSize = lead.details?.minSize || lead.details?.size || lead.size;
-                                const rawFin = lead.details?.financing || lead.financing;
-                                const finLabel = rawFin === 'cash' || rawFin === 'كاش'
-                                  ? (isAr ? 'كاش' : 'Cash')
-                                  : (rawFin === 'installments' || rawFin === 'تقسيط' ? (isAr ? 'تقسيط' : 'Installments') : '');
-                                return (
-                                  <>
-                                    {rawSize && (
-                                      <>
-                                        <span aria-hidden="true">·</span>
-                                        <span>{rawSize} {isAr ? 'م²' : 'm²'}</span>
-                                      </>
-                                    )}
-                                    {finLabel && (
-                                      <>
-                                        <span aria-hidden="true">·</span>
-                                        <span>{finLabel}</span>
-                                      </>
-                                    )}
-                                  </>
-                                );
-                              })()}
-                              {pipelineKind(lead) !== 'seller' && (
-                                <><span aria-hidden="true" className="kb-meta-score-sep">·</span><span className="kb-meta-score" title={leadScore(lead).reasons.join(' • ')}>{isAr ? `اهتمام ${leadScore(lead).score}%` : `${leadScore(lead).score}% score`}</span></>
-                              )}
-                            </p>
-                          </div>
-
-                          <details className="kb-more" onToggle={placeMenu}>
-                            <summary className="kb-btn kb-btn--icon kb-card-menu-btn" aria-label={isAr ? 'إجراءات أخرى' : 'More actions'}>
-                              <MoreHorizontal size={15} aria-hidden="true" />
-                            </summary>
-                            <div className="kb-menu">
-                              <button type="button" onClick={(e) => { closeMenu(e); setInspectionLead(lead); }}>
-                                <FileText size={14} aria-hidden="true" />
-                                <span>{lead.siteVisitReport ? (isAr ? 'عرض تقرير الفحص والتثمين 📋' : 'View Inspection Report') : (isAr ? 'استمارة الفحص الميداني والتثمين 📋' : 'Field Inspection & Valuation 📋')}</span>
-                              </button>
-                              {stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && (
-                                <button type="button" onClick={(e) => { closeMenu(e); handleMoveToNextStage(lead); }}>
-                                  {isAr ? <ChevronLeft size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-                                  {isAr ? `انقل لـ«${stagesOfLead(lead)[stageIndex + 1].title_ar}»` : `Move to ${stagesOfLead(lead)[stageIndex + 1].title_en}`}
-                                </button>
-                              )}
-                              {/* Direct Jump To Any Stage (excluding current and next-stage which has its own button above) */}
-                              <div className="kb-menu-header">
-                                <span className="kb-menu-header-label">
-                                  {isAr ? 'نقل مباشر إلى مرحلة:' : 'Direct Move to:'}
-                                </span>
-                                {stagesOfLead(lead)
-                                  .filter((s, idx) => s.id !== boardColumnOf(lead.status) && !(stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && idx === stageIndex + 1))
-                                  .map((targetStage) => (
-                                  <button
-                                    key={targetStage.id}
-                                    type="button"
-                                    onClick={(e) => {
-                                      closeMenu(e);
-                                      handleMoveToSpecificStage(lead, targetStage.id);
-                                    }}
-                                  >
-                                    <span className="kb-menu-dot" data-stage-id={targetStage.id} aria-hidden="true" />
-                                    <span>{isAr ? targetStage.title_ar : targetStage.title_en}</span>
-                                  </button>
-                                ))}
-                              </div>
-
-                              <button type="button" onClick={(e) => { closeMenu(e); setSchedulingVisitLead(lead); }}>
-                                <Car size={14} aria-hidden="true" />{isAr ? 'حجز موعد معاينة' : 'Schedule visit'}
-                              </button>
-                              {onOpenEditLead && (
-                                <button type="button" onClick={(e) => { closeMenu(e); onOpenEditLead(lead); }}>
-                                  <Edit3 size={14} aria-hidden="true" />{isAr ? 'تعديل البيانات' : 'Edit'}
-                                </button>
-                              )}
-                              <button type="button" disabled={stageIndex <= 0 || stageIndex >= PROGRESS_COUNT} onClick={(e) => { closeMenu(e); handleMoveToPrevStage(lead); }}>
-                                {isAr ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}{isAr ? 'إرجاع للمرحلة السابقة' : 'Previous stage'}
-                              </button>
-                              {onUpdateLead && (
-                                <button type="button" onClick={(e) => { closeMenu(e); handleArchive(lead); }}>
-                                  <Archive size={14} aria-hidden="true" />{isAr ? 'أرشفة (إخفاء، مش مسح)' : 'Archive (hide)'}
-                                </button>
-                              )}
-                              {onDeleteLead && (
-                                <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); handleDeleteLead(lead); }}>
-                                  <Trash2 size={14} aria-hidden="true" />{isAr ? 'حذف العميل' : 'Delete'}
-                                </button>
-                              )}
-                            </div>
-                          </details>
-                        </div>
-
-                        <div className="kb-card-rows">
-                          <div className="kb-card-row">
-                            <Wallet size={13} className="kb-row-icon" aria-hidden="true" />
-                            {budget > 0 ? (
-                              <span className="kb-value-amount"><bdi>{budget.toLocaleString('en-US')}</bdi><small>{isAr ? 'ج.م' : 'EGP'}</small></span>
-                            ) : (
-                              <span className="kb-value-empty">{pipelineKind(lead) === 'seller' ? (isAr ? 'السعر المطلوب: —' : 'Asking price: —') : (isAr ? 'الميزانية: —' : 'Budget: —')}</span>
-                            )}
-                          </div>
-                          <div className="kb-card-row">
-                            <Phone size={13} className="kb-row-icon" aria-hidden="true" />
-                            <PhoneText leadId={lead.id} value={formatPhoneNumber(lead.whatsapp || lead.phone)} surface="kanban" isAr={isAr} className="kb-phone" />
-                          </div>
-                          {lead.nextFollowUpAt && (
-                            <p className="kb-flag"><Calendar size={13} aria-hidden="true" />{isAr ? 'متابعة:' : 'Follow-up:'} {new Date(lead.nextFollowUpAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { dateStyle: 'short', timeStyle: 'short' })}</p>
-                          )}
-                          {lead.siteVisit && (
-                            <p className="kb-flag"><Car size={13} aria-hidden="true" />{isAr ? 'معاينة:' : 'Visit:'} {lead.siteVisit.visitDate} ({lead.siteVisit.visitTime})</p>
-                          )}
-                        </div>
-
-                        {situation && (
-                          <div
-                            className={`kb-situation is-${situation.tone}`}
-                            title={`${situation.label}${situation.at ? ` · ${relativeTimeLabel(situation.at, now, isAr)}` : ''}`}
-                          >
-                            <span className="kb-situation__dot" aria-hidden="true" />
-                            <span className="kb-situation__text">
-                              <strong className="kb-situation__prefix">{isAr ? 'آخر نتيجة:' : 'Last:'}</strong> {situation.label}
-                            </span>
-                            {situation.at && (
-                              <span className="kb-situation__time">{relativeTimeLabel(situation.at, now, isAr)}</span>
-                            )}
-                          </div>
-                        )}
-
-                        {signal && (!situation || signal.id !== 'new_overdue') && (
-                          <p className={`kb-reason is-${signal.tone}`}>
-                            <span className="kb-reason__why">{stalled && signal.id === 'stalled' ? <Hourglass size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />}{signal.label}{signal.days ? (isAr ? ` · ${signal.days} يوم` : ` · ${signal.days}d`) : ''}</span>
-                            <span className="kb-reason__next">{signal.next}</span>
-                          </p>
-                        )}
-
-                        {(() => {
-                          const cleanNote = lead.notes ? String(lead.notes).split('\n').map((s) => s.trim()).find((s) => s && !s.startsWith('[')) : '';
-                          if (!cleanNote) return null;
-                          return <span className="kb-note" title={cleanNote}>{cleanNote}</span>;
-                        })()}
-
-                        <div className="kb-card-top kb-card-tags">
-                          {(filterType === 'all' || filterType === 'investor' || filterType === 'account') && <span className="kb-type">{typeBadge.label}</span>}
-                          {/* The offers board holds owners and brokers: each card says which (owner, valuation request, broker) */}
-                          {filterType === 'seller' && <span className="kb-type">{isAr ? clientRoleOf(lead).ar : clientRoleOf(lead).en}</span>}
-                          {(lead.temperature === 'hot' || lead.temperature === 'warm') && (
-                            <span className={`kb-temp-pill is-${lead.temperature}`}>
-                              {lead.temperature === 'hot' && <Flame size={11} aria-hidden="true" />}
-                              {lead.temperature === 'hot' ? (isAr ? 'ساخن' : 'Hot') : (isAr ? 'دافئ' : 'Warm')}
-                            </span>
-                          )}
-                          {lead.brokerId && (
-                            <span className="kb-type" title={isAr ? 'الصفقة دي جايه عن طريق وسيط؛ شوف ملفه من تبويب ملف الوسيط' : 'This deal came through a broker'}>
-                              {isAr ? 'عن طريق وسيط' : 'Via broker'}
-                            </span>
-                          )}
-                          {(sameNumber.has(lead.id) || lead.returningClient) && (
-                            <span className="kb-dup" title={isAr ? (lead.returningClient ? 'عميل راجع: اتحوّل لنفس الموظف اللي كان معاه طلبه القديم.' : 'نفس رقم الموبايل عنده طلبات تانية: غالبًا نفس الشخص. افتح «مكررين بالرقم» في العملاء عشان تدمجهم.') : 'The same phone has other requests: probably the same person. Merge them from the Leads tab.'}>
-                              <CopyPlus size={11} aria-hidden="true" />
-                              {lead.returningClient
-                                ? (isAr ? 'عميل راجع' : 'Returning client')
-                                : (isAr ? `نفس الرقم · ${sameNumber.get(lead.id).length + 1} طلبات` : `Same number · ${sameNumber.get(lead.id).length + 1}`)}
-                            </span>
-                          )}
-                          {budget >= BIG_DEAL && (
-                            <span
-                              className="kb-high-value-pill"
-                              title={isAr ? 'صفقة كبرى (≥ 5 مليون ج) تتطلب اعتماد المؤسس' : 'High value (5M+) requires Founder sign-off'}
-                            >
-                              <ShieldAlert size={11} aria-hidden="true" />
-                              {isAr ? 'صفقة كبرى +5 مليون' : '5M+ deal'}
-                            </span>
-                          )}
-                          {isPropRejected && (
-                            <span
-                              className="kb-high-value-pill kb-high-value-pill--danger"
-                              title={isAr ? 'تم رفض العقار المربوط بهذا العميل من الإدارة' : 'Property was rejected by management'}
-                            >
-                              <ShieldAlert size={11} aria-hidden="true" />
-                              {isAr ? 'العقار مرفوض' : 'Property rejected'}
-                            </span>
-                          )}
-                          {ownerOfLead(lead) && <span className="kb-owner">{ownerOfLead(lead)}</span>}
-                          {inStage && !signal && (
-                            <span
-                              className={`kb-time${stalled ? ' is-stalled' : ''}`}
-                              title={isAr ? `في المرحلة دي ${inStage}${STALE_DAYS[stage.id] ? ` (الحد ${STALE_DAYS[stage.id]} أيام)` : ''}` : `In this stage ${inStage}`}
-                            >
-                              {stalled ? <Hourglass size={11} aria-hidden="true" /> : <Clock size={11} aria-hidden="true" />}
-                              {isAr ? (inStage === 'النهارده' ? 'النهارده' : inStage) : inStage}
-                            </span>
-                          )}
-                        </div>
-
-                        {isAccountLead(lead) && onUpdateLead && (
-                          <div className="kb-classify" role="group" aria-label={isAr ? 'حدّد نوع العميل' : 'Set the client type'}>
-                            <span>{isAr ? 'عايز إيه؟' : 'Wants to:'}</span>
-                            {CLIENT_TYPES.map((t) => (
-                              <button key={t.id} type="button" onClick={() => handleClassify(lead, t.id)}>{isAr ? t.ar : t.en}</button>
-                            ))}
-                          </div>
-                        )}
-
-                        <div className="kb-actions">
-                          <button type="button" className="kb-btn kb-btn--wa" onClick={() => onWhatsAppClick(lead)} title={isAr ? 'محادثة فورية عبر واتساب' : 'WhatsApp'}>
-                            <MessageSquare size={14} aria-hidden="true" /><span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
-                          </button>
-                          {onOpenLead && (
-                            <button type="button" className="kb-btn" onClick={() => onOpenLead(lead)} title={isAr ? 'افتح ملف العميل وسجّل مكالمة' : 'Open the lead'}>
-                              <FolderOpen size={14} aria-hidden="true" /><span>{isAr ? 'فتح' : 'Open'}</span>
-                            </button>
-                          )}
-                          {stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && (
-                            <button
-                              type="button"
-                              className="kb-btn kb-btn--next"
-                              onClick={() => handleMoveToNextStage(lead)}
-                              title={isAr ? `نقل سريع لـ«${stagesOfLead(lead)[stageIndex + 1].title_ar}»` : `Advance to ${stagesOfLead(lead)[stageIndex + 1].title_en}`}
-                            >
-                              {isAr ? <ChevronLeft size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-                              <span>{isAr ? 'التالي' : 'Next'}</span>
-                            </button>
-                          )}
-                        </div>
-                      </article>
+                        onOpenLead={onOpenLead}
+                        onOpenEditLead={onOpenEditLead}
+                        onWhatsAppClick={onWhatsAppClick}
+                        onMoveToNextStage={handleMoveToNextStage}
+                        onMoveToPrevStage={handleMoveToPrevStage}
+                        onMoveToSpecificStage={handleMoveToSpecificStage}
+                        onScheduleVisit={setSchedulingVisitLead}
+                        onInspectLead={setInspectionLead}
+                        onArchive={handleArchive}
+                        onDeleteLead={onDeleteLead ? handleDeleteLead : null}
+                        onUpdateLead={onUpdateLead}
+                        onClassify={handleClassify}
+                        clientTypes={CLIENT_TYPES}
+                        placeMenu={placeMenu}
+                      />
                     );
                   })
                 )}
