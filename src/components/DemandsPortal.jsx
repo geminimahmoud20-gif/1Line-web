@@ -17,6 +17,7 @@ import { contactProblem } from '../utils/contactValidation';
 import { parseMoney } from '../utils/crmLeadViews';
 import '../styles/demands-portal.css';
 import { demandShareText } from '../utils/demandShareCard';
+import { recordTimeLabel } from '../utils/relativeTime';
 import ShareMenu from './common/ShareMenu';
 
 export const DemandsPortal = ({
@@ -199,11 +200,12 @@ export const DemandsPortal = ({
   };
 
   // Helper for clear urgency badges with high-contrast text and glowing dots
-  const getUrgencyBadge = (urgency) => {
+  const getUrgencyBadge = (urgency, paymentMethod) => {
     if (urgency === 'high') {
+      const isCash = paymentMethod === 'cash';
       return {
         className: 'urgent-high',
-        label: isAr ? 'عاجل جداً (كاش)' : 'Urgent Cash',
+        label: isAr ? (isCash ? 'عاجل (كاش)' : 'طلب عاجل') : (isCash ? 'Urgent (Cash)' : 'Urgent'),
         dotColor: 'var(--ui-danger)',
         accentColor: 'var(--ui-danger)',
         hasPulse: true
@@ -314,8 +316,8 @@ export const DemandsPortal = ({
             <Sparkles size={22} />
           </div>
           <div className="demands-hero-cta__copy">
-            <strong>{isAr ? 'مش لاقي اللي بتدوّر عليه في الطلبات دي؟' : "Can't find what you're looking for below?"}</strong>
-            <span>{isAr ? 'اكتب طلبك في أقل من دقيقة، واحنا نوصّلك بعقار يطابقه أول ما يظهر.' : 'Post your request in under a minute — we will match you the moment a fit appears.'}</span>
+            <strong>{isAr ? 'عايز تشتري عقار بمواصفات محددة؟' : 'Looking for a property with specific criteria?'}</strong>
+            <span>{isAr ? 'سجّل طلبك في أقل من دقيقة (بدون إظهار اسمك أو رقمك)، واحنا نوصّلك بأقرب عقار يطابقه.' : 'Post your request in under a minute (anonymously) — we will match you the moment a fit appears.'}</span>
           </div>
           <button type="button" className="btn btn-primary demands-hero-cta__btn" onClick={onOpenAddDemand}>
             <Sparkles size={17} aria-hidden="true" />
@@ -347,7 +349,9 @@ export const DemandsPortal = ({
           onClick={() => setShowOwnerSearch(true)}
         >
           <span>{isAr ? 'عندك عقار للبيع؟ شوف مين بيدوّر على زيه' : 'Have a property to sell? See who\'s looking for one'}</span>
-          <span aria-hidden="true">{isAr ? '←' : '→'}</span>
+          <span className="demands-owner-toggle__pill">
+            {isAr ? 'ابحث عن مشترٍ' : 'Find buyers'} {isAr ? '←' : '→'}
+          </span>
         </button>
       )}
 
@@ -358,7 +362,7 @@ export const DemandsPortal = ({
         ref={pillsRef}
       >
         {categoryPills.map(cat => {
-          const isActive = selectedCategory === cat.id && activeAreaFilter === 'all';
+          const isActive = selectedCategory === cat.id;
           return (
             <button
               key={cat.id}
@@ -366,8 +370,7 @@ export const DemandsPortal = ({
               className={`demands-pill${isActive ? ' is-on' : ''}`}
               onClick={() => {
                 setSelectedCategory(cat.id);
-                setActiveAreaFilter('all');
-                setIsFilterActive(cat.id !== 'all');
+                setIsFilterActive(cat.id !== 'all' || activeAreaFilter !== 'all');
                 if (ownerMatchesFound !== null) setOwnerMatchesFound(null);
               }}
             >
@@ -378,11 +381,32 @@ export const DemandsPortal = ({
         })}
       </div>
 
-      {/* Order: newest first, or the biggest budget first (the cards no longer show a date) */}
-      <div className="demands-sort" role="group" aria-label={isAr ? 'ترتيب الطلبات' : 'Sort requests'}>
-        <span>{isAr ? 'رتّب:' : 'Sort:'}</span>
-        <button type="button" className={sortBy === 'newest' ? 'is-on' : ''} aria-pressed={sortBy === 'newest'} onClick={() => setSortBy('newest')}>{isAr ? 'الأحدث' : 'Newest'}</button>
-        <button type="button" className={sortBy === 'budget' ? 'is-on' : ''} aria-pressed={sortBy === 'budget'} onClick={() => setSortBy('budget')}>{isAr ? 'الميزانية الأعلى' : 'Highest budget'}</button>
+      {/* Unified Toolbar: Area filter + Sort */}
+      <div className="demands-toolbar">
+        <div className="demands-area-filter">
+          <MapPin size={14} aria-hidden="true" />
+          <select
+            aria-label={isAr ? 'تصفية حسب المنطقة' : 'Filter by area'}
+            value={activeAreaFilter}
+            onChange={(e) => {
+              const val = e.target.value;
+              setActiveAreaFilter(val);
+              setIsFilterActive(val !== 'all' || selectedCategory !== 'all');
+              if (ownerMatchesFound !== null) setOwnerMatchesFound(null);
+            }}
+          >
+            <option value="all">{isAr ? 'كل المناطق' : 'All areas'}</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.id}>{isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="demands-sort" role="group" aria-label={isAr ? 'ترتيب الطلبات' : 'Sort requests'}>
+          <span>{isAr ? 'رتّب:' : 'Sort:'}</span>
+          <button type="button" className={sortBy === 'newest' ? 'is-on' : ''} aria-pressed={sortBy === 'newest'} onClick={() => setSortBy('newest')}>{isAr ? 'الأحدث' : 'Newest'}</button>
+          <button type="button" className={sortBy === 'budget' ? 'is-on' : ''} aria-pressed={sortBy === 'budget'} onClick={() => setSortBy('budget')}>{isAr ? 'الميزانية الأعلى' : 'Highest budget'}</button>
+        </div>
       </div>
 
       {/* Active Filter Notice */}
@@ -437,9 +461,15 @@ export const DemandsPortal = ({
         <div className="demands-grid">
           {displayedDemands.map((dem) => {
             const typeBadge = getPropertyTypeBadge(dem.type);
-            const urgencyBadge = getUrgencyBadge(dem.urgency);
+            const urgencyBadge = getUrgencyBadge(dem.urgency, dem.paymentMethod);
             const areaName = getAreaName(dem);
             const formattedBudget = formatBudget(dem.budget);
+            const timeLabel = recordTimeLabel(dem, isAr);
+            const payLabel = dem.paymentMethod === 'cash'
+              ? (isAr ? 'كاش' : 'Cash')
+              : dem.paymentMethod === 'installment' || dem.paymentMethod === 'installments'
+                ? (isAr ? 'تقسيط' : 'Installments')
+                : '';
             const TypeIcon = typeBadge.Icon;
 
             return (
@@ -452,31 +482,34 @@ export const DemandsPortal = ({
                   }} 
                 />
 
-                {/* Card Header: Property Type Tag + Credible Status Pill */}
+                {/* Card Header: Property Type Tag + Urgency Pill + Compact Share Icon */}
                 <div className="demand-card-header">
                   <span className="demand-type-tag">
                     <TypeIcon size={14} className="demand-icon demand-icon--gold" />
                     <span>{typeBadge.label}</span>
                   </span>
 
-                  {dem.isDemo ? (
-                    <span className="demand-urgency-pill urgent-medium demand-urgency-pill--benchmark">
-                      <Sparkles size={12} className="demand-icon demand-icon--amber" />
-                      <span>{isAr ? 'طلب استرشادي معتمد' : 'Verified Benchmark'}</span>
-                    </span>
-                  ) : (
-                    <span className={`demand-urgency-pill ${urgencyBadge.className}`}>
-                      {urgencyBadge.hasPulse ? (
-                        <span 
-                          className="demand-pulse-dot" 
-                          style={{ background: urgencyBadge.dotColor }} 
-                        />
-                      ) : (
-                        <Flame size={12} style={{ color: urgencyBadge.accentColor, flexShrink: 0 }} />
-                      )}
-                      <span>{urgencyBadge.label}</span>
-                    </span>
-                  )}
+                  <div className="demand-card-header-end">
+                    {dem.isDemo ? (
+                      <span className="demand-urgency-pill urgent-medium demand-urgency-pill--benchmark">
+                        <Sparkles size={12} className="demand-icon demand-icon--amber" />
+                        <span>{isAr ? 'طلب استرشادي معتمد' : 'Verified Benchmark'}</span>
+                      </span>
+                    ) : (
+                      <span className={`demand-urgency-pill ${urgencyBadge.className}`}>
+                        {urgencyBadge.hasPulse ? (
+                          <span 
+                            className="demand-pulse-dot" 
+                            style={{ background: urgencyBadge.dotColor }} 
+                          />
+                        ) : (
+                          <Flame size={12} style={{ color: urgencyBadge.accentColor, flexShrink: 0 }} />
+                        )}
+                        <span>{urgencyBadge.label}</span>
+                      </span>
+                    )}
+                    <ShareMenu {...shareFor(dem, areaName)} isAr={isAr} className="demand-share is-compact" />
+                  </div>
                 </div>
 
                 {/* Card Body: Demand Text in a stylized box */}
@@ -486,24 +519,24 @@ export const DemandsPortal = ({
                   </p>
                 </div>
 
-                {/* Specs & Meta Bar: Area + Budget + Timestamp */}
+                {/* Specs & Meta Bar: Area + Freshness + Budget */}
                 <div>
                   <div className="demand-meta-specs-bar">
                     <div className="demand-meta-spec-item" title={isAr ? 'منطقة الطلب' : 'Location'}>
                       <MapPin size={15} className="demand-icon demand-icon--sky" />
                       <span className="demand-area-name">{areaName}</span>
+                      {timeLabel && <span className="demand-time-sep">· {timeLabel}</span>}
                     </div>
 
                     <div className="demand-budget-badge" title={isAr ? 'الميزانية المرصودة' : 'Allocated Budget'}>
                       <Coins size={14} className="demand-icon" />
-                      <span>{formattedBudget} {isAr ? 'ج.م' : 'EGP'}</span>
+                      <span>{formattedBudget} {isAr ? 'ج.م' : 'EGP'}{payLabel ? ` · ${payLabel}` : ''}</span>
                     </div>
 
                   </div>
 
-                  {/* Interactive Action Buttons */}
+                  {/* Interactive Action Buttons (clean 2-button row) */}
                   <div className="demand-action-buttons">
-                    {/* Primary: Match property with pre-filled specs */}
                     <button 
                       className="btn-match-property-modern"
                       onClick={() => {
@@ -511,8 +544,6 @@ export const DemandsPortal = ({
                           ...prev,
                           propertyType: dem.type === 'commercial' ? 'retail' : dem.type,
                           area: dem.area || areaFromText(dem.area_ar, areas),
-                          // Stamped through to the final lead's notes/details so the admin can see
-                          // this listing came in reply to a specific published demand, not a cold lead.
                           demandId: dem.id,
                           matchedDemandText: dem.text_ar
                         }));
@@ -524,7 +555,6 @@ export const DemandsPortal = ({
                       <span>{isAr ? 'عقاري يطابق هذا الطلب' : 'Match My Property'}</span>
                     </button>
 
-                    {/* Secondary: Refer Owner with professional modal */}
                     <button 
                       className="btn-refer-owner-modern"
                       onClick={() => setReferringDemand(dem)}
@@ -533,9 +563,6 @@ export const DemandsPortal = ({
                       <Users size={15} />
                       <span>{isAr ? 'أعرف مالكاً' : 'Refer Owner'}</span>
                     </button>
-
-                    {/* Share on Facebook / WhatsApp / Telegram / X: the link brings visitors to this request */}
-                    <ShareMenu {...shareFor(dem, areaName)} isAr={isAr} className="demand-share" />
                   </div>
                 </div>
               </div>
@@ -544,12 +571,11 @@ export const DemandsPortal = ({
         </div>
       )}
 
-      {/* A second, lighter nudge after scrolling the list: a buyer who read through other people's
-          requests without finding a match is exactly who should post their own next. */}
+      {/* A second, lighter nudge after scrolling the list */}
       {onOpenAddDemand && allPublished.length > 0 && (
         <button type="button" className="demands-bottom-cta" onClick={onOpenAddDemand}>
           <Sparkles size={16} aria-hidden="true" />
-          <span>{isAr ? 'لسه ملقيتش طلبك؟ اكتبه دلوقتي وإحنا نوصّلك بالي يطابقه' : "Haven't found it yet? Post your request now"}</span>
+          <span>{isAr ? 'لسه ملقيتش اللي بتدور عليه؟ اكتب طلبك دلوقتي وإحنا نوصّلك باللي يطابقه' : "Haven't found it yet? Post your request now"}</span>
         </button>
       )}
 
