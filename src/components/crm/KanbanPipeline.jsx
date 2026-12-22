@@ -718,29 +718,6 @@ export default function KanbanPipeline({
 
   return (
     <div className="kanban-pipeline-wrapper crm-kanban">
-      <PageHeader
-        title={isAr ? 'مسار الصفقات' : 'Pipeline'}
-        description={isAr ? 'اسحب الصفقة من مرحلة لمرحلة، أو افتحها علشان تسجّل مكالمة.' : 'Drag a deal between stages, or open it to log a call.'}
-        actions={
-          <div className="crm-kanban__head-actions">
-            {onAddLeadClick && (
-              <Button size="sm" icon={<Plus size={15} aria-hidden="true" />} onClick={onAddLeadClick}>
-                {isAr ? 'صفقة جديدة' : 'New deal'}
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={toggleExecutiveSummary}
-              icon={<BarChart3 size={15} aria-hidden="true" />}
-            >
-              {showExecutiveSummary
-                ? (isAr ? 'إخفاء الملخص' : 'Hide summary')
-                : (isAr ? 'إظهار الملخص' : 'Show summary')}
-            </Button>
-          </div>
-        }
-      />
 
       {showExecutiveSummary && (
         <div className="crm-kanban__exec-summary">
@@ -846,120 +823,44 @@ export default function KanbanPipeline({
         </div>
       )}
 
-      {/* 🚀 Dual Pipeline Selector: Buyers vs Sellers */}
-      <div className="crm-kanban__pipeline-selector" role="tablist" aria-label={isAr ? 'مسار الصفقات' : 'Pipeline'}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={filterType === 'buyer'}
-          className={`crm-kanban__pipeline-tab ${filterType === 'buyer' ? 'is-active' : ''}`}
-          onClick={() => setFilterType('buyer')}
-        >
-          <span className="pipeline-tab__icon">🎯</span>
-          <div className="pipeline-tab__info">
-            <span className="pipeline-tab__title">{isAr ? 'مسار صفقات المشترين' : 'Buyer Deals Pipeline'}</span>
-            <span className="pipeline-tab__desc">{isAr ? 'تأهيل المشترين، المعاينات الميدانية، التفاوض وحجز الوحدات' : 'Qualification, viewings, negotiation & deposit'}</span>
-          </div>
-          <span className="pipeline-tab__badge">
-            {leads.filter((l) => isOpenLead(l) && matchesType(l, 'buyer')).length} {isAr ? 'صفقة' : 'deals'}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={filterType === 'seller'}
-          className={`crm-kanban__pipeline-tab is-seller ${filterType === 'seller' ? 'is-active' : ''}`}
-          onClick={() => setFilterType('seller')}
-        >
-          <span className="pipeline-tab__icon">🏠</span>
-          <div className="pipeline-tab__info">
-            <span className="pipeline-tab__title">{isAr ? 'مسار توريد العقارات (الملاك والبائعين)' : 'Property Supply Pipeline (Sellers)'}</span>
-            <span className="pipeline-tab__desc">{isAr ? 'عروض البيع، معاينة وتثمين العقار، العقد الحصري، تم البيع' : 'New listings, valuation, exclusive contract & sold'}</span>
-          </div>
-          <span className="pipeline-tab__badge">
-            {leads.filter((l) => isOpenLead(l) && matchesType(l, 'seller')).length} {isAr ? 'عقار' : 'listings'}
-          </span>
-        </button>
-      </div>
-
-      <div className="crm-kanban__toolbar">
-        <div className="crm-kanban__views" role="group" aria-label={isAr ? 'تصفية الصفقات' : 'Filter deals'}>
-          <Chip
-            pressed={onlyAttention}
-            count={attention.count}
-            onClick={() => setOnlyAttention((v) => !v)}
-            icon={<AlertTriangle size={14} aria-hidden="true" />}
+      {/* Unified Command Bar: Pipeline Switcher + Search/Controls */}
+      <div className="kb-command-bar">
+        <div className="kb-seg" role="tablist" aria-label={isAr ? 'مسار الصفقات' : 'Pipeline'}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filterType === 'buyer'}
+            className={`kb-seg__btn ${filterType === 'buyer' ? 'is-active' : ''}`}
+            onClick={() => setFilterType('buyer')}
           >
-            {isAr ? 'محتاج قرار بس' : 'Needs a decision'}
-          </Chip>
-          {leads.filter((l) => isOpenLead(l) && matchesType(l, 'broker')).length > 0 && (
-            <Chip
-              pressed={filterType === 'broker'}
-              count={leads.filter((l) => isOpenLead(l) && matchesType(l, 'broker')).length}
-              onClick={() => setFilterType(filterType === 'broker' ? 'seller' : 'broker')}
-            >
-              {isAr ? 'وسطاء' : 'Brokers'}
-            </Chip>
-          )}
-          {leads.filter((l) => isOpenLead(l) && matchesType(l, 'investor')).length > 0 && (
-            <Chip
-              pressed={filterType === 'investor'}
-              count={leads.filter((l) => isOpenLead(l) && matchesType(l, 'investor')).length}
-              onClick={() => setFilterType(filterType === 'investor' ? 'seller' : 'investor')}
-            >
-              {isAr ? 'مستثمرين' : 'Investors'}
-            </Chip>
-          )}
-          {(accountCount > 0 || filterType === 'account') && (
-            <Chip
-              pressed={filterType === 'account'}
-              count={accountCount}
-              onClick={() => setFilterType(filterType === 'account' ? 'seller' : 'account')}
-            >
-              {isAr ? 'حسابات جديدة' : 'New accounts'}
-            </Chip>
-          )}
-          <Chip
-            pressed={showEndColumns}
-            count={endColumnsCount}
-            onClick={toggleEndColumns}
+            <span>{isAr ? 'المشترين' : 'Buyers'}</span>
+            <b>{leads.filter((l) => isOpenLead(l) && matchesType(l, 'buyer')).length}</b>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filterType === 'seller'}
+            className={`kb-seg__btn is-seller ${filterType === 'seller' ? 'is-active' : ''}`}
+            onClick={() => setFilterType('seller')}
           >
-            {isAr ? 'خسارة وراكد' : 'Lost & inactive'}
-          </Chip>
-          {filterType !== 'all' ? (
-            <button
-              type="button"
-              className="crm-kanban__show-all-btn"
-              onClick={() => setFilterType('all')}
-              title={isAr ? 'عرض كل الصفقات دون فرز بالمسار' : 'Show all'}
-            >
-              {isAr ? `عرض الكل (${leads.filter((l) => isOpenLead(l)).length})` : `All (${leads.filter((l) => isOpenLead(l)).length})`}
-            </button>
-          ) : (
-            <Chip pressed onClick={() => setFilterType(lastPipelineRef.current)}>
-              {isAr ? 'الكل معروض (انقر للعودة للمسار)' : 'Showing all (click to exit)'}
-            </Chip>
-          )}
-          {(hasActiveKanbanFilters(kanbanFilters) || tempFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
-            <button
-              type="button"
-              className="crm-kanban__show-all-btn"
-              onClick={() => {
-                setKanbanFilters(EMPTY_KANBAN_FILTERS);
-                setTempFilter('all');
-                setOwnerFilter('all');
-                setSearchQuery('');
-              }}
-            >
-              {isAr ? 'مسح الفلاتر ×' : 'Clear filters ×'}
-            </button>
-          )}
+            <span>{isAr ? 'الملاك والعروض' : 'Sellers'}</span>
+            <b>{leads.filter((l) => isOpenLead(l) && matchesType(l, 'seller')).length}</b>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={filterType === 'all'}
+            className={`kb-seg__btn ${filterType === 'all' ? 'is-active' : ''}`}
+            onClick={() => setFilterType('all')}
+          >
+            <span>{isAr ? 'الكل' : 'All'}</span>
+            <b>{leads.filter((l) => isOpenLead(l)).length}</b>
+          </button>
         </div>
 
         <div className="crm-kanban__layout" role="group" aria-label={isAr ? 'شكل العرض والبحث' : 'Layout and search'}>
           <label className="crm-kanban__search">
-            <Search size={16} aria-hidden="true" />
+            <Search size={15} aria-hidden="true" />
             <input
               type="search"
               aria-label={isAr ? 'بحث في الصفقات' : 'Search deals'}
@@ -974,26 +875,11 @@ export default function KanbanPipeline({
             value={boardSort}
             onChange={(e) => setBoardSort(e.target.value)}
           >
-            <option value="attention">{isAr ? 'ترتيب: الأولوية' : 'Sort: Priority'}</option>
+            <option value="attention">{isAr ? 'الأولوية' : 'Priority'}</option>
             <option value="value">{isAr ? 'الأعلى قيمة' : 'Highest value'}</option>
             <option value="score">{isAr ? 'الأعلى جدية' : 'Highest score'}</option>
             <option value="recent">{isAr ? 'الأحدث نشاطاً' : 'Most recent'}</option>
           </select>
-          {/* Columns to toggle only exist in the desktop board; the phone view already shows one stage at a time */}
-          <div className="crm-kanban__layout-desktop-only">
-            <Chip pressed={compact} onClick={toggleCompact} icon={<Rows3 size={14} aria-hidden="true" />}>
-              {isAr ? 'عرض مضغوط' : 'Compact'}
-            </Chip>
-            {collapsedStages.length < PIPELINE_STAGES.length ? (
-              <Chip onClick={collapseAll} icon={<Columns3 size={14} aria-hidden="true" />}>
-                {isAr ? 'طي الأعمدة' : 'Collapse all'}
-              </Chip>
-            ) : (
-              <Chip onClick={expandAll} icon={<Columns3 size={14} aria-hidden="true" />}>
-                {isAr ? 'فتح الأعمدة' : 'Expand all'}
-              </Chip>
-            )}
-          </div>
           {(() => {
             const totalActiveFilterCount = activeKanbanFilterCount(kanbanFilters) + (tempFilter !== 'all' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0);
             return (
@@ -1090,39 +976,84 @@ export default function KanbanPipeline({
               </details>
             );
           })()}
+          <div className="crm-kanban__layout-desktop-only">
+            <Chip pressed={compact} onClick={toggleCompact} icon={<Rows3 size={14} aria-hidden="true" />}>
+              {isAr ? 'مضغوط' : 'Compact'}
+            </Chip>
+            {collapsedStages.length < PIPELINE_STAGES.length ? (
+              <Chip onClick={collapseAll} icon={<Columns3 size={14} aria-hidden="true" />}>
+                {isAr ? 'طي' : 'Collapse'}
+              </Chip>
+            ) : (
+              <Chip onClick={expandAll} icon={<Columns3 size={14} aria-hidden="true" />}>
+                {isAr ? 'فتح' : 'Expand'}
+              </Chip>
+            )}
+          </div>
+          <Chip pressed={showExecutiveSummary} onClick={toggleExecutiveSummary} icon={<BarChart3 size={14} aria-hidden="true" />}>
+            {isAr ? 'الملخص' : 'Summary'}
+          </Chip>
         </div>
       </div>
 
-      {/* Interactive 5-stage funnel progress bar */}
-      <div className="crm-kanban__funnel" role="navigation" aria-label={isAr ? 'توزيع مراحل البيع' : 'Stage funnel'}>
-        {BASE_OR_SELLER.slice(0, PROGRESS_COUNT).map((st) => {
-          const stCount = stageStatsMap[st.id]?.count || 0;
-          const pct = totalActiveCount > 0 ? Math.round((stCount / totalActiveCount) * 100) : 0;
-          return (
-            <button
-              key={st.id}
-              type="button"
-              className="crm-kanban__funnel-step"
-              data-stage-id={st.id}
-              onClick={() => {
-                if (isPhone) {
-                  setPhoneStage(st.id);
-                } else {
-                  if (collapsedStages.includes(st.id)) toggleStageCollapse(st.id);
-                  const col = boardRef.current?.querySelector(`[data-stage-id="${st.id}"]`);
-                  col?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-                }
-              }}
-              title={isAr ? `انتقل إلى ${st.title_ar} (${stCount})` : `Jump to ${st.title_en} (${stCount})`}
-            >
-              <span className="crm-kanban__funnel-name">{isAr ? st.title_ar : st.title_en}</span>
-              <span className="crm-kanban__funnel-nums">
-                <b>{stCount}</b>
-                <small>{pct}%</small>
-              </span>
-            </button>
-          );
-        })}
+      {/* Quick Filter Strip */}
+      <div className="kb-filter-strip" role="group" aria-label={isAr ? 'تصفية سريعة' : 'Quick filters'}>
+        <Chip
+          pressed={onlyAttention}
+          count={attention.count}
+          onClick={() => setOnlyAttention((v) => !v)}
+          icon={<AlertTriangle size={13} aria-hidden="true" />}
+        >
+          {isAr ? 'محتاج قرار' : 'Needs action'}
+        </Chip>
+        {leads.filter((l) => isOpenLead(l) && matchesType(l, 'broker')).length > 0 && (
+          <Chip
+            pressed={filterType === 'broker'}
+            count={leads.filter((l) => isOpenLead(l) && matchesType(l, 'broker')).length}
+            onClick={() => setFilterType(filterType === 'broker' ? 'seller' : 'broker')}
+          >
+            {isAr ? 'وسطاء' : 'Brokers'}
+          </Chip>
+        )}
+        {leads.filter((l) => isOpenLead(l) && matchesType(l, 'investor')).length > 0 && (
+          <Chip
+            pressed={filterType === 'investor'}
+            count={leads.filter((l) => isOpenLead(l) && matchesType(l, 'investor')).length}
+            onClick={() => setFilterType(filterType === 'investor' ? 'seller' : 'investor')}
+          >
+            {isAr ? 'مستثمرين' : 'Investors'}
+          </Chip>
+        )}
+        {(accountCount > 0 || filterType === 'account') && (
+          <Chip
+            pressed={filterType === 'account'}
+            count={accountCount}
+            onClick={() => setFilterType(filterType === 'account' ? 'seller' : 'account')}
+          >
+            {isAr ? 'حسابات جديدة' : 'New accounts'}
+          </Chip>
+        )}
+        <Chip
+          pressed={showEndColumns}
+          count={endColumnsCount}
+          onClick={toggleEndColumns}
+        >
+          {isAr ? 'خسارة وراكد' : 'Lost & inactive'}
+        </Chip>
+        {(hasActiveKanbanFilters(kanbanFilters) || tempFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
+          <button
+            type="button"
+            className="crm-kanban__show-all-btn"
+            onClick={() => {
+              setKanbanFilters(EMPTY_KANBAN_FILTERS);
+              setTempFilter('all');
+              setOwnerFilter('all');
+              setSearchQuery('');
+            }}
+          >
+            {isAr ? 'مسح الفلاتر ×' : 'Clear filters ×'}
+          </button>
+        )}
       </div>
 
       {/* Quick drop bar when dragging a card and end columns (inactive / lost) are tucked away */}

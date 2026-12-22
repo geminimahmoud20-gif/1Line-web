@@ -1,7 +1,7 @@
 import {
   Calendar, Car, Clock, Edit3, Trash2, ChevronRight, ChevronLeft,
   AlertTriangle, FolderOpen, MoreHorizontal, ShieldAlert, Hourglass,
-  CopyPlus, FileText, Flame, Phone, MessageSquare, Archive
+  CopyPlus, FileText, Flame, Phone, MessageSquare, Archive, Banknote
 } from 'lucide-react';
 import PhoneText from './PhoneText';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
@@ -11,6 +11,7 @@ import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import { isAccountLead } from '../../utils/crmLeadViews';
 import { STALE_DAYS, shortMoney } from '../../utils/pipelineCards';
 import { BIG_DEAL } from '../../utils/dealSignals';
+import { leadCommission } from '../../utils/commission';
 
 const PROGRESS_COUNT = PROGRESS_STAGE_IDS.length;
 
@@ -63,6 +64,7 @@ export default function KanbanCard({
   const leadName = lead.name?.trim() || (isAr ? 'عميل بدون اسم' : 'Unnamed lead');
   const rawSize = lead.details?.minSize || lead.details?.size || lead.size;
   const subtitleParts = [propType, area, rawSize ? `${rawSize}${isAr ? 'م²' : 'm²'}` : null].filter(Boolean);
+  const comm = leadCommission(lead);
 
   // One concise status line: prioritize actionable signal, else last situation
   const pulse = signal && (!situation || signal.id !== 'new_overdue')
@@ -186,12 +188,23 @@ export default function KanbanCard({
         </div>
       </div>
 
-      {/* Middle Row: Phone + Date/Visit on one compact horizontal line */}
+      {/* Middle Row: Phone + Expected Commission + Date/Visit on one compact horizontal line */}
       <div className="kb-card-contact-line">
         <span className="kb-card-contact-item">
           <Phone size={12} className="kb-row-icon" aria-hidden="true" />
           <PhoneText leadId={lead.id} value={formatPhoneNumber(lead.whatsapp || lead.phone)} surface="kanban" isAr={isAr} className="kb-phone" />
         </span>
+        {comm.gross > 0 && (
+          <span
+            className="kb-comm-pill"
+            title={isAr
+              ? `العمولة المتوقعة: ${comm.gross.toLocaleString('en-US')} ج.م (${comm.pct}% + رسوم)`
+              : `Expected commission: ${comm.gross.toLocaleString('en-US')} EGP (${comm.pct}% + fees)`}
+          >
+            <Banknote size={11} aria-hidden="true" />
+            <span>{isAr ? 'عمولة:' : 'Comm:'} <bdi>{shortMoney(comm.gross, isAr)}</bdi></span>
+          </span>
+        )}
         {lead.siteVisit ? (
           <span className="kb-card-date-chip" title={`${lead.siteVisit.visitDate} (${lead.siteVisit.visitTime})`}>
             <Car size={11} aria-hidden="true" />
