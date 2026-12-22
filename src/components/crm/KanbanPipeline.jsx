@@ -285,7 +285,7 @@ export default function KanbanPipeline({
     // An owner's value is the price he asks, wherever it was saved
     const asked = isSellerLead(lead) ? askingPriceOf(lead) : 0;
     if (asked > 0) return asked;
-    const b = lead.details?.budget || lead.budget || lead.details?.expectedPrice || lead.expectedPrice;
+    const b = lead.details?.budget || lead.budget || lead.details?.expectedPrice || lead.expectedPrice || lead.propertyPrice || lead.details?.propertyPrice;
     if (b) {
       const num = parseInt(String(b).replace(/[^0-9]/g, ''));
       if (!isNaN(num) && num > 0) return num;
@@ -425,30 +425,35 @@ export default function KanbanPipeline({
 
   // Pre-grouped leads & metrics by stage in a single O(N) pass
   const { leadsByStage, stageStatsMap, totalActiveCount, endColumnsCount, weightedForecast, winRate } = useMemo(() => {
-    const STAGE_WEIGHT = { new: 0.1, contacted: 0.25, site_visit: 0.45, negotiating: 0.75, closed: 1 };
+    const STAGE_WEIGHT = { new: 0.1, contacted: 0.25, site_visit: 0.45, negotiating: 0.75, closing: 0.9, closed: 1 };
     const groups = {};
     const stats = {};
     let activeTotal = 0;
     let forecast = 0;
+    let wonCount = 0;
     BASE_OR_SELLER.forEach((s) => {
       groups[s.id] = [];
       stats[s.id] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
     });
     filteredLeads.forEach((l) => {
       if (onlyAttention && !attentionOf(l, { now, value: getLeadBudget(l) })) return;
-      const st = boardColumnOf(l.status);
+      const rawStatus = l.status || 'new';
+      const st = boardColumnOf(rawStatus);
       if (!groups[st]) {
         groups[st] = [];
         stats[st] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
       }
       groups[st].push(l);
       stats[st].count += 1;
+      if (rawStatus === 'closed') wonCount += 1;
       if (PROGRESS_STAGE_IDS.includes(st)) activeTotal += 1;
       const b = getLeadBudget(l);
       stats[st].totalVolume += b;
       if (b > 0) {
         stats[st].budgetedCount += 1;
-        if (STAGE_WEIGHT[st] && st !== 'closed') {
+        if (rawStatus === 'closing') {
+          forecast += b * STAGE_WEIGHT.closing;
+        } else if (STAGE_WEIGHT[st] && st !== 'closed') {
           forecast += b * STAGE_WEIGHT[st];
         }
       } else {
@@ -468,7 +473,6 @@ export default function KanbanPipeline({
       }
     });
     const endCount = (stats.inactive?.count || 0) + (stats.lost?.count || 0);
-    const wonCount = stats.closed?.count || 0;
     const lostCount = stats.lost?.count || 0;
     const decided = wonCount + lostCount;
     return {
@@ -522,7 +526,7 @@ export default function KanbanPipeline({
       isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin'
     });
     if (!validation.allowed) {
-      setBlockerModal({ isOpen: true, blockerInfo: validation, lead });
+      setBlockerModal({ isOpen: true, blockerInfo: validation, lead, targetStageId });
       if (triggerToast) triggerToast(validation.missingDeliverable, 'error');
       return null;
     }
@@ -695,8 +699,11 @@ export default function KanbanPipeline({
 
   const handleScheduleVisit = (leadId, visitDetails) => {
     const lead = leads.find((l) => l.id === leadId);
+    const parsedFollowUp = visitDetails.visitDate ? new Date(`${visitDetails.visitDate}T${visitDetails.visitTime || '16:00'}:00`) : null;
+    const nextFollowUpAt = parsedFollowUp && !Number.isNaN(parsedFollowUp.getTime()) ? parsedFollowUp.toISOString() : undefined;
     const visitPatch = {
       siteVisit: visitDetails,
+      ...(nextFollowUpAt ? { nextFollowUpAt } : {}),
       followUp: `معاينة مجدولة يوم ${visitDetails.visitDate} الساعة ${visitDetails.visitTime}`
     };
     if (lead && boardColumnOf(lead.status) !== 'site_visit') {
@@ -1460,6 +1467,15 @@ export default function KanbanPipeline({
           lead={blockerModal.lead}
           onClose={() => setBlockerModal(null)}
           onOpenDeliverableAction={(lead) => onOpenLead?.(lead)}
+          onCompleteDeliverable={(targetLead, _key, fields) => {
+            const targetStageId = blockerModal.targetStageId;
+            setBlockerModal(null);
+            if (targetStageId) {
+              commitStageMove({ ...targetLead, ...fields }, targetStageId, { extraUpdates: fields });
+            } else {
+              onUpdateLead?.(targetLead.id, fields, targetLead.version);
+            }
+          }}
         />
       )}
     </div>

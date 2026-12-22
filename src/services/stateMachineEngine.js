@@ -301,7 +301,8 @@ export function validateStageTransition(lead, targetStageId, context = {}) {
     }
 
     // High value threshold check: if deal >= 5M, founder escalation is mandatory
-    const expectedValue = lead.details?.budget || lead.expectedValue || context.offerValue || 0;
+    const rawVal = lead.details?.budget ?? lead.budget ?? lead.propertyPrice ?? lead.expectedValue ?? context.offerValue ?? 0;
+    const expectedValue = typeof rawVal === 'number' ? rawVal : (Number(String(rawVal).replace(/[^0-9.]/g, '')) || 0);
     if (expectedValue >= HIGH_VALUE_DEAL_THRESHOLD) {
       const isFounderApproved = context.isFounderApproved || context.userRole === 'super_admin';
       if (!isFounderApproved) {

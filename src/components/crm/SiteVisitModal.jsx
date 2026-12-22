@@ -79,6 +79,7 @@ export default function SiteVisitModal({
     const cleanPhone = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
     const propTitle = isAr ? selectedProperty.title_ar : selectedProperty.title_en;
     const propLoc = isAr ? selectedProperty.locationName_ar : selectedProperty.locationName_en;
+    const advisorDisplay = agentName.trim() || (isAr ? 'مستشار 1Line العقاري' : '1Line Real Estate Advisor');
     
     const waText = isAr
       ? `🏛️ *تأكيد موعد معاينة عقارية - شركة 1Line للحلول العقارية*\n\n` +
@@ -88,7 +89,7 @@ export default function SiteVisitModal({
         `📍 *الموقع:* ${propLoc}\n` +
         `📅 *التاريخ:* ${visitDate}\n` +
         `⏰ *الوقت:* ${visitTime}\n` +
-        `🤝 *المستشار المرافق:* ${agentName}\n` +
+        `🤝 *المستشار المرافق:* ${advisorDisplay}\n` +
         `📍 *نقطة التجمع:* ${meetingLocation}\n\n` +
         `📌 للتواصل المباشر مع المستشار المسؤول، نتمنى لكم تجربة موفقة.`
       : `🏛️ *Property Site Visit Confirmation - 1Line Real Estate*\n\n` +
@@ -96,7 +97,7 @@ export default function SiteVisitModal({
         `We look forward to meeting you for the site viewing:\n` +
         `🏢 *Property:* ${propTitle}\n` +
         `📅 *Date:* ${visitDate} at ${visitTime}\n` +
-        `🤝 *Accompanying Advisor:* ${agentName}`;
+        `🤝 *Accompanying Advisor:* ${advisorDisplay}`;
 
     if (cleanPhone) {
       window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(waText)}`, '_blank');

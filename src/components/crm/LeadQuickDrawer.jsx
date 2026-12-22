@@ -11,6 +11,7 @@ import { boardStagesFor, buyersForSeller, askingPriceOf } from '../../utils/lead
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import FieldInspectionModal from './FieldInspectionModal';
+import StageDeliverableModal from './StageDeliverableModal';
 import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } from '../../services/stateMachineEngine';
 import { addTask } from '../../firebaseLazy';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
@@ -93,6 +94,7 @@ export default function LeadQuickDrawer({
   const activeTab = tabProp || localTab;
   const setActiveTab = (t) => { setLocalTab(t); onTabChange?.(t); };
   const [inlineBlocker, setInlineBlocker] = useState(null);
+  const [deliverableModalOpen, setDeliverableModalOpen] = useState(false);
   const confirm = useConfirm();
   const { currentUser } = useAuth();
   const [nextStepFor, setNextStepFor] = useState('');
@@ -887,6 +889,15 @@ export default function LeadQuickDrawer({
                 {inlineBlocker.missingDeliverable}
               </p>
               <div className="crm-ld__blocker-actions">
+                {['site_visit_report', 'gate2_and_written_offer', 'gate3_and_executed_price', 'seller_executed_price'].includes(inlineBlocker.deliverableKey) && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => setDeliverableModalOpen(true)}
+                  >
+                    {isAr ? 'استكمال المخرج الآن' : 'Complete deliverable'}
+                  </Button>
+                )}
                 {inlineBlocker.deliverableKey === 'founder_high_value_approval' && activeRole === 'super_admin' && (
                   <Button
                     size="sm"
@@ -1068,6 +1079,30 @@ export default function LeadQuickDrawer({
           lang={isAr ? 'ar' : 'en'}
           triggerToast={triggerToast}
           currentUser={currentUser}
+        />
+      )}
+      {deliverableModalOpen && inlineBlocker && (
+        <StageDeliverableModal
+          isOpen={deliverableModalOpen}
+          onClose={() => setDeliverableModalOpen(false)}
+          blockerInfo={inlineBlocker}
+          lead={lead}
+          onCompleteDeliverable={async (targetLead, _key, fields) => {
+            const targetStatus = inlineBlocker.targetStatus;
+            setDeliverableModalOpen(false);
+            setInlineBlocker(null);
+            if (onUpdateLead && targetLead) {
+              const nowIso = new Date().toISOString();
+              await onUpdateLead(targetLead.id, {
+                ...fields,
+                ...(targetStatus ? { status: targetStatus, statusUpdatedAt: nowIso } : {}),
+                _bypassGate: true,
+                _forceStage: true,
+                lastActivityAt: nowIso
+              }, targetLead.version);
+              triggerToast?.(isAr ? 'تم استكمال المخرج وتحديث المرحلة بنجاح' : 'Deliverable saved & stage updated', 'success');
+            }
+          }}
         />
       )}
     </>

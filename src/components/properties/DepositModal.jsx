@@ -98,9 +98,10 @@ export default function DepositModal({
           propertyId: property.id,
           propertyTitle: title,
           propertyPrice: property.price,
+          budget: property.price || '',
           temperature: 'hot',
           notes: `طلب حجز مبدئي للعقار [${code}] — ${title} | وقت التواصل المفضل: ${timeLabel}${form.notes ? ' | ملاحظات: ' + form.notes : ''}`,
-          details: { propertyId: property.id, preferredTime: form.preferredTime, notes: form.notes }
+          details: { propertyId: property.id, targetPropertyId: property.id, preferredTime: form.preferredTime, notes: form.notes }
         })
         : null;
 

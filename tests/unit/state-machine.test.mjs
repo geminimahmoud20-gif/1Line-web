@@ -167,3 +167,18 @@ test('state-machine: a broker lead follows the seller pipeline even with no othe
   assert.equal(res.allowed, false);
   assert.equal(res.deliverableKey, 'seller_property_profile');
 });
+
+test('state-machine: high-value threshold checks top-level budget and propertyPrice on buyers', () => {
+  const byBudget = { id: 'hv-1', status: 'site_visit', budget: '6000000', siteVisitReport: { completed: true } };
+  const r1 = validateStageTransition(byBudget, 'negotiating', { userRole: 'sales_agent' });
+  assert.equal(r1.allowed, false);
+  assert.equal(r1.deliverableKey, 'founder_high_value_approval');
+
+  const byPropertyPrice = { id: 'hv-2', status: 'site_visit', propertyPrice: 5_500_000, siteVisitReport: { completed: true } };
+  const r2 = validateStageTransition(byPropertyPrice, 'negotiating', { userRole: 'sales_agent' });
+  assert.equal(r2.allowed, false);
+  assert.equal(r2.deliverableKey, 'founder_high_value_approval');
+
+  const approved = validateStageTransition(byPropertyPrice, 'negotiating', { userRole: 'sales_agent', isFounderApproved: true });
+  assert.equal(approved.allowed, true);
+});

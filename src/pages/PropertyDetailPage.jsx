@@ -435,10 +435,12 @@ export default function PropertyDetailPage({
         propertyId: property.id,
         propertyTitle: title,
         propertyPrice: property.price,
+        budget: property.price || '',
         type: 'viewing_request',
         tourType: isVideo ? 'video' : 'field',
         source: offer ? 'طلب معاينة — عرض كاش لفترة محدودة' : 'طلب معاينة (صفحة العقار)',
         ...(offer ? { offerType: offer.type, offerPrice: offer.price, offerUntil: property.offer.until } : {}),
+        details: { targetPropertyId: property.id, propertyId: property.id, visitDate: bookingForm.date, visitSlot: bookingForm.slot },
         notes: `طلب ${isVideo ? 'معاينة فيديو حية' : 'معاينة ميدانية'} للعقار: ${title} (كود ${unitDisplayCode(property)}) | التاريخ: ${bookingForm.date || 'أقرب موعد'} | الفترة: ${slotAr} | المرجع: ${serialCode}${offer ? ` | 🔥 عرض كاش: ${offer.price.toLocaleString('en-US')} ج.م بدلاً من ${offer.basePrice.toLocaleString('en-US')} حتى ${property.offer.until}` : ''}`,
         createdAt: new Date().toISOString()
       };

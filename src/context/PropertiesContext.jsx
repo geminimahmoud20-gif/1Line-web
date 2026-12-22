@@ -594,11 +594,14 @@ export function PropertiesProvider({ children }) {
         : null;
       const nowIso = new Date().toISOString();
       const attribution = getAttributionData();
+      const { status: incomingStatus, ...restStandardized } = standardizedData;
       const startStatus = initialStatusFor(standardizedData.type);
+      const effectiveStatus = (incomingStatus && incomingStatus !== 'new') ? incomingStatus : startStatus;
+      const effectiveBudget = standardizedData.budget || standardizedData.details?.budget || standardizedData.propertyPrice || '';
       const rawNewLead = {
         id: 'lead-' + Date.now(),
         timestamp: new Date().toISOString(),
-        status: startStatus,
+        status: effectiveStatus,
         version: 1,
         name: standardizedData.name,
         phone: standardizedData.phone,
@@ -606,7 +609,7 @@ export function PropertiesProvider({ children }) {
         email: standardizedData.email || '',
         source: standardizedData.source || 'website',
         type: standardizedData.type || 'buyer',
-        budget: standardizedData.budget || standardizedData.details?.budget || '',
+        budget: effectiveBudget,
         area: standardizedData.area || '',
         propertyType: standardizedData.propertyType || 'apartment',
         notes: standardizedData.notes || '',
@@ -622,7 +625,7 @@ export function PropertiesProvider({ children }) {
         createdBy: standardizedData.createdBy || 'online_visitor',
         lastActivityAt: nowIso,
         followUp: 'Pending Contact',
-        stageHistory: initialStageHistory(nowIso, startStatus),
+        stageHistory: initialStageHistory(nowIso, effectiveStatus),
         activityLogs: [{
           timestamp: nowIso,
           action: 'تسجيل العميل لأول مرة عبر المنصة'
@@ -637,7 +640,9 @@ export function PropertiesProvider({ children }) {
         marketingAttribution: { ...attribution, ...(getFirstTouch() ? { firstTouch: getFirstTouch() } : {}) },
         utmSource: attribution?.source || 'مباشر',
         utmCampaign: attribution?.campaign || 'direct',
-        ...standardizedData,
+        ...restStandardized,
+        status: effectiveStatus,
+        budget: effectiveBudget,
         ...(previous ? { returningClient: true, previousLeadId: String(previous.id), previousRequest: String(previous.type || '') } : {})
       };
 

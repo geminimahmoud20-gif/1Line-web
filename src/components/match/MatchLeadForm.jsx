@@ -42,25 +42,11 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
     setError('');
     setBusy(true);
     const full = `${country}${raw.startsWith('0') ? raw.slice(1) : raw}`;
-    const budget = answers.payment === 'cash' ? numOf(answers.budget) : 0;
+    const budget = answers.payment === 'cash'
+      ? numOf(answers.budget)
+      : (numOf(answers.budget) || numOf(answers.down) || numOf(answers.monthly) || 0);
     const wantsBoard = noMatch && postToBoard;
     try {
-      await handleAddNewLead({
-        name: name.trim(),
-        clientName: name.trim(),
-        phone: full,
-        whatsapp: full,
-        propertyType: answers.kind ? kindOf(answers.kind).id : 'residential',
-        area: answers.areas?.[0] || '',
-        budget: budget || '',
-        notes: message,
-        // The answers as data (not only the note): the CRM matches new units to this buyer with them
-        details: { matchAnswers: cleanAnswers(answers), areas: (answers.areas || []).map(areaName), payment: answers.payment, down: answers.down, monthly: answers.monthly },
-        type: 'buyer_instant',
-        status: 'new',
-        timestamp: new Date().toISOString()
-      }, { type: 'buyer_instant' }, 'رشح لي عقاري');
-
       if (wantsBoard) {
         const nowIso = new Date().toISOString();
         const areaId = answers.areas?.[0] || '';
@@ -74,7 +60,7 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
           area: areaId,
           area_ar: areaId ? areaName(areaId) : '',
           type: demandTypeFromKind(answers.kind),
-          budget: budget || numOf(answers.down) || numOf(answers.monthly) || '',
+          budget: budget || '',
           paymentMethod: answers.payment,
           timeframe: 'flexible',
           urgency: answers.payment === 'cash' ? 'high' : 'medium',
@@ -85,6 +71,21 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
           source: 'match_quiz_no_result'
         }, { leadType: 'buyer_demand_quiz', leadSource: 'رشح لي عقاري (مفيش وحدة مطابقة)', matchAnswers: cleanAnswers(answers) });
         setPosted(true);
+      } else {
+        await handleAddNewLead({
+          name: name.trim(),
+          clientName: name.trim(),
+          phone: full,
+          whatsapp: full,
+          propertyType: answers.kind ? kindOf(answers.kind).id : 'residential',
+          area: answers.areas?.[0] || '',
+          budget: budget || '',
+          notes: message,
+          // The answers as data (not only the note): the CRM matches new units to this buyer with them
+          details: { matchAnswers: cleanAnswers(answers), areas: (answers.areas || []).map(areaName), payment: answers.payment, paymentMethod: answers.payment, down: answers.down, monthly: answers.monthly },
+          type: 'buyer_instant',
+          timestamp: new Date().toISOString()
+        }, { type: 'buyer_instant' }, 'رشح لي عقاري');
       }
       setDone(true);
       onDone?.();
