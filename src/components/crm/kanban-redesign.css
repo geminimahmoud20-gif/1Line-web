@@ -462,3 +462,64 @@
   padding-inline-start: 7px;
   border-inline-start: 2px solid var(--ui-accent);
 }
+
+.crm-kanban__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  flex-wrap: wrap;
+}
+
+/* Drag-only quick drop bar when inactive/lost columns are tucked away */
+.crm-kanban__drop-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-s-2);
+}
+
+.crm-kanban__drop-zone {
+  padding: 10px 14px;
+  border-radius: var(--ui-r-md);
+  border: 2px dashed var(--ui-line-strong);
+  background: var(--ui-surface);
+  color: var(--ui-text-2);
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-semibold);
+  text-align: center;
+  transition: border-color var(--ui-dur-1), background-color var(--ui-dur-1), color var(--ui-dur-1);
+}
+
+.crm-kanban__drop-zone.is-inactive.is-dragover {
+  border-color: var(--ui-text-2);
+  background: var(--ui-surface-2);
+  color: var(--ui-text);
+}
+
+.crm-kanban__drop-zone.is-lost.is-dragover {
+  border-color: var(--ui-danger);
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
+}
+
+/* Temperature badge inside card top row */
+.kb-temp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: var(--ui-r-full);
+  font-size: 0.72rem;
+  font-weight: var(--ui-fw-bold);
+}
+
+.kb-temp-pill.is-hot {
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 30%, var(--ui-line));
+}
+
+.kb-temp-pill.is-warm {
+  background: var(--ui-warning-tint);
+  color: var(--ui-warning);
+  border: 1px solid color-mix(in srgb, var(--ui-warning) 30%, var(--ui-line));
+}

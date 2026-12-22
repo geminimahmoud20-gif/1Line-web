@@ -1031,6 +1031,7 @@ export const CrmAdminPanel = ({
           onDeleteLead={mayDeleteLeads ? onDeleteLead : undefined}
           onOpenEditLead={handleOpenEditLead}
           onOpenLead={(lead) => setQuickDrawerLead(lead)}
+          onAddLeadClick={canEditLeads ? () => setShowAddLeadModal(true) : undefined}
           lang={lang}
           triggerToast={triggerToast}
           activeRole={activeRole}

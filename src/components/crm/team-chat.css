@@ -1,6 +1,6 @@
 /* «محادثة الفريق»: a list of conversations and the open thread, side by side; on a phone one at a time */
 .tc { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--ui-s-3); height: min(76vh, 760px); min-height: 460px; }
-.tc-list, .tc-main { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--ui-line); border-radius: var(--ui-r-xl, 20px); background: var(--ui-surface); overflow: hidden; }
+.tc-list, .tc-main { min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); overflow: hidden; }
 .tc-list__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-2); padding: var(--ui-s-3); border-bottom: 1px solid var(--ui-line); }
 .tc-list__head h2 { margin: 0; font-size: var(--ui-fs-4, 17px); }
 .tc-new { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 var(--ui-s-3); border: 0; border-radius: 999px; background: var(--ui-primary); color: var(--ui-on-primary, var(--ui-n0)); font: inherit; font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); cursor: pointer; }

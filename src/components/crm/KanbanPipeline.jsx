@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, Calendar, Car, Clock, Edit3, Trash2, ChevronRight, ChevronLeft, AlertTriangle, Search, FolderOpen, MoreHorizontal, ShieldAlert, TrendingUp, Users, Archive, Hourglass, CopyPlus, ArrowLeft, ArrowRight, Zap, FileText, Filter } from 'lucide-react';
+import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, Calendar, Car, Clock, Edit3, Trash2, ChevronRight, ChevronLeft, AlertTriangle, Search, FolderOpen, MoreHorizontal, ShieldAlert, TrendingUp, Users, Archive, Hourglass, CopyPlus, ArrowLeft, ArrowRight, Zap, FileText, Filter, Plus, Flame } from 'lucide-react';
 import SiteVisitModal from './SiteVisitModal';
 import FieldInspectionModal from './FieldInspectionModal';
 import './crm-kanban.css';
@@ -107,6 +107,7 @@ export default function KanbanPipeline({
   onDeleteLead,
   onOpenEditLead,
   onOpenLead,
+  onAddLeadClick,
   lang = 'ar',
   triggerToast,
   activeRole = 'sales_agent',
@@ -132,8 +133,16 @@ export default function KanbanPipeline({
   const isPhone = useMediaQuery('(max-width: 640px)');
   const [phoneStage, setPhoneStage] = useState('new');
   // Columns read as an owner's pipeline when only owners or brokers are shown
-  const PIPELINE_STAGES = (filterType === 'seller' || filterType === 'broker') ? SELLER_COLUMNS : BASE_STAGES;
-  const phoneStageId = PIPELINE_STAGES.some((st) => st.id === phoneStage) ? phoneStage : PIPELINE_STAGES[0].id;
+  const [showEndColumns, setShowEndColumns] = useState(() => {
+    try { return localStorage.getItem('oneline_kanban_end_cols') === '1'; } catch { return false; }
+  });
+  const toggleEndColumns = () => setShowEndColumns((prev) => {
+    try { localStorage.setItem('oneline_kanban_end_cols', prev ? '0' : '1'); } catch { /* ignore */ }
+    return !prev;
+  });
+  const BASE_OR_SELLER = (filterType === 'seller' || filterType === 'broker') ? SELLER_COLUMNS : BASE_STAGES;
+  const PIPELINE_STAGES = showEndColumns ? BASE_OR_SELLER : BASE_OR_SELLER.slice(0, PROGRESS_COUNT);
+  const phoneStageId = BASE_OR_SELLER.some((st) => st.id === phoneStage) ? phoneStage : BASE_OR_SELLER[0].id;
   const [searchQuery, setSearchQuery] = useState('');
   const [kanbanFilters, setKanbanFilters] = useState(EMPTY_KANBAN_FILTERS);
   const [tempFilter, setTempFilter] = useState('all');
@@ -391,11 +400,13 @@ export default function KanbanPipeline({
   const decisions = useMemo(() => decisionList(filteredLeads.filter(isOpenLead), { now, worth: getLeadBudget, limit: 5 }), [filteredLeads, now]);
 
   // Pre-grouped leads & metrics by stage in a single O(N) pass
-  const { leadsByStage, stageStatsMap, totalBoardCount } = useMemo(() => {
+  const { leadsByStage, stageStatsMap, totalActiveCount, endColumnsCount, weightedForecast, winRate } = useMemo(() => {
+    const STAGE_WEIGHT = { new: 0.1, contacted: 0.25, site_visit: 0.45, negotiating: 0.75, closed: 1 };
     const groups = {};
     const stats = {};
-    let totalCount = 0;
-    PIPELINE_STAGES.forEach((s) => {
+    let activeTotal = 0;
+    let forecast = 0;
+    BASE_OR_SELLER.forEach((s) => {
       groups[s.id] = [];
       stats[s.id] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
     });
@@ -408,11 +419,14 @@ export default function KanbanPipeline({
       }
       groups[st].push(l);
       stats[st].count += 1;
-      totalCount += 1;
+      if (PROGRESS_STAGE_IDS.includes(st)) activeTotal += 1;
       const b = getLeadBudget(l);
       stats[st].totalVolume += b;
       if (b > 0) {
         stats[st].budgetedCount += 1;
+        if (STAGE_WEIGHT[st] && st !== 'closed') {
+          forecast += b * STAGE_WEIGHT[st];
+        }
       } else {
         stats[st].unbudgetedCount += 1;
       }
@@ -429,8 +443,19 @@ export default function KanbanPipeline({
         groups[k] = sortByAttention(groups[k], { now, worth: getLeadBudget });
       }
     });
-    return { leadsByStage: groups, stageStatsMap: stats, totalBoardCount: totalCount };
-  }, [filteredLeads, PIPELINE_STAGES, onlyAttention, now, boardSort]);
+    const endCount = (stats.inactive?.count || 0) + (stats.lost?.count || 0);
+    const wonCount = stats.closed?.count || 0;
+    const lostCount = stats.lost?.count || 0;
+    const decided = wonCount + lostCount;
+    return {
+      leadsByStage: groups,
+      stageStatsMap: stats,
+      totalActiveCount: activeTotal,
+      endColumnsCount: endCount,
+      weightedForecast: Math.round(forecast),
+      winRate: decided > 0 ? Math.round((wonCount / decided) * 100) : 0
+    };
+  }, [filteredLeads, BASE_OR_SELLER, onlyAttention, now, boardSort]);
 
   // Clients who only registered an account: counted apart so none is forgotten
   const accountCount = useMemo(() => leads.filter((l) => !l.isArchived && isOpenLead(l) && matchesType(l, 'account')).length, [leads]);
@@ -666,16 +691,23 @@ export default function KanbanPipeline({
         title={isAr ? 'مسار الصفقات' : 'Pipeline'}
         description={isAr ? 'اسحب الصفقة من مرحلة لمرحلة، أو افتحها علشان تسجّل مكالمة.' : 'Drag a deal between stages, or open it to log a call.'}
         actions={
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={toggleExecutiveSummary}
-            icon={<BarChart3 size={15} aria-hidden="true" />}
-          >
-            {showExecutiveSummary
-              ? (isAr ? 'إخفاء الملخص' : 'Hide summary')
-              : (isAr ? 'إظهار الملخص' : 'Show summary')}
-          </Button>
+          <div className="crm-kanban__head-actions">
+            {onAddLeadClick && (
+              <Button size="sm" icon={<Plus size={15} aria-hidden="true" />} onClick={onAddLeadClick}>
+                {isAr ? 'صفقة جديدة' : 'New deal'}
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleExecutiveSummary}
+              icon={<BarChart3 size={15} aria-hidden="true" />}
+            >
+              {showExecutiveSummary
+                ? (isAr ? 'إخفاء الملخص' : 'Hide summary')
+                : (isAr ? 'إظهار الملخص' : 'Show summary')}
+            </Button>
+          </div>
         }
       />
 
@@ -685,7 +717,7 @@ export default function KanbanPipeline({
             <KpiTile
               label={filterType === 'seller' ? (isAr ? 'عقارات معروضة نشطة' : 'Active listings') : (filterType === 'buyer' ? (isAr ? 'مشترين نشطين' : 'Active buyers') : (isAr ? 'إجمالي الصفقات المفتوحة' : 'Open deals'))}
               value={filteredLeads.filter(isOpenLead).length}
-              hint={pipelineOverview.activeCount !== filteredLeads.filter(isOpenLead).length && isAr ? `${pipelineOverview.activeCount} عميل فريد` : undefined}
+              hint={winRate > 0 ? (isAr ? `معدل الإغلاق ${winRate}%` : `${winRate}% win rate`) : (pipelineOverview.activeCount !== filteredLeads.filter(isOpenLead).length && isAr ? `${pipelineOverview.activeCount} عميل فريد` : undefined)}
               tone="info"
               icon={<Users size={16} />}
             />
@@ -703,6 +735,7 @@ export default function KanbanPipeline({
               value={moneyScale(pipelineOverview.supplyVol, isAr).value}
               digits={1}
               unit={moneyScale(pipelineOverview.supplyVol, isAr).unit}
+              hint={weightedForecast > 0 ? (isAr ? `التوقع المرجّح: ${shortMoney(weightedForecast, true)} ج.م` : `Weighted: ${shortMoney(weightedForecast, false)}`) : undefined}
               emptyText={isAr ? 'مفيش أسعار متسجّلة' : 'No prices yet'}
               tone="primary"
               icon={<Building2 size={16} />}
@@ -713,6 +746,7 @@ export default function KanbanPipeline({
               value={moneyScale(pipelineOverview.totalVol, isAr).value}
               digits={1}
               unit={moneyScale(pipelineOverview.totalVol, isAr).unit}
+              hint={weightedForecast > 0 ? (isAr ? `التوقع المرجّح: ${shortMoney(weightedForecast, true)} ج.م` : `Weighted: ${shortMoney(weightedForecast, false)}`) : undefined}
               emptyText={isAr ? 'مفيش ميزانيات متسجّلة' : 'No budgets yet'}
               tone="primary"
               icon={<TrendingUp size={16} />}
@@ -855,6 +889,13 @@ export default function KanbanPipeline({
               {isAr ? 'حسابات جديدة' : 'New accounts'}
             </Chip>
           )}
+          <Chip
+            pressed={showEndColumns}
+            count={endColumnsCount}
+            onClick={toggleEndColumns}
+          >
+            {isAr ? 'خسارة وراكد' : 'Lost & inactive'}
+          </Chip>
           {filterType !== 'all' ? (
             <button
               type="button"
@@ -1023,9 +1064,9 @@ export default function KanbanPipeline({
 
       {/* Interactive 5-stage funnel progress bar */}
       <div className="crm-kanban__funnel" role="navigation" aria-label={isAr ? 'توزيع مراحل البيع' : 'Stage funnel'}>
-        {PIPELINE_STAGES.slice(0, PROGRESS_COUNT).map((st) => {
+        {BASE_OR_SELLER.slice(0, PROGRESS_COUNT).map((st) => {
           const stCount = stageStatsMap[st.id]?.count || 0;
-          const pct = totalBoardCount > 0 ? Math.round((stCount / totalBoardCount) * 100) : 0;
+          const pct = totalActiveCount > 0 ? Math.round((stCount / totalActiveCount) * 100) : 0;
           return (
             <button
               key={st.id}
@@ -1053,10 +1094,32 @@ export default function KanbanPipeline({
         })}
       </div>
 
+      {/* Quick drop bar when dragging a card and end columns (inactive / lost) are tucked away */}
+      {!isPhone && !showEndColumns && draggedLeadId && (
+        <div className="crm-kanban__drop-bar" role="region" aria-label={isAr ? 'إفلات سريع' : 'Quick drop'}>
+          <div
+            className={`crm-kanban__drop-zone is-inactive${dragOverStageId === 'inactive' ? ' is-dragover' : ''}`}
+            onDragOver={(e) => handleDragOver(e, 'inactive')}
+            onDragLeave={() => setDragOverStageId((prev) => (prev === 'inactive' ? null : prev))}
+            onDrop={(e) => handleDrop(e, 'inactive')}
+          >
+            {isAr ? 'اسحب هنا لنقل الصفقة إلى «غير متفاعل»' : 'Drop here to mark Unresponsive'}
+          </div>
+          <div
+            className={`crm-kanban__drop-zone is-lost${dragOverStageId === 'lost' ? ' is-dragover' : ''}`}
+            onDragOver={(e) => handleDragOver(e, 'lost')}
+            onDragLeave={() => setDragOverStageId((prev) => (prev === 'lost' ? null : prev))}
+            onDrop={(e) => handleDrop(e, 'lost')}
+          >
+            {isAr ? 'اسحب هنا لتسجيل «خسارة» مع السبب' : 'Drop here to mark Lost'}
+          </div>
+        </div>
+      )}
+
       {/* On a phone one stage fills the screen, picked from the row of stages above it */}
       {isPhone && (
         <div className="crm-kanban__stagepick" role="tablist" aria-label={isAr ? 'المراحل' : 'Stages'}>
-          {PIPELINE_STAGES.map((st) => (
+          {BASE_OR_SELLER.map((st) => (
             <button key={st.id} type="button" role="tab" aria-selected={phoneStageId === st.id} className={phoneStageId === st.id ? 'is-on' : ''} onClick={() => setPhoneStage(st.id)}>
               {isAr ? st.title_ar : st.title_en}<b>{(leadsByStage[st.id] || []).length}</b>
             </button>
@@ -1091,7 +1154,7 @@ export default function KanbanPipeline({
           }).join(' ')
         }}
       >
-        {(isPhone ? PIPELINE_STAGES.filter((st) => st.id === phoneStageId) : PIPELINE_STAGES).map((stage) => {
+        {(isPhone ? BASE_OR_SELLER.filter((st) => st.id === phoneStageId) : PIPELINE_STAGES).map((stage) => {
           const isCollapsed = !isPhone && collapsedStages.includes(stage.id);
           const allStageLeads = leadsByStage[stage.id] || [];
           const isFilteringActive = Boolean(searchQuery.trim() || hasActiveKanbanFilters(kanbanFilters) || onlyAttention);
@@ -1178,7 +1241,7 @@ export default function KanbanPipeline({
                   )}
                   <progress
                     className="kb-col-meter"
-                    value={totalBoardCount > 0 ? Math.round((count / totalBoardCount) * 100) : 0}
+                    value={totalActiveCount > 0 ? Math.min(100, Math.round((count / totalActiveCount) * 100)) : 0}
                     max={100}
                     aria-label={isAr ? `نسبة المرحلة ${stage.title_ar}` : `${stage.title_en} share`}
                   />
@@ -1251,6 +1314,12 @@ export default function KanbanPipeline({
                           {(filterType === 'all' || filterType === 'investor' || filterType === 'account') && <span className="kb-type">{typeBadge.label}</span>}
                           {/* The offers board holds owners and brokers: each card says which (owner, valuation request, broker) */}
                           {filterType === 'seller' && <span className="kb-type">{isAr ? clientRoleOf(lead).ar : clientRoleOf(lead).en}</span>}
+                          {(lead.temperature === 'hot' || lead.temperature === 'warm') && (
+                            <span className={`kb-temp-pill is-${lead.temperature}`}>
+                              {lead.temperature === 'hot' && <Flame size={11} aria-hidden="true" />}
+                              {lead.temperature === 'hot' ? (isAr ? 'ساخن' : 'Hot') : (isAr ? 'دافئ' : 'Warm')}
+                            </span>
+                          )}
                           {lead.brokerId && (
                             <span className="kb-type" title={isAr ? 'الصفقة دي جايه عن طريق وسيط؛ شوف ملفه من تبويب ملف الوسيط' : 'This deal came through a broker'}>
                               {isAr ? 'عن طريق وسيط' : 'Via broker'}
