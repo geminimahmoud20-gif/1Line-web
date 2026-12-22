@@ -6,8 +6,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getAreas } from '../utils/areasData';
-import { findArea } from '../utils/areaLookup';
-import { recordInArea, areaFromText } from '../utils/areaLookup';
+import { findArea, recordInArea, areaFromText, mainAreas, shortAreaName } from '../utils/areaLookup';
 import { isValidPhoneNumber } from '../utils/securityShield';
 import '../styles/expat-suite.css';
 import OwnerMatchSearch from './demands/OwnerMatchSearch';
@@ -94,6 +93,17 @@ export const DemandsPortal = ({
     // just invites a tap into an empty filtered list, so it does nothing to help a buyer.
     return [all, ...rest].filter((cat) => cat.id === 'all' || cat.count > 0);
   }, [allPublished]);
+
+  const areaOptions = useMemo(() => {
+    return mainAreas(areas)
+      .map((a) => ({
+        id: a.id,
+        label: shortAreaName(a, areas, isAr) || (isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)),
+        count: allPublished.filter((d) => recordInArea(d, a.id, areas)).length
+      }))
+      .filter((a) => a.count > 0 || a.id === activeAreaFilter)
+      .sort((a, b) => b.count - a.count);
+  }, [areas, allPublished, activeAreaFilter, isAr]);
 
   // The pill row scrolls horizontally with no visible scrollbar; when it overflows, a faded
   // edge (CSS below) hints that more categories sit off-screen so they aren't silently missed.
@@ -396,8 +406,8 @@ export const DemandsPortal = ({
             }}
           >
             <option value="all">{isAr ? 'كل المناطق' : 'All areas'}</option>
-            {areas.map((a) => (
-              <option key={a.id} value={a.id}>{isAr ? (a.label_ar || a.name_ar) : (a.label_en || a.name_en)}</option>
+            {areaOptions.map((a) => (
+              <option key={a.id} value={a.id}>{a.label} ({a.count})</option>
             ))}
           </select>
         </div>

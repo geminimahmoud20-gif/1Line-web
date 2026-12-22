@@ -69,11 +69,18 @@
   margin-bottom: 18px;
 }
 .demands-area-filter {
-  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 16px;
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 16px;
   border: 1px solid var(--border-color, #e2e8f0); background: var(--bg-card, #fff); color: var(--text-primary, #334155);
+  max-width: 240px;
 }
+.demands-area-filter svg { flex-shrink: 0; color: var(--primary, #0d48a1); }
 .demands-area-filter select {
-  border: 0; background: transparent; color: inherit; font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; outline: none;
+  border: 0; background-color: var(--bg-card, #fff); color: var(--text-primary, #334155);
+  font: inherit; font-size: 0.84rem; font-weight: 700; cursor: pointer; outline: none;
+  width: auto; max-width: 190px; text-overflow: ellipsis; padding-inline-end: 4px;
+}
+.demands-area-filter select option {
+  background-color: var(--bg-card, #fff); color: var(--text-primary, #334155);
 }
 .demands-sort { display: flex; align-items: center; gap: 8px; font-size: 0.84rem; color: var(--text-secondary, #64748b); }
 .demands-sort button {
