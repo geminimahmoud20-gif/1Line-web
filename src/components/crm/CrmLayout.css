@@ -694,18 +694,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 24px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--crm-border-light);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  background: var(--ui-surface);
+  border-bottom: 1px solid var(--ui-line);
+  box-shadow: var(--ui-sh-1);
   gap: 16px;
-}
-
-[data-theme="dark"] .crm-topbar,
-.dark-theme .crm-topbar {
-  background: rgba(13, 26, 45, 0.92);
-  border-bottom: 1px solid var(--crm-border-dark);
 }
 
 /* Left Group (Breadcrumbs & Hamburger) */

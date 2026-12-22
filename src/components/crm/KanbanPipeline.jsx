@@ -1173,8 +1173,8 @@ export default function KanbanPipeline({
           gridTemplateColumns: isPhone ? 'minmax(0, 1fr)' : PIPELINE_STAGES.map((s) => {
             if (collapsedStages.includes(s.id)) return '50px';
             const empty = !(leadsByStage[s.id] || []).length;
-            if (compact) return empty ? 'minmax(145px, 0.55fr)' : 'minmax(205px, 1fr)';
-            return empty ? 'minmax(195px, 0.65fr)' : 'minmax(255px, 1fr)';
+            if (compact) return empty ? 'minmax(155px, 0.55fr)' : 'minmax(220px, 1fr)';
+            return empty ? 'minmax(195px, 0.65fr)' : 'minmax(272px, 1fr)';
           }).join(' ')
         }}
       >
