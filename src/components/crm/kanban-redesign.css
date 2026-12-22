@@ -1119,5 +1119,24 @@
   white-space: nowrap;
 }
 
+.kb-card-value-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crm-kanban .kb-card-contact-line {
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.crm-kanban .kb-phone {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  flex-shrink: 0;
+}
+
 
 

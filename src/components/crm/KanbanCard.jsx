@@ -97,7 +97,7 @@ export default function KanbanCard({
       className={`kb-card animate-fadeIn ${isDragging ? 'is-dragging' : ''} ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}`}
       aria-label={`${leadName} — ${isAr ? stage.title_ar : stage.title_en}`}
     >
-      {/* Top Row: Avatar + Name/Subtitle on start, Budget + Menu on end */}
+      {/* Top Row: Avatar + Name/Subtitle on start, Menu on end */}
       <div className="kb-card-head">
         <span className="kb-avatar" data-stage={stage.id} aria-hidden="true">
           {leadInitials(leadName)}
@@ -116,84 +116,78 @@ export default function KanbanCard({
           </p>
         </div>
 
-        <div className="kb-card-price-wrap">
-          {budget > 0 ? (
-            <span className="kb-price-tag" title={`${budget.toLocaleString('en-US')} ${isAr ? 'ج.م' : 'EGP'}`}>
-              <bdi>{shortMoney(budget, isAr)}</bdi>
-              <small>{isAr ? 'ج' : 'EGP'}</small>
-            </span>
-          ) : (
-            <span className="kb-price-empty">—</span>
-          )}
-          <details className="kb-more" onToggle={placeMenu}>
-            <summary className="kb-btn kb-btn--icon kb-card-menu-btn" aria-label={isAr ? 'إجراءات أخرى' : 'More actions'}>
-              <MoreHorizontal size={15} aria-hidden="true" />
-            </summary>
-            <div className="kb-menu">
-              <button type="button" onClick={(e) => { closeMenu(e); onInspectLead(lead); }}>
-                <FileText size={14} aria-hidden="true" />
-                <span>{lead.siteVisitReport ? (isAr ? 'عرض تقرير الفحص والتثمين 📋' : 'View Inspection Report') : (isAr ? 'استمارة الفحص الميداني والتثمين 📋' : 'Field Inspection & Valuation 📋')}</span>
+        <details className="kb-more" onToggle={placeMenu}>
+          <summary className="kb-btn kb-btn--icon kb-card-menu-btn" aria-label={isAr ? 'إجراءات أخرى' : 'More actions'}>
+            <MoreHorizontal size={15} aria-hidden="true" />
+          </summary>
+          <div className="kb-menu">
+            <button type="button" onClick={(e) => { closeMenu(e); onInspectLead(lead); }}>
+              <FileText size={14} aria-hidden="true" />
+              <span>{lead.siteVisitReport ? (isAr ? 'عرض تقرير الفحص والتثمين 📋' : 'View Inspection Report') : (isAr ? 'استمارة الفحص الميداني والتثمين 📋' : 'Field Inspection & Valuation 📋')}</span>
+            </button>
+            {stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && (
+              <button type="button" onClick={(e) => { closeMenu(e); onMoveToNextStage(lead); }}>
+                {isAr ? <ChevronLeft size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
+                {isAr ? `انقل لـ«${stagesForLead[stageIndex + 1].title_ar}»` : `Move to ${stagesForLead[stageIndex + 1].title_en}`}
               </button>
-              {stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && (
-                <button type="button" onClick={(e) => { closeMenu(e); onMoveToNextStage(lead); }}>
-                  {isAr ? <ChevronLeft size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
-                  {isAr ? `انقل لـ«${stagesForLead[stageIndex + 1].title_ar}»` : `Move to ${stagesForLead[stageIndex + 1].title_en}`}
+            )}
+            <div className="kb-menu-header">
+              <span className="kb-menu-header-label">
+                {isAr ? 'نقل مباشر إلى مرحلة:' : 'Direct Move to:'}
+              </span>
+              {stagesForLead
+                .filter((s, idx) => s.id !== boardColumnOf(lead.status) && !(stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && idx === stageIndex + 1))
+                .map((targetStage) => (
+                <button
+                  key={targetStage.id}
+                  type="button"
+                  onClick={(e) => {
+                    closeMenu(e);
+                    onMoveToSpecificStage(lead, targetStage.id);
+                  }}
+                >
+                  <span className="kb-menu-dot" data-stage-id={targetStage.id} aria-hidden="true" />
+                  <span>{isAr ? targetStage.title_ar : targetStage.title_en}</span>
                 </button>
-              )}
-              <div className="kb-menu-header">
-                <span className="kb-menu-header-label">
-                  {isAr ? 'نقل مباشر إلى مرحلة:' : 'Direct Move to:'}
-                </span>
-                {stagesForLead
-                  .filter((s, idx) => s.id !== boardColumnOf(lead.status) && !(stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && idx === stageIndex + 1))
-                  .map((targetStage) => (
-                  <button
-                    key={targetStage.id}
-                    type="button"
-                    onClick={(e) => {
-                      closeMenu(e);
-                      onMoveToSpecificStage(lead, targetStage.id);
-                    }}
-                  >
-                    <span className="kb-menu-dot" data-stage-id={targetStage.id} aria-hidden="true" />
-                    <span>{isAr ? targetStage.title_ar : targetStage.title_en}</span>
-                  </button>
-                ))}
-              </div>
-
-              <button type="button" onClick={(e) => { closeMenu(e); onScheduleVisit(lead); }}>
-                <Car size={14} aria-hidden="true" />{isAr ? 'حجز موعد معاينة' : 'Schedule visit'}
-              </button>
-              {onOpenEditLead && (
-                <button type="button" onClick={(e) => { closeMenu(e); onOpenEditLead(lead); }}>
-                  <Edit3 size={14} aria-hidden="true" />{isAr ? 'تعديل البيانات' : 'Edit'}
-                </button>
-              )}
-              <button type="button" disabled={stageIndex <= 0 || stageIndex >= PROGRESS_COUNT} onClick={(e) => { closeMenu(e); onMoveToPrevStage(lead); }}>
-                {isAr ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}{isAr ? 'إرجاع للمرحلة السابقة' : 'Previous stage'}
-              </button>
-              {onUpdateLead && (
-                <button type="button" onClick={(e) => { closeMenu(e); onArchive(lead); }}>
-                  <Archive size={14} aria-hidden="true" />
-                  {isAr ? 'أرشفة (إخفاء، مش مسح)' : 'Archive (hide)'}
-                </button>
-              )}
-              {onDeleteLead && (
-                <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); onDeleteLead(lead); }}>
-                  <Trash2 size={14} aria-hidden="true" />{isAr ? 'حذف العميل' : 'Delete'}
-                </button>
-              )}
+              ))}
             </div>
-          </details>
-        </div>
+
+            <button type="button" onClick={(e) => { closeMenu(e); onScheduleVisit(lead); }}>
+              <Car size={14} aria-hidden="true" />{isAr ? 'حجز موعد معاينة' : 'Schedule visit'}
+            </button>
+            {onOpenEditLead && (
+              <button type="button" onClick={(e) => { closeMenu(e); onOpenEditLead(lead); }}>
+                <Edit3 size={14} aria-hidden="true" />{isAr ? 'تعديل البيانات' : 'Edit'}
+              </button>
+            )}
+            <button type="button" disabled={stageIndex <= 0 || stageIndex >= PROGRESS_COUNT} onClick={(e) => { closeMenu(e); onMoveToPrevStage(lead); }}>
+              {isAr ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}{isAr ? 'إرجاع للمرحلة السابقة' : 'Previous stage'}
+            </button>
+            {onUpdateLead && (
+              <button type="button" onClick={(e) => { closeMenu(e); onArchive(lead); }}>
+                <Archive size={14} aria-hidden="true" />
+                {isAr ? 'أرشفة (إخفاء، مش مسح)' : 'Archive (hide)'}
+              </button>
+            )}
+            {onDeleteLead && (
+              <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); onDeleteLead(lead); }}>
+                <Trash2 size={14} aria-hidden="true" />{isAr ? 'حذف العميل' : 'Delete'}
+              </button>
+            )}
+          </div>
+        </details>
       </div>
 
-      {/* Middle Row: Phone + Expected Commission + Date/Visit on one compact horizontal line */}
-      <div className="kb-card-contact-line">
-        <span className="kb-card-contact-item">
-          <Phone size={12} className="kb-row-icon" aria-hidden="true" />
-          <PhoneText leadId={lead.id} value={formatPhoneNumber(lead.whatsapp || lead.phone)} surface="kanban" isAr={isAr} className="kb-phone" />
-        </span>
+      {/* Value & Commission Strip: Budget + Expected Commission */}
+      <div className="kb-card-value-strip">
+        {budget > 0 ? (
+          <span className="kb-price-tag" title={`${budget.toLocaleString('en-US')} ${isAr ? 'ج.م' : 'EGP'}`}>
+            <bdi>{shortMoney(budget, isAr)}</bdi>
+            <small>{isAr ? 'ج' : 'EGP'}</small>
+          </span>
+        ) : (
+          <span className="kb-price-empty">{isAr ? 'بدون ميزانية' : 'No budget'}</span>
+        )}
         {comm.gross > 0 && (
           <span
             className="kb-comm-pill"
@@ -205,6 +199,14 @@ export default function KanbanCard({
             <span>{isAr ? 'عمولة:' : 'Comm:'} <bdi>{shortMoney(comm.gross, isAr)}</bdi></span>
           </span>
         )}
+      </div>
+
+      {/* Contact Row: Unbroken Phone + Follow-up/Visit Date */}
+      <div className="kb-card-contact-line">
+        <span className="kb-card-contact-item">
+          <Phone size={12} className="kb-row-icon" aria-hidden="true" />
+          <PhoneText leadId={lead.id} value={formatPhoneNumber(lead.whatsapp || lead.phone)} surface="kanban" isAr={isAr} className="kb-phone" />
+        </span>
         {lead.siteVisit ? (
           <span className="kb-card-date-chip" title={`${lead.siteVisit.visitDate} (${lead.siteVisit.visitTime})`}>
             <Car size={11} aria-hidden="true" />
