@@ -4,7 +4,7 @@ import { useTasks } from '../../hooks/useTasks';
 import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights, metricLeads, biggestDrop, STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
 import { dateText } from '../../utils/reportPeriods';
 import { isSellerLead } from '../../utils/crmLeadViews';
-import { KpiRow, KpiTile, AreaChart, Drawer, EmptyState } from '../ui';
+import { KpiRow, KpiTile, AreaChart, Donut, BarList, Drawer, EmptyState } from '../ui';
 import ExecutiveDigestWidget from './ExecutiveDigestWidget';
 import './executive-summary.css';
 
@@ -44,6 +44,8 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
         v: compareMetrics(cur, prev),
         trend,
         funnel: reports.funnel,
+        sources: reports.sources,
+        sellers,
         drop: biggestDrop(reports.funnel),
         findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks: sideTasks, range, now, stageLabels: labels })
       };
@@ -153,6 +155,42 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
                       </p>
                     )}
                   </>
+                )}
+              </section>
+            </div>
+
+            <div className="xs-grid xs-grid--even">
+              <section className="xs-card" aria-labelledby={`xs-sources-${side.id}`}>
+                <h2 id={`xs-sources-${side.id}`} className="xs-h">{L('مصادر العملاء', 'Lead sources')}</h2>
+                {d.sources.length === 0 ? <EmptyState title={L('مفيش بيانات مصادر في الفترة دي', 'No source data in this period')} /> : (
+                  <Donut
+                    items={d.sources.slice(0, 5).map((s) => ({
+                      id: s.id,
+                      label: s.label,
+                      value: s.leads,
+                      pct: d.funnel.total > 0 ? Math.round((s.leads / d.funnel.total) * 100) : 0
+                    }))}
+                    centerLabel={L('عميل', 'leads')}
+                    ariaLabel={L('توزيع مصادر العملاء', 'Lead sources breakdown')}
+                  />
+                )}
+              </section>
+
+              <section className="xs-card" aria-labelledby={`xs-team-${side.id}`}>
+                <h2 id={`xs-team-${side.id}`} className="xs-h">{L('أداء الفريق', 'Team performance')}</h2>
+                {d.sellers.filter((s) => s.leads > 0).length === 0 ? <EmptyState title={L('مفيش نشاط فريق في الفترة دي', 'No team activity in this period')} /> : (
+                  <BarList
+                    items={d.sellers.filter((s) => s.leads > 0).slice(0, 5).map((s) => ({
+                      id: s.key,
+                      label: s.name || L('غير معيّن', 'Unassigned'),
+                      value: s.leads,
+                      note: s.closed > 0
+                        ? L(`${s.closed} إغلاق · ${s.visits} معاينة`, `${s.closed} closed · ${s.visits} visits`)
+                        : L(`${s.visits} معاينة`, `${s.visits} visits`),
+                      tone: s.closed > 0 ? 'success' : 'info'
+                    }))}
+                    ariaLabel={L('أداء أعضاء الفريق حسب العملاء والإغلاق', 'Team performance by leads and deals closed')}
+                  />
                 )}
               </section>
             </div>

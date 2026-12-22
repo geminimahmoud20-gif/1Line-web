@@ -1028,3 +1028,54 @@
   .crm-lead-chip__long { display: none; }
   .crm-lead-chip__short { display: inline; }
 }
+
+/* ── Modern SaaS Clients Polish (TeamHub + Finora + Nexora) ── */
+.crm-leads .crm-kpi {
+  padding: 12px 14px;
+  border-radius: var(--ui-r-lg);
+  gap: 6px;
+}
+
+.crm-leads .crm-kpi__top {
+  align-items: center;
+  gap: 10px;
+}
+
+.crm-kpi__icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--ui-r-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--tone-tint, var(--ui-primary-tint));
+  color: var(--tone, var(--ui-primary));
+  border: 1px solid color-mix(in srgb, var(--tone, var(--ui-primary)) 22%, transparent);
+}
+
+.crm-leads .crm-kpi__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crm-leads .crm-kpi__value {
+  font-size: var(--ui-fs-6);
+}
+
+.crm-leads .crm-table thead th {
+  padding: 11px 12px;
+  font-size: var(--ui-fs-1);
+  letter-spacing: 0.01em;
+}
+
+.crm-leads .crm-table tbody tr {
+  transition: background-color var(--ui-dur-1) var(--ui-ease-out);
+}
+
+.crm-leads .crm-table tbody tr:hover {
+  background: var(--ui-surface-hover);
+}
+

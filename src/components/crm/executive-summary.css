@@ -73,3 +73,26 @@
 /* The sales tab's funnel carries more per step (vs previous, days, the comparison): numbers under the bar */
 .xs-funnel--detail li { grid-template-columns: minmax(90px, 9rem) minmax(0, 1fr); row-gap: 2px; }
 .xs-funnel--detail .xs-funnel__num { grid-column: 2; white-space: normal; }
+
+/* ── Merged Dashboard Polish (Nexora + Finora + TeamHub + Skyhoora) ── */
+.xs-grid--even {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+  .xs-grid--even { grid-template-columns: minmax(0, 1fr); }
+}
+
+.xs-card {
+  transition: box-shadow var(--ui-dur-2) var(--ui-ease-out), border-color var(--ui-dur-2) var(--ui-ease-out);
+}
+.xs-card:hover {
+  box-shadow: var(--ui-sh-2);
+}
+
+/* Stage-progressive funnel colors */
+.xs-funnel li:nth-child(1):not(.is-drop) .xs-funnel__bar i { background: var(--ui-info); }
+.xs-funnel li:nth-child(2):not(.is-drop) .xs-funnel__bar i { background: var(--ui-primary); }
+.xs-funnel li:nth-child(3):not(.is-drop) .xs-funnel__bar i { background: var(--ui-accent); }
+.xs-funnel li:nth-child(4):not(.is-drop) .xs-funnel__bar i { background: var(--ui-warning); }
+.xs-funnel li:nth-child(5):not(.is-drop) .xs-funnel__bar i { background: var(--ui-success); }
+

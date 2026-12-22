@@ -230,3 +230,36 @@
 .pr-collapse__sum::-webkit-details-marker { display: none; }
 .pr-collapse__body { margin-top: var(--ui-s-3); }
 .rv__confirm { color: var(--ui-danger); font-weight: var(--ui-fw-bold); display: inline-flex; align-items: center; gap: 3px; }
+
+/* ── Modern SaaS Report Hub Pill Tabs ── */
+.pr-hub .pr-tabs {
+  padding: 6px;
+  gap: 6px;
+  border-bottom: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-sh-1);
+}
+
+.pr-hub .pr-tabs button {
+  min-height: 36px;
+  padding: 0 var(--ui-s-3);
+  border-bottom: 0;
+  border-radius: var(--ui-r-md);
+  font-size: var(--ui-fs-2);
+  color: var(--ui-text-2);
+  transition: background-color var(--ui-dur-1), color var(--ui-dur-1), box-shadow var(--ui-dur-1);
+}
+
+.pr-hub .pr-tabs button:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-text);
+}
+
+.pr-hub .pr-tabs button.is-on {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+  box-shadow: var(--ui-sh-1);
+}
+
