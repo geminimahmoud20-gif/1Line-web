@@ -160,17 +160,14 @@ export default function AddDemandModal({
     type: '',
     area: '',
     budget: '',
-    paymentMethod: '',
-    timeframe: '',
+    paymentMethod: 'cash',
+    timeframe: 'within_1_month',
     minSize: '',
     notes: ''
   });
 
   const [phoneCountry, setPhoneCountry] = useState('+20');
   const [phoneError, setPhoneError] = useState('');
-  // Almost everyone's WhatsApp is their phone number — asking for it a second time, in its own
-  // field with its own country picker, is pure friction. Default to "same number" and only show
-  // a separate WhatsApp field for the (rare) visitor who unchecks it.
   const [whatsappSameAsPhone, setWhatsappSameAsPhone] = useState(true);
   const [whatsappCountry, setWhatsappCountry] = useState('+20');
   const [whatsappError, setWhatsappError] = useState('');
@@ -178,13 +175,8 @@ export default function AddDemandModal({
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
   const [hpField, setHpField] = useState('');
   const [step, setStep] = useState(0);
-  // Which main area's sub-areas are expanded on the area step (a long, flat list of ~20 areas
-  // reads as noise; grouping under their main area the CRM already arranges them into keeps it scannable).
   const [expandedMainId, setExpandedMainId] = useState(null);
 
-  // The modal stays mounted (it just returns null) between opens, so without this a visitor who
-  // closed it mid-way would reopen it already mid-way next time. Reset during render (React's
-  // documented pattern) rather than in an effect, to avoid an extra render pass.
   const [wasOpen, setWasOpen] = useState(isOpen);
   if (isOpen && !wasOpen) {
     setWasOpen(true);
@@ -201,28 +193,16 @@ export default function AddDemandModal({
     shellRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
-  // A single tap answers these questions, so move straight on instead of waiting for «التالي»
-  const advanceTimer = useRef(null);
-  useEffect(() => () => window.clearTimeout(advanceTimer.current), []);
-  const autoAdvance = () => {
-    window.clearTimeout(advanceTimer.current);
-    advanceTimer.current = window.setTimeout(() => setStep((s) => Math.min(s + 1, QUESTIONS.length - 1)), 260);
-  };
+  const chooseType = (value) => setFormData((f) => ({ ...f, type: value }));
+  const chooseArea = (value) => setFormData((f) => ({ ...f, area: value }));
+  const choosePayment = (value) => setFormData((f) => ({ ...f, paymentMethod: value }));
+  const chooseTimeframe = (value) => setFormData((f) => ({ ...f, timeframe: value }));
 
-  const chooseType = (value) => { setFormData((f) => ({ ...f, type: value })); autoAdvance(); };
-  const chooseArea = (value) => { setFormData((f) => ({ ...f, area: value })); autoAdvance(); };
-  const choosePayment = (value) => { setFormData((f) => ({ ...f, paymentMethod: value })); autoAdvance(); };
-  const chooseTimeframe = (value) => { setFormData((f) => ({ ...f, timeframe: value })); autoAdvance(); };
-
-  // "طلب الشراء" is for a buyer whose need ISN'T already met by what's listed (unlike «رشح لي
-  // عقاري», which matches from current stock) — so once we have enough to check (type/area/budget),
-  // we show what's live right now, same ranking engine /match uses, before asking for anything else.
-  // If something already fits, the visitor can go look at it instead of writing a brand new request.
   const liveMatchAnswers = useMemo(() => matchAnswersFromManualIntake({
     type: 'buyer',
     propertyType: formData.type,
     area: formData.area,
-    financing: 'cash', // this quick check only has one ceiling figure, regardless of the payment method chosen later
+    financing: 'cash',
     budget: formData.budget
   }), [formData.type, formData.area, formData.budget]);
   const liveMatches = useMemo(() => {
@@ -241,7 +221,7 @@ export default function AddDemandModal({
     setExpandedMainId(null);
     setFormData({
       name: '', phone: '', whatsapp: '', type: '', area: '', budget: '',
-      paymentMethod: '', timeframe: '', minSize: '', notes: ''
+      paymentMethod: 'cash', timeframe: 'within_1_month', minSize: '', notes: ''
     });
     setPhoneCountry('+20');
     setWhatsappCountry('+20');
@@ -251,7 +231,6 @@ export default function AddDemandModal({
     onClose();
   };
 
-  // Escape closes the modal like the visible ✕ button does
   useEffect(() => {
     if (!isOpen) return undefined;
     const handleKey = (e) => { if (e.key === 'Escape') handleResetAndClose(); };
@@ -264,36 +243,44 @@ export default function AddDemandModal({
 
   const cur = QUESTIONS[step];
   const answerableSteps = QUESTIONS.filter((s) => s.id !== 'matchcheck');
-  const qNumber = answerableSteps.findIndex((s) => s.id === cur.id) + 1;
+  const qNumber = Math.max(1, answerableSteps.findIndex((s) => s.id === cur.id) + 1);
   const totalQuestions = answerableSteps.length;
-  const percent = Math.round((step / QUESTIONS.length) * 100);
-  const mood = cur.id === 'budget' || cur.id === 'payment' ? 'think' : 'talk';
+  const percent = Math.round((step / (QUESTIONS.length - 1)) * 100);
+  const mood = cur.id === 'budget_payment' ? 'think' : 'talk';
   const Next = isAr ? ArrowLeft : ArrowRight;
   const Back = isAr ? ArrowRight : ArrowLeft;
 
   const budgetNum = Number(digits(formData.budget)) || 0;
   const ready = {
-    type: Boolean(formData.type),
-    area: Boolean(formData.area),
-    budget: budgetNum > 0,
-    payment: Boolean(formData.paymentMethod),
-    matchcheck: true,
-    timeframe: Boolean(formData.timeframe),
-    details: true
+    specs: Boolean(formData.type && formData.area),
+    budget_payment: budgetNum > 0 && Boolean(formData.paymentMethod) && Boolean(formData.timeframe),
+    matchcheck: true
   };
   const canNext = ready[cur.id] ?? false;
   const nextLabel = cur.id === 'matchcheck'
-    ? (liveMatches.length ? L('كمّل تسجيل طلبي الخاص', 'Continue with my own request') : L('تمام، سجّل طلبي', 'Okay, post my request'))
+    ? L('كمّل تسجيل طلبي الخاص', 'Continue with my own request')
     : L('التالي', 'Next');
 
   const goNext = () => {
     if (!ready[cur.id]) {
-      triggerToast?.(L('اختار إجابة الأول', 'Pick an answer first'), 'error');
+      triggerToast?.(L('اختار النوع والمنطقة والميزانية الأول', 'Complete the required choices first'), 'error');
       return;
     }
-    setStep((s) => Math.min(s + 1, QUESTIONS.length - 1));
+    setStep((s) => {
+      let next = Math.min(s + 1, QUESTIONS.length - 1);
+      if (QUESTIONS[next]?.id === 'matchcheck' && liveMatches.length === 0) {
+        next = Math.min(next + 1, QUESTIONS.length - 1);
+      }
+      return next;
+    });
   };
-  const goBack = () => setStep((s) => Math.max(s - 1, 0));
+  const goBack = () => setStep((s) => {
+    let prev = Math.max(s - 1, 0);
+    if (QUESTIONS[prev]?.id === 'matchcheck' && liveMatches.length === 0) {
+      prev = Math.max(prev - 1, 0);
+    }
+    return prev;
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -477,9 +464,9 @@ export default function AddDemandModal({
                 </header>
               ) : (
                 <header className="mt-guide">
-                  <Advisor mood={mood} size={96} />
+                  <Advisor mood={mood} size={68} />
                   <div className="mt-bubble" key={cur.id}>
-                    <p className="mt-count">{L(`سؤال ${qNumber} من ${totalQuestions}`, `Question ${qNumber} of ${totalQuestions}`)}</p>
+                    <p className="mt-count">{L(`خطوة ${qNumber} من ${totalQuestions}`, `Step ${qNumber} of ${totalQuestions}`)}</p>
                     <p className="mt-question">{L(cur.q_ar, cur.q_en)}</p>
                     <p className="mt-hint">{L(cur.hint_ar, cur.hint_en)}</p>
                   </div>
@@ -487,10 +474,10 @@ export default function AddDemandModal({
               )}
 
               <div className="mt-meter">
-                <ProgressRing percent={percent} size={56} label={L('نسبة إنجاز الطلب', 'Request completion')} />
+                <ProgressRing percent={percent} size={46} label={L('نسبة إنجاز الطلب', 'Request completion')} />
                 <div className="mt-meter-body">
                   <p className="mt-meter-msg"><strong>{ringMessage(percent, isAr)}</strong></p>
-                  <ol className="mt-progress" aria-label={L(`السؤال ${step + 1} من ${QUESTIONS.length}`, `Step ${step + 1} of ${QUESTIONS.length}`)}>
+                  <ol className="mt-progress" aria-label={L(`الخطوة ${step + 1} من ${QUESTIONS.length}`, `Step ${step + 1} of ${QUESTIONS.length}`)}>
                     {QUESTIONS.map((x, i) => <li key={x.id} className={i < step ? 'is-done' : i === step ? 'is-now' : ''} />)}
                   </ol>
                 </div>
@@ -519,92 +506,115 @@ export default function AddDemandModal({
                 )
               ) : (
                 <div className="mt-answers">
-                  {cur.id === 'type' && (
-                    <div className="mt-options is-grid" role="radiogroup" aria-label={L('نوع العقار', 'Property type')}>
-                      {PROP_TYPE_OPTIONS.map((opt) => (
-                        <OptionButton key={opt.value} checked={formData.type === opt.value} onClick={() => chooseType(opt.value)}
-                          Icon={opt.Icon} label={L(opt.label_ar, opt.label_en)} />
-                      ))}
-                    </div>
+                  {cur.id === 'specs' && (
+                    <>
+                      <div className="mt-field">
+                        <span>{L('1. نوع العقار المطلوب *', '1. Property type *')}</span>
+                        <div className="mt-chips" role="radiogroup" aria-label={L('نوع العقار', 'Property type')}>
+                          {PROP_TYPE_OPTIONS.map((opt) => {
+                            const Icon = opt.Icon;
+                            const on = formData.type === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                className={`mt-chip${on ? ' is-on' : ''}`}
+                                onClick={() => chooseType(opt.value)}
+                              >
+                                <Icon size={14} aria-hidden="true" />
+                                <span>{L(opt.label_ar, opt.label_en)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="mt-field">
+                        <span>{L('2. المنطقة المطلوبة *', '2. Preferred area *')}</span>
+                        <AreaGroupChips
+                          groups={groupedAreas(getAreas().filter((a) => a.id !== 'all'))}
+                          areasList={getAreas().filter((a) => a.id !== 'all')}
+                          isAr={isAr}
+                          L={L}
+                          selectedArea={formData.area}
+                          chooseArea={chooseArea}
+                          expandedMainId={expandedMainId}
+                          setExpandedMainId={setExpandedMainId}
+                        />
+                      </div>
+                    </>
                   )}
 
-                  {cur.id === 'area' && (
-                    <AreaGroupChips
-                      groups={groupedAreas(getAreas().filter((a) => a.id !== 'all'))}
-                      areasList={getAreas().filter((a) => a.id !== 'all')}
-                      isAr={isAr}
-                      L={L}
-                      selectedArea={formData.area}
-                      chooseArea={chooseArea}
-                      expandedMainId={expandedMainId}
-                      setExpandedMainId={setExpandedMainId}
-                    />
-                  )}
-
-                  {cur.id === 'budget' && (
-                    <label className="mt-field">
-                      <span>{L('الميزانية التقريبية', 'Approximate budget')}</span>
-                      <span className="mt-input">
-                        <input type="text" inputMode="numeric" dir="ltr" autoFocus value={money(formData.budget)}
-                          onChange={(e) => setFormData((f) => ({ ...f, budget: digits(e.target.value) }))} />
-                        <em>ج.م</em>
-                      </span>
-                    </label>
-                  )}
-
-                  {cur.id === 'payment' && (
-                    <div className="mt-options is-grid" role="radiogroup" aria-label={L('طريقة السداد', 'Payment method')}>
-                      {PAYMENT_METHOD_OPTIONS.map((opt) => (
-                        <OptionButton key={opt.value} checked={formData.paymentMethod === opt.value} onClick={() => choosePayment(opt.value)}
-                          Icon={opt.Icon} label={L(opt.label_ar, opt.label_en)} sub={L(opt.sub_ar, opt.sub_en)} />
-                      ))}
-                    </div>
-                  )}
-
-                  {cur.id === 'timeframe' && (
-                    <div className="mt-options" role="radiogroup" aria-label={L('التوقيت', 'Timing')}>
-                      {TIMEFRAME_OPTIONS.map((opt) => (
-                        <OptionButton key={opt.value} checked={formData.timeframe === opt.value} onClick={() => chooseTimeframe(opt.value)}
-                          Icon={opt.Icon} label={L(opt.label_ar, opt.label_en)} sub={L(opt.sub_ar, opt.sub_en)} />
-                      ))}
-                    </div>
-                  )}
-
-                  {cur.id === 'details' && (
+                  {cur.id === 'budget_payment' && (
                     <>
                       <label className="mt-field">
-                        <span>{L('المساحة المطلوبة تقريباً (اختياري)', 'Approximate size (optional)')}</span>
+                        <span>{L('الميزانية التقريبية *', 'Approximate budget *')}</span>
                         <span className="mt-input">
-                          <input type="text" inputMode="numeric" dir="ltr" autoFocus placeholder={L('مثال: 150', 'e.g. 150')}
-                            value={formData.minSize} onChange={(e) => setFormData((f) => ({ ...f, minSize: digits(e.target.value).slice(0, 6) }))} />
-                          <em>م²</em>
+                          <input type="text" inputMode="numeric" dir="ltr" autoFocus placeholder="2,500,000" value={money(formData.budget)}
+                            onChange={(e) => setFormData((f) => ({ ...f, budget: digits(e.target.value) }))} />
+                          <em>ج.م</em>
                         </span>
                       </label>
-                      <label className="mt-field">
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <FileText size={14} aria-hidden="true" />
-                          {L('شروط أو مواصفات خاصة (اختياري)', 'Specific requirements (optional)')}
-                        </span>
-                        <textarea
-                          rows={2}
-                          placeholder={L('مثال: يفضل دور ثاني أو ثالث، واجهة بحرية، تشطيب سوبر لوكس...', 'e.g. 2nd/3rd floor preferred, sea-facing, super lux finish...')}
-                          value={formData.notes}
-                          onChange={(e) => setFormData((f) => ({ ...f, notes: e.target.value }))}
-                          style={{ width: '100%', padding: '10px 14px', borderRadius: '12px', border: '1.5px solid var(--border-hover)', background: 'var(--bg-card)', color: 'var(--text-primary)', font: 'inherit', resize: 'none' }}
-                        />
-                      </label>
+
+                      <div className="mt-field">
+                        <span>{L('طريقة السداد', 'Payment method')}</span>
+                        <div className="mt-chips" role="radiogroup" aria-label={L('طريقة السداد', 'Payment method')}>
+                          {PAYMENT_METHOD_OPTIONS.map((opt) => {
+                            const Icon = opt.Icon;
+                            const on = formData.paymentMethod === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                className={`mt-chip${on ? ' is-on' : ''}`}
+                                onClick={() => choosePayment(opt.value)}
+                              >
+                                <Icon size={14} aria-hidden="true" />
+                                <span>{L(opt.label_ar, opt.label_en)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="mt-field">
+                        <span>{L('موعد الشراء المتوقع', 'Purchase timing')}</span>
+                        <div className="mt-chips" role="radiogroup" aria-label={L('التوقيت', 'Timing')}>
+                          {TIMEFRAME_OPTIONS.map((opt) => {
+                            const Icon = opt.Icon;
+                            const on = formData.timeframe === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                role="radio"
+                                aria-checked={on}
+                                className={`mt-chip${on ? ' is-on' : ''}`}
+                                onClick={() => chooseTimeframe(opt.value)}
+                              >
+                                <Icon size={14} aria-hidden="true" />
+                                <span>{L(opt.label_ar, opt.label_en)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </>
                   )}
 
                   {cur.id === 'contact' && (
                     <>
-                      <p style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                      <p style={{ display: 'flex', alignItems: 'center', gap: '6px', margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
                         <ShieldCheck size={15} aria-hidden="true" />
                         {L('بياناتك خاصة ومحمية للإدارة فقط', 'Your details stay private, for our admin team only')}
                       </p>
                       <div className="mt-two">
                         <label className="mt-field">
-                          <span>{L('الاسم بالكامل', 'Full name')}</span>
+                          <span>{L('الاسم بالكامل *', 'Full name *')}</span>
                           <span className="mt-input">
                             <input type="text" autoFocus placeholder={L('الاسم الكريم', 'Full name')}
                               value={formData.name} onChange={(e) => setFormData((f) => ({ ...f, name: e.target.value }))} />
@@ -623,7 +633,32 @@ export default function AddDemandModal({
                         </div>
                       </div>
 
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                      <div className="mt-two">
+                        <label className="mt-field">
+                          <span>{L('المساحة المطلوبة (اختياري)', 'Min size (optional)')}</span>
+                          <span className="mt-input">
+                            <input type="text" inputMode="numeric" dir="ltr" placeholder={L('مثال: 150', 'e.g. 150')}
+                              value={formData.minSize} onChange={(e) => setFormData((f) => ({ ...f, minSize: digits(e.target.value).slice(0, 6) }))} />
+                            <em>م²</em>
+                          </span>
+                        </label>
+                        <label className="mt-field">
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <FileText size={14} aria-hidden="true" />
+                            {L('ملاحظات إضافية (اختياري)', 'Notes (optional)')}
+                          </span>
+                          <span className="mt-input">
+                            <input
+                              type="text"
+                              placeholder={L('دور محدد، تشطيب، واجهة...', 'Floor, finishing...')}
+                              value={formData.notes}
+                              onChange={(e) => setFormData((f) => ({ ...f, notes: e.target.value }))}
+                            />
+                          </span>
+                        </label>
+                      </div>
+
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.84rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
                         <input type="checkbox" checked={whatsappSameAsPhone}
                           onChange={(e) => { setWhatsappSameAsPhone(e.target.checked); if (whatsappError) setWhatsappError(''); }} />
                         <span>{L('رقم الواتساب نفس رقم الهاتف اللي فوق', 'My WhatsApp is the same as the phone above')}</span>
