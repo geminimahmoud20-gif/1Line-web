@@ -14,7 +14,9 @@ import { thumbUrl } from '../utils/imageThumbs';
 import { updatePageSeo } from '../utils/seoHelper';
 import '../styles/match-page.css';
 
-const EMPTY = { kind: '', purpose: '', areas: [], anyArea: false, family: '', minSize: '', delivery: '', payment: 'installments', budget: '', down: '', monthly: '', priorities: [] };
+const MIN_INSTALLMENT_DOWN = 250_000;
+const MIN_INSTALLMENT_MONTHLY = 25_000;
+const EMPTY = { kind: '', purpose: '', areas: [], anyArea: false, family: '', minSize: '', delivery: '', payment: 'cash', budget: '', down: '', monthly: '', priorities: [] };
 const digits = (v) => String(v ?? '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/\D/g, '').slice(0, 11);
 const money = (v) => (v ? Number(v).toLocaleString('en-US') : '');
 const KIND_ICONS = { residential: Building2, villa: Home, commercial: Store, administrative: Briefcase, building: Building, land: LandPlot, agricultural: Sprout, industrial: Factory };
@@ -119,13 +121,20 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
+  const downVal = Number(a.down) || 0;
+  const monthlyVal = Number(a.monthly) || 0;
+  const downTooLow = downVal > 0 && downVal < MIN_INSTALLMENT_DOWN;
+  const monthlyTooLow = monthlyVal > 0 && monthlyVal < MIN_INSTALLMENT_MONTHLY;
+
   const ready = {
     kind: Boolean(a.kind),
     purpose: Boolean(a.purpose),
     area: a.anyArea || a.areas.length > 0 || areaChoices.length === 0,
     space: kind?.home ? Boolean(a.family) : true,
     delivery: Boolean(a.delivery),
-    payment: a.payment === 'cash' ? Number(a.budget) > 0 : Number(a.down) > 0 || Number(a.monthly) > 0,
+    payment: a.payment === 'cash'
+      ? Number(a.budget) > 0
+      : (!downTooLow && !monthlyTooLow && (downVal >= MIN_INSTALLMENT_DOWN || monthlyVal >= MIN_INSTALLMENT_MONTHLY)),
     priorities: true
   };
   const canNext = cur ? ready[cur.id] : false;
@@ -252,8 +261,8 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
               {cur.id === 'payment' && (
                 <>
                   <div className="mt-options is-grid" role="radiogroup" aria-label="طريقة الدفع">
-                    {option('payment', 'installments', 'تقسيط', 'مقدم وقسط شهري', CalendarClock)}
                     {option('payment', 'cash', 'كاش', 'المبلغ كله مرة واحدة', Wallet)}
+                    {option('payment', 'installments', 'تقسيط', 'مقدم وقسط شهري', CalendarClock)}
                   </div>
                   {a.payment === 'cash' ? (
                     <label className="mt-sub mt-field">
@@ -265,13 +274,21 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                     <div className="mt-sub mt-two">
                       <label className="mt-field">
                         <span>المقدم اللي معاك</span>
-                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" value={money(a.down)}
+                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" placeholder="250,000" value={money(a.down)}
+                          aria-invalid={downTooLow}
                           onChange={(e) => set({ down: digits(e.target.value) })} /><em>ج.م</em></span>
+                        <small style={{ color: downTooLow ? 'var(--ui-danger)' : undefined }}>
+                          {downTooLow ? 'أقل مقدم متاح 250,000 ج.م' : 'أقل مقدم 250,000 ج.م'}
+                        </small>
                       </label>
                       <label className="mt-field">
                         <span>القسط الشهري المناسب</span>
-                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" value={money(a.monthly)}
+                        <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" placeholder="25,000" value={money(a.monthly)}
+                          aria-invalid={monthlyTooLow}
                           onChange={(e) => set({ monthly: digits(e.target.value) })} /><em>ج.م</em></span>
+                        <small style={{ color: monthlyTooLow ? 'var(--ui-danger)' : undefined }}>
+                          {monthlyTooLow ? 'أقل قسط شهري متاح 25,000 ج.م' : 'أقل قسط شهري 25,000 ج.م'}
+                        </small>
                       </label>
                     </div>
                   )}
