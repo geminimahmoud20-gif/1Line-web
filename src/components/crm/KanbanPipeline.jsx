@@ -1001,6 +1001,7 @@ export default function KanbanPipeline({
         <Chip
           pressed={onlyAttention}
           count={attention.count}
+          className={attention.count > 0 ? 'kb-chip-warn' : undefined}
           onClick={() => setOnlyAttention((v) => !v)}
           icon={<AlertTriangle size={13} aria-hidden="true" />}
         >

@@ -1146,5 +1146,84 @@
   flex-shrink: 0;
 }
 
+/* ── Refined Colors & Typography for Command Bar & Filter Strip ── */
+.crm-kanban .kb-command-bar {
+  padding: 8px 12px;
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+}
+
+.crm-kanban .kb-seg {
+  background: var(--ui-surface-2);
+  border-color: var(--ui-line);
+}
+
+.crm-kanban .kb-seg__btn {
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-semibold);
+  letter-spacing: 0;
+}
+
+.crm-kanban .kb-seg__btn.is-active {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+}
+
+.crm-kanban .kb-seg__btn.is-active b {
+  background: var(--ui-surface);
+  color: var(--ui-primary-text);
+}
+
+.crm-kanban .kb-seg__btn.is-active.is-seller b {
+  color: var(--ui-accent-text);
+}
+
+.crm-kanban .kb-command-bar .crm-kanban__search,
+.crm-kanban .kb-command-bar .crm-kanban__sort {
+  background: var(--ui-surface-2);
+  border-color: var(--ui-line);
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-medium);
+  color: var(--ui-text);
+}
+
+.crm-kanban .kb-command-bar .ui-chip {
+  background: var(--ui-surface-2);
+  border-color: transparent;
+  color: var(--ui-text-2);
+  font-weight: var(--ui-fw-semibold);
+}
+
+.crm-kanban .kb-command-bar .ui-chip:hover {
+  background: var(--ui-primary-tint);
+  color: var(--ui-primary-text);
+  border-color: color-mix(in srgb, var(--ui-primary) 20%, transparent);
+}
+
+.crm-kanban .kb-command-bar .ui-chip[aria-pressed='true'] {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+}
+
+.crm-kanban .kb-filter-strip .ui-chip {
+  background: var(--ui-surface);
+  border-color: var(--ui-line);
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-semibold);
+  height: 30px;
+}
+
+.crm-kanban .kb-filter-strip .ui-chip.kb-chip-warn:not([aria-pressed='true']) {
+  background: var(--ui-warning-tint);
+  border-color: color-mix(in srgb, var(--ui-warning) 28%, var(--ui-line));
+  color: var(--ui-warning);
+}
+
+.crm-kanban .kb-filter-strip .ui-chip.kb-chip-warn:not([aria-pressed='true']) .ui-count {
+  background: color-mix(in srgb, var(--ui-warning) 16%, transparent);
+  color: var(--ui-warning);
+}
+
+
 
 
