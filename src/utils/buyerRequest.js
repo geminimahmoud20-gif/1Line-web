@@ -50,7 +50,7 @@ export function requestOf(source = {}) {
   const saved = d.matchAnswers && typeof d.matchAnswers === 'object' ? d.matchAnswers : null;
 
   // From what a CRM client carries (or a buyer request): the plain fields
-  const money = parseMoney(d.budget) || parseMoney(d.expectedPrice) || parseMoney(lead.budget);
+  const money = parseMoney(d.budget) || parseMoney(d.expectedPrice) || parseMoney(lead.budget) || parseMoney(d.propertyPrice) || parseMoney(lead.propertyPrice);
   const installments = /تقسيط|installment/i.test(`${d.paymentMethod || lead.paymentMethod || ''} ${d.payment || ''}`);
   const area = normalizeAreaKey(d.area || lead.area || '');
   const base = {
@@ -58,6 +58,8 @@ export function requestOf(source = {}) {
     areas: area && area !== 'all' ? [area] : [],
     payment: installments ? 'installments' : 'cash',
     budget: money ? String(money) : '',
+    down: text(d.down || lead.down),
+    monthly: text(d.monthly || lead.monthly),
     minSize: text(d.minSize || lead.minSize),
     family: familyForRooms(d.bedrooms || d.rooms || lead.bedrooms),
     priorities: []

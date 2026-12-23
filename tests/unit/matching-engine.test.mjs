@@ -125,3 +125,22 @@ test('the screen gets one row per buyer with the best listings, and never a sold
   assert.ok(rows[0].items.every((i) => !['sold', 'demo', 'free'].includes(i.property.id)));
   assert.ok(rows[0].items[0].score >= rows[0].items[2].score);
 });
+
+test('matchBuyersToProperties populates row.lead when a client has both a lead and a higher-scoring demand', async () => {
+  const { matchBuyersToProperties } = await import('../../src/utils/matchingEngine.js');
+  const prop = { id: 'p_lead', type: 'apartment', areaKey: 'new_sohag', price: 2_000_000, size: 120, status: 'published' };
+  const clientLead = buyer({ propertyType: 'apartment', area: 'new_sohag', budget: 1_900_000 }, { phone: '01099887766' });
+  const demand = { id: 'd_high', name: clientLead.name, phone: '01099887766', propertyType: 'apartment', area: 'new_sohag', budget: 2_000_000, size: 120, status: 'active' };
+  const rows = matchBuyersToProperties([clientLead], [prop], [demand]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].lead?.id, clientLead.id);
+});
+
+test('requestOf and scoreForBuyer read propertyPrice fallback when budget is omitted', async () => {
+  const { requestOf } = await import('../../src/utils/buyerRequest.js');
+  const viewingLead = buyer({ propertyType: 'apartment', area: 'new_sohag', propertyPrice: 2_000_000 });
+  const req = requestOf(viewingLead);
+  assert.equal(req.answers.budget, '2000000');
+  const res = scoreForBuyer(apartment, viewingLead);
+  assert.ok(res.score >= MATCH_THRESHOLD);
+});

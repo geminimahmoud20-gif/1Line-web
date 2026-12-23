@@ -36,11 +36,46 @@ export default function LeadDrawerMatching({
     return map;
   }, [properties]);
 
+  const SENT_MARK = 'إرسال ترشيح مطابق عبر واتساب للعقار [';
+
+  const logSentMatch = (items = []) => {
+    if (!onUpdateLead || !lead || items.length === 0) return;
+    const nowIso = new Date().toISOString();
+    const newLogs = items.map(({ property: p, score }) => ({
+      timestamp: nowIso,
+      action: `${SENT_MARK}${p.id}] — ${p.title_ar || p.title_en} (${score}% توافق)`
+    }));
+    onUpdateLead(lead.id, {
+      lastContactedAt: nowIso,
+      lastActivityAt: nowIso,
+      activityLogs: [...newLogs, ...(lead.activityLogs || [])].slice(0, 100)
+    }, lead.version);
+  };
+
   const handleSendFullPack = () => {
     if (!canAssemble3TierPack || !egWhatsapp) return;
     const pitchText = formatNominationWhatsAppPitch(lead, nominationPack, propertiesMap);
     window.open(`https://wa.me/${egWhatsapp}?text=${encodeURIComponent(pitchText)}`, '_blank', 'noopener,noreferrer');
+    logSentMatch(nominationPack.map((n) => ({
+      property: propertiesMap[n.propertyId] || { id: n.propertyId, title_ar: 'وحدة مرشحة' },
+      score: n.score || 0
+    })));
     triggerToast?.(L('اتفتح واتساب بالترشيحات التلاتة', 'WhatsApp opened with the 3 picks'), 'success');
+  };
+
+  const handleSendAvailableMatches = () => {
+    if (!matches.length || !egWhatsapp) return;
+    const top = matches.slice(0, 3);
+    const lines = [
+      `أهلاً بك أستاذ ${lead.name || 'العميل'}، بناءً على طلبك في 1Line رشّحنا لك:`,
+      ...top.map((item, idx) => {
+        const p = item.property;
+        return `${idx + 1}. ${p.title_ar || p.title_en} (${p.price ? `${Number(p.price).toLocaleString('en-US')} ج.م` : ''}) — ${trackedListingUrl(SITE_URL, p.id, lead.id)}`;
+      })
+    ].join('\n');
+    window.open(`https://wa.me/${egWhatsapp}?text=${encodeURIComponent(lines)}`, '_blank', 'noopener,noreferrer');
+    logSentMatch(top);
+    triggerToast?.(L('اتفتح واتساب بالترشيحات واتسجّل الإرسال', 'WhatsApp opened and logged'), 'success');
   };
 
   const handleApproveNominations = () => {
@@ -66,7 +101,7 @@ export default function LeadDrawerMatching({
 
   const hasApprovedNominations = (lead.nominations?.length || 0) >= 3;
   const hasOpenSearchRequest = Boolean(lead.hasOpenSearchRequest || lead.searchRequest);
-  const budget = lead.budget || lead.details?.budget;
+  const budget = lead.budget || lead.details?.budget || lead.propertyPrice;
 
   // The advisor sets a listing aside for this client: it is never offered to him again (here, in the alerts, in the matching screen)
   const dismiss = (propertyId) => {
@@ -126,11 +161,18 @@ export default function LeadDrawerMatching({
             {L(`لقينا ${matches.length} بس. افتح طلب بحث علشان الفريق يدوّر على عقارات تانية خلال 7 أيام.`,
               `Only ${matches.length} found. Open a search request so the team looks for more within 7 days.`)}
           </p>
-          {onUpdateLead && (
-            <Button size="sm" disabled={hasOpenSearchRequest} onClick={handleOpenSearchRequest}>
-              {hasOpenSearchRequest ? L('طلب البحث مفتوح', 'Search request open') : L('افتح طلب بحث', 'Open search request')}
-            </Button>
-          )}
+          <div className="crm-ld__row">
+            {matches.length > 0 && egWhatsapp && (
+              <Button size="sm" icon={<Share2 size={16} aria-hidden="true" />} onClick={handleSendAvailableMatches}>
+                {L(`ابعت المتاح (${matches.length}) واتساب`, `Send ${matches.length} on WhatsApp`)}
+              </Button>
+            )}
+            {onUpdateLead && (
+              <Button variant={matches.length > 0 ? 'secondary' : 'primary'} size="sm" disabled={hasOpenSearchRequest} onClick={handleOpenSearchRequest}>
+                {hasOpenSearchRequest ? L('طلب البحث مفتوح', 'Search request open') : L('افتح طلب بحث', 'Open search request')}
+              </Button>
+            )}
+          </div>
         </section>
       )}
 
@@ -166,7 +208,13 @@ export default function LeadDrawerMatching({
                   </span>
                   <div className="crm-ld__row">
                     {egWhatsapp && (
-                      <a href={`https://wa.me/${egWhatsapp}?text=${shareMsg}`} target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn--secondary ui-btn--sm">
+                      <a
+                        href={`https://wa.me/${egWhatsapp}?text=${shareMsg}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ui-btn ui-btn--secondary ui-btn--sm"
+                        onClick={() => logSentMatch([item])}
+                      >
                         <Share2 size={16} aria-hidden="true" />{L('ابعته واتساب', 'WhatsApp')}
                       </a>
                     )}
