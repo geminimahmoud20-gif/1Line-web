@@ -11,6 +11,7 @@ import { trackedListingUrl } from '../../../utils/linkTracking';
 import { firstContactPatch } from '../../../utils/crmLeadViews';
 import { shortMoney } from '../../../utils/pipelineCards';
 import { BUYER_COMMISSION_PCT } from '../../../utils/commissionRates';
+import { requestOf } from '../../../utils/buyerRequest';
 
 const TIERS = [
   { ar: 'الأقرب لطلبه', en: 'Closest', tone: 'info' },
@@ -140,7 +141,18 @@ export default function LeadDrawerMatching({
 
   const hasApprovedNominations = (lead.nominations?.length || 0) >= 3;
   const hasOpenSearchRequest = Boolean(lead.hasOpenSearchRequest || lead.searchRequest);
-  const budget = lead.budget || lead.details?.budget || lead.propertyPrice;
+  const parsedReq = useMemo(() => requestOf(lead).answers, [lead]);
+  const budget = useMemo(() => {
+    if (parsedReq.payment === 'installments') {
+      const parts = [
+        parsedReq.down ? `${L('مقدم', 'Down')} ${shortMoney(parsedReq.down, isAr)}` : '',
+        parsedReq.monthly ? `${L('قسط', 'Monthly')} ${shortMoney(parsedReq.monthly, isAr)}` : ''
+      ].filter(Boolean);
+      if (parts.length) return parts.join(' · ');
+    }
+    const cash = parsedReq.budget || lead.budget || lead.details?.budget || lead.propertyPrice;
+    return cash ? shortMoney(cash, isAr) : '';
+  }, [parsedReq, lead, isAr]);
   const dismissedIds = lead.details?.matchDismissed || [];
   const pct = lead.commissionPct > 0 && lead.commissionPct <= 20 ? lead.commissionPct : BUYER_COMMISSION_PCT;
 
@@ -157,11 +169,6 @@ export default function LeadDrawerMatching({
     const list = dismissedIds.filter((id) => id !== propertyId);
     onUpdateLead(lead.id, { details: { ...(lead.details || {}), matchDismissed: list } }, lead.version);
     triggerToast?.(L('تم استرجاع العقار للترشيحات', 'Listing restored to matches'), 'success');
-  };
-
-  const when = (iso) => {
-    const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
   };
 
   return (

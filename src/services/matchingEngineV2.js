@@ -279,11 +279,13 @@ export function rankAndNominateProperties(buyerProfileOrLead, properties = [], o
   let valueItem = null;
   if (evaluated.length > 1) {
     const candidates = evaluated.slice(1);
-    valueItem = candidates.reduce((best, curr) => {
-      const bestPricePerM = (best.property.price || 0) / (best.property.size || 1);
-      const currPricePerM = (curr.property.price || 0) / (curr.property.size || 1);
+    const sized = candidates.filter((c) => Number(c.property.size) > 0 && Number(c.property.price) > 0);
+    const pool = sized.length > 0 ? sized : candidates;
+    valueItem = pool.reduce((best, curr) => {
+      const bestPricePerM = (Number(best.property.price) || 0) / (Number(best.property.size) || 1);
+      const currPricePerM = (Number(curr.property.price) || 0) / (Number(curr.property.size) || 1);
       return currPricePerM < bestPricePerM ? curr : best;
-    }, candidates[0]);
+    }, pool[0]);
   }
 
   // 4. Select Tier 3: Challenge Option (التحدي)

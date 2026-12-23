@@ -144,3 +144,42 @@ test('requestOf and scoreForBuyer read propertyPrice fallback when budget is omi
   const res = scoreForBuyer(apartment, viewingLead);
   assert.ok(res.score >= MATCH_THRESHOLD);
 });
+
+test('deduplicates a client when phone and whatsapp differ across lead and demand, and when Arabic digits are used', async () => {
+  const { matchBuyersToProperties } = await import('../../src/utils/matchingEngine.js');
+  const prop = { id: 'p_dup', type: 'apartment', areaKey: 'new_sohag', price: 2_000_000, size: 120, status: 'published' };
+  const lead = buyer({ propertyType: 'apartment', area: 'new_sohag', budget: 2_000_000 }, { phone: '٠١٠١١١١٢٢٢٢', whatsapp: '' });
+  const demand = { id: 'd_dup', status: 'published', type: 'apartment', area: 'new_sohag', budget: 2_000_000, phone: '01011112222', whatsapp: '01122223333', clientName: 'نفس الشخص' };
+  const rows = matchBuyersToProperties([lead], [prop], { demands: [demand] });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].lead?.id, lead.id);
+});
+
+test('masked phone numbers do not falsely collide into a single buyer', async () => {
+  const { matchBuyersToProperties } = await import('../../src/utils/matchingEngine.js');
+  const prop = { id: 'p_mask', type: 'apartment', areaKey: 'new_sohag', price: 2_000_000, size: 120, status: 'published' };
+  const b1 = buyer({ propertyType: 'apartment', area: 'new_sohag', budget: 2_000_000 }, { phone: '010****1234', whatsapp: '' });
+  const b2 = buyer({ propertyType: 'apartment', area: 'new_sohag', budget: 2_000_000 }, { phone: '010****1234', whatsapp: '' });
+  const rows = matchBuyersToProperties([b1, b2], [prop]);
+  assert.equal(rows.length, 2);
+});
+
+test('a buyer without any budget flags missing budget and reason clearly', () => {
+  const noBudget = buyer({ propertyType: 'apartment', area: 'new_sohag' });
+  const res = scoreForBuyer(apartment, noBudget);
+  assert.ok(res.missing.includes('الميزانية'));
+  assert.ok(res.reasons.some((r) => r.includes('الميزانية غير محددة')));
+});
+
+test('matchAlerts respects rejectedOptions and dislikedDeveloperIds', async () => {
+  const { matchAlerts } = await import('../../src/utils/matchAlerts.js');
+  const listing1 = { id: 'l_rej', type: 'apartment', areaKey: 'new_sohag', price: 2_000_000, status: 'published', developerId: 'dev_ok' };
+  const listing2 = { id: 'l_dev', type: 'apartment', areaKey: 'new_sohag', price: 2_000_000, status: 'published', developerId: 'dev_bad' };
+  const lead = buyer(
+    { propertyType: 'apartment', area: 'new_sohag', budget: 2_000_000, rejectedOptions: [{ propertyId: 'l_rej' }], dislikedDeveloperIds: ['dev_bad'] },
+    { ownerUid: 'u1' }
+  );
+  const alerts = matchAlerts([listing1, listing2], [lead]);
+  assert.equal(alerts.size, 0);
+});
+

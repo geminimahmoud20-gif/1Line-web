@@ -20,6 +20,22 @@ export function freshListings(properties = [], sinceIso = '', done = new Set()) 
     && !done.has(String(p.id)));
 }
 
+const isExcludedForLead = (lead, listing) => {
+  if (!lead || !listing) return false;
+  if (
+    (lead.details?.matchDismissed || []).includes(listing.id) ||
+    (lead.rejectedPropertyIds || []).includes(listing.id) ||
+    (lead.details?.rejectedPropertyIds || []).includes(listing.id) ||
+    (lead.details?.rejectedOptions || []).some((r) => r?.propertyId === listing.id)
+  ) return true;
+  if (
+    listing.developerId &&
+    ((lead.dislikedDeveloperIds || []).includes(listing.developerId) ||
+      (lead.details?.dislikedDeveloperIds || []).includes(listing.developerId))
+  ) return true;
+  return false;
+};
+
 /**
  * Who to tell and what about. A buyer counts when the lead is open, is not an owner selling, has a salesperson
  * (ownerUid), and has not turned this listing down; the listing must score at least `minScore` for them.
@@ -31,7 +47,7 @@ export function matchAlerts(listings = [], leads = [], { minScore = MATCH_THRESH
   for (const listing of listings) {
     const perOwner = new Map();
     for (const lead of buyers) {
-      if ((lead.details?.matchDismissed || []).includes(listing.id)) continue;
+      if (isExcludedForLead(lead, listing)) continue;
       const fit = scoreForBuyer(listing, lead);
       if (!fit || fit.score < minScore) continue;
       const list = perOwner.get(lead.ownerUid) || [];
@@ -71,10 +87,9 @@ export function buyerMatchAlerts(buyers = [], properties = [], { minScore = MATC
   const listings = liveListings(properties);
   const byOwner = new Map();
   for (const lead of buyers) {
-    const dismissed = new Set(lead.details?.matchDismissed || []);
     const fits = [];
     for (const property of listings) {
-      if (dismissed.has(property.id)) continue;
+      if (isExcludedForLead(lead, property)) continue;
       const fit = scoreForBuyer(property, lead);
       if (!fit || fit.score < minScore) continue;
       fits.push({ id: property.id, title: listingName(property), score: fit.score });
