@@ -500,3 +500,15 @@
   margin-top: 4px;
   flex-wrap: wrap;
 }
+
+/* Field inspection & valuation block in LeadDrawerOverview */
+.crm-ld__block--accent { border-inline-start: 3px solid var(--crm-accent, var(--ui-primary)); }
+.crm-ld__h--row { color: var(--crm-ink, var(--ui-text)); display: flex; align-items: center; gap: 6px; }
+.crm-ld__h--row svg { color: var(--crm-accent, var(--ui-primary)); }
+.crm-ld__inspection-body { display: flex; flex-direction: column; gap: 6px; font-size: var(--crm-text-sm, var(--ui-fs-2)); }
+.crm-ld__inspection-row { display: flex; justify-content: space-between; color: var(--crm-body, var(--ui-text-2)); flex-wrap: wrap; gap: 4px; }
+.crm-ld__inspection-val { font-weight: 600; }
+.crm-ld__inspection-gps { font-size: var(--crm-text-xs, var(--ui-fs-1)); color: var(--crm-positive, var(--ui-success)); display: inline-flex; align-items: center; gap: 4px; }
+.crm-ld__inspection-empty { display: flex; flex-direction: column; gap: 8px; }
+.crm-ld__inspection-hint { margin: 0; font-size: var(--crm-text-xs, var(--ui-fs-1)); color: var(--crm-muted, var(--ui-text-3)); }
+.crm-ld__row--spaced { margin-top: 6px; }

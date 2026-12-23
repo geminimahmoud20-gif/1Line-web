@@ -550,10 +550,10 @@ export default function LeadDrawerOverview({
 
       {/* 📋 Field Inspection & Valuation Block — a seller's property is inspected and valued, never a buyer's own file */}
       {isSeller && (
-      <section className="crm-ld__block crm-ld__block--info" aria-labelledby="crm-ld-inspection" style={{ borderInlineStart: '3px solid var(--crm-accent)' }}>
+      <section className="crm-ld__block crm-ld__block--info crm-ld__block--accent" aria-labelledby="crm-ld-inspection">
         <div className="crm-ld__block-head">
-          <h3 id="crm-ld-inspection" className="crm-ld__h" style={{ color: 'var(--crm-ink)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <FileText size={16} aria-hidden="true" style={{ color: 'var(--crm-accent)' }} />
+          <h3 id="crm-ld-inspection" className="crm-ld__h crm-ld__h--row">
+            <FileText size={16} aria-hidden="true" />
             {L('الفحص الميداني والتثمين', 'Field Inspection & Valuation')}
           </h3>
           {lead.siteVisitReport ? (
@@ -563,25 +563,25 @@ export default function LeadDrawerOverview({
           )}
         </div>
         {lead.siteVisitReport ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: 'var(--crm-text-sm)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--crm-body)', flexWrap: 'wrap', gap: '4px' }}>
+          <div className="crm-ld__inspection-body">
+            <div className="crm-ld__inspection-row">
               <span>{L('سعر المتر الميداني:', 'Price/sqm:')} <strong>{Number(lead.siteVisitReport.valuation?.askingPerSqm || 0).toLocaleString('en-US')} ج.م/م²</strong></span>
-              <span style={{ fontWeight: 600 }}>{lead.siteVisitReport.valuation?.valuationText}</span>
+              <span className="crm-ld__inspection-val">{lead.siteVisitReport.valuation?.valuationText}</span>
             </div>
             {lead.siteVisitReport.gps?.lat && (
-              <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-positive)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <span className="crm-ld__inspection-gps">
                 <MapPin size={12} /> {L('موقع GPS موثق', 'Verified GPS')} ({lead.siteVisitReport.gps.lat}, {lead.siteVisitReport.gps.lng})
               </span>
             )}
-            <div className="crm-ld__row" style={{ marginTop: '6px' }}>
+            <div className="crm-ld__row crm-ld__row--spaced">
               <Button variant="secondary" size="sm" icon={<FileText size={14} />} onClick={onOpenInspection}>
                 {L('عرض وتعديل تقرير الفحص 📋', 'View / Edit Inspection Report')}
               </Button>
             </div>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <p style={{ margin: 0, fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)' }}>
+          <div className="crm-ld__inspection-empty">
+            <p className="crm-ld__inspection-hint">
               {L('سجّل فحص المرافق، الحالة الإنشائية، سند الملكية وتثمين 1Line الميداني واجتياز شروط مرحلة المعاينة.', 'Record utilities, structure, deed clearance, and 1Line valuation.')}
             </p>
             <div className="crm-ld__row">

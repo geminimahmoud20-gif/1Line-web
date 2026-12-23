@@ -93,7 +93,31 @@ if (!subscribers.length) {
 const today = localDayKey(now);
 const nowMs = now.getTime();
 const taskSnap = await db.collection('crm_tasks').where('status', '==', 'open').get();
-const tasks = taskSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+let tasks = taskSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+// Server-side task cleanup: auto-close open tasks belonging to closed/lost/archived leads
+const taskLeadIds = [...new Set(tasks.map((t) => t.leadId).filter(Boolean))];
+if (taskLeadIds.length) {
+  const refLeads = [];
+  for (let i = 0; i < taskLeadIds.length; i += 100) {
+    const chunk = taskLeadIds.slice(i, i + 100).map((id) => db.doc(`leads/${id}`));
+    const snaps = await db.getAll(...chunk);
+    for (const s of snaps) if (s.exists) refLeads.push({ id: s.id, ...s.data() });
+  }
+  const ended = tasksOfEndedLeads(tasks, refLeads);
+  if (ended.length) {
+    const endedIds = new Set(ended.map((t) => t.id));
+    if (!dryRun) {
+      const donePatch = autoCompletion(nowMs);
+      for (const t of ended) {
+        await db.doc(`crm_tasks/${t.id}`).update(donePatch).catch(() => {});
+      }
+    }
+    tasks = tasks.filter((t) => !endedIds.has(t.id));
+    console.log(`auto-closed ${ended.length} open task(s) of ended leads${dryRun ? ' (dry-run)' : ''}`);
+  }
+}
+
 let leads = [];
 // The digest goes out about once an hour per person (shouldSend's gap), so the clients are read only when someone
 // is due one: this job runs every 15 minutes, and reading every new and due client each time was most of its cost.
@@ -113,6 +137,28 @@ if (digestHours && digestDue) {
     if (!data?.isArchived) byId.set(d.id, { id: d.id, ...data });
   }
   leads = [...byId.values()];
+
+  // Server-side cadence backfill: create follow-up tasks for newly assigned untouched leads even if the rep hasn't opened CRM
+  const autoCfg = (await db.doc('settings/automation').get()).data();
+  if (autoCfg?.cadence !== false) {
+    const owners = new Set(leads.map((l) => l.ownerUid).filter(Boolean));
+    let createdCadence = 0;
+    for (const ownerUid of owners) {
+      const todo = leadsNeedingCadence(leads, tasks, ownerUid, nowMs);
+      for (const l of todo.slice(0, 10)) {
+        const seller = { uid: ownerUid, name: l.ownerName || l.claimedBy || '' };
+        for (const { id, task } of cadenceTasks({ lead: l, seller, now: nowMs, createdBy: 'system' })) {
+          if (dryRun) { createdCadence += 1; continue; }
+          try {
+            await db.doc(`crm_tasks/${id}`).create(task);
+            tasks.push({ id, ...task });
+            createdCadence += 1;
+          } catch { /* ALREADY_EXISTS: never reopen or duplicate a finished cadence task */ }
+        }
+      }
+    }
+    if (createdCadence) console.log(`created ${createdCadence} server-side cadence task(s)${dryRun ? ' (dry-run)' : ''}`);
+  }
 }
 console.log(`${leads.length} leads and ${tasks.length} open tasks checked, ${subscribers.length} people with phones`);
 
