@@ -22,7 +22,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
   const open = useMemo(() => tasks.filter((t) => String(t.leadId) === String(lead?.id) && t.status !== 'done')
     .sort((a, b) => String(a.dueAt || '9999').localeCompare(String(b.dueAt || '9999'))), [tasks, lead?.id]);
   const [flowTask, setFlowTask] = useState(null);
-  const [now] = useState(() => Date.now()); // the drawer is short-lived: the time it opened is fine
+  const now = useMemo(() => Date.now(), [lead?.id]); // refresh reference timestamp per lead
   if (!lead?.id) return null;
   // A manager adding a task from a client's file gives it to the person who holds the client (shown in their list)
   const ownerUid = lead.ownerUid && lead.ownerUid !== me.uid && members.some((m) => m.uid === lead.ownerUid) ? lead.ownerUid : '';
@@ -64,34 +64,14 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
         {open.length > 0 && <Badge tone="accent">{isAr ? `${open.length} مهام مجدولة` : `${open.length} tasks`}</Badge>}
       </div>
       {open.length > 0 && (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 8 }}>
+        <ul className="tk-lt-list">
           {open.map((t) => (
-            <li
-              key={t.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '8px 10px',
-                background: 'var(--ui-surface-2)',
-                border: '1px solid var(--ui-line)',
-                borderRadius: '8px'
-              }}
-            >
+            <li key={t.id} className="tk-lt-item">
               <button
                 type="button"
                 onClick={() => done(t)}
                 aria-label={isAr ? 'تمّت' : 'Done'}
-                style={{
-                  border: 0,
-                  background: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--ui-text-3)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: 0
-                }}
+                className="tk-lt-check"
               >
                 {bucketOf(t, now) === 'done' ? <CheckCircle2 size={18} aria-hidden="true" /> : <Circle size={18} aria-hidden="true" />}
               </button>
@@ -130,11 +110,11 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
         </ul>
       )}
       {open.length === 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
-          <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--ui-text-3)', fontWeight: 600 }}>
+        <div className="tk-lt-quick">
+          <span className="tk-lt-quick-label">
             {isAr ? '⚡ مهام سريعة بنقرة واحدة:' : '⚡ Quick 1-tap tasks:'}
           </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div className="tk-lt-quick-row">
             {isSeller ? (
               <>
                 <button

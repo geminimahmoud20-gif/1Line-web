@@ -1008,7 +1008,15 @@ export default function LeadQuickDrawer({
           )}
 
           {activeTab === 'matching' && sellerFile && (
-            <LeadDrawerBuyers lead={lead} buyers={sellerBuyers} areaName={areaName} propTypeName={propTypeName} isAr={isAr} />
+            <LeadDrawerBuyers
+              lead={lead}
+              buyers={sellerBuyers}
+              areaName={areaName}
+              propTypeName={propTypeName}
+              isAr={isAr}
+              onUpdateLead={onUpdateLead}
+              triggerToast={triggerToast}
+            />
           )}
 
           {activeTab === 'matching' && !sellerFile && (
