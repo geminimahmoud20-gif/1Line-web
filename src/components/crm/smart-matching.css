@@ -9,6 +9,38 @@
 .smh__tabs button:hover { color: var(--ui-text); background: var(--ui-surface); }
 .smh__tabs button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); box-shadow: var(--ui-sh-1); }
 
+/* KPI Summary Strip */
+.smh__kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--ui-s-2);
+}
+.smh__kpi {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-sh-1);
+}
+.smh__kpi-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--ui-r-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.smh__kpi-icon--primary { background: var(--ui-primary-tint); color: var(--ui-primary-text); }
+.smh__kpi-icon--accent { background: var(--ui-accent-tint); color: var(--ui-accent-text); }
+.smh__kpi-icon--success { background: var(--ui-success-tint); color: var(--ui-success); }
+.smh__kpi-body { display: grid; gap: 1px; min-width: 0; }
+.smh__kpi-val { font-size: var(--ui-fs-4); font-weight: var(--ui-fw-bold); color: var(--ui-text); font-variant-numeric: tabular-nums; line-height: 1.2; }
+.smh__kpi-lbl { font-size: var(--ui-fs-1); color: var(--ui-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
 /* Toolbar */
 .smh__toolbar {
   display: flex;
@@ -46,12 +78,23 @@
 
 .smh__list, .smh__units { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-3); }
 .smh__list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); align-items: start; }
-.smh__buyer { padding: var(--ui-s-4); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); box-shadow: var(--ui-sh-1); display: grid; gap: var(--ui-s-3); }
+.smh__buyer {
+  padding: var(--ui-s-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-sh-1);
+  display: grid;
+  gap: var(--ui-s-3);
+  transition: box-shadow var(--ui-dur-1), border-color var(--ui-dur-1), transform var(--ui-dur-1);
+}
+.smh__buyer:hover { box-shadow: var(--ui-sh-2); border-color: var(--ui-line-strong); }
+.smh__buyer--ideal { border-inline-start: 3px solid var(--ui-success); }
 .smh__buyer-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-2); }
 .smh__buyer-id { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .smh__avatar {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--ui-r-full);
   display: inline-flex;
   align-items: center;
@@ -72,14 +115,49 @@
 .smh__budget { color: var(--ui-primary-text); background: var(--ui-primary-tint); padding: 2px 10px; border-radius: var(--ui-r-full); font-size: var(--ui-fs-1); font-weight: var(--ui-fw-bold); font-variant-numeric: tabular-nums; }
 .smh__missing { padding: 2px 10px; border: 0; border-radius: var(--ui-r-full); background: var(--ui-warning-tint); color: var(--ui-warning); font: inherit; font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); cursor: pointer; }
 
-.smh__unit { display: grid; gap: var(--ui-s-1); padding: var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-surface-2); border: 1px solid var(--ui-line); }
+.smh__unit {
+  display: grid;
+  gap: 6px;
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  transition: border-color var(--ui-dur-1), background-color var(--ui-dur-1);
+}
+.smh__unit:hover { border-color: var(--ui-line-strong); }
+.smh__unit--sent { border-color: color-mix(in srgb, var(--ui-success) 35%, var(--ui-line)); }
 .smh__unit-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ui-s-2); }
 .smh__unit-title { min-width: 0; line-height: 1.4; font-size: var(--ui-fs-3); color: var(--ui-text); overflow-wrap: anywhere; }
 .smh__score { flex: none; padding: 2px var(--ui-s-2); border-radius: var(--ui-r-full); background: var(--ui-warning-tint); color: var(--ui-warning); font-weight: var(--ui-fw-bold); font-size: var(--ui-fs-1); font-variant-numeric: tabular-nums; }
 .smh__score.is-ideal { background: var(--ui-success-tint); color: var(--ui-success); }
+.smh__progress {
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-line);
+  overflow: hidden;
+  appearance: none;
+}
+.smh__progress::-webkit-progress-bar { background: var(--ui-line); border-radius: var(--ui-r-full); }
+.smh__progress::-webkit-progress-value { background: var(--ui-warning); border-radius: var(--ui-r-full); }
+.smh__progress.is-ideal::-webkit-progress-value { background: var(--ui-success); }
+.smh__progress::-moz-progress-bar { background: var(--ui-warning); border-radius: var(--ui-r-full); }
+.smh__progress.is-ideal::-moz-progress-bar { background: var(--ui-success); }
 .smh__unit-info { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .smh__unit-meta, .smh__reasons { margin: 0; color: var(--ui-text-3); font-size: var(--ui-fs-1); line-height: 1.5; }
-.smh__reasons { color: var(--ui-text-2); }
+.smh__reasons-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.smh__reason-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text-2);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
 .smh__comm {
   display: inline-flex;
   align-items: center;
@@ -114,6 +192,10 @@
   transition: background-color var(--ui-dur-1), border-color var(--ui-dur-1), color var(--ui-dur-1);
 }
 .smh__expand:hover { background: var(--ui-surface-2); border-style: solid; border-color: var(--ui-primary); color: var(--ui-text); }
+
+@media (max-width: 720px) {
+  .smh__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 @media (max-width: 480px) {
   .smh__buyer { padding: var(--ui-s-3); }

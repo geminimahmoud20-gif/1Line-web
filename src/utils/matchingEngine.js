@@ -45,9 +45,8 @@ const phoneKey = (phone) => String(phone || '').replace(/[^0-9]/g, '').slice(-10
  * budget (up to 20% above) and a minimum size are firm; rooms, handover and purpose only move the score.
  * @returns {{score: number, reasons: string[], misses: string[], missing: string[]} | null}
  */
-export function scoreForBuyer(property, source, areasCache = null) {
-  const { answers, complete } = requestOf(source);
-  const areas = areasCache || getAreas();
+function scorePreparedBuyer(property, parsed, areas) {
+  const { answers, complete } = parsed;
   const hard = hardFit(property, answers, areas, { stretch: BUDGET_STRETCH - 1 });
   if ((answers.kind && !hard.kind) || !hard.area || !hard.budget || !hard.size) return null;
   const fit = matchUnit(property, answers, areas, { unknownScore: complete ? 1 : UNKNOWN_CORE, stretch: BUDGET_STRETCH - 1 });
@@ -60,8 +59,91 @@ export function scoreForBuyer(property, source, areasCache = null) {
     score = Math.min(score, MATCH_THRESHOLD - 10);
     reasons.push('العقار أرخص بكتير من الميزانية، راجع الميزانية');
   }
-  return { score: Math.max(0, Math.min(100, Math.round(score))), reasons, misses: fit.misses, missing: missingInRequest(answers) };
+  return {
+    score: Math.max(0, Math.min(100, Math.round(score))),
+    reasons,
+    misses: fit.misses,
+    missing: parsed.missing ?? missingInRequest(answers)
+  };
 }
+
+export function scoreForBuyer(property, source, areasCache = null) {
+  const req = requestOf(source);
+  const areas = areasCache || getAreas();
+  return scorePreparedBuyer(property, req, areas);
+}
+
+const isLeadActiveBuyer = (lead) => Boolean(
+  lead &&
+  lead.status !== 'closed' &&
+  lead.status !== 'lost' &&
+  lead.status !== 'inactive' &&
+  !lead.isArchived &&
+  !isSellerLead(lead) &&
+  (lead.whatsapp || lead.phone)
+);
+
+const prepareLeadBuyer = (lead) => {
+  const contactPhone = lead.whatsapp || lead.phone;
+  const req = requestOf(lead);
+  const { answers } = req;
+  const rejected = new Set([
+    ...(lead.details?.matchDismissed || []),
+    ...(lead.rejectedPropertyIds || []),
+    ...(lead.details?.rejectedPropertyIds || [])
+  ]);
+  const dislikedDevs = new Set([
+    ...(lead.dislikedDeveloperIds || []),
+    ...(lead.details?.dislikedDeveloperIds || [])
+  ]);
+  return {
+    kind: 'lead',
+    lead,
+    id: lead.id,
+    name: lead.name || 'عميل 1Line',
+    phone: contactPhone,
+    key: phoneKey(contactPhone) || `id:${lead.id}`,
+    req: { ...req, missing: missingInRequest(answers) },
+    rejected,
+    dislikedDevs,
+    leadArea: normalizeAreaKey((answers.areas || [])[0] || ''),
+    leadType: answers.kind,
+    leadBudget: parseMoney(answers.payment === 'cash' ? answers.budget : (answers.down || answers.budget)),
+    notes: lead.notes || ''
+  };
+};
+
+const prepareDemandBuyer = (demand, dismissedByPhone) => {
+  const contactPhone = demand.whatsapp || demand.phone;
+  const key = phoneKey(contactPhone) || `id:${demand.id}`;
+  const req = requestOf({
+    propertyType: demand.type,
+    area: demand.area,
+    budget: demand.budget,
+    down: demand.down,
+    monthly: demand.monthly,
+    minSize: demand.minSize,
+    paymentMethod: demand.paymentMethod
+  });
+  const rejected = new Set(demand.matchDismissed || []);
+  const phoneRejected = phoneKey(contactPhone) ? dismissedByPhone.get(phoneKey(contactPhone)) : null;
+  if (phoneRejected) phoneRejected.forEach((id) => rejected.add(id));
+  return {
+    kind: 'demand',
+    demand,
+    id: demand.id,
+    name: demand.clientName || 'مشتري عقار',
+    phone: contactPhone,
+    key,
+    req: { ...req, missing: missingInRequest(req.answers) },
+    rejected,
+    dislikedDevs: null,
+    leadArea: normalizeAreaKey(demand.area || ''),
+    leadType: demand.type || '',
+    leadBudget: parseMoney(demand.budget),
+    notes: demand.text_ar || ''
+  };
+};
 
 /**
  * Finds all leads and demands matching a given property
@@ -82,19 +164,30 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
     if (!prev || entry.score > prev.score) byPhone.set(key, entry);
   };
 
+  const dismissedByPhone = demands.length > 0 ? new Map() : null;
+
   // 1. CRM leads: active buyers only (an owner who came to sell is not a buyer)
-  leads.forEach((lead) => {
-    if (lead.status === 'closed' || lead.status === 'lost' || lead.status === 'inactive' || lead.isArchived) return;
-    if (isSellerLead(lead)) return;
+  for (const lead of leads) {
+    if (dismissedByPhone) {
+      const k = phoneKey(lead?.whatsapp || lead?.phone);
+      if (k) {
+        const set = dismissedByPhone.get(k) || new Set();
+        (lead.details?.matchDismissed || []).forEach((id) => set.add(id));
+        (lead.rejectedPropertyIds || []).forEach((id) => set.add(id));
+        (lead.details?.rejectedPropertyIds || []).forEach((id) => set.add(id));
+        if (set.size > 0) dismissedByPhone.set(k, set);
+      }
+    }
+    if (!isLeadActiveBuyer(lead)) continue;
     const contactPhone = lead.whatsapp || lead.phone;
-    if (!contactPhone) return;
     // A listing or developer the client turned down is not offered again
-    if ((lead.details?.matchDismissed || []).includes(property.id)) return;
-    if ((lead.rejectedPropertyIds || []).includes(property.id) || (lead.details?.rejectedPropertyIds || []).includes(property.id)) return;
-    if (property.developerId && ((lead.dislikedDeveloperIds || []).includes(property.developerId) || (lead.details?.dislikedDeveloperIds || []).includes(property.developerId))) return;
-    const fit = scoreForBuyer(property, lead, areas);
-    if (!fit || fit.score < MATCH_THRESHOLD) return;
-    const { answers } = requestOf(lead);
+    if ((lead.details?.matchDismissed || []).includes(property.id)) continue;
+    if ((lead.rejectedPropertyIds || []).includes(property.id) || (lead.details?.rejectedPropertyIds || []).includes(property.id)) continue;
+    if (property.developerId && ((lead.dislikedDeveloperIds || []).includes(property.developerId) || (lead.details?.dislikedDeveloperIds || []).includes(property.developerId))) continue;
+    const req = requestOf(lead);
+    const fit = scorePreparedBuyer(property, req, areas);
+    if (!fit || fit.score < MATCH_THRESHOLD) continue;
+    const { answers } = req;
     keep({
       id: lead.id,
       name: lead.name || 'عميل 1Line',
@@ -109,27 +202,16 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
       leadBudget: parseMoney(answers.payment === 'cash' ? answers.budget : (answers.down || answers.budget)),
       notes: lead.notes || ''
     });
-  });
+  }
 
   // 2. Buyer demands (if a phone is provided): the same request shape
-  const dismissedByPhone = new Map();
-  leads.forEach((l) => {
-    const k = phoneKey(l?.whatsapp || l?.phone);
-    if (!k) return;
-    const set = dismissedByPhone.get(k) || new Set();
-    (l.details?.matchDismissed || []).forEach((id) => set.add(id));
-    (l.rejectedPropertyIds || []).forEach((id) => set.add(id));
-    (l.details?.rejectedPropertyIds || []).forEach((id) => set.add(id));
-    if (set.size > 0) dismissedByPhone.set(k, set);
-  });
-
-  demands.forEach((demand) => {
-    if (demand.status !== 'published' && demand.status !== 'pending') return;
+  for (const demand of demands) {
+    if (!demand || (demand.status !== 'published' && demand.status !== 'pending')) continue;
     const contactPhone = demand.whatsapp || demand.phone;
-    if (!contactPhone) return;
-    if ((demand.matchDismissed || []).includes(property.id)) return;
+    if (!contactPhone) continue;
+    if ((demand.matchDismissed || []).includes(property.id)) continue;
     const k = phoneKey(contactPhone);
-    if (k && dismissedByPhone.get(k)?.has(property.id)) return;
+    if (k && dismissedByPhone?.get(k)?.has(property.id)) continue;
     const fit = scoreForBuyer(property, {
       propertyType: demand.type,
       area: demand.area,
@@ -139,7 +221,7 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
       minSize: demand.minSize,
       paymentMethod: demand.paymentMethod
     }, areas);
-    if (!fit || fit.score < MATCH_THRESHOLD) return;
+    if (!fit || fit.score < MATCH_THRESHOLD) continue;
     keep({
       id: demand.id,
       name: demand.clientName || 'مشتري عقار',
@@ -154,7 +236,7 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
       leadBudget: parseMoney(demand.budget),
       notes: demand.text_ar || ''
     });
-  });
+  }
 
   // Best score first; among equals the closer budget
   return [...byPhone.values()].sort((a, b) => b.score - a.score || (b.leadBudget || 0) - (a.leadBudget || 0));
@@ -169,24 +251,62 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
  */
 export function matchBuyersToProperties(leads = [], properties = [], { minScore = MATCH_THRESHOLD, perBuyer = 3, demands = [] } = {}) {
   const areas = getAreas();
-  const activeLeads = leads.filter((l) => l && l.status !== 'closed' && l.status !== 'lost' && l.status !== 'inactive' && !l.isArchived && !isSellerLead(l) && (l.whatsapp || l.phone));
-  const activeDemands = demands.filter((d) => d && (d.status === 'published' || d.status === 'pending') && (d.whatsapp || d.phone));
-  const leadById = new Map(activeLeads.map((l) => [String(l.id), l]));
+  const dismissedByPhone = new Map();
+  const preparedBuyers = [];
+  const leadById = new Map();
   const leadByPhone = new Map();
-  activeLeads.forEach((l) => {
-    const k = phoneKey(l.whatsapp || l.phone);
-    if (k && !leadByPhone.has(k)) leadByPhone.set(k, l);
-  });
+
+  for (const lead of leads) {
+    if (!lead) continue;
+    const k = phoneKey(lead.whatsapp || lead.phone);
+    if (k && demands.length > 0) {
+      const set = dismissedByPhone.get(k) || new Set();
+      (lead.details?.matchDismissed || []).forEach((id) => set.add(id));
+      (lead.rejectedPropertyIds || []).forEach((id) => set.add(id));
+      (lead.details?.rejectedPropertyIds || []).forEach((id) => set.add(id));
+      if (set.size > 0) dismissedByPhone.set(k, set);
+    }
+    if (!isLeadActiveBuyer(lead)) continue;
+    leadById.set(String(lead.id), lead);
+    if (k && !leadByPhone.has(k)) leadByPhone.set(k, lead);
+    preparedBuyers.push(prepareLeadBuyer(lead));
+  }
+
+  for (const demand of demands) {
+    if (!demand || (demand.status !== 'published' && demand.status !== 'pending')) continue;
+    if (!(demand.whatsapp || demand.phone)) continue;
+    preparedBuyers.push(prepareDemandBuyer(demand, dismissedByPhone));
+  }
+
   const rows = new Map();
   for (const property of liveListings(properties)) {
-    for (const m of findMatchingClientsForProperty(property, activeLeads, activeDemands, areas)) {
-      if (m.score < minScore) continue;
-      const key = phoneKey(m.phone) || `id:${m.id}`;
-      let row = rows.get(key);
-      if (!row) { row = { key, lead: leadById.get(String(m.id)) || leadByPhone.get(key) || null, name: m.name, phone: m.phone, budget: 0, best: 0, missing: [], items: [] }; rows.set(key, row); }
-      if (!row.lead) row.lead = leadById.get(String(m.id)) || leadByPhone.get(key) || null;
-      if (m.score > row.best) { row.best = m.score; row.lead = leadById.get(String(m.id)) || leadByPhone.get(key) || row.lead; row.name = m.name; row.phone = m.phone; }
-      row.budget = Math.max(row.budget, m.leadBudget || 0);
+    const byPhone = new Map();
+    for (const buyer of preparedBuyers) {
+      if (buyer.rejected.has(property.id)) continue;
+      if (property.developerId && buyer.dislikedDevs?.has(property.developerId)) continue;
+      const fit = scorePreparedBuyer(property, buyer.req, areas);
+      if (!fit || fit.score < minScore) continue;
+      const prev = byPhone.get(buyer.key);
+      if (!prev || fit.score > prev.score) {
+        byPhone.set(buyer.key, { buyer, score: fit.score, reasons: fit.reasons, missing: fit.missing });
+      }
+    }
+    for (const m of byPhone.values()) {
+      const { buyer } = m;
+      let row = rows.get(buyer.key);
+      const matchedLead = buyer.lead || leadById.get(String(buyer.id)) || leadByPhone.get(buyer.key) || null;
+      if (!row) {
+        row = { key: buyer.key, lead: matchedLead, name: buyer.name, phone: buyer.phone, budget: 0, best: 0, missing: [], items: [] };
+        rows.set(buyer.key, row);
+      }
+      if (!row.lead && matchedLead) row.lead = matchedLead;
+      if (m.score > row.best) {
+        row.best = m.score;
+        if (matchedLead) row.lead = matchedLead;
+        row.name = buyer.name;
+        row.phone = buyer.phone;
+      }
+      row.budget = Math.max(row.budget, buyer.leadBudget || 0);
       row.missing = m.missing || row.missing || [];
       row.items.push({ property, score: m.score, reasons: m.reasons });
     }

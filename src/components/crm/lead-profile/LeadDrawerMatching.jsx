@@ -20,12 +20,6 @@ const TIERS = [
 
 const SENT_MARK = 'إرسال ترشيح مطابق عبر واتساب للعقار [';
 
-const sentAt = (lead, propertyId) => {
-  const mark = `${SENT_MARK}${propertyId}]`;
-  const log = (lead?.activityLogs || []).find((x) => String(x.action || '').includes(mark));
-  return log?.timestamp || '';
-};
-
 export default function LeadDrawerMatching({
   areaName,
   egWhatsapp,
@@ -51,6 +45,28 @@ export default function LeadDrawerMatching({
     properties.forEach(p => { map[p.id] = p; });
     return map;
   }, [properties]);
+
+  const sentMap = useMemo(() => {
+    const map = new Map();
+    for (const log of (lead?.activityLogs || [])) {
+      const action = String(log.action || '');
+      const idx = action.indexOf(SENT_MARK);
+      if (idx === -1) continue;
+      const start = idx + SENT_MARK.length;
+      const end = action.indexOf(']', start);
+      if (end > start) {
+        const propId = action.slice(start, end);
+        if (!map.has(propId)) map.set(propId, log.timestamp || '');
+      }
+    }
+    return map;
+  }, [lead?.activityLogs]);
+
+  const formatSentDate = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
+  };
 
   const logSentListings = (items = []) => {
     if (!onUpdateLead || !lead || !items.length) return;
@@ -252,7 +268,8 @@ export default function LeadDrawerMatching({
         <ul className="crm-ld__list">
           {matches.map(item => {
             const p = item.property;
-            const sent = sentAt(lead, p.id);
+            const sentIso = sentMap.get(p.id) || '';
+            const sentDate = formatSentDate(sentIso);
             const price = Number(p.price || 0);
             const estComm = price > 0 ? Math.round(price * (pct / 100)) : 0;
             const shareMsg = encodeURIComponent(
@@ -263,18 +280,22 @@ export default function LeadDrawerMatching({
               `تفاصيل الوحدة: ${trackedListingUrl(SITE_URL, p.id, lead.id)}`
             );
             return (
-              <li key={p.id} className="crm-ld__match">
+              <li key={p.id} className={`crm-ld__match ${sentIso ? 'crm-ld__match--sent' : ''}`}>
                 <img src={p.images?.[0] || '/og-image.jpg'} alt="" loading="lazy" />
                 <div className="crm-ld__match-body">
                   <div className="crm-ld__match-top">
-                    <Badge tone={item.score >= 85 ? 'success' : 'info'}>{L(`تطابق ${item.score}%`, `${item.score}% match`)}</Badge>
-                    {estComm > 0 && (
-                      <Badge tone="success">
-                        <Banknote size={11} aria-hidden="true" /> {L(`عمولة ${shortMoney(estComm, isAr)}`, `Comm ${shortMoney(estComm, isAr)}`)}
-                      </Badge>
-                    )}
+                    <div className="crm-ld__match-badges">
+                      <Badge tone={item.score >= 85 ? 'success' : 'info'}>{L(`تطابق ${item.score}%`, `${item.score}% match`)}</Badge>
+                      {estComm > 0 && (
+                        <Badge tone="success">
+                          <Banknote size={11} aria-hidden="true" /> {L(`عمولة ${shortMoney(estComm, isAr)}`, `Comm ${shortMoney(estComm, isAr)}`)}
+                        </Badge>
+                      )}
+                      {sentIso && <Badge tone="success">{sentDate ? L(`اتبعت ${sentDate}`, `Sent ${sentDate}`) : L('اتبعت', 'Sent')}</Badge>}
+                    </div>
                     <strong className="crm-ld__price">{price > 0 ? `${price.toLocaleString('en-US')} ${L('ج.م', 'EGP')}` : '—'}</strong>
                   </div>
+                  <progress className={`crm-ld__progress ${item.score >= 85 ? 'is-ideal' : ''}`} value={item.score} max={100} aria-hidden="true" />
                   <span className="crm-ld__match-title">{p.title_ar || p.title_en}</span>
                   <span className="crm-ld__match-meta">
                     {[p.locationName_ar || p.areaKey, (p.size || p.area) && `${p.size || p.area} ${L('م²', 'm²')}`, ...item.reasons.slice(0, 2)].filter(Boolean).join(' · ')}
@@ -282,14 +303,13 @@ export default function LeadDrawerMatching({
                   <div className="crm-ld__row">
                     {egWhatsapp && (
                       <Button variant="secondary" size="sm" icon={<Share2 size={15} aria-hidden="true" />} onClick={() => handleSendSingleListing(p, item.score, shareMsg)}>
-                        {sent ? L('ابعته تاني', 'Send again') : L('ابعته واتساب', 'WhatsApp')}
+                        {sentIso ? L('ابعته تاني', 'Send again') : L('ابعته واتساب', 'WhatsApp')}
                       </Button>
                     )}
                     <a href={`/properties/${p.id}`} target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn--ghost ui-btn--sm">
                       <ExternalLink size={15} aria-hidden="true" />{L('صفحة العقار', 'Listing page')}
                     </a>
                     {onUpdateLead && <Button variant="ghost" size="sm" onClick={() => dismiss(p.id)}>{L('مش مناسب', 'Not for him')}</Button>}
-                    {sent && <Badge tone="success">{L(`اتبعت ${when(sent)}`, `Sent ${when(sent)}`)}</Badge>}
                   </div>
                 </div>
               </li>

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Sparkles, Send, Car, EyeOff, CheckCircle2, Search, ChevronDown, ChevronUp, Banknote, RotateCcw } from 'lucide-react';
+import { Sparkles, Send, Car, EyeOff, CheckCircle2, Search, ChevronDown, ChevronUp, Banknote, RotateCcw, Users, TrendingUp } from 'lucide-react';
 import SiteVisitModal from './SiteVisitModal';
 import { normalizeAreaKey, getAreas } from '../../utils/areasData';
 import { matchBuyersToProperties, formatWhatsAppPhone, generateWhatsAppMessage, MATCH_THRESHOLD } from '../../utils/matchingEngine';
@@ -17,13 +17,6 @@ const INITIAL_UNITS = 3;
 const SENT_MARK = 'إرسال ترشيح مطابق عبر واتساب للعقار [';
 
 const readDismissed = () => { try { return JSON.parse(localStorage.getItem(DISMISS_KEY) || '{}') || {}; } catch { return {}; } };
-
-/** When this buyer was last sent this listing (from the lead's own history, so it holds on every device) */
-const sentAt = (lead, propertyId) => {
-  const mark = `${SENT_MARK}${propertyId}]`;
-  const log = (lead?.activityLogs || []).find((x) => String(x.action || '').includes(mark));
-  return log?.timestamp || '';
-};
 
 const initialsOf = (name) => {
   const clean = String(name || '').trim();
@@ -50,16 +43,50 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
   const [dismissed, setDismissed] = useState(readDismissed);
 
   const areaName = useMemo(() => {
-    const areas = getAreas();
-    return (key) => {
-      const a = areas.find((x) => x.id === normalizeAreaKey(key));
-      return a ? (isAr ? a.name_ar : (a.name_en || a.name_ar)) : (isAr ? 'سوهاج' : 'Sohag');
-    };
+    const map = new Map();
+    for (const a of getAreas()) {
+      map.set(a.id, isAr ? a.name_ar : (a.name_en || a.name_ar));
+    }
+    const fallback = isAr ? 'سوهاج' : 'Sohag';
+    return (key) => map.get(normalizeAreaKey(key)) || fallback;
   }, [isAr]);
 
-  const rawRows = useMemo(() => matchBuyersToProperties(leads, properties, { minScore, perBuyer: 12, demands })
-    .map((r) => ({ ...r, items: r.items.filter((i) => !dismissed[`${r.key}|${i.property.id}`]) }))
-    .filter((r) => r.items.length > 0), [leads, properties, demands, minScore, dismissed]);
+  const allMatchedRows = useMemo(
+    () => matchBuyersToProperties(leads, properties, { minScore, perBuyer: 12, demands }),
+    [leads, properties, demands, minScore]
+  );
+
+  const rawRows = useMemo(() => {
+    if (!Object.keys(dismissed).length) return allMatchedRows;
+    return allMatchedRows
+      .map((r) => ({ ...r, items: r.items.filter((i) => !dismissed[`${r.key}|${i.property.id}`]) }))
+      .filter((r) => r.items.length > 0);
+  }, [allMatchedRows, dismissed]);
+
+  // O(1) lookup for sent timestamps per (leadId, propertyId)
+  const sentIndex = useMemo(() => {
+    const byLead = new Map();
+    for (const r of allMatchedRows) {
+      const lead = r.lead;
+      if (!lead?.id || !lead.activityLogs?.length || byLead.has(lead.id)) continue;
+      const byProp = new Map();
+      for (const log of lead.activityLogs) {
+        const action = String(log.action || '');
+        const idx = action.indexOf(SENT_MARK);
+        if (idx === -1) continue;
+        const start = idx + SENT_MARK.length;
+        const end = action.indexOf(']', start);
+        if (end > start) {
+          const propId = action.slice(start, end);
+          if (!byProp.has(propId)) byProp.set(propId, log.timestamp || '');
+        }
+      }
+      if (byProp.size > 0) byLead.set(lead.id, byProp);
+    }
+    return byLead;
+  }, [allMatchedRows]);
+
+  const sentAt = (lead, propertyId) => (lead?.id ? sentIndex.get(lead.id)?.get(propertyId) || '' : '');
 
   // Available filter options derived from matched results
   const { ownerOptions, areaOptions } = useMemo(() => {
@@ -97,26 +124,31 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
       }
       if (sendFilter !== 'all') {
         items = items.filter((it) => {
-          const wasSent = Boolean(r.lead && sentAt(r.lead, it.property.id));
+          const wasSent = Boolean(r.lead?.id && sentIndex.get(r.lead.id)?.has(it.property.id));
           return sendFilter === 'sent' ? wasSent : !wasSent;
         });
       }
       if (items.length === 0) return null;
       return { ...r, items };
     }).filter(Boolean);
-  }, [rawRows, searchQuery, ownerFilter, areaFilter, sendFilter]);
+  }, [rawRows, searchQuery, ownerFilter, areaFilter, sendFilter, sentIndex]);
 
   const stats = useMemo(() => {
     let unsent = 0;
     let sent = 0;
+    let estCommission = 0;
     for (const r of rows) {
+      const pct = r.lead?.commissionPct > 0 && r.lead?.commissionPct <= 20 ? r.lead.commissionPct : BUYER_COMMISSION_PCT;
+      const topPrice = Number(r.items[0]?.property?.price || 0);
+      if (topPrice > 0) estCommission += Math.round(topPrice * (pct / 100));
+      const leadSent = r.lead?.id ? sentIndex.get(r.lead.id) : null;
       for (const it of r.items) {
-        if (r.lead && sentAt(r.lead, it.property.id)) sent += 1;
+        if (leadSent?.has(it.property.id)) sent += 1;
         else unsent += 1;
       }
     }
-    return { buyers: rows.length, unsent, sent };
-  }, [rows]);
+    return { buyers: rows.length, unsent, sent, estCommission };
+  }, [rows, sentIndex]);
 
   const hasFilters = Boolean(searchQuery.trim() || sendFilter !== 'all' || areaFilter !== 'all' || ownerFilter !== 'all');
   const clearFilters = () => {
@@ -181,6 +213,37 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
           <button type="button" className={minScore === MATCH_THRESHOLD ? 'is-on' : ''} aria-pressed={minScore === MATCH_THRESHOLD} onClick={() => setMinScore(MATCH_THRESHOLD)}>{isAr ? 'كل الفرص +70' : 'All 70+'}</button>
         </div>
       </header>
+
+      <div className="smh__kpis" aria-label={isAr ? 'ملخص المطابقات' : 'Matching summary'}>
+        <div className="smh__kpi">
+          <span className="smh__kpi-icon smh__kpi-icon--primary"><Users size={16} aria-hidden="true" /></span>
+          <div className="smh__kpi-body">
+            <span className="smh__kpi-val">{stats.buyers}</span>
+            <span className="smh__kpi-lbl">{isAr ? 'مشترين مطابقين' : 'Matched buyers'}</span>
+          </div>
+        </div>
+        <div className="smh__kpi">
+          <span className="smh__kpi-icon smh__kpi-icon--accent"><Sparkles size={16} aria-hidden="true" /></span>
+          <div className="smh__kpi-body">
+            <span className="smh__kpi-val">{stats.unsent}</span>
+            <span className="smh__kpi-lbl">{isAr ? 'فرصة جاهزة للإرسال' : 'Ready to send'}</span>
+          </div>
+        </div>
+        <div className="smh__kpi">
+          <span className="smh__kpi-icon smh__kpi-icon--success"><CheckCircle2 size={16} aria-hidden="true" /></span>
+          <div className="smh__kpi-body">
+            <span className="smh__kpi-val">{stats.sent}</span>
+            <span className="smh__kpi-lbl">{isAr ? 'تم إرسالها' : 'Sent'}</span>
+          </div>
+        </div>
+        <div className="smh__kpi">
+          <span className="smh__kpi-icon smh__kpi-icon--success"><TrendingUp size={16} aria-hidden="true" /></span>
+          <div className="smh__kpi-body">
+            <span className="smh__kpi-val">{stats.estCommission > 0 ? shortMoney(stats.estCommission, isAr) : '0'}</span>
+            <span className="smh__kpi-lbl">{isAr ? 'عمولة متوقعة (ج.م)' : 'Est. commission'}</span>
+          </div>
+        </div>
+      </div>
 
       {/* Search & Filter Command Bar */}
       <div className="smh__toolbar">
@@ -260,7 +323,7 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
             const pct = row.lead?.commissionPct > 0 && row.lead?.commissionPct <= 20 ? row.lead.commissionPct : BUYER_COMMISSION_PCT;
 
             return (
-              <li key={row.key} className="smh__buyer">
+              <li key={row.key} className={`smh__buyer ${row.best >= IDEAL ? 'smh__buyer--ideal' : ''}`}>
                 <div className="smh__buyer-head">
                   <div className="smh__buyer-id">
                     <span className="smh__avatar" aria-hidden="true">{initialsOf(row.name)}</span>
@@ -289,11 +352,12 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
                     const estComm = price > 0 ? Math.round(price * (pct / 100)) : 0;
 
                     return (
-                      <li key={property.id} className="smh__unit">
+                      <li key={property.id} className={`smh__unit ${sent ? 'smh__unit--sent' : ''}`}>
                         <div className="smh__unit-top">
                           <strong className="smh__unit-title">{isAr ? property.title_ar : property.title_en}</strong>
                           <span className={`smh__score ${item.score >= IDEAL ? 'is-ideal' : ''}`}>{item.score}%</span>
                         </div>
+                        <progress className={`smh__progress ${item.score >= IDEAL ? 'is-ideal' : ''}`} value={item.score} max={100} aria-hidden="true" />
                         <div className="smh__unit-info">
                           <p className="smh__unit-meta">
                             {[property.size ? `${property.size} م²` : '', areaName(property.areaKey || property.area), price > 0 ? `${shortMoney(price, isAr)} ج.م` : ''].filter(Boolean).join(' · ')}
@@ -305,7 +369,13 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
                             </span>
                           )}
                         </div>
-                        {item.reasons?.length > 0 && <p className="smh__reasons">{item.reasons.slice(0, 3).join(' · ')}</p>}
+                        {item.reasons?.length > 0 && (
+                          <div className="smh__reasons-list">
+                            {item.reasons.slice(0, 3).map((reason) => (
+                              <span key={reason} className="smh__reason-chip">{reason}</span>
+                            ))}
+                          </div>
+                        )}
                         <div className="smh__actions">
                           <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => send(row, item)}>
                             <Send size={14} aria-hidden="true" />{sent ? (isAr ? 'ابعت تاني' : 'Send again') : (isAr ? 'ابعت واتساب' : 'Send')}

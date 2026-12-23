@@ -162,10 +162,35 @@
 .crm-ld__pick-title { flex: 1; min-width: 0; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-ld__price { font-size: var(--ui-fs-2); color: var(--ui-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.crm-ld__match { display: flex; gap: var(--ui-s-3); padding: var(--ui-s-3); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); }
-.crm-ld__match img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--ui-r-md); flex-shrink: 0; }
+.crm-ld__match {
+  display: flex;
+  gap: var(--ui-s-3);
+  padding: var(--ui-s-3);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+  transition: border-color var(--ui-dur-1), box-shadow var(--ui-dur-1);
+}
+.crm-ld__match:hover { border-color: var(--ui-line-strong); box-shadow: var(--ui-sh-1); }
+.crm-ld__match--sent { border-color: color-mix(in srgb, var(--ui-success) 35%, var(--ui-line)); }
+.crm-ld__match img { width: 76px; height: 76px; object-fit: cover; border-radius: var(--ui-r-md); flex-shrink: 0; border: 1px solid var(--ui-line); }
 .crm-ld__match-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--ui-s-1); }
-.crm-ld__match-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-2); }
+.crm-ld__match-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-2); flex-wrap: wrap; }
+.crm-ld__match-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.crm-ld__progress {
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-line);
+  overflow: hidden;
+  appearance: none;
+}
+.crm-ld__progress::-webkit-progress-bar { background: var(--ui-line); border-radius: var(--ui-r-full); }
+.crm-ld__progress::-webkit-progress-value { background: var(--ui-info); border-radius: var(--ui-r-full); }
+.crm-ld__progress.is-ideal::-webkit-progress-value { background: var(--ui-success); }
+.crm-ld__progress::-moz-progress-bar { background: var(--ui-info); border-radius: var(--ui-r-full); }
+.crm-ld__progress.is-ideal::-moz-progress-bar { background: var(--ui-success); }
 .crm-ld__match-title { font-size: var(--ui-fs-3); font-weight: var(--ui-fw-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crm-ld__match-meta { font-size: var(--ui-fs-1); color: var(--ui-text-3); }
 .crm-ld__match .crm-ld__row { margin-top: var(--ui-s-1); }
