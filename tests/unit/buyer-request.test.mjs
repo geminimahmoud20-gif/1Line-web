@@ -55,3 +55,15 @@ test('a listing set aside for a client is not offered to him again, in the alert
   const own = rankAndNominateProperties(fresh, [flat], { scorer: scoreForBuyer });
   assert.equal(own.matches[0].score, scoreForBuyer(flat, fresh).score); // the same percentage as the alerts
 });
+
+import { validateInstallmentPlan } from '../../src/utils/buyerRequest.js';
+
+test('installment requests require down >= 250,000 and monthly in 25,000 multiples', () => {
+  assert.equal(validateInstallmentPlan({ down: 249999, monthly: 25000 }).ok, false);
+  assert.equal(validateInstallmentPlan({ down: 250000, monthly: 20000 }).ok, false);
+  assert.equal(validateInstallmentPlan({ down: 250000, monthly: 30000 }).ok, false);
+  assert.equal(validateInstallmentPlan({ down: 250000, monthly: 40000 }).ok, false);
+  assert.equal(validateInstallmentPlan({ down: '250,000', monthly: '25,000' }).ok, true);
+  assert.equal(validateInstallmentPlan({ down: 500000, monthly: 50000 }).ok, true);
+  assert.equal(validateInstallmentPlan({ down: 300000, monthly: 75000 }).ok, true);
+});

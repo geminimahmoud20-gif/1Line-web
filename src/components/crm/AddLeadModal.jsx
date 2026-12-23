@@ -11,6 +11,7 @@ import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 import AreaOptions from '../common/AreaOptions';
 import { nameProblem, nameNote, phoneProblem } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake } from '../../utils/buyerMatch';
+import { validateInstallmentPlan } from '../../utils/buyerRequest';
 
 export default function AddLeadModal({
   isOpen,
@@ -142,6 +143,14 @@ export default function AddLeadModal({
     if (!formData.propertyType) {
       if (triggerToast) triggerToast(isAr ? 'الرجاء تحديد العقارات المهتم بها / نوع العقار (إلزامي)!' : 'Interested Property Type is required!', 'error');
       return;
+    }
+
+    if (formData.financing === 'installments') {
+      const instCheck = validateInstallmentPlan({ down: formData.down, monthly: formData.monthly, isAr });
+      if (!instCheck.ok) {
+        if (triggerToast) triggerToast(instCheck.message, 'error');
+        return;
+      }
     }
 
     try {
@@ -407,19 +416,19 @@ export default function AddLeadModal({
             ) : (
               <>
                 <div className="form-group-item">
-                  <label>{isAr ? 'أقصى مقدم (ج.م):' : 'Max down payment (EGP):'}</label>
+                  <label>{isAr ? 'أقصى مقدم (ج.م — لا يقل عن 250,000):' : 'Max down payment (EGP, min 250,000):'}</label>
                   <input
                     type="text"
-                    placeholder="مثال: 500,000"
+                    placeholder="250,000"
                     value={formData.down}
                     onChange={(e) => setFormData({ ...formData, down: e.target.value })}
                   />
                 </div>
                 <div className="form-group-item">
-                  <label>{isAr ? 'أقصى قسط شهري (ج.م):' : 'Max monthly instalment (EGP):'}</label>
+                  <label>{isAr ? 'أقصى قسط شهري (25,000 ومضاعفاتها):' : 'Max monthly (25,000 & multiples):'}</label>
                   <input
                     type="text"
-                    placeholder="مثال: 25,000"
+                    placeholder="25,000"
                     value={formData.monthly}
                     onChange={(e) => setFormData({ ...formData, monthly: e.target.value })}
                   />

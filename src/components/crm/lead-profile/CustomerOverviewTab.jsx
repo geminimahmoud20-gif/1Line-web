@@ -208,11 +208,11 @@ export default function CustomerOverviewTab({
             </div>
           ) : (
             <div className="form-group-item">
-              <label>{isAr ? 'المقدم المتاح (ج.م):' : 'Available Down Payment (EGP):'}</label>
+              <label>{isAr ? 'المقدم المتاح (ج.م — ≥ 250,000):' : 'Available Down Payment (EGP, ≥ 250,000):'}</label>
               <input
                 type="text"
                 disabled={!isEditing}
-                placeholder="مثال: 500,000"
+                placeholder="250,000"
                 value={formData.downPayment || ''}
                 onChange={(e) => setFormData({ ...formData, downPayment: e.target.value })}
               />
@@ -246,11 +246,11 @@ export default function CustomerOverviewTab({
           ) : (
             <>
               <div className="form-group-item">
-                <label>{isAr ? 'القسط الشهري الأقصى (ج.م):' : 'Max Monthly Installment:'}</label>
+                <label>{isAr ? 'القسط الشهري الأقصى (25,000 ومضاعفاتها):' : 'Max Monthly (25,000 & multiples):'}</label>
                 <input
                   type="text"
                   disabled={!isEditing}
-                  placeholder="مثال: 20,000"
+                  placeholder="25,000"
                   value={formData.monthlyInstallment || ''}
                   onChange={(e) => setFormData({ ...formData, monthlyInstallment: e.target.value })}
                 />

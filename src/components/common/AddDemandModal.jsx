@@ -13,6 +13,7 @@ import { groupedAreas, shortAreaName, mainAreaOf } from '../../utils/areaLookup'
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { nameProblem } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake, rankUnits } from '../../utils/buyerMatch';
+import { validateInstallmentPlan } from '../../utils/buyerRequest';
 import { thumbUrl } from '../../utils/imageThumbs';
 import ProgressRing from './ProgressRing';
 import { ringMessage } from '../../utils/ringMessage';
@@ -162,6 +163,8 @@ export default function AddDemandModal({
     type: '',
     area: '',
     budget: '',
+    downPayment: '',
+    monthlyInstallment: '',
     paymentMethod: 'cash',
     timeframe: 'within_1_month',
     minSize: '',
@@ -223,6 +226,7 @@ export default function AddDemandModal({
     setExpandedMainId(null);
     setFormData({
       name: '', phone: '', whatsapp: '', type: '', area: '', budget: '',
+      downPayment: '', monthlyInstallment: '',
       paymentMethod: 'cash', timeframe: 'within_1_month', minSize: '', notes: ''
     });
     setPhoneCountry('+20');
@@ -253,9 +257,16 @@ export default function AddDemandModal({
   const Back = isAr ? ArrowRight : ArrowLeft;
 
   const budgetNum = Number(digits(formData.budget)) || 0;
+  const isInstallment = formData.paymentMethod === 'installments';
+  const instCheck = isInstallment
+    ? validateInstallmentPlan({ down: formData.downPayment, monthly: formData.monthlyInstallment, isAr })
+    : { ok: true, downNum: 0, monthlyNum: 0, downError: '', monthlyError: '', message: '' };
+  const downInvalid = isInstallment && Boolean(digits(formData.downPayment)) && Boolean(instCheck.downError);
+  const monthlyInvalid = isInstallment && Boolean(digits(formData.monthlyInstallment)) && Boolean(instCheck.monthlyError);
+
   const ready = {
     specs: Boolean(formData.type && formData.area),
-    budget_payment: budgetNum > 0 && Boolean(formData.paymentMethod) && Boolean(formData.timeframe),
+    budget_payment: budgetNum > 0 && Boolean(formData.paymentMethod) && Boolean(formData.timeframe) && (!isInstallment || instCheck.ok),
     matchcheck: true
   };
   const canNext = ready[cur.id] ?? false;
@@ -265,7 +276,10 @@ export default function AddDemandModal({
 
   const goNext = () => {
     if (!ready[cur.id]) {
-      triggerToast?.(L('اختار النوع والمنطقة والميزانية الأول', 'Complete the required choices first'), 'error');
+      const msg = cur.id === 'budget_payment' && isInstallment && !instCheck.ok && instCheck.message
+        ? instCheck.message
+        : L('اختار النوع والمنطقة والميزانية الأول', 'Complete the required choices first');
+      triggerToast?.(msg, 'error');
       return;
     }
     setStep((s) => {
@@ -343,8 +357,21 @@ export default function AddDemandModal({
     const typeObj = PROP_TYPE_OPTIONS.find((t) => t.value === formData.type) || PROP_TYPE_OPTIONS[0];
     const paymentObj = PAYMENT_METHOD_OPTIONS.find((p) => p.value === formData.paymentMethod) || PAYMENT_METHOD_OPTIONS[2];
 
-    const textAr = `مطلوب ${typeObj.label_ar} في ${areaMapped.label_ar} بميزانية ${budgetNum.toLocaleString('en-US')} جنيه ${paymentObj.text_ar}${formData.minSize ? ` بمساحة لا تقل عن ${formData.minSize} متر` : ''}. ${formData.notes ? `(${formData.notes})` : ''}`;
-    const textEn = `Wanted: ${typeObj.label_en} in ${areaMapped.label_en} with a budget of ${budgetNum.toLocaleString('en-US')} EGP (${paymentObj.text_en})${formData.minSize ? `, min size ${formData.minSize} sqm` : ''}. ${formData.notes || ''}`;
+    if (isInstallment && !instCheck.ok) {
+      triggerToast?.(instCheck.message, 'error');
+      setIsSubmitting(false);
+      return;
+    }
+
+    const instAr = isInstallment
+      ? ` (مقدم ${instCheck.downNum.toLocaleString('en-US')} ج.م + قسط شهري ${instCheck.monthlyNum.toLocaleString('en-US')} ج.م)`
+      : '';
+    const instEn = isInstallment
+      ? ` (down ${instCheck.downNum.toLocaleString('en-US')} EGP + ${instCheck.monthlyNum.toLocaleString('en-US')} EGP/mo)`
+      : '';
+
+    const textAr = `مطلوب ${typeObj.label_ar} في ${areaMapped.label_ar} بميزانية ${budgetNum.toLocaleString('en-US')} جنيه ${paymentObj.text_ar}${instAr}${formData.minSize ? ` بمساحة لا تقل عن ${formData.minSize} متر` : ''}. ${formData.notes ? `(${formData.notes})` : ''}`;
+    const textEn = `Wanted: ${typeObj.label_en} in ${areaMapped.label_en} with a budget of ${budgetNum.toLocaleString('en-US')} EGP (${paymentObj.text_en}${instEn})${formData.minSize ? `, min size ${formData.minSize} sqm` : ''}. ${formData.notes || ''}`;
 
     const newDemandPayload = {
       id: `dem-pub-${Date.now()}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -358,6 +385,12 @@ export default function AddDemandModal({
       area_en: areaObj.label_en,
       type: formData.type,
       budget: budgetNum,
+      ...(isInstallment ? {
+        down: instCheck.downNum,
+        downPayment: instCheck.downNum,
+        monthly: instCheck.monthlyNum,
+        monthlyInstallment: instCheck.monthlyNum
+      } : {}),
       paymentMethod: formData.paymentMethod,
       timeframe: formData.timeframe,
       // Derived from the same TIMEFRAME_OPTIONS the visitor picked from, so a flexible/no-rush
@@ -587,6 +620,47 @@ export default function AddDemandModal({
                           })}
                         </div>
                       </div>
+
+                      {isInstallment && (
+                        <div className="mt-sub mt-two">
+                          <label className="mt-field">
+                            <span>{L('المقدم المتاح *', 'Available down payment *')}</span>
+                            <span className="mt-input">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                dir="ltr"
+                                placeholder="250,000"
+                                value={money(formData.downPayment)}
+                                aria-invalid={downInvalid}
+                                onChange={(e) => setFormData((f) => ({ ...f, downPayment: digits(e.target.value) }))}
+                              />
+                              <em>{L('ج.م', 'EGP')}</em>
+                            </span>
+                            <small style={{ color: downInvalid ? 'var(--ui-danger)' : undefined }}>
+                              {downInvalid ? instCheck.downError : L('أقل مقدم 250,000 ج.م', 'Min 250,000 EGP')}
+                            </small>
+                          </label>
+                          <label className="mt-field">
+                            <span>{L('القسط الشهري المناسب *', 'Monthly installment *')}</span>
+                            <span className="mt-input">
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                dir="ltr"
+                                placeholder="25,000"
+                                value={money(formData.monthlyInstallment)}
+                                aria-invalid={monthlyInvalid}
+                                onChange={(e) => setFormData((f) => ({ ...f, monthlyInstallment: digits(e.target.value) }))}
+                              />
+                              <em>{L('ج.م', 'EGP')}</em>
+                            </span>
+                            <small style={{ color: monthlyInvalid ? 'var(--ui-danger)' : undefined }}>
+                              {monthlyInvalid ? instCheck.monthlyError : L('25,000 ج.م ومضاعفاتها (25، 50، 75 ألف...)', '25,000 EGP & multiples')}
+                            </small>
+                          </label>
+                        </div>
+                      )}
 
                       <div className="mt-field">
                         <span>{L('موعد الشراء المتوقع', 'Purchase timing')}</span>

@@ -12,10 +12,9 @@ import { mainAreas, inArea, shortAreaName } from '../utils/areaLookup';
 import { getWhatsAppUrl } from '../utils/founderCmsData';
 import { thumbUrl } from '../utils/imageThumbs';
 import { updatePageSeo } from '../utils/seoHelper';
+import { validateInstallmentPlan } from '../utils/buyerRequest';
 import '../styles/match-page.css';
 
-const MIN_INSTALLMENT_DOWN = 250_000;
-const MIN_INSTALLMENT_MONTHLY = 25_000;
 const EMPTY = { kind: '', purpose: '', areas: [], anyArea: false, family: '', minSize: '', delivery: '', payment: 'cash', budget: '', down: '', monthly: '', priorities: [] };
 const digits = (v) => String(v ?? '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/\D/g, '').slice(0, 11);
 const money = (v) => (v ? Number(v).toLocaleString('en-US') : '');
@@ -123,8 +122,9 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
 
   const downVal = Number(a.down) || 0;
   const monthlyVal = Number(a.monthly) || 0;
-  const downTooLow = downVal > 0 && downVal < MIN_INSTALLMENT_DOWN;
-  const monthlyTooLow = monthlyVal > 0 && monthlyVal < MIN_INSTALLMENT_MONTHLY;
+  const instCheck = validateInstallmentPlan({ down: downVal, monthly: monthlyVal, isAr: true });
+  const downTooLow = downVal > 0 && Boolean(instCheck.downError);
+  const monthlyInvalid = monthlyVal > 0 && Boolean(instCheck.monthlyError);
 
   const ready = {
     kind: Boolean(a.kind),
@@ -134,7 +134,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
     delivery: Boolean(a.delivery),
     payment: a.payment === 'cash'
       ? Number(a.budget) > 0
-      : (!downTooLow && !monthlyTooLow && (downVal >= MIN_INSTALLMENT_DOWN || monthlyVal >= MIN_INSTALLMENT_MONTHLY)),
+      : instCheck.ok,
     priorities: true
   };
   const canNext = cur ? ready[cur.id] : false;
@@ -284,10 +284,10 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                       <label className="mt-field">
                         <span>القسط الشهري المناسب</span>
                         <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" placeholder="25,000" value={money(a.monthly)}
-                          aria-invalid={monthlyTooLow}
+                          aria-invalid={monthlyInvalid}
                           onChange={(e) => set({ monthly: digits(e.target.value) })} /><em>ج.م</em></span>
-                        <small style={{ color: monthlyTooLow ? 'var(--ui-danger)' : undefined }}>
-                          {monthlyTooLow ? 'أقل قسط شهري متاح 25,000 ج.م' : 'أقل قسط شهري 25,000 ج.م'}
+                        <small style={{ color: monthlyInvalid ? 'var(--ui-danger)' : undefined }}>
+                          {monthlyInvalid ? instCheck.monthlyError : 'أقل قسط 25,000 ج.م ومضاعفاتها (25، 50، 75 ألف...)'}
                         </small>
                       </label>
                     </div>

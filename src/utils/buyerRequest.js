@@ -89,3 +89,32 @@ export function missingInRequest(answers = {}) {
   if (!priced) out.push(answers.payment === 'cash' ? 'الميزانية' : 'المقدم أو القسط');
   return out;
 }
+
+export const MIN_INSTALLMENT_DOWN = 250_000;
+export const INSTALLMENT_MONTHLY_STEP = 25_000;
+
+/**
+ * Validates an installment request:
+ * - Down payment must be >= 250,000 EGP
+ * - Monthly installment must be >= 25,000 EGP and a multiple of 25,000 EGP
+ */
+export function validateInstallmentPlan({ down, monthly, isAr = true } = {}) {
+  const downNum = parseMoney(down);
+  const monthlyNum = parseMoney(monthly);
+  const downError = downNum < MIN_INSTALLMENT_DOWN
+    ? (isAr ? 'المقدم لازم لا يقل عن 250,000 ج.م' : 'Down payment must be at least 250,000 EGP')
+    : '';
+  let monthlyError = '';
+  if (monthlyNum < INSTALLMENT_MONTHLY_STEP) {
+    monthlyError = isAr
+      ? 'القسط الشهري لازم لا يقل عن 25,000 ج.م (ومضاعفاتها)'
+      : 'Monthly installment must be at least 25,000 EGP (and multiples)';
+  } else if (monthlyNum % INSTALLMENT_MONTHLY_STEP !== 0) {
+    monthlyError = isAr
+      ? 'القسط الشهري لازم يكون من مضاعفات 25,000 ج.م (25، 50، 75 ألف...)'
+      : 'Monthly installment must be a multiple of 25,000 EGP';
+  }
+  const ok = !downError && !monthlyError;
+  const message = [downError, monthlyError].filter(Boolean).join(' — ');
+  return { ok, downNum, monthlyNum, downError, monthlyError, message };
+}

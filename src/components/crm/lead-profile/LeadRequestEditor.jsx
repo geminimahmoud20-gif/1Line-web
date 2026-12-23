@@ -4,7 +4,7 @@ import { Button } from '../../ui';
 import { getAreas } from '../../../utils/areasData';
 import { placeAreas } from '../../../utils/areaLookup';
 import { KINDS, FAMILY_SIZES, purposesFor, cleanAnswers, kindOf } from '../../../utils/buyerMatch';
-import { requestOf, missingInRequest } from '../../../utils/buyerRequest';
+import { requestOf, missingInRequest, validateInstallmentPlan } from '../../../utils/buyerRequest';
 import './lead-request.css';
 
 const DELIVERY = [
@@ -50,6 +50,13 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
 
   const save = async () => {
     if (busy || !onUpdateLead) return;
+    if (form.payment === 'installments') {
+      const instCheck = validateInstallmentPlan({ down: form.down, monthly: form.monthly, isAr });
+      if (!instCheck.ok) {
+        triggerToast?.(instCheck.message, 'error');
+        return;
+      }
+    }
     setBusy(true);
     const clean = cleanAnswers({ ...form, budget: num(form.budget), down: num(form.down), monthly: num(form.monthly), minSize: num(form.minSize), priorities: lead.details?.matchAnswers?.priorities || [] });
     // `advisor`: written by hand, so what is left empty is «not asked yet», not «any»
@@ -96,8 +103,8 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
             <label className="lre__field"><span>{L('الميزانية (ج.م)', 'Budget (EGP)')}</span><input inputMode="numeric" value={form.budget} onChange={set('budget')} placeholder="2500000" /></label>
           ) : (
             <div className="lre__two">
-              <label className="lre__field"><span>{L('أقصى مقدم', 'Max down payment')}</span><input inputMode="numeric" value={form.down} onChange={set('down')} placeholder="300000" /></label>
-              <label className="lre__field"><span>{L('أقصى قسط شهري', 'Max monthly')}</span><input inputMode="numeric" value={form.monthly} onChange={set('monthly')} placeholder="25000" /></label>
+              <label className="lre__field"><span>{L('أقصى مقدم (≥ 250,000)', 'Max down (≥ 250,000)')}</span><input inputMode="numeric" value={form.down} onChange={set('down')} placeholder="250000" /></label>
+              <label className="lre__field"><span>{L('القسط الشهري (25,000 ومضاعفاتها)', 'Monthly (25k multiples)')}</span><input inputMode="numeric" value={form.monthly} onChange={set('monthly')} placeholder="25000" /></label>
             </div>
           )}
           <div className="lre__two">
