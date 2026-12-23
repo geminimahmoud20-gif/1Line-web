@@ -5,3 +5,41 @@
 .crm-alert-health__x { border: 0; background: transparent; color: inherit; cursor: pointer; min-width: 36px; min-height: 36px; }
 .crm-alert-health--info { border-color: var(--ui-line-strong); }
 .crm-alert-health--info svg { color: var(--ui-primary); }
+
+/* AlertsSettingsPanel & notification header actions */
+.crm-notif-header-actions { display: flex; align-items: center; gap: 6px; }
+.crm-alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.crm-alerts-box {
+  background: var(--crm-card, var(--ui-surface));
+  border: 1px solid var(--crm-line, var(--ui-line));
+  border-radius: var(--ui-r-lg);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.crm-alerts-title { color: var(--crm-ink, var(--ui-text)); font-size: var(--crm-text-md, var(--ui-fs-4)); }
+.crm-alerts-line { font-size: var(--crm-text-sm, var(--ui-fs-2)); color: var(--crm-body, var(--ui-text-2)); line-height: 1.7; margin: 0; }
+.crm-alerts-line--ok { color: var(--crm-positive, var(--ui-success)); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.crm-alerts-line--err { color: var(--crm-danger, var(--ui-danger)); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.crm-alerts-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.crm-alerts-stack { display: flex; flex-direction: column; gap: 4px; }
+.crm-alerts-preview {
+  margin: 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: var(--crm-text-sm, var(--ui-fs-2));
+  line-height: 1.8;
+  color: var(--crm-ink, var(--ui-text));
+  background: var(--crm-subtle, var(--ui-surface-2));
+  border: 1px solid var(--crm-line, var(--ui-line));
+  border-radius: var(--ui-r-md);
+  padding: 12px 14px;
+  max-height: 520px;
+  overflow: auto;
+}

@@ -3,6 +3,7 @@ import { Bell, Send, CheckCircle2, AlertTriangle, Loader2, FileText } from 'luci
 import { loadNotifyStatus, sendTestAlert, runDailyReport } from '../../firebaseLazy';
 import { desktopAlertsState, enableDesktopAlerts, showSystemAlert } from '../../utils/newLeadAlerts';
 import { playNotificationChime } from '../../utils/notificationHub';
+import './alert-health-banner.css';
 
 // CRM → إدارة المنظومة → تنبيهات الطلبات: is the WhatsApp alert working (last message that went
 // out, last one that didn't, a test message), and are notifications on for this device.
@@ -24,9 +25,6 @@ const TEST_RESULT = {
   network: () => 'مفيش نت. جرّب تاني.',
   unauthenticated: () => 'سجّل دخولك تاني وجرّب.'
 };
-
-const box = { background: 'var(--crm-card)', border: '1px solid var(--crm-line)', borderRadius: '12px', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '10px' };
-const line = { fontSize: 'var(--crm-text-sm)', color: 'var(--crm-body)', lineHeight: 1.7, margin: 0 };
 
 const REPORT_ERRORS = {
   'not-configured': (r) => (r.serviceAccount === false
@@ -54,12 +52,12 @@ function ReportSection({ kind = 'daily' }) {
     else setMsg({ ok: true, text: `اتبعت على الواتساب${r.parts > 1 ? ` في ${r.parts} رسايل` : ''}.` });
   };
   return (
-    <section style={box}>
-      <strong style={{ color: 'var(--crm-ink)', fontSize: 'var(--crm-text-md)' }}>{weekly ? 'التقرير الأسبوعي على الواتساب' : 'التقرير اليومي على الواتساب'}</strong>
-      <p style={line}>{weekly
+    <section className="crm-alerts-box">
+      <strong className="crm-alerts-title">{weekly ? 'التقرير الأسبوعي على الواتساب' : 'التقرير اليومي على الواتساب'}</strong>
+      <p className="crm-alerts-line">{weekly
         ? 'كل سبت الصبح بيوصل على نفس أرقام التنبيهات تقرير الأسبوع اللي فات (٧ أيام) مقارنة بالأسبوع اللي قبله: العملاء الجدد، الرد في الميعاد ووقته، المعاينات، الصفقات وعمولتها، المهام، أقوى مصدر وأكتر بياع صفقات، وملاحظات من الأرقام. من غير أسماء أو أرقام عملاء.'
         : 'كل يوم بعد نص الليل (حوالي 12، وفي التوقيت الصيفي حوالي 1) بيوصل على نفس أرقام التنبيهات تقرير عن اليوم اللي خلص: الزوار، الطلبات الجديدة ومصادرها ومناطقها، اللي مستني رد، أداء الفريق، أكتر العقارات اهتمام، وقرارات مقترحة. من غير أسماء أو أرقام عملاء.'}</p>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+      <div className="crm-alerts-actions">
         <button type="button" className="btn btn-sm btn-outline" onClick={() => run('preview')} disabled={!!busy}>
           {busy === 'preview' ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}<span>{weekly ? 'اعرض تقرير آخر أسبوع' : 'اعرض تقرير آخر يوم'}</span>
         </button>
@@ -67,9 +65,9 @@ function ReportSection({ kind = 'daily' }) {
           {busy === 'test' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}<span>ابعته دلوقتي (تجربة)</span>
         </button>
       </div>
-      {msg && <p role="status" style={{ ...line, fontWeight: 700, color: msg.ok ? 'var(--crm-positive)' : 'var(--crm-danger)' }}>{msg.text}</p>}
+      {msg && <p role="status" className={`crm-alerts-line ${msg.ok ? 'crm-alerts-line--ok' : 'crm-alerts-line--err'}`}>{msg.text}</p>}
       {preview && (
-        <pre dir="rtl" style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 'var(--crm-text-sm)', lineHeight: 1.8, color: 'var(--crm-ink)', background: 'var(--crm-subtle)', border: '1px solid var(--crm-line)', borderRadius: '10px', padding: '12px 14px', maxHeight: '520px', overflow: 'auto' }}>{preview}</pre>
+        <pre dir="rtl" className="crm-alerts-preview">{preview}</pre>
       )}
     </section>
   );
@@ -98,21 +96,21 @@ export default function AlertsSettingsPanel() {
   const failingNow = status && status.lastFailAt > status.lastOkAt;
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 380px), 1fr))', gap: '16px', alignItems: 'start' }}>
-      <section style={box}>
-        <strong style={{ color: 'var(--crm-ink)', fontSize: 'var(--crm-text-md)' }}>تنبيهات الواتساب للطلبات الجديدة</strong>
-        <p style={line}>كل طلب جديد من الموقع بيوصل رسالة واتساب للفريق فيها ملخص الطلب ولينك بيفتحه في الـCRM. لو الإرسال فشل، السيرفر بيحاول تاني.</p>
+    <div className="crm-alerts-grid">
+      <section className="crm-alerts-box">
+        <strong className="crm-alerts-title">تنبيهات الواتساب للطلبات الجديدة</strong>
+        <p className="crm-alerts-line">كل طلب جديد من الموقع بيوصل رسالة واتساب للفريق فيها ملخص الطلب ولينك بيفتحه في الـCRM. لو الإرسال فشل، السيرفر بيحاول تاني.</p>
 
-        {status === undefined && <p style={line}><Loader2 size={14} className="animate-spin" /> جاري التحميل…</p>}
-        {status === null && <p style={line}>لسه مفيش ولا رسالة اتسجلت. دوس «ابعت رسالة تجربة» عشان تتأكد إنها شغالة.</p>}
+        {status === undefined && <p className="crm-alerts-line"><Loader2 size={14} className="animate-spin" /> جاري التحميل…</p>}
+        {status === null && <p className="crm-alerts-line">لسه مفيش ولا رسالة اتسجلت. دوس «ابعت رسالة تجربة» عشان تتأكد إنها شغالة.</p>}
         {status && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div className="crm-alerts-stack">
             {failingNow
-              ? <p style={{ ...line, color: 'var(--crm-danger)', fontWeight: 700 }}><AlertTriangle size={14} /> آخر رسالة ماوصلتش ({when(status.lastFailAt)}). جرّب رسالة تجربة.</p>
-              : <p style={{ ...line, color: 'var(--crm-positive)', fontWeight: 700 }}><CheckCircle2 size={14} /> شغالة</p>}
-            {status.lastOkAt > 0 && <p style={line}>آخر رسالة وصلت: {when(status.lastOkAt)}{status.lastOkRef === 'test' ? ' (تجربة)' : ''}</p>}
-            {status.lastFailAt > 0 && <p style={line}>آخر رسالة فشلت: {when(status.lastFailAt)}{status.lastFailRef === 'test' ? ' (تجربة)' : ''}</p>}
-            {status.channels > 0 && <p style={line}>بتتبعت على {status.channels} رقم.</p>}
+              ? <p className="crm-alerts-line crm-alerts-line--err"><AlertTriangle size={14} /> آخر رسالة ماوصلتش ({when(status.lastFailAt)}). جرّب رسالة تجربة.</p>
+              : <p className="crm-alerts-line crm-alerts-line--ok"><CheckCircle2 size={14} /> شغالة</p>}
+            {status.lastOkAt > 0 && <p className="crm-alerts-line">آخر رسالة وصلت: {when(status.lastOkAt)}{status.lastOkRef === 'test' ? ' (تجربة)' : ''}</p>}
+            {status.lastFailAt > 0 && <p className="crm-alerts-line">آخر رسالة فشلت: {when(status.lastFailAt)}{status.lastFailRef === 'test' ? ' (تجربة)' : ''}</p>}
+            {status.channels > 0 && <p className="crm-alerts-line">بتتبعت على {status.channels} رقم.</p>}
           </div>
         )}
 
@@ -123,17 +121,17 @@ export default function AlertsSettingsPanel() {
           </button>
         </div>
         {result && (
-          <p role="status" style={{ ...line, fontWeight: 700, color: result.ok ? 'var(--crm-positive)' : 'var(--crm-danger)' }}>{result.text}</p>
+          <p role="status" className={`crm-alerts-line ${result.ok ? 'crm-alerts-line--ok' : 'crm-alerts-line--err'}`}>{result.text}</p>
         )}
       </section>
 
       <ReportSection kind="daily" />
       <ReportSection kind="weekly" />
 
-      <section style={box}>
-        <strong style={{ color: 'var(--crm-ink)', fontSize: 'var(--crm-text-md)' }}>إشعارات الجهاز ده</strong>
-        <p style={line}>والـCRM مفتوح (حتى لو في الخلفية) بيطلع إشعار على الجهاز مع صوت لكل طلب جديد. لما تدوس عليه بيفتح الطلب.</p>
-        {deviceState === 'granted' && <p style={{ ...line, color: 'var(--crm-positive)', fontWeight: 700 }}><CheckCircle2 size={14} /> مفعّلة على الجهاز ده</p>}
+      <section className="crm-alerts-box">
+        <strong className="crm-alerts-title">إشعارات الجهاز ده</strong>
+        <p className="crm-alerts-line">والـCRM مفتوح (حتى لو في الخلفية) بيطلع إشعار على الجهاز مع صوت لكل طلب جديد. لما تدوس عليه بيفتح الطلب.</p>
+        {deviceState === 'granted' && <p className="crm-alerts-line crm-alerts-line--ok"><CheckCircle2 size={14} /> مفعّلة على الجهاز ده</p>}
         {deviceState === 'default' && (
           <div>
             <button type="button" className="crm-btn-primary-gold" onClick={async () => { await enableDesktopAlerts(); setDeviceState(desktopAlertsState()); }}>
@@ -141,8 +139,8 @@ export default function AlertsSettingsPanel() {
             </button>
           </div>
         )}
-        {deviceState === 'denied' && <p style={{ ...line, color: 'var(--crm-danger)' }}>الإشعارات مقفولة للموقع ده من إعدادات المتصفح. افتحها من القفل جنب العنوان ← الإشعارات ← سماح، وبعدين حدّث الصفحة.</p>}
-        {deviceState === 'unsupported' && <p style={line}>المتصفح ده مش بيدعم الإشعارات. على الآيفون: ثبّت الـCRM على الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية) وافتحه من هناك.</p>}
+        {deviceState === 'denied' && <p className="crm-alerts-line crm-alerts-line--err">الإشعارات مقفولة للموقع ده من إعدادات المتصفح. افتحها من القفل جنب العنوان ← الإشعارات ← سماح، وبعدين حدّث الصفحة.</p>}
+        {deviceState === 'unsupported' && <p className="crm-alerts-line">المتصفح ده مش بيدعم الإشعارات. على الآيفون: ثبّت الـCRM على الشاشة الرئيسية (مشاركة ← إضافة إلى الشاشة الرئيسية) وافتحه من هناك.</p>}
         {deviceState === 'granted' && (
           <div>
             <button

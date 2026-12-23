@@ -159,6 +159,9 @@ export default function CrmTopbar({
   useEffect(() => {
     if (wasOpen.current && !showNotifMenu) markAllSeen();
     wasOpen.current = showNotifMenu;
+    if (!showNotifMenu) return undefined;
+    const timer = setInterval(() => setBellNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
   }, [showNotifMenu]);
 
   const totalNotifications = pendingDemands.length + unseenNewLeads.length + unseenIntake.length + recentDownloads.length;
@@ -466,9 +469,16 @@ export default function CrmTopbar({
                   <Bell size={15} style={{ color: 'var(--crm-accent-text)' }} />
                   <span>{isAr ? 'الإشعارات' : 'Notifications'}</span>
                 </span>
-                <span className="crm-notif-header-badge">
-                  {totalNotifications} {isAr ? 'تنبيه' : 'alerts'}
-                </span>
+                <div className="crm-notif-header-actions">
+                  {totalNotifications > 0 && (
+                    <button type="button" className="ui-btn ui-btn--ghost ui-btn--xs" onClick={markAllSeen}>
+                      {isAr ? 'تحديد الكل كمقروء' : 'Mark all read'}
+                    </button>
+                  )}
+                  <span className="crm-notif-header-badge">
+                    {totalNotifications} {isAr ? 'تنبيه' : 'alerts'}
+                  </span>
+                </div>
               </div>
 
               {/* Category Filter Tabs */}

@@ -2,34 +2,29 @@ import { useEffect, useRef } from 'react';
 import { useTasks } from '../../hooks/useTasks';
 import { dueReminders } from '../../utils/nextStep';
 import { dueLabel, newAssignmentsFor } from '../../utils/tasks';
+import { playNotificationChime } from '../../utils/notificationHub';
+import { showSystemAlert } from '../../utils/newLeadAlerts';
 
 const KEY = 'crm_task_reminded';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
 const write = (m) => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* private mode */ } };
 
-const playChime = () => {
-  try {
-    if (typeof window === 'undefined') return;
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.35);
-  } catch { /* audio autoplay restriction */ }
+const taskTargetData = (t) => ({
+  url: t.leadId ? `/crm?lead=${encodeURIComponent(t.leadId)}` : '/crm?tab=tasks',
+  leadId: t.leadId ? String(t.leadId) : ''
+});
+
+const openTaskTarget = (t) => {
+  if (typeof window === 'undefined') return;
+  if (t.leadId) {
+    window.dispatchEvent(new CustomEvent('oneline_open_lead', { detail: { leadId: t.leadId } }));
+  }
 };
 
 /**
  * Reminds the signed-in person of their own tasks shortly BEFORE they are due: a toast while the CRM is open,
- * plus a browser notification when the tab is in the background. Each task+due value is announced once.
+ * plus a system/mobile notification (via Service Worker) when the tab is in the background.
+ * Each task+due value is announced once.
  */
 export default function TaskReminders({ uid, triggerToast }) {
   const { tasks, ready } = useTasks();
@@ -46,13 +41,16 @@ export default function TaskReminders({ uid, triggerToast }) {
       if (known.current.has(t.id)) continue;
       known.current.add(t.id);
       const text = `${t.title}${t.leadName ? ` — ${t.leadName}` : ''} (${dueLabel(t, true)})`;
-      playChime();
+      playNotificationChime();
       triggerToast?.(`${t.createdByName || 'زميلك'} كلّفك بمهمة: ${text}`, 'info');
-      try {
-        if (typeof document !== 'undefined' && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-          new Notification(`كلّفك ${t.createdByName || 'زميلك'} بمهمة`, { body: text, tag: `assigned-${t.id}` });
-        }
-      } catch { /* not allowed here */ }
+      if (typeof document !== 'undefined' && document.hidden) {
+        showSystemAlert(`كلّفك ${t.createdByName || 'زميلك'} بمهمة`, {
+          body: text,
+          tag: `assigned-${t.id}`,
+          data: taskTargetData(t),
+          onClick: () => openTaskTarget(t)
+        });
+      }
     }
   }, [tasks, ready, uid, triggerToast]);
 
@@ -63,15 +61,18 @@ export default function TaskReminders({ uid, triggerToast }) {
       const reminded = read();
       const due = dueReminders(all, uid, Date.now(), reminded);
       if (!due.length) return;
-      playChime();
+      playNotificationChime();
       for (const t of due.slice(0, 3)) {
         const text = `${t.title}${t.leadName ? ` — ${t.leadName}` : ''} (${dueLabel(t, true)})`;
         toast?.(`تذكير: ${text}`, 'info');
-        try {
-          if (typeof document !== 'undefined' && document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-            new Notification('تذكير بمهمة', { body: text, tag: `task-${t.id}` });
-          }
-        } catch { /* not allowed here */ }
+        if (typeof document !== 'undefined' && document.hidden) {
+          showSystemAlert('تذكير بمهمة', {
+            body: text,
+            tag: `task-${t.id}`,
+            data: taskTargetData(t),
+            onClick: () => openTaskTarget(t)
+          });
+        }
         reminded[t.id] = t.dueAt;
       }
       for (const t of due.slice(3)) reminded[t.id] = t.dueAt;

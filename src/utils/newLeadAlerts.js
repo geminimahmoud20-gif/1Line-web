@@ -10,7 +10,54 @@ import { getAreas } from './areasData.js';
 import { areaLabel, propertyTypeLabel } from './placeLabels.js';
 
 const ALERT_WINDOW_MS = 10 * 60 * 1000;
+const ANNOUNCED_KEY = 'crm_announced_alerts';
 const seen = new Set();
+
+const readAnnounced = () => {
+  try {
+    if (typeof localStorage === 'undefined') return {};
+    const raw = JSON.parse(localStorage.getItem(ANNOUNCED_KEY) || '{}') || {};
+    const cutoff = Date.now() - ALERT_WINDOW_MS;
+    const clean = {};
+    for (const [k, ts] of Object.entries(raw)) {
+      if (Number(ts) >= cutoff) clean[k] = Number(ts);
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+};
+
+const hasBeenAnnounced = (key) => {
+  if (seen.has(key)) return true;
+  const saved = readAnnounced();
+  if (saved[key]) {
+    seen.add(key);
+    return true;
+  }
+  return false;
+};
+
+const markAnnounced = (keys = []) => {
+  if (!keys.length) return;
+  const now = Date.now();
+  const saved = readAnnounced();
+  for (const k of keys) {
+    seen.add(k);
+    saved[k] = now;
+  }
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(ANNOUNCED_KEY, JSON.stringify(saved));
+  } catch { /* private mode */ }
+};
+
+const readSeenAt = (storageKey) => {
+  try {
+    return typeof localStorage !== 'undefined' ? (Number(localStorage.getItem(storageKey)) || 0) : 0;
+  } catch {
+    return 0;
+  }
+};
 
 const createdMillis = (lead) => {
   const c = lead?.createdAt;
@@ -116,15 +163,20 @@ export const formatLeadHeadline = (lead, isAr = true) => {
 export function announceNewLeads(leads, { isAr = true, toast } = {}) {
   if (!Array.isArray(leads)) return;
   const now = Date.now();
+  const leadsSeenAt = readSeenAt('oneline_crm_leads_seen_at');
   const fresh = [];
+  const toMark = [];
   for (const lead of leads) {
     if (!lead?._cloud || lead.id == null) continue; // only leads that came from Firestore
-    const id = String(lead.id);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    const age = now - createdMillis(lead);
+    const key = `lead:${lead.id}`;
+    if (hasBeenAnnounced(key)) continue;
+    toMark.push(key);
+    const ts = createdMillis(lead);
+    if (leadsSeenAt && ts && ts <= leadsSeenAt) continue;
+    const age = now - ts;
     if (age >= 0 && age <= ALERT_WINDOW_MS) fresh.push(lead);
   }
+  markAnnounced(toMark);
   if (fresh.length === 0) return;
 
   playNotificationChime();
@@ -167,19 +219,23 @@ export const intakeHeadline = (item, isAr = true) => {
   return `${isAr ? k.ar : k.en} — ${name}`;
 };
 
-const seenIntake = new Set();
 /** Call with the CRM's latest intake requests (each tagged _kind): rings once for each fresh one */
 export function announceIntake(items, { isAr = true, toast } = {}) {
   if (!Array.isArray(items)) return;
   const now = Date.now();
+  const leadsSeenAt = readSeenAt('oneline_crm_leads_seen_at');
   const fresh = [];
+  const toMark = [];
   for (const it of items) {
-    const key = `${it?._kind}/${it?.id}`;
-    if (!it?.id || seenIntake.has(key)) continue;
-    seenIntake.add(key);
-    const age = now - (Date.parse(it.createdAtIso || '') || 0);
+    const key = `intake:${it?._kind}/${it?.id}`;
+    if (!it?.id || hasBeenAnnounced(key)) continue;
+    toMark.push(key);
+    const ts = Date.parse(it.createdAtIso || '') || 0;
+    if (leadsSeenAt && ts && ts <= leadsSeenAt) continue;
+    const age = now - ts;
     if (age >= 0 && age <= ALERT_WINDOW_MS) fresh.push(it);
   }
+  markAnnounced(toMark);
   if (fresh.length === 0) return;
   playNotificationChime();
   const first = fresh[0];
@@ -205,18 +261,24 @@ export const describeDownload = (d, isAr = true) => {
     : `${d.clientName || 'A client'} downloaded the ${what}${d.itemTitle ? `: ${d.itemTitle}` : ''}`;
 };
 
-const seenDownloads = new Set();
 /** Call with the CRM's latest client downloads: rings once for each one from the last few minutes */
 export function announceDownloads(downloads, { isAr = true, toast } = {}) {
   if (!Array.isArray(downloads)) return;
   const now = Date.now();
+  const dlSeenAt = readSeenAt('oneline_crm_downloads_seen_at');
   const fresh = [];
+  const toMark = [];
   for (const d of downloads) {
-    if (!d?.id || seenDownloads.has(d.id)) continue;
-    seenDownloads.add(d.id);
-    const age = now - createdMillis(d);
+    if (!d?.id) continue;
+    const key = `dl:${d.id}`;
+    if (hasBeenAnnounced(key)) continue;
+    toMark.push(key);
+    const ts = createdMillis(d);
+    if (dlSeenAt && ts && ts <= dlSeenAt) continue;
+    const age = now - ts;
     if (age >= 0 && age <= ALERT_WINDOW_MS) fresh.push(d);
   }
+  markAnnounced(toMark);
   if (fresh.length === 0) return;
   playNotificationChime();
   const text = `📥 ${describeDownload(fresh[0], isAr)}${fresh.length > 1 ? (isAr ? ` (+${fresh.length - 1})` : ` (+${fresh.length - 1})`) : ''}`;
