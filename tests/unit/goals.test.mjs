@@ -33,9 +33,9 @@ test('month actuals count each thing on its own day, split by buyer/seller, for 
     lead({ isArchived: true })
   ];
   const a = monthActuals(leads, NOW);
-  assert.deepEqual(a.team.buyer, { leads: 2, viewings: 1, closed: 1, commission: 20500 }); // 2% of 1M + 500 legal review
+  assert.deepEqual(a.team.buyer, { leads: 2, viewings: 1, closed: 1, commission: 20000 }); // 2% of 1M
   assert.deepEqual(a.team.seller, { leads: 1, viewings: 0, closed: 0, commission: 0 });
-  assert.deepEqual(a.people.a.buyer, { leads: 2, viewings: 1, closed: 1, commission: 20500 });
+  assert.deepEqual(a.people.a.buyer, { leads: 2, viewings: 1, closed: 1, commission: 20000 });
   assert.deepEqual(a.people.b.seller, { leads: 1, viewings: 0, closed: 0, commission: 0 });
   assert.deepEqual(a.people.b.buyer.leads, 0);
 });

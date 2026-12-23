@@ -22,22 +22,23 @@ export const dealValue = (l) => parseMoney(l?.dealValue)
   || parseMoney(l?.details?.askingPrice)
   || parseMoney(l?.budget)
   || parseMoney(l?.details?.budget)
-  || parseMoney(l?.details?.expectedPrice);
+  || parseMoney(l?.details?.expectedPrice)
+  || parseMoney(l?.propertyPrice);
 
 export const commissionPct = (l, fallback = defaultPctFor(l)) => {
   const own = Number(l?.commissionPct);
   return own > 0 && own <= 20 ? own : fallback;
 };
 
-/** { value, pct, commission, legal, gross (commission + legal, if it closes), probability, weighted } */
+/** { value, pct, commission, legal, gross (commission only, excl. contract fees), probability, weighted } */
 export function leadCommission(l, fallback = defaultPctFor(l)) {
   const value = dealValue(l);
   const pct = commissionPct(l, fallback);
   const commission = Math.round(value * (pct / 100));
   const legal = legalFee(value);
-  const gross = commission + legal;
+  const gross = commission;
   const probability = STAGE_PROBABILITY[l?.status || 'new'] ?? 0;
-  return { value, pct, commission, legal, gross, probability, weighted: Math.round(gross * probability) };
+  return { value, pct, commission, legal, gross, probability, weighted: Math.round(commission * probability) };
 }
 
 const OPEN = ['new', 'contacted', 'site_visit', 'negotiating', 'closing'];

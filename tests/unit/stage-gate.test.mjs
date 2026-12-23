@@ -87,6 +87,15 @@ test('attempts count the «لم يرد» in a row and reset on an answer', () =>
   assert.equal(lastOutcomeLabel(lead()), '');
 });
 
+test('closing a deal requires a positive deal value (or budget/askingPrice)', () => {
+  const agreedLead = log(lead({ status: 'closing' }), 'agreed', 10);
+  const noVal = checkStageChange(agreedLead, { status: 'closed' });
+  assert.equal(noVal.ok, false);
+  assert.equal(noVal.code, 'value');
+  assert.equal(checkStageChange(agreedLead, { status: 'closed', dealValue: 2500000 }).ok, true);
+  assert.equal(checkStageChange({ ...agreedLead, budget: 1500000 }, { status: 'closed' }).ok, true);
+});
+
 test('the call prompt\'s answers count as outcomes', () => {
   const l = lead({ callOutcomes: [{ o: 'answered', at: at(5) }] });
   assert.equal(checkStageChange(l, { status: 'contacted' }).ok, true);

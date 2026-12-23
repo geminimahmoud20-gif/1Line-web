@@ -6,7 +6,7 @@
 //  The table STAGE_RULES says, per stage, the activity and the outcomes. Pure: tests/unit/stage-gate.test.mjs
 // =============================================================
 import { PIPELINE } from './stages.js';
-import { toMs, leadCreatedMs, LOST_REASONS } from './crmLeadViews.js';
+import { toMs, leadCreatedMs, LOST_REASONS, parseMoney } from './crmLeadViews.js';
 
 export const OUTCOMES = [
   { id: 'reached', ar: 'تم التواصل', kind: 'positive' },
@@ -174,7 +174,17 @@ export function checkStageChange(lead, patch = {}, opts = {}) {
   const entry = stageRule(to)?.entry;
   const allowed = Array.isArray(entry) ? entry : [];
   if (!allowed.length || patch._bypassGate || patch._forceStage) return { ok: true };
-  return positive.some((e) => allowed.includes(e.id)) ? { ok: true } : need(allowed);
+  if (!positive.some((e) => allowed.includes(e.id))) return need(allowed);
+  if (to === 'closed') {
+    const val = parseMoney(merged.dealValue)
+      || parseMoney(merged.details?.askingPrice)
+      || parseMoney(merged.budget)
+      || parseMoney(merged.details?.budget)
+      || parseMoney(merged.details?.expectedPrice)
+      || parseMoney(merged.propertyPrice);
+    if (!val) return { ok: false, code: 'value', message: 'سجّل قيمة الصفقة المنفذة (أو الميزانية) قبل إغلاق الصفقة.' };
+  }
+  return { ok: true };
 }
 
 /** A qualifying outcome (interested, viewing booked…) on a brand-new client moves it to «مؤهل» in the same save; { lose } closes it as lost for a negative one (the lock accepts it: the outcome is in the patch) */

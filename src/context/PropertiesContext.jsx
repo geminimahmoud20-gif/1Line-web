@@ -973,13 +973,29 @@ export function PropertiesProvider({ children }) {
   }, []);
 
   // CRM Leads Handlers
-  const handleUpdateLead = useCallback(async (id, requestedFields) => {
+  const handleUpdateLead = useCallback(async (id, requestedFields, expectedVersion = null) => {
     // `_undo` marks the Undo button's change; it is never saved
     // `_logAction` is a caller's own wording for the activity log («اتصال بالعميل»); it is never saved either
     const { _undo: isUndo, _logAction: logAction, ...changed } = requestedFields || {};
     const updatedFields = changed;
     const nowIso = new Date().toISOString();
     const current = leadsRef.current.find((l) => l.id === id);
+
+    // Backup concurrency check when called directly without CrmAdminPanel's conflict modal wrapper
+    if (
+      expectedVersion !== null && expectedVersion !== undefined &&
+      current && current.version != null &&
+      Number(current.version) !== Number(expectedVersion) &&
+      !isUndo && updatedFields.version == null
+    ) {
+      triggerToast(
+        lang === 'ar'
+          ? 'تم تعديل بيانات العميل من مستخدم آخر. حدّث الصفحة أو أعد فتح الملف.'
+          : 'This client was modified by someone else. Please refresh or reopen.',
+        'error'
+      );
+      return false;
+    }
 
     // The stage lock: every stage change in the CRM comes through here. It needs a logged activity outcome, a
     // reason for a negative one, and a manager to go back (utils/stageGate)
@@ -993,38 +1009,51 @@ export function PropertiesProvider({ children }) {
       }
     }
 
-    // First reply time: set once, the first time the lead leaves 'new' or someone contacts it
+    // First reply time: set once, the first time the lead leaves 'new' or someone contacts it (never on Undo)
     const extra = {};
-    if (current && !current.firstContactedAt) {
+    if (current && !current.firstContactedAt && !isUndo) {
       const s = updatedFields.status;
       if ((s && s !== 'new') || updatedFields.lastContactedAt) {
         extra.firstContactedAt = updatedFields.lastContactedAt || nowIso;
       }
     }
-    // Who held the client and who has it now, for the audit log
+    if (isUndo && current) {
+      if (updatedFields.status && updatedFields.status !== 'closed' && current.status === 'closed' && updatedFields.closedAt === undefined) {
+        extra.closedAt = null;
+      }
+      if (updatedFields.status === 'new' && current.status && current.status !== 'new' && updatedFields.firstContactedAt === undefined) {
+        const fc = Date.parse(current.firstContactedAt || '');
+        const su = Date.parse(current.statusUpdatedAt || '');
+        if (!Number.isNaN(fc) && !Number.isNaN(su) && Math.abs(fc - su) <= 5000) {
+          extra.firstContactedAt = null;
+        }
+      }
+    }
+
+    // Who held the client and who has it now, for the audit log (deferred until save succeeds)
     const reassigned = assignmentEvent(current, updatedFields);
-    if (reassigned) logAuditEvent(reassigned).catch(() => {});
     // When the lead entered each stage (the lead itself keeps only its current one)
     if (current && updatedFields.status) {
       const history = stageHistoryAfter(current, updatedFields.status, nowIso);
       if (history) extra.stageHistory = history;
     }
     // When a deal is won, for this month's commission figures
-    if (updatedFields.status === 'closed' && current?.status !== 'closed' && !updatedFields.closedAt) {
+    if (updatedFields.status === 'closed' && current?.status !== 'closed' && !updatedFields.closedAt && !isUndo) {
       extra.closedAt = nowIso;
     }
 
-    // Sync linked public demand lifecycle: archive on closed or final lost reasons; restore if reopened
+    // Prepare linked public demand lifecycle sync (executed only after save succeeds)
     const linkedDemandId = current?.details?.demandId;
+    let demandSync = null;
     if (linkedDemandId && updatedFields.status && updatedFields.status !== current.status) {
       const FINAL_LOST_REASONS = new Set(['bought_elsewhere', 'not_serious', 'wrong_number', 'changed_mind']);
       const reason = updatedFields.lostReason || current.lostReason;
       if (updatedFields.status === 'closed' || (updatedFields.status === 'lost' && FINAL_LOST_REASONS.has(reason))) {
-        handleUpdateDemand(linkedDemandId, { status: 'archived', archivedAt: nowIso }).catch(() => {});
+        demandSync = { id: linkedDemandId, patch: { status: 'archived', archivedAt: nowIso } };
       } else if (['closed', 'lost'].includes(current.status) && !['closed', 'lost', 'inactive'].includes(updatedFields.status)) {
         const linked = demandsRef.current.find((d) => d.id === linkedDemandId);
         if (linked?.status === 'archived') {
-          handleUpdateDemand(linkedDemandId, { status: 'pending', archivedAt: null }).catch(() => {});
+          demandSync = { id: linkedDemandId, patch: { status: 'pending', archivedAt: null } };
         }
       }
     }
@@ -1033,10 +1062,13 @@ export function PropertiesProvider({ children }) {
     const entry = updatedFields.activityLogs ? null : changeEntry({ ...updatedFields, _logAction: logAction }, current || {}, { agent: getActorName(), nowIso });
     const activityLogs = updatedFields.activityLogs || (entry ? [entry, ...(current?.activityLogs || [])].slice(0, 100) : null);
 
+    const nextVersion = updatedFields.version != null ? updatedFields.version : (Number(current?.version) || 0) + 1;
+
     const enrichedFields = {
       ...updatedFields,
       ...extra,
       ...(activityLogs ? { activityLogs } : {}),
+      version: nextVersion,
       updatedAt: nowIso,
       lastActivityAt: nowIso
     };
@@ -1055,14 +1087,25 @@ export function PropertiesProvider({ children }) {
       return updated;
     });
 
+    const runPostSaveEffects = () => {
+      if (reassigned) logAuditEvent(reassigned).catch(() => {});
+      if (demandSync) handleUpdateDemand(demandSync.id, demandSync.patch).catch(() => {});
+    };
+
     applyToLeads((l) => ({ ...l, ...enrichedFields }));
 
     if (isFirebaseActive()) {
       updateLeadField(id, enrichedFields).then((saved) => {
-        if (saved !== false) return;
+        if (saved !== false) {
+          runPostSaveEffects();
+          return;
+        }
         // Don't rollback mock leads or local development items
         const isMock = String(id).startsWith('lead-') || String(id).startsWith('mock-');
-        if (isMock) return;
+        if (isMock) {
+          runPostSaveEffects();
+          return;
+        }
         applyToLeads((l) => ({ ...l, ...previousValues }));
         triggerToast(
           lang === 'ar'
@@ -1071,10 +1114,12 @@ export function PropertiesProvider({ children }) {
           'error'
         );
       }).catch(() => {});
+    } else {
+      runPostSaveEffects();
     }
 
     return true;
-  }, [lang, triggerToast]);
+  }, [lang, triggerToast, handleUpdateDemand]);
 
   const handleAddProperty = useCallback((rawProp) => {
     const { _allowMultipleForLead, _openExisting, suggestedId: _suggestedId, ...newProp } = rawProp || {};
