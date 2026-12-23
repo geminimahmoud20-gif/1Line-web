@@ -13,7 +13,7 @@ import { groupedAreas, shortAreaName, mainAreaOf } from '../../utils/areaLookup'
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { nameProblem } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake, rankUnits } from '../../utils/buyerMatch';
-import { validateInstallmentPlan } from '../../utils/buyerRequest';
+import { validateInstallmentPlan, validateCashBudget } from '../../utils/buyerRequest';
 import { thumbUrl } from '../../utils/imageThumbs';
 import ProgressRing from './ProgressRing';
 import { ringMessage } from '../../utils/ringMessage';
@@ -258,6 +258,11 @@ export default function AddDemandModal({
 
   const budgetNum = Number(digits(formData.budget)) || 0;
   const isInstallment = formData.paymentMethod === 'installments';
+  const isCash = formData.paymentMethod === 'cash';
+  const cashCheck = isCash
+    ? validateCashBudget({ budget: budgetNum, isAr })
+    : { ok: true, budgetNum, error: '', message: '' };
+  const cashInvalid = isCash && budgetNum > 0 && Boolean(cashCheck.error);
   const instCheck = isInstallment
     ? validateInstallmentPlan({ down: formData.downPayment, monthly: formData.monthlyInstallment, isAr })
     : { ok: true, downNum: 0, monthlyNum: 0, downError: '', monthlyError: '', message: '' };
@@ -266,7 +271,7 @@ export default function AddDemandModal({
 
   const ready = {
     specs: Boolean(formData.type && formData.area),
-    budget_payment: budgetNum > 0 && Boolean(formData.paymentMethod) && Boolean(formData.timeframe) && (!isInstallment || instCheck.ok),
+    budget_payment: budgetNum > 0 && Boolean(formData.paymentMethod) && Boolean(formData.timeframe) && (!isCash || cashCheck.ok) && (!isInstallment || instCheck.ok),
     matchcheck: true
   };
   const canNext = ready[cur.id] ?? false;
@@ -276,9 +281,11 @@ export default function AddDemandModal({
 
   const goNext = () => {
     if (!ready[cur.id]) {
-      const msg = cur.id === 'budget_payment' && isInstallment && !instCheck.ok && instCheck.message
-        ? instCheck.message
-        : L('اختار النوع والمنطقة والميزانية الأول', 'Complete the required choices first');
+      const msg = cur.id === 'budget_payment' && isCash && !cashCheck.ok && cashCheck.message
+        ? cashCheck.message
+        : cur.id === 'budget_payment' && isInstallment && !instCheck.ok && instCheck.message
+          ? instCheck.message
+          : L('اختار النوع والمنطقة والميزانية الأول', 'Complete the required choices first');
       triggerToast?.(msg, 'error');
       return;
     }
@@ -357,6 +364,11 @@ export default function AddDemandModal({
     const typeObj = PROP_TYPE_OPTIONS.find((t) => t.value === formData.type) || PROP_TYPE_OPTIONS[0];
     const paymentObj = PAYMENT_METHOD_OPTIONS.find((p) => p.value === formData.paymentMethod) || PAYMENT_METHOD_OPTIONS[2];
 
+    if (isCash && !cashCheck.ok) {
+      triggerToast?.(cashCheck.message, 'error');
+      setIsSubmitting(false);
+      return;
+    }
     if (isInstallment && !instCheck.ok) {
       triggerToast?.(instCheck.message, 'error');
       setIsSubmitting(false);
@@ -592,10 +604,16 @@ export default function AddDemandModal({
                       <label className="mt-field">
                         <span>{L('الميزانية التقريبية *', 'Approximate budget *')}</span>
                         <span className="mt-input">
-                          <input type="text" inputMode="numeric" dir="ltr" autoFocus placeholder="2,500,000" value={money(formData.budget)}
+                          <input type="text" inputMode="numeric" dir="ltr" autoFocus placeholder={isCash ? '1,000,000' : '2,500,000'} value={money(formData.budget)}
+                            aria-invalid={cashInvalid}
                             onChange={(e) => setFormData((f) => ({ ...f, budget: digits(e.target.value) }))} />
                           <em>ج.م</em>
                         </span>
+                        {isCash && (
+                          <small style={{ color: cashInvalid ? 'var(--ui-danger)' : undefined }}>
+                            {cashInvalid ? cashCheck.error : L('أقل مبلغ 1,000,000 ج.م والزيادة بمعدل 100,000 ج.م', 'Min 1,000,000 EGP in 100,000 increments')}
+                          </small>
+                        )}
                       </label>
 
                       <div className="mt-field">

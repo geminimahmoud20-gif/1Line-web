@@ -11,7 +11,7 @@ import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 import AreaOptions from '../common/AreaOptions';
 import { nameProblem, nameNote, phoneProblem } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake } from '../../utils/buyerMatch';
-import { validateInstallmentPlan } from '../../utils/buyerRequest';
+import { validateInstallmentPlan, validateCashBudget } from '../../utils/buyerRequest';
 
 export default function AddLeadModal({
   isOpen,
@@ -405,10 +405,10 @@ export default function AddLeadModal({
             {/* Budget (cash) or down payment + monthly installment */}
             {formData.financing === 'cash' ? (
               <div className="form-group-item">
-                <label>{isAr ? 'الميزانية المالية المتوقعة (ج.م):' : 'Budget (EGP):'}</label>
+                <label>{isAr ? 'الميزانية (≥ 1,000,000 بمعدل 100,000):' : 'Budget (≥ 1,000,000, step 100k):'}</label>
                 <input
                   type="text"
-                  placeholder="مثال: 3,500,000"
+                  placeholder="1,000,000"
                   value={formData.budget}
                   onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
                 />

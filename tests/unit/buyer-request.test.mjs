@@ -56,7 +56,7 @@ test('a listing set aside for a client is not offered to him again, in the alert
   assert.equal(own.matches[0].score, scoreForBuyer(flat, fresh).score); // the same percentage as the alerts
 });
 
-import { validateInstallmentPlan } from '../../src/utils/buyerRequest.js';
+import { validateInstallmentPlan, validateCashBudget } from '../../src/utils/buyerRequest.js';
 
 test('installment requests require down >= 250,000 and monthly in 25,000 multiples', () => {
   assert.equal(validateInstallmentPlan({ down: 249999, monthly: 25000 }).ok, false);
@@ -66,4 +66,13 @@ test('installment requests require down >= 250,000 and monthly in 25,000 multipl
   assert.equal(validateInstallmentPlan({ down: '250,000', monthly: '25,000' }).ok, true);
   assert.equal(validateInstallmentPlan({ down: 500000, monthly: 50000 }).ok, true);
   assert.equal(validateInstallmentPlan({ down: 300000, monthly: 75000 }).ok, true);
+});
+
+test('cash requests require budget >= 1,000,000 in 100,000 increments', () => {
+  assert.equal(validateCashBudget({ budget: 900000 }).ok, false);
+  assert.equal(validateCashBudget({ budget: 1050000 }).ok, false);
+  assert.equal(validateCashBudget({ budget: 1250000 }).ok, false);
+  assert.equal(validateCashBudget({ budget: '1,000,000' }).ok, true);
+  assert.equal(validateCashBudget({ budget: 1100000 }).ok, true);
+  assert.equal(validateCashBudget({ budget: 2500000 }).ok, true);
 });

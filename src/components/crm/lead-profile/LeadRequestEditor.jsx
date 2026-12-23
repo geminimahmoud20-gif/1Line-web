@@ -4,7 +4,7 @@ import { Button } from '../../ui';
 import { getAreas } from '../../../utils/areasData';
 import { placeAreas } from '../../../utils/areaLookup';
 import { KINDS, FAMILY_SIZES, purposesFor, cleanAnswers, kindOf } from '../../../utils/buyerMatch';
-import { requestOf, missingInRequest, validateInstallmentPlan } from '../../../utils/buyerRequest';
+import { requestOf, missingInRequest, validateInstallmentPlan, validateCashBudget } from '../../../utils/buyerRequest';
 import './lead-request.css';
 
 const DELIVERY = [
@@ -56,6 +56,12 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
         triggerToast?.(instCheck.message, 'error');
         return;
       }
+    } else {
+      const cashCheck = validateCashBudget({ budget: form.budget, isAr });
+      if (!cashCheck.ok) {
+        triggerToast?.(cashCheck.message, 'error');
+        return;
+      }
     }
     setBusy(true);
     const clean = cleanAnswers({ ...form, budget: num(form.budget), down: num(form.down), monthly: num(form.monthly), minSize: num(form.minSize), priorities: lead.details?.matchAnswers?.priorities || [] });
@@ -100,7 +106,7 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
             <button type="button" className={form.payment === 'installments' ? 'is-on' : ''} aria-pressed={form.payment === 'installments'} onClick={() => setForm((f) => ({ ...f, payment: 'installments' }))}>{L('تقسيط', 'Installments')}</button>
           </div>
           {form.payment === 'cash' ? (
-            <label className="lre__field"><span>{L('الميزانية (ج.م)', 'Budget (EGP)')}</span><input inputMode="numeric" value={form.budget} onChange={set('budget')} placeholder="2500000" /></label>
+            <label className="lre__field"><span>{L('الميزانية (≥ 1,000,000 بمعدل 100,000)', 'Budget (≥ 1M, step 100k)')}</span><input inputMode="numeric" value={form.budget} onChange={set('budget')} placeholder="1000000" /></label>
           ) : (
             <div className="lre__two">
               <label className="lre__field"><span>{L('أقصى مقدم (≥ 250,000)', 'Max down (≥ 250,000)')}</span><input inputMode="numeric" value={form.down} onChange={set('down')} placeholder="250000" /></label>

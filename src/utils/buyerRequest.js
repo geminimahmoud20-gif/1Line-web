@@ -118,3 +118,26 @@ export function validateInstallmentPlan({ down, monthly, isAr = true } = {}) {
   const message = [downError, monthlyError].filter(Boolean).join(' — ');
   return { ok, downNum, monthlyNum, downError, monthlyError, message };
 }
+
+export const MIN_CASH_BUDGET = 1_000_000;
+export const CASH_BUDGET_STEP = 100_000;
+
+/**
+ * Validates a cash request:
+ * - Budget must be >= 1,000,000 EGP
+ * - Budget must be in 100,000 EGP increments
+ */
+export function validateCashBudget({ budget, isAr = true } = {}) {
+  const budgetNum = parseMoney(budget);
+  let error = '';
+  if (budgetNum < MIN_CASH_BUDGET) {
+    error = isAr
+      ? 'الميزانية في الكاش لازم لا تقل عن 1,000,000 ج.م'
+      : 'Minimum cash budget is 1,000,000 EGP';
+  } else if (budgetNum % CASH_BUDGET_STEP !== 0) {
+    error = isAr
+      ? 'الميزانية في الكاش لازم تكون بمعدل 100,000 ج.م (مليون، مليون و100 ألف...)'
+      : 'Cash budget must be in 100,000 EGP increments';
+  }
+  return { ok: !error, budgetNum, error, message: error };
+}

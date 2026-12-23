@@ -12,7 +12,7 @@ import { mainAreas, inArea, shortAreaName } from '../utils/areaLookup';
 import { getWhatsAppUrl } from '../utils/founderCmsData';
 import { thumbUrl } from '../utils/imageThumbs';
 import { updatePageSeo } from '../utils/seoHelper';
-import { validateInstallmentPlan } from '../utils/buyerRequest';
+import { validateInstallmentPlan, validateCashBudget } from '../utils/buyerRequest';
 import '../styles/match-page.css';
 
 const EMPTY = { kind: '', purpose: '', areas: [], anyArea: false, family: '', minSize: '', delivery: '', payment: 'cash', budget: '', down: '', monthly: '', priorities: [] };
@@ -120,6 +120,9 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
+  const budgetVal = Number(a.budget) || 0;
+  const cashCheck = validateCashBudget({ budget: budgetVal, isAr: true });
+  const cashInvalid = budgetVal > 0 && Boolean(cashCheck.error);
   const downVal = Number(a.down) || 0;
   const monthlyVal = Number(a.monthly) || 0;
   const instCheck = validateInstallmentPlan({ down: downVal, monthly: monthlyVal, isAr: true });
@@ -133,7 +136,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
     space: kind?.home ? Boolean(a.family) : true,
     delivery: Boolean(a.delivery),
     payment: a.payment === 'cash'
-      ? Number(a.budget) > 0
+      ? cashCheck.ok
       : instCheck.ok,
     priorities: true
   };
@@ -267,8 +270,12 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                   {a.payment === 'cash' ? (
                     <label className="mt-sub mt-field">
                       <span>الميزانية</span>
-                      <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" value={money(a.budget)}
+                      <span className="mt-input"><input type="text" inputMode="numeric" dir="ltr" placeholder="1,000,000" value={money(a.budget)}
+                        aria-invalid={cashInvalid}
                         onChange={(e) => set({ budget: digits(e.target.value) })} /><em>ج.م</em></span>
+                      <small style={{ color: cashInvalid ? 'var(--ui-danger)' : undefined }}>
+                        {cashInvalid ? cashCheck.error : 'أقل مبلغ 1,000,000 ج.م والزيادة بمعدل 100,000 ج.م'}
+                      </small>
                     </label>
                   ) : (
                     <div className="mt-sub mt-two">
