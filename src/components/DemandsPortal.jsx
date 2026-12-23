@@ -36,6 +36,7 @@ export const DemandsPortal = ({
   // Category & Area Filter States
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [activeAreaFilter, setActiveAreaFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
   const [isFilterActive, setIsFilterActive] = useState(false);
 
   // Refer Owner Modal State (Replaces primitive window.prompt)
@@ -128,6 +129,7 @@ export const DemandsPortal = ({
   const showAll = () => {
     setSelectedCategory('all');
     setActiveAreaFilter('all');
+    setPaymentFilter('all');
     setIsFilterActive(false);
     setOwnerMatchesFound(null);
     setSearch({ type: '', area: '' });
@@ -172,11 +174,16 @@ export const DemandsPortal = ({
         const matchArea = recordInArea(d, activeAreaFilter, areas);
         if (!matchArea) return false;
       }
+      if (paymentFilter !== 'all') {
+        const isInst = /تقسيط|installment/i.test(String(d.paymentMethod || ''));
+        if (paymentFilter === 'installments' && !isInst) return false;
+        if (paymentFilter === 'cash' && isInst) return false;
+      }
       return true;
     });
     // allPublished is already newest first; «الميزانية الأعلى» reorders a copy by the stated budget
     return sortBy === 'budget' ? [...shown].sort((a, b) => parseMoney(b.budget) - parseMoney(a.budget)) : shown;
-  }, [allPublished, selectedCategory, activeAreaFilter, areas, sortBy]);
+  }, [allPublished, selectedCategory, activeAreaFilter, paymentFilter, areas, sortBy]);
 
   // Helper for crisp property type tag with clear icons and 100% contrast
   const getPropertyTypeBadge = (type) => {
@@ -410,6 +417,13 @@ export const DemandsPortal = ({
               <option key={a.id} value={a.id}>{a.label} ({a.count})</option>
             ))}
           </select>
+        </div>
+
+        <div className="demands-sort" role="group" aria-label={isAr ? 'طريقة الدفع' : 'Payment method'}>
+          <span>{isAr ? 'الدفع:' : 'Pay:'}</span>
+          <button type="button" className={paymentFilter === 'all' ? 'is-on' : ''} aria-pressed={paymentFilter === 'all'} onClick={() => { setPaymentFilter('all'); setIsFilterActive(activeAreaFilter !== 'all' || selectedCategory !== 'all'); }}>{isAr ? 'الكل' : 'All'}</button>
+          <button type="button" className={paymentFilter === 'cash' ? 'is-on' : ''} aria-pressed={paymentFilter === 'cash'} onClick={() => { setPaymentFilter('cash'); setIsFilterActive(true); }}>{isAr ? 'كاش' : 'Cash'}</button>
+          <button type="button" className={paymentFilter === 'installments' ? 'is-on' : ''} aria-pressed={paymentFilter === 'installments'} onClick={() => { setPaymentFilter('installments'); setIsFilterActive(true); }}>{isAr ? 'تقسيط' : 'Installments'}</button>
         </div>
 
         <div className="demands-sort" role="group" aria-label={isAr ? 'ترتيب الطلبات' : 'Sort requests'}>

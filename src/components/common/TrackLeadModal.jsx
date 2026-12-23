@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { X, Search, Clock, AlertCircle } from 'lucide-react';
 import { formatFollowUp } from '../../utils/crmLabels';
+import { phoneMatchesQuery } from '../../utils/crmLeadViews';
 import { getWhatsAppUrl } from '../../utils/founderCmsData';
 import './TrackLeadModal.app.css';
 
@@ -15,12 +16,10 @@ export default function TrackLeadModal({ isOpen, onClose, leads = [], lang }) {
     e.preventDefault();
     if (!searchPhone.trim()) return;
 
-    const normalized = searchPhone.replace(/\D/g, '');
-    const results = leads.filter(l => {
-      const p = (l.phone || '').replace(/\D/g, '');
-      const w = (l.whatsapp || '').replace(/\D/g, '');
-      return p.includes(normalized) || w.includes(normalized);
-    });
+    const normalized = searchPhone.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/\D/g, '');
+    const results = normalized
+      ? leads.filter((l) => phoneMatchesQuery(l.phone, normalized) || phoneMatchesQuery(l.whatsapp, normalized))
+      : [];
 
     setFoundLeads(results);
     setSearched(true);
