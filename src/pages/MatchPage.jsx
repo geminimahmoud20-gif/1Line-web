@@ -351,7 +351,7 @@ export default function MatchPage({ properties = [], lang = 'ar' }) {
                     return (
                       <li key={p.id} className="mt-result">
                         <Link to={`/properties/${p.id}`} className="mt-result-media">
-                          {img ? <img src={thumbUrl(img)} alt="" loading="lazy" decoding="async" /> : <span className="mt-noimg" />}
+                          {img ? <img src={thumbUrl(img)} alt="" loading="lazy" decoding="async" width="320" height="220" /> : <span className="mt-noimg" />}
                           <span className={`mt-score ${tone}`} style={{ '--pct': score }}>
                             <b>{score}%</b><small>مطابقة</small>
                           </span>

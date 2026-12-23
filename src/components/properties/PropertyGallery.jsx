@@ -532,7 +532,7 @@ export default function PropertyGallery({
                     setActiveImageIndex(i);
                   }}
                 >
-                  <img src={thumbUrl(imgUrl)} onError={thumbFallback(imgUrl)} alt="" loading="lazy" />
+                  <img src={thumbUrl(imgUrl)} onError={thumbFallback(imgUrl)} alt="" loading="lazy" decoding="async" width="80" height="60" />
                 </div>
               ))}
             </div>

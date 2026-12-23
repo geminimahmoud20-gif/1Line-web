@@ -27,6 +27,7 @@ import LandingLinks from '../components/properties/LandingLinks';
 import { inArea } from '../utils/areaLookup';
 import { blockedByApproval } from '../utils/publishApproval';
 import { evaluateListingPricing } from '../utils/pricingEvaluation';
+import { paymentTerms, hasInstallmentPlan } from '../utils/paymentTerms';
 import './PropertiesPage.app.css';
 
 // Area centre for listings placed only by their area (map bubbles, "search this area")
@@ -291,23 +292,25 @@ export default function PropertiesPage({
         if (filters.finishing === 'core' && group !== 'core') return false;
       }
 
-      // Payment Plan filter — "كاش فوري" is the exact complement of "أقساط": a unit with no
-      // installment plan on record. The old "cash" branch had no `return` in it, so picking it
-      // filtered out nothing at all.
+      // Payment Plan filter — uses unified paymentTerms/hasInstallmentPlan so modern structured
+      // installment plans (installmentMonths / installmentAmount) are recognized alongside legacy installmentYears.
+      const terms = paymentTerms(prop);
+      const isInst = hasInstallmentPlan(terms);
       if (filters.paymentPlan && filters.paymentPlan !== 'all') {
         if (filters.paymentPlan === 'cash') {
-          if (prop.installmentYears && prop.installmentYears > 0) return false;
+          if (isInst) return false;
         } else if (filters.paymentPlan === 'installments') {
-          if (!prop.installmentYears || prop.installmentYears === 0) return false;
+          if (!isInst) return false;
         }
       }
 
       // Installment Years
       if (filters.maxInstallmentYears && filters.maxInstallmentYears !== 'all') {
         const reqYears = parseInt(filters.maxInstallmentYears, 10);
-        if (reqYears === 3 && (prop.installmentYears || 0) > 3) return false;
-        if (reqYears === 5 && (prop.installmentYears || 0) > 5) return false;
-        if (reqYears === 7 && (prop.installmentYears || 0) < 7) return false;
+        const years = Number(prop.installmentYears) || (terms.months ? terms.months / 12 : 0);
+        if (reqYears === 3 && years > 3) return false;
+        if (reqYears === 5 && years > 5) return false;
+        if (reqYears === 7 && years < 7) return false;
       }
 
       // Smart Tags Filter

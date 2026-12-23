@@ -132,7 +132,7 @@ export default function GiftOffer({ property, offer, lang = 'ar', currency, inde
         <div className="gx-reveal" role="region" aria-label={title}>
           <span className="gx-burst" aria-hidden="true">{Array.from({ length: 16 }, (_, i) => <i key={i} style={{ '--k': i }} />)}</span>
           <div className="gx-photo">
-            {image && <img src={image} alt={title} loading="lazy" decoding="async" />}
+            {image && <img src={image} alt={title} loading="lazy" decoding="async" width="600" height="400" />}
             <button type="button" className="gx-close" onClick={() => setOpen(false)}>
               <Gift size={14} aria-hidden="true" />
               <span>{isAr ? 'اقفل الهدية' : 'Wrap it again'}</span>
