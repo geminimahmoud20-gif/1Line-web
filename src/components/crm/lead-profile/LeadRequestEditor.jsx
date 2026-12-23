@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ClipboardList, ChevronDown } from 'lucide-react';
 import { Button } from '../../ui';
 import { getAreas } from '../../../utils/areasData';
@@ -13,6 +13,19 @@ const DELIVERY = [
   { id: 'wait', ar: 'ممكن يستنى', en: 'Can wait' }
 ];
 
+const formFromAnswers = (a) => ({
+  kind: a.kind || '',
+  areas: a.areas || [],
+  payment: a.payment === 'installments' ? 'installments' : 'cash',
+  budget: a.budget || '',
+  down: a.down || '',
+  monthly: a.monthly || '',
+  minSize: a.minSize || '',
+  family: a.family || '',
+  delivery: a.delivery || '',
+  purpose: a.purpose || ''
+});
+
 /**
  * «طلب العميل»: what the client is looking for, written by the advisor (kind, areas, budget or down payment and
  * installment, size, rooms, handover, purpose). The matching reads it for the alerts, the matching screen and this
@@ -23,19 +36,12 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
   const current = useMemo(() => requestOf(lead).answers, [lead]);
   const gaps = missingInRequest(current);
   const [open, setOpen] = useState(gaps.length > 0);
-  const [form, setForm] = useState(() => ({
-    kind: current.kind || '',
-    areas: current.areas || [],
-    payment: current.payment === 'installments' ? 'installments' : 'cash',
-    budget: current.budget || '',
-    down: current.down || '',
-    monthly: current.monthly || '',
-    minSize: current.minSize || '',
-    family: current.family || '',
-    delivery: current.delivery || '',
-    purpose: current.purpose || ''
-  }));
+  const [form, setForm] = useState(() => formFromAnswers(current));
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setForm(formFromAnswers(current));
+  }, [lead?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const areas = useMemo(() => placeAreas(getAreas()), []);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const toggleArea = (id) => setForm((f) => ({ ...f, areas: f.areas.includes(id) ? f.areas.filter((x) => x !== id) : [...f.areas, id].slice(0, 8) }));

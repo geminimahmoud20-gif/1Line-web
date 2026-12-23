@@ -1,6 +1,21 @@
-/* Automatic assignment switch in الأتمتة */
-.crm-auto-assign { margin-bottom: 14px; }
-.crm-auto-assign__row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.7; }
-.crm-auto-assign__row input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
-.crm-auto-assign__warn { margin: 8px 0 0; color: var(--crm-danger); font-weight: 700; }
-.crm-auto-assign__note { margin: 8px 0 0; color: var(--crm-muted); font-size: var(--crm-text-sm); }
+/* Automation & alerts panel (tokens only) */
+.crm-auto-sub { margin-bottom: 20px; color: var(--ui-text-3); font-size: var(--ui-fs-3); }
+.crm-auto-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.crm-auto-card {
+  padding: 20px;
+  border-radius: var(--ui-r-lg);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-sh-1);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.crm-auto-card__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.crm-auto-card__title { margin: 0; font-size: var(--ui-fs-4); font-weight: var(--ui-fw-bold); color: var(--ui-text); }
+.crm-auto-card__desc { margin: 0; font-size: var(--ui-fs-2); color: var(--ui-text-2); line-height: 1.65; }
+.crm-auto-assign { margin-bottom: 4px; display: grid; gap: 10px; }
+.crm-auto-assign__row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.6; font-size: var(--ui-fs-2); color: var(--ui-text); }
+.crm-auto-assign__row input { margin-top: 4px; width: 17px; height: 17px; flex: none; accent-color: var(--ui-primary); }
+.crm-auto-assign__warn { margin: 0; color: var(--ui-danger); font-weight: var(--ui-fw-bold); font-size: var(--ui-fs-2); }
+.crm-auto-assign__note { margin: 0; color: var(--ui-text-3); font-size: var(--ui-fs-1); }

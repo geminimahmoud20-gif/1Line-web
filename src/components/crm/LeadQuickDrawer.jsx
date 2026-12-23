@@ -26,7 +26,7 @@ import { sellerRoleOf, SELLER_ROLE_LABEL } from '../../utils/sellerRole';
 import { dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
 import { sourceText } from '../../utils/crmLabels';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
-import { scoreForBuyer } from '../../utils/matchingEngine';
+import { scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
 import { liveListings } from '../../utils/marketStats';
 import { Drawer, Button, IconButton, Badge, Tabs, useConfirm } from '../ui';
 import ClientDetails from './client-file/ClientDetails';
@@ -139,7 +139,7 @@ export default function LeadQuickDrawer({
   const sellerFile = Boolean(lead) && isSellerLead(lead);
   // The same ranking the "matches" tab shows, so the tab count and the list agree
   const matchingResult = useMemo(
-    () => (lead && !sellerFile ? rankAndNominateProperties(lead, liveListings(properties), { scorer: scoreForBuyer }) : { matches: [] }),
+    () => (lead && !sellerFile ? rankAndNominateProperties(lead, liveListings(properties), { scorer: scoreForBuyer, minScore: MATCH_THRESHOLD }) : { matches: [] }),
     [lead, sellerFile, properties]
   );
   const sellerBuyers = useMemo(
