@@ -79,7 +79,7 @@ export const DemandsPortal = ({
   }, []);
 
   // «عندك عقار للبيع؟»: nothing picked means any type / any area
-  const [search, setSearch] = useState({ type: '', area: '' });
+  const [search, setSearch] = useState({ type: '', area: '', price: '' });
   // This page's own job is buyer requests; the owner-matching tool is a second, unrelated job
   // for a different visitor. Collapsed by default so it's one tap away instead of a full form
   // competing with the buyer's own "write your request" button for the very first thing seen.
@@ -119,11 +119,19 @@ export const DemandsPortal = ({
     return () => window.removeEventListener('resize', check);
   }, [categoryPills]);
   const runOwnerSearch = () => {
-    const matched = allPublished.filter(d => inDemandCategory(d.type, search.type) && recordInArea(d, search.area, areas));
+    const asking = parseMoney(search.price);
+    const matched = allPublished.filter((d) => {
+      if (!inDemandCategory(d.type, search.type) || !recordInArea(d, search.area, areas)) return false;
+      if (asking > 0) {
+        const b = parseMoney(d.budget);
+        if (b > 0 && (b < asking * 0.75 || b > asking * 1.35)) return false;
+      }
+      return true;
+    });
     setOwnerMatchesFound(matched.length);
     setSelectedCategory(search.type || 'all');
     setActiveAreaFilter(search.area || 'all');
-    setIsFilterActive(Boolean(search.type || search.area));
+    setIsFilterActive(Boolean(search.type || search.area || asking > 0));
     requestAnimationFrame(() => document.getElementById('demand-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
   const showAll = () => {
@@ -132,7 +140,7 @@ export const DemandsPortal = ({
     setPaymentFilter('all');
     setIsFilterActive(false);
     setOwnerMatchesFound(null);
-    setSearch({ type: '', area: '' });
+    setSearch({ type: '', area: '', price: '' });
   };
 
   // Share one request on the platforms (components/common/ShareMenu): its own page /demands/<id>, whose
@@ -179,11 +187,16 @@ export const DemandsPortal = ({
         if (paymentFilter === 'installments' && !isInst) return false;
         if (paymentFilter === 'cash' && isInst) return false;
       }
+      const asking = parseMoney(search.price);
+      if (isFilterActive && asking > 0) {
+        const b = parseMoney(d.budget);
+        if (b > 0 && (b < asking * 0.75 || b > asking * 1.35)) return false;
+      }
       return true;
     });
     // allPublished is already newest first; «الميزانية الأعلى» reorders a copy by the stated budget
     return sortBy === 'budget' ? [...shown].sort((a, b) => parseMoney(b.budget) - parseMoney(a.budget)) : shown;
-  }, [allPublished, selectedCategory, activeAreaFilter, paymentFilter, areas, sortBy]);
+  }, [allPublished, selectedCategory, activeAreaFilter, paymentFilter, areas, sortBy, isFilterActive, search.price]);
 
   // Helper for crisp property type tag with clear icons and 100% contrast
   const getPropertyTypeBadge = (type) => {

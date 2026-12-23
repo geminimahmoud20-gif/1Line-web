@@ -50,6 +50,18 @@ export default function OwnerMatchSearch({ isAr, areas, search, onChange, result
           </select>
         </label>
 
+        <label className="oms-field">
+          <span>{L('السعر التقريبي (اختياري)', 'Approx. price (optional)')}</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            dir="ltr"
+            placeholder="2,500,000"
+            value={search.price ? Number(String(search.price).replace(/\D/g, '')).toLocaleString('en-US') : ''}
+            onChange={(e) => onChange({ ...search, price: e.target.value.replace(/\D/g, '').slice(0, 11) })}
+          />
+        </label>
+
         <button type="submit" className="btn btn-primary oms-submit">
           <Search size={17} aria-hidden="true" />
           <span>{L('دوّر على مشترين', 'Find buyers')}</span>

@@ -512,3 +512,7 @@
 .crm-ld__inspection-empty { display: flex; flex-direction: column; gap: 8px; }
 .crm-ld__inspection-hint { margin: 0; font-size: var(--crm-text-xs, var(--ui-fs-1)); color: var(--crm-muted, var(--ui-text-3)); }
 .crm-ld__row--spaced { margin-top: 6px; }
+.crm-ld__inline-actions { display: inline-flex; align-items: center; gap: 4px; }
+.crm-ld__calc-btn { font-size: var(--crm-text-xs, var(--ui-fs-1)); padding: 2px 6px; height: 22px; }
+.crm-ld__photos-preview { margin-top: 12px; }
+.crm-ld__photos-label { font-size: var(--crm-text-xs, var(--ui-fs-1)); font-weight: 600; color: var(--ui-text-3); display: block; margin-bottom: 6px; }
