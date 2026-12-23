@@ -69,14 +69,38 @@ for (const s of sellers) {
   let c;
   try {
     const mine = db.collection('leads').where('ownerUid', '==', s.uid);
-    const [open, fresh] = await Promise.all([mine.where('status', 'in', OPEN_STAGES).count().get(), mine.where('status', '==', 'new').count().get()]);
-    c = { open: open.data().count, fresh: fresh.data().count };
+    const [open, archOpen, fresh, archFresh] = await Promise.all([
+      mine.where('status', 'in', OPEN_STAGES).count().get(),
+      mine.where('status', 'in', OPEN_STAGES).where('isArchived', '==', true).count().get(),
+      mine.where('status', '==', 'new').count().get(),
+      mine.where('status', '==', 'new').where('isArchived', '==', true).count().get()
+    ]);
+    c = {
+      open: Math.max(0, open.data().count - archOpen.data().count),
+      fresh: Math.max(0, fresh.data().count - archFresh.data().count)
+    };
   } catch {
     const rows = await db.collection('leads').where('ownerUid', '==', s.uid).select('status', 'isArchived').limit(MAX_OPEN_COUNT).get();
     const open = rows.docs.filter((d) => !d.data().isArchived && OPEN_STAGES.includes(d.data().status || 'new'));
     c = { open: open.length, fresh: open.filter((d) => !d.data().status || d.data().status === 'new').length };
   }
   counts[s.uid] = loadOf(c);
+}
+
+let webpush = null;
+let vapid = null;
+if (!dryRun) {
+  try {
+    webpush = (await import('web-push')).default;
+    vapid = (await db.doc('push_private/vapid').get()).data();
+    if (vapid?.privateKey && vapid?.publicKey) {
+      webpush.setVapidDetails('https://www.1lineestate.com', vapid.publicKey, vapid.privateKey);
+    } else {
+      webpush = null;
+    }
+  } catch {
+    webpush = null;
+  }
 }
 
 let moved = 0;
@@ -96,22 +120,41 @@ for (const lead of stuck) {
     return true;
   });
   if (!ok) { console.log(`${lead.id}: changed meanwhile, left alone`); continue; }
-  counts[to.uid] = (counts[to.uid] || 0) + 1;
-  counts[lead.ownerUid] = Math.max(0, (counts[lead.ownerUid] || 1) - 1);
+  counts[to.uid] = (counts[to.uid] || 0) + 3;
+  counts[lead.ownerUid] = Math.max(0, (counts[lead.ownerUid] || 1) - 3);
   moved += 1;
-  // The follow-up tasks go with the client: same ids as api/assign.js, so an open one is re-assigned, a missing one created
+  // The follow-up tasks + audit log go atomically in one batch
+  const batch = db.batch();
   for (const { id, task } of cadenceTasks({ lead, seller: to, now: nowMs })) {
     const tref = db.doc(`crm_tasks/${id}`);
     const cur = await tref.get();
-    if (!cur.exists) await tref.set(task);
-    else if (cur.data().status === 'open') await tref.update({ assigneeUid: to.uid, assigneeName: String(to.name || '').slice(0, 80), updatedAt: nowIso });
+    if (!cur.exists) batch.set(tref, task);
+    else if (cur.data().status === 'open') batch.update(tref, { assigneeUid: to.uid, assigneeName: String(to.name || '').slice(0, 80), updatedAt: nowIso });
   }
-  await db.collection('audit_logs').add({
+  const auditRef = db.collection('audit_logs').doc();
+  batch.set(auditRef, {
     actorId: 'system', actorUid: 'system', actorEmail: 'auto-reassign',
     action: 'LEAD_AUTO_REASSIGNED', type: 'LEAD_AUTO_REASSIGNED', actionType: 'LEAD_AUTO_REASSIGNED',
     entityType: 'leads', targetCollection: 'leads', entityId: lead.id, targetId: lead.id,
     createdAt: nowIso, timestamp: now,
     details: { from: lead.ownerUid, to: to.uid, afterMinutes: 15 }
   });
+  await batch.commit();
+
+  if (webpush) {
+    try {
+      const subDoc = await db.doc(`push_subscriptions/${to.uid}`).get();
+      const subs = Array.isArray(subDoc.data()?.subs) ? subDoc.data().subs : [];
+      if (subs.length) {
+        const msg = JSON.stringify({
+          title: 'عميل جديد اتحوّل لك تلقائياً',
+          body: `${lead.name || 'عميل'} — لم يتم الرد عليه خلال 15 دقيقة`,
+          url: `/crm?tab=leads&lead=${lead.id}`,
+          leadId: lead.id
+        });
+        await Promise.allSettled(subs.map((sub) => webpush.sendNotification(sub, msg, { TTL: 3600 })));
+      }
+    } catch { /* non-fatal: push failure should not block reassignment */ }
+  }
 }
 console.log(`${moved} client${moved === 1 ? '' : 's'} moved (${CADENCE_STEPS.length} follow-up tasks each)`);

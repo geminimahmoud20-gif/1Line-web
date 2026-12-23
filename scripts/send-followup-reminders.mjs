@@ -108,7 +108,10 @@ if (digestHours && digestDue) {
     db.collection('leads').where('status', '==', 'new').get()
   ]);
   const byId = new Map();
-  for (const d of [...due.docs, ...fresh.docs]) byId.set(d.id, { id: d.id, ...d.data() });
+  for (const d of [...due.docs, ...fresh.docs]) {
+    const data = d.data();
+    if (!data?.isArchived) byId.set(d.id, { id: d.id, ...data });
+  }
   leads = [...byId.values()];
 }
 console.log(`${leads.length} leads and ${tasks.length} open tasks checked, ${subscribers.length} people with phones`);
@@ -139,6 +142,7 @@ const matchRef = db.doc('push_state/_matching');
 let matchState = null;
 let matchFresh = [];
 let matchByOwner = new Map();
+let matchDelivered = 0;
 if (alertHours) {
   matchState = (await matchRef.get()).data() || null;
   const since = matchState?.lastRunAt || now.toISOString(); // the first run starts from now: no backlog blast
@@ -160,6 +164,8 @@ const buyerMatchRef = db.doc('push_state/_buyermatch');
 let buyerMatchState = null;
 let freshB = [];
 let buyerMatchByOwner = new Map();
+let catalogOk = true;
+let buyerMatchDelivered = 0;
 if (alertHours) {
   buyerMatchState = (await buyerMatchRef.get()).data() || null;
   const since = buyerMatchState?.lastRunAt || now.toISOString(); // the first run starts from now: no backlog blast
@@ -169,10 +175,15 @@ if (alertHours) {
     : { docs: [] };
   freshB = freshBuyers(newLeadsSnap.docs.map((d) => ({ id: d.id, ...d.data() })), done);
   if (freshB.length) {
+    catalogOk = false;
     let liveProps = [];
     try {
       const res = await fetch(`${SUBJECT}/api/catalog`);
-      if (res.ok) { const data = await res.json(); liveProps = Array.isArray(data.properties) ? data.properties : []; }
+      if (res.ok) {
+        const data = await res.json();
+        liveProps = Array.isArray(data.properties) ? data.properties : [];
+        catalogOk = true;
+      }
     } catch (err) { console.error('catalog fetch failed:', err.message); }
     if (liveProps.length) {
       buyerMatchByOwner = buyerMatchAlerts(freshB, liveProps);
@@ -216,20 +227,22 @@ let linkByOwner = new Map();
 let linkNext = null;
 let linkAlertCount = 0;
 let linkDelivered = 0;
+let linkLastAt = now.toISOString();
 if (alertHours) {
   linkState = (await linkRef.get()).data() || null;
   const since = linkState?.lastRunAt || now.toISOString();
-  const snap = linkState ? await db.collection('link_opens').where('lastAt', '>', since).get() : { docs: [] };
+  const snap = linkState ? await db.collection('link_opens').where('lastAt', '>', since).orderBy('lastAt', 'asc').limit(40).get() : { docs: [] };
   const opens = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   if (opens.length) {
-    const leadIds = [...new Set(opens.map((o) => o.leadId))].slice(0, 40);
+    if (opens.length >= 40) linkLastAt = String(opens[opens.length - 1].lastAt || linkLastAt);
+    const leadIds = [...new Set(opens.map((o) => o.leadId))];
     const leadMap = new Map();
     for (const id of leadIds) {
       const l = (await db.doc(`leads/${id}`).get()).data();
       if (l) leadMap.set(id, { name: l.name, ownerUid: l.ownerUid, status: l.status, isArchived: l.isArchived, activityLogs: l.activityLogs || [] });
     }
     const titles = {};
-    for (const id of [...new Set(opens.map((o) => o.propertyId))].slice(0, 40)) {
+    for (const id of [...new Set(opens.map((o) => o.propertyId))]) {
       const p = (await db.doc(`properties/${id}`).get()).data();
       titles[id] = p?.title_ar || p?.title_en || '';
     }
@@ -239,15 +252,17 @@ if (alertHours) {
     linkAlertCount = res.byOwner.size;
     console.log(`${opens.length} link open(s) since the last run: ${linkAlertCount} salesperson(s) to tell`);
 
-    // Log the open on the lead's own record and hand their agent a follow-up task — the same gap the brochure-download
-    // fix closed, but here the job itself can do it (admin access, no CRM session needed).
+    // Log the open on the lead's own record atomically so concurrent agent edits are preserved
     if (!dryRun) {
       for (const entries of linkByOwner.values()) {
         for (const entry of entries) {
-          const lead = leadMap.get(entry.leadId);
-          if (!lead) continue;
-          const activityLogs = [linkOpenLogEntry(entry), ...lead.activityLogs].slice(0, 100);
-          await db.doc(`leads/${entry.leadId}`).update({ activityLogs });
+          const lref = db.doc(`leads/${entry.leadId}`);
+          await db.runTransaction(async (tx) => {
+            const snapLead = await tx.get(lref);
+            if (!snapLead.exists) return;
+            const curLogs = Array.isArray(snapLead.data()?.activityLogs) ? snapLead.data().activityLogs : [];
+            tx.update(lref, { activityLogs: [linkOpenLogEntry(entry), ...curLogs].slice(0, 100) });
+          });
           const ownerName = subscribers.find((d) => d.id === entry.owner)?.data()?.name || '';
           const followUp = linkOpenFollowUpTask(entry, { ownerName });
           if (followUp) await db.doc(`crm_tasks/${followUp.id}`).set(followUp.task);
@@ -317,7 +332,7 @@ for (const doc of subscribers) {
     else {
       const r = await pushTo(doc.id, subs, matchPayload);
       subs = r.alive;
-      if (r.delivered) sent += 1;
+      if (r.delivered) { matchDelivered += 1; sent += 1; }
     }
   }
 
@@ -328,7 +343,7 @@ for (const doc of subscribers) {
     else {
       const r = await pushTo(doc.id, subs, buyerMatchPayload);
       subs = r.alive;
-      if (r.delivered) sent += 1;
+      if (r.delivered) { buyerMatchDelivered += 1; sent += 1; }
     }
   }
 
@@ -359,21 +374,25 @@ for (const doc of subscribers) {
 // The opens are marked as seen once the people to tell got it (or there was nobody to tell); a failed push is tried again next run
 if (!dryRun && alertHours && (linkAlertCount === 0 || linkDelivered > 0)) {
   const notified = Object.fromEntries(Object.entries(linkNext || linkState?.notified || {}).slice(-300));
-  await linkRef.set({ lastRunAt: now.toISOString(), notified });
+  await linkRef.set({ lastRunAt: linkLastAt, notified });
 }
 
 // Remembered only once somebody got it (or there was nothing to say), so a failed push is tried again next run
 if (!dryRun && exclusiveNext && (!exclusivePayload || exclusiveDelivered > 0)) await exclusiveRef.set(exclusiveNext);
 
-// What was announced is remembered whether or not someone had a phone subscribed: each listing is announced once
+// Advance matching checkpoints only when delivery succeeded (or there were no recipients), and never mark buyers processed if /api/catalog failed
 if (alertHours && !dryRun) {
-  await matchRef.set({
-    lastRunAt: now.toISOString(),
-    processed: [...(matchState?.processed || []), ...matchFresh.map((p) => String(p.id))].slice(-300)
-  });
-  await buyerMatchRef.set({
-    lastRunAt: now.toISOString(),
-    processed: [...(buyerMatchState?.processed || []), ...freshB.map((l) => String(l.id))].slice(-300)
-  });
+  if (matchByOwner.size === 0 || matchDelivered > 0) {
+    await matchRef.set({
+      lastRunAt: now.toISOString(),
+      processed: [...(matchState?.processed || []), ...matchFresh.map((p) => String(p.id))].slice(-300)
+    });
+  }
+  if (catalogOk && (buyerMatchByOwner.size === 0 || buyerMatchDelivered > 0)) {
+    await buyerMatchRef.set({
+      lastRunAt: now.toISOString(),
+      processed: [...(buyerMatchState?.processed || []), ...freshB.map((l) => String(l.id))].slice(-300)
+    });
+  }
 }
 console.log(`${sent} reminder${sent === 1 ? '' : 's'} sent`);

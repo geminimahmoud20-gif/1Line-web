@@ -124,18 +124,22 @@ export async function POST(request) {
 
     // Each person's load (open clients, the untouched ones counting extra). A COUNT query bills one read per
     // thousand entries, so this is about two reads a person instead of reading their clients one by one.
-    const countOf = async (uid, stages) => {
+    const countOf = async (uid, stages, archivedOnly = false) => {
       const stageFilter = stages.length === 1
         ? { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: stages[0] } } }
         : { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN', value: { arrayValue: { values: stages.map((v) => ({ stringValue: v })) } } } };
+      const filters = [
+        { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: { stringValue: uid } } },
+        stageFilter
+      ];
+      if (archivedOnly) {
+        filters.push({ fieldFilter: { field: { fieldPath: 'isArchived' }, op: 'EQUAL', value: { booleanValue: true } } });
+      }
       const q = await fs('POST', ':runAggregationQuery', {
         structuredAggregationQuery: {
           structuredQuery: {
             from: [{ collectionId: 'leads' }],
-            where: { compositeFilter: { op: 'AND', filters: [
-              { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: { stringValue: uid } } },
-              stageFilter
-            ] } }
+            where: { compositeFilter: { op: 'AND', filters } }
           },
           aggregations: [{ alias: 'n', count: {} }]
         }
@@ -161,7 +165,15 @@ export async function POST(request) {
     const counts = {};
     for (const s of sellers) {
       let c;
-      try { c = { open: await countOf(s.uid, OPEN_STAGES), fresh: await countOf(s.uid, ['new']) }; } catch { c = await readCounts(s.uid); }
+      try {
+        const [allOpen, archOpen, allFresh, archFresh] = await Promise.all([
+          countOf(s.uid, OPEN_STAGES),
+          countOf(s.uid, OPEN_STAGES, true),
+          countOf(s.uid, ['new']),
+          countOf(s.uid, ['new'], true)
+        ]);
+        c = { open: Math.max(0, allOpen - archOpen), fresh: Math.max(0, allFresh - archFresh) };
+      } catch { c = await readCounts(s.uid); }
       counts[s.uid] = loadOf(c);
     }
 

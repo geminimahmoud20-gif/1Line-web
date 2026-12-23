@@ -45,7 +45,7 @@ jobs:
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13
+          npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13 web-push@3
           if [ "$DRY_RUN" = "true" ]; then node scripts/reassign-unanswered.mjs --dry-run; else node scripts/reassign-unanswered.mjs; fi
 
       - name: Remove key

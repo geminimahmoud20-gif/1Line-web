@@ -178,7 +178,14 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
         ...(seller ? ownerFields(seller, routed, nowIso) : {})
       };
 
-      onUpdateLead(lead.id, patch, lead.version);
+      let updated = true;
+      try {
+        const res = await Promise.resolve(onUpdateLead(lead.id, patch, lead.version));
+        if (res === false) updated = false;
+      } catch {
+        updated = false;
+      }
+      if (!updated) continue;
 
       if (seller) {
         counts[seller.uid] = (counts[seller.uid] || 0) + 3; // 1 open + 2 fresh weight

@@ -85,3 +85,21 @@ test('load counts untouched clients extra, so the lightest load gets the next cl
   const counts = { a: loadOf({ open: 8, fresh: 6 }), b: loadOf({ open: 12, fresh: 0 }) };
   assert.equal(chooseSeller({ assignedTo: 'T' }, sellers, counts, []).uid, 'b');
 });
+
+test('overnight auto-assigned lead is not yanked at 09:07 AM Cairo; agent activityLogs also prevent reassign', () => {
+  // 2026-11-17 in Cairo is UTC+2: 23:00 Cairo = 21:00Z, 09:07 Cairo = 07:07Z, 09:20 Cairo = 07:20Z
+  const overnightLead = {
+    id: 'L_night', status: 'new', autoAssigned: true, ownerUid: 'a',
+    assignedAt: '2026-11-16T21:00:00Z', assignedTo: 'Sales Team A'
+  };
+  assert.equal(needsReassign(overnightLead, Date.parse('2026-11-17T07:07:00Z')), false);
+  assert.equal(needsReassign(overnightLead, Date.parse('2026-11-17T07:20:00Z')), true);
+
+  const agentWorked = {
+    ...overnightLead,
+    assignedAt: '2026-11-17T07:00:00Z',
+    activityLogs: [{ timestamp: '2026-11-17T07:05:00Z', action: 'تم إضافة ملاحظة', agent: 'أمل' }]
+  };
+  assert.equal(needsReassign(agentWorked, Date.parse('2026-11-17T07:25:00Z')), false);
+});
+
