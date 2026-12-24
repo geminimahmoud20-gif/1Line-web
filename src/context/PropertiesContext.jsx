@@ -601,7 +601,6 @@ export function PropertiesProvider({ children }) {
       const rawNewLead = {
         id: 'lead-' + Date.now(),
         timestamp: new Date().toISOString(),
-        status: effectiveStatus,
         version: 1,
         name: standardizedData.name,
         phone: standardizedData.phone,
@@ -609,7 +608,6 @@ export function PropertiesProvider({ children }) {
         email: standardizedData.email || '',
         source: standardizedData.source || 'website',
         type: standardizedData.type || 'buyer',
-        budget: effectiveBudget,
         area: standardizedData.area || '',
         propertyType: standardizedData.propertyType || 'apartment',
         notes: standardizedData.notes || '',
