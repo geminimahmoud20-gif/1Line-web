@@ -24,6 +24,10 @@ concurrency:
 env:
   TZ: Africa/Cairo
 
+permissions:
+  contents: read
+  actions: read   # the failure alert looks for an earlier failed run, so a job that is down messages once a day
+
 jobs:
   push:
     runs-on: ubuntu-latest
@@ -47,8 +51,18 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13 web-push@3
-          if [ "$DRY_RUN" = "true" ]; then node scripts/send-mention-pushes.mjs --dry-run; else node scripts/send-mention-pushes.mjs; fi
+          set -o pipefail
+          {
+            npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13 web-push@3
+            if [ "$DRY_RUN" = "true" ]; then node scripts/send-mention-pushes.mjs --dry-run; else node scripts/send-mention-pushes.mjs; fi
+          } 2>&1 | tee "$RUNNER_TEMP/job.log"
+
+      - name: Tell the owner on WhatsApp
+        if: failure()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/alert-job-failure.mjs mention-pushes
 
       - name: Remove key
         if: always()
