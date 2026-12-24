@@ -546,10 +546,32 @@
 
 @media (max-width: 600px) {
   .hx-hero { min-height: auto; }
-  .hx-hero-inner { width: calc(100% - 24px); padding-block: 20px 24px; }
+  .hx-hero-inner { width: calc(100% - 24px); padding-block: 14px 18px; }
   /* Phones: the headline and the search fit the first screen, above the bottom bar */
   .hx-lede { display: none; }
-  .hx-title { font-size: clamp(1.5rem, 6.6vw, 1.8rem); line-height: 1.35; margin-bottom: 16px; }
+  /* The next section's heading sits right where the floating bottom nav bar
+     (.mobile-floating-bottom-bar, z-index 1500) covers the viewport on first
+     paint. Trimming this section's top padding keeps the heading clear of it
+     at common phone heights (confirmed 667-1024px) without affecting spacing
+     once the page is scrolled (bottom padding is untouched). */
+  #marketplace-hub {
+    padding-top: 2px !important;
+  }
+  #marketplace-hub .section-header-flex {
+    margin-bottom: 10px !important;
+  }
+  .hx-ticker {
+    height: 38px !important;
+  }
+  .hx-eyebrow {
+    margin-bottom: 6px !important;
+  }
+  #marketplace-hub .section-heading-primary {
+    font-size: 1.2rem !important;
+    line-height: 1.28 !important;
+    margin-top: 4px !important;
+  }
+  .hx-title { font-size: clamp(1.5rem, 6.6vw, 1.8rem); line-height: 1.35; margin-bottom: 10px; }
   /* The page's <h1> stays on phones (Google reads the phone page) as one short line: «عقارات سوهاج • …» */
   .hx-eyebrow { font-size: 0.74rem; letter-spacing: 0.04em; margin-bottom: 10px; gap: 8px; }
   .hx-eyebrow .hx-eyebrow-emblem, .hx-eyebrow span[dir="ltr"] { display: none; }

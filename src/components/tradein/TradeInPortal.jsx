@@ -311,9 +311,9 @@ export default function TradeInPortal({ lang = 'ar', properties = [], onCreateLe
             <button type="button" className="xs-btn xs-btn--ghost" onClick={() => go(step - 1)}><Back size={16} aria-hidden="true" /> {L('السابق', 'Back')}</button>
           ) : <span />}
           {step < 3 ? (
-            <button type="button" className="xs-btn xs-btn--royal" onClick={() => go(step + 1)}>{L('التالي', 'Next')} <Next size={16} aria-hidden="true" /></button>
+            <button key="next" type="button" className="xs-btn xs-btn--royal" onClick={() => go(step + 1)}>{L('التالي', 'Next')} <Next size={16} aria-hidden="true" /></button>
           ) : (
-            <button type="submit" className="xs-btn xs-btn--royal"><Repeat2 size={17} aria-hidden="true" /> {L('سجّل طلب البدل', 'Submit trade-in')}</button>
+            <button key="submit" type="submit" className="xs-btn xs-btn--royal"><Repeat2 size={17} aria-hidden="true" /> {L('سجّل طلب البدل', 'Submit trade-in')}</button>
           )}
         </div>
       </form>
