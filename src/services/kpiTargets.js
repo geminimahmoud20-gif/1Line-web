@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { setDoc } from './offlineWrites.js';
 
 // The three conversion KPI targets per side (crm_kpi_targets/current, shape and access in
 // firestore.rules): staff read them (the KPI screen colours against them), a lead manager writes.

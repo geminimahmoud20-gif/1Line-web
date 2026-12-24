@@ -1,5 +1,6 @@
 import { X, MapPin, AlertCircle, Home, Share2 } from 'lucide-react';
 import { formatWhatsAppPhone } from '../../../utils/matchingEngine';
+import { trackedListingUrl } from '../../../utils/linkTracking';
 import { SITE_URL } from '../../../config/siteConfig';
 
 export default function DemandMatchModal({
@@ -81,7 +82,8 @@ export default function DemandMatchModal({
             {getMatchingProperties(matchModalDemand).map((p) => {
               const siteOrigin = SITE_URL;
               const formattedPrice = (Number(p.price) || 0).toLocaleString('en-US');
-              const shareText = `أهلاً بك أستاذ ${matchModalDemand.clientName || 'العميل'}، بخصوص طلبك العقاري في منصة 1Line: يسعدنا ترشيح هذا العقار المطابق لطلبك تماماً:\n"${p.title_ar || p.title}"\nالسعر: ${formattedPrice} ج.م في ${p.locationName_ar || p.areaKey}\nالمعاينة والتفاصيل: ${siteOrigin}/properties/${p.id}`;
+              const listingUrl = trackedListingUrl(siteOrigin, p.id, matchModalDemand.id);
+              const shareText = `أهلاً بك أستاذ ${matchModalDemand.clientName || 'العميل'}، بخصوص طلبك العقاري في منصة 1Line: يسعدنا ترشيح هذا العقار المطابق لطلبك تماماً:\n"${p.title_ar || p.title}"\nالسعر: ${formattedPrice} ج.م في ${p.locationName_ar || p.areaKey}\nالمعاينة والتفاصيل: ${listingUrl}`;
               const cleanPhone = matchModalDemand.phone ? matchModalDemand.phone.replace(/[^0-9]/g, '') : '';
 
               return (
@@ -103,6 +105,11 @@ export default function DemandMatchModal({
                       alt={p.title_ar} 
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
+                    {p._matchScore > 0 && (
+                      <span style={{ position: 'absolute', top: '8px', left: '8px', background: 'var(--crm-positive-solid)', color: 'var(--crm-on-dark)', fontSize: 'var(--crm-text-xs)', padding: '2px 8px', borderRadius: '8px', fontWeight: 'bold' }}>
+                        {isAr ? `تطابق ${p._matchScore}%` : `${p._matchScore}%`}
+                      </span>
+                    )}
                     <span style={{ position: 'absolute', top: '8px', right: '8px', background: 'var(--crm-card)', color: 'var(--crm-accent-text)', border: '1px solid var(--crm-line)', fontSize: 'var(--crm-text-xs)', padding: '2px 8px', borderRadius: '8px', fontWeight: 'bold' }}>
                       {formattedPrice} ج.م
                     </span>

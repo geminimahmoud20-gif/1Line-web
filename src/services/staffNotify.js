@@ -1,5 +1,6 @@
 import { auth, db, isFirebaseConfigured } from '../firebase.js';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { setDoc } from './offlineWrites.js';
 
 // Ask api/notify.js to WhatsApp the sales team about a record a visitor just created. The server
 // reads the record itself and alerts each one once, so this only names it. Fire-and-forget:

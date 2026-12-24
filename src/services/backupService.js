@@ -14,7 +14,8 @@
 //  (immutable, Super Admin read-only — see firestore.rules) so SystemBackupTab can show one history.
 // =============================================================
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
-import { collection, getDocs, doc, writeBatch, documentId, query, where, orderBy, limit, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromServer, doc, documentId, query, where, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { writeBatch, addDoc } from './offlineWrites.js';
 import { fetchAllLeadsForBackup, restoreLeads } from './leads.js';
 
 /** Collections included in the manual backup/restore, besides leads (handled separately: contacts, dedupe, etc). */
@@ -24,7 +25,7 @@ const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
 /** Every document of one collection, as { id, ...data }. */
 async function fetchAllDocs(name) {
-  const snap = await getDocs(collection(db, name));
+  const snap = await getDocsFromServer(collection(db, name));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
@@ -34,7 +35,8 @@ async function fetchAllDocs(name) {
  */
 export async function fetchFullBackupSnapshot() {
   if (!isFirebaseConfigured() || !db) return null;
-  const leads = (await fetchAllLeadsForBackup()) || [];
+  const leads = await fetchAllLeadsForBackup();
+  if (!leads) return null; // no connection: an empty file must not look like a backup
   const rest = await Promise.all(MANUAL_BACKUP_COLLECTIONS.map((name) => fetchAllDocs(name).catch(() => [])));
   const snapshot = { leads };
   MANUAL_BACKUP_COLLECTIONS.forEach((name, i) => { snapshot[name] = rest[i]; });
@@ -55,7 +57,7 @@ async function restoreCollection(name, docs) {
       return true;
     });
     if (!chunk.length) continue;
-    const existing = await getDocs(query(collection(db, name), where(documentId(), 'in', chunk.map((d) => String(d.id)))));
+    const existing = await getDocsFromServer(query(collection(db, name), where(documentId(), 'in', chunk.map((d) => String(d.id)))));
     const present = new Set(existing.docs.map((d) => d.id));
     const batch = writeBatch(db);
     let writes = 0;

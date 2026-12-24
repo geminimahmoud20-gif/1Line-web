@@ -2,6 +2,8 @@
 //  Vercel Function: client accounts, shared across devices for "عندي حساب" sign-in.
 //    POST { action: 'lookup', phone }  → { ok: true, account } | { ok: true, account: null }
 //    POST { action: 'save', account }  → { ok: true } (create-only: never overwrites an existing account)
+//    GET  (a super admin's or a role with ld.manage's ID token) → { ok: true, accounts, truncated }: every
+//         account, for «حسابات المنصة» in the CRM. ?fresh=1 skips the short server cache.
 //  Accounts were previously device-local only (localStorage), so a real customer signing in from a
 //  different device/browser always failed. This mirrors the account to Firestore via a service
 //  account (firestore.rules denies this collection to every client, so only this function can read
@@ -10,9 +12,11 @@
 //
 //  Environment: FIREBASE_SERVICE_ACCOUNT (same key as api/lead.js).
 // =============================================================
-import { SignJWT, importPKCS8 } from 'jose';
+import { SignJWT, importPKCS8, createRemoteJWKSet, jwtVerify, decodeJwt } from 'jose';
 import { decodeFields } from './_catalog-core.js';
+import { roleOf } from './_team-core.js';
 import { toFirestore } from './_merge-core.js';
+import { LEGACY_PERMS } from '../src/utils/accessModel.js';
 import { createRateLimiter, clientIp } from './_rate-limit.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
@@ -89,6 +93,69 @@ function sanitizeAccount(a) {
     verificationMethod: String(a.verificationMethod || 'whatsapp_pending').slice(0, 30),
     role: 'client'
   };
+}
+
+// ── The team's list ──────────────────────────────────────────────────────────
+const firebaseKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));
+
+/** 'ok' | 'anonymous' (no valid token) | 'forbidden'. The list holds every client's number: lead managers only, as client_downloads */
+async function listAccess(request) {
+  const idToken = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!idToken) return 'anonymous';
+  try {
+    const claims = process.env.FIREBASE_AUTH_EMULATOR_HOST
+      ? decodeJwt(idToken)
+      : (await jwtVerify(idToken, firebaseKeys, { issuer: `https://securetoken.google.com/${FIREBASE_PROJECT_ID}`, audience: FIREBASE_PROJECT_ID })).payload;
+    // A role saved before permissions moved into the token carries only its name (as in firestore.rules myPerms)
+    const role = roleOf(claims);
+    const perms = Array.isArray(claims.perms) ? claims.perms : (LEGACY_PERMS[role] || []);
+    return role === 'super_admin' || perms.includes('ld.manage') ? 'ok' : 'forbidden';
+  } catch {
+    return 'anonymous';
+  }
+}
+
+const LIST_FIELDS = ['id', 'name', 'email', 'whatsapp', 'phone', 'country', 'countryFlag', 'verifiedAt', 'createdAt'];
+const PAGE = 300;
+const MAX_PAGES = 10;
+// Every account is one database read: a list read in the last minutes answers the next screens too
+const LIST_TTL_MS = 5 * 60 * 1000;
+let listed = { at: 0, body: null };
+
+export async function GET(request) {
+  const access = await listAccess(request);
+  if (access === 'anonymous') return json(401, { error: 'unauthenticated' });
+  if (access !== 'ok') return json(403, { error: 'forbidden' });
+  const fresh = new URL(request.url).searchParams.get('fresh') === '1';
+  if (!fresh && listed.body && Date.now() - listed.at < LIST_TTL_MS) return json(200, listed.body);
+  const sa = serviceAccount();
+  if (!sa?.private_key || !sa.client_email) return json(503, { error: 'not-configured' });
+  const base = `https://firestore.googleapis.com/v1/projects/${sa.project_id || FIREBASE_PROJECT_ID}/databases/(default)/documents/client_accounts`;
+  try {
+    const accounts = [];
+    let pageToken = '';
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const q = new URLSearchParams({ pageSize: String(PAGE), ...(pageToken ? { pageToken } : {}) });
+      LIST_FIELDS.forEach((f) => q.append('mask.fieldPaths', f));
+      const res = await fetch(`${base}?${q}`, { headers: { authorization: `Bearer ${await accessToken(sa)}` } });
+      // The daily free read quota used up: say so instead of a vague error
+      if (res.status === 429) return json(503, { error: 'quota' });
+      if (!res.ok) return json(502, { error: 'read-failed' });
+      const data = await res.json();
+      for (const d of data.documents || []) {
+        const full = decodeFields(d.fields);
+        accounts.push(Object.fromEntries(LIST_FIELDS.filter((k) => full[k]).map((k) => [k, full[k]])));
+      }
+      pageToken = data.nextPageToken || '';
+      if (!pageToken) break;
+    }
+    const body = { ok: true, accounts, truncated: Boolean(pageToken) };
+    listed = { at: Date.now(), body };
+    return json(200, body);
+  } catch (error) {
+    console.error('client-account list failed:', error?.message || error);
+    return json(502, { error: 'read-failed' });
+  }
 }
 
 export async function POST(request) {

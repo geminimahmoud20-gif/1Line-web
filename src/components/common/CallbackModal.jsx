@@ -6,8 +6,10 @@ import PhoneInputField from '../PhoneInputField';
 import AreaOptions from './AreaOptions';
 import ConsentNote from './ConsentNote';
 import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { useClientAuth } from '../../context/ClientAuthContext';
 
 export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCallback, triggerToast }) {
+  const { clientUser, activateClientDirectly } = useClientAuth();
   const [form, setForm] = useState({
     name: '',
     phone: '',
@@ -23,6 +25,8 @@ export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCa
   const [phoneError, setPhoneError] = useState('');
   const [hpField, setHpField] = useState('');
   const isAr = lang === 'ar';
+  const effectiveName = form.name || clientUser?.name || '';
+  const effectivePhone = form.phone || form.whatsapp || String(clientUser?.whatsapp || clientUser?.phone || '').replace(/^\+20/, '0');
 
   if (!isOpen) return null;
 
@@ -66,13 +70,13 @@ export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCa
       return;
     }
 
-    const nameErr = nameProblem(form.name, isAr);
+    const nameErr = nameProblem(effectiveName, isAr);
     if (nameErr) {
       triggerToast(nameErr, 'error');
       return;
     }
 
-    const cleanPhone = (form.phone || form.whatsapp || '').trim().replace(/[\s\-()]/g, '');
+    const cleanPhone = effectivePhone.trim().replace(/[\s\-()]/g, '');
     const phoneErr = phoneProblem(cleanPhone, country, isAr);
     if (phoneErr) {
       setPhoneError(phoneErr);
@@ -84,9 +88,13 @@ export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCa
 
     onSubmitCallback({
       ...form,
+      name: effectiveName.trim(),
       phone: fullPhone,
       whatsapp: fullPhone
     });
+    if (!clientUser && typeof activateClientDirectly === 'function') {
+      activateClientDirectly({ name: effectiveName.trim(), whatsapp: cleanPhone, country }, { silentToast: true }).catch(() => {});
+    }
     onClose();
   };
 
@@ -182,7 +190,7 @@ export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCa
               type="text"
               className="form-input-styled"
               placeholder={isAr ? 'مثال: أ. أحمد رضوان' : 'Your Full Name'}
-              value={form.name}
+              value={effectiveName}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
               style={{ width: '100%', boxSizing: 'border-box', minHeight: '44px', padding: '10px 14px' }}
@@ -193,7 +201,7 @@ export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCa
           <div className="form-group-item" style={{ marginTop: '10px' }}>
             <PhoneInputField
               label={isAr ? 'رقم الهاتف والواتساب المفضل للتواصل *' : 'Phone / WhatsApp *'}
-              value={form.phone}
+              value={effectivePhone}
               onChange={(phone) => {
                 setForm({ ...form, phone, whatsapp: phone });
                 if (phoneError) setPhoneError('');

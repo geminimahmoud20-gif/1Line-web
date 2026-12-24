@@ -7,8 +7,8 @@ import { useOverlay } from './useOverlay';
 import { drawerFrom, overlay } from './motionPresets';
 import { cx } from './cx';
 
-// Side panel for record details. side: end (default, the reading-end edge) | start.
-export default function Drawer({ open, onClose, title, description, footer, side = 'end', closeLabel = 'إغلاق', headerActions = null, children }) {
+// Side panel for record details. side: end (default, the reading-end edge) | start. size: md | wide (two-column files).
+export default function Drawer({ open, onClose, title, description, footer, side = 'end', size = 'md', closeLabel = 'إغلاق', headerActions = null, children }) {
   const panelRef = useOverlay(open, onClose);
   const titleId = useId();
   if (typeof document === 'undefined') return null;
@@ -30,7 +30,7 @@ export default function Drawer({ open, onClose, title, description, footer, side
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className={cx('ui-drawer', side === 'start' && 'ui-drawer--start')}
+            className={cx('ui-drawer', size === 'wide' && 'ui-drawer--wide', side === 'start' && 'ui-drawer--start')}
             variants={drawerFrom(rtl, side)}
           >
             <div className="ui-modal__head">

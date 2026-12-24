@@ -1,4 +1,5 @@
 import { auth, db, isFirebaseConfigured } from '../firebase.js';
+import { offlineNow } from '../utils/offlineSession.js';
 import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 
 // Reservation receipts (CRM → المالية والأقساط → إصدار إيصال حجز). Each one gets the next number
@@ -13,7 +14,8 @@ export const receiptNumber = (year, seq) => `REC-${year}-${String(seq).padStart(
  * → { ok: true, number } or { ok: false, reason: 'offline' | 'forbidden' | 'error' }
  */
 export const issueReceipt = async (record) => {
-  if (!isFirebaseConfigured() || !db) return { ok: false, reason: 'offline' };
+  // The next number comes from the server: two receipts issued offline would carry the same one
+  if (!isFirebaseConfigured() || !db || offlineNow()) return { ok: false, reason: 'offline' };
   const user = auth?.currentUser;
   if (!user) return { ok: false, reason: 'forbidden' };
   const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', year: 'numeric' }).format(new Date()));

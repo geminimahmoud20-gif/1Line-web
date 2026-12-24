@@ -8,6 +8,7 @@
 import { playNotificationChime } from './notificationHub.js';
 import { getAreas } from './areasData.js';
 import { areaLabel, propertyTypeLabel } from './placeLabels.js';
+import { isSellerLead } from './crmLeadViews.js';
 
 const ALERT_WINDOW_MS = 10 * 60 * 1000;
 const ANNOUNCED_KEY = 'crm_announced_alerts';
@@ -126,7 +127,7 @@ export const formatLeadHeadline = (lead, isAr = true) => {
   }
 
   // 2. Seller / Property Listing
-  if (lead?.type === 'seller' || lead?.type === 'valuation' || lead?.landingPage === '/sell' || lead?.notes?.includes('عرض بيع')) {
+  if (lead?.landingPage === '/sell' || isSellerLead(lead)) {
     const propType = typeName(d.propertyType || lead?.propertyType);
     const areaKey = d.area || lead?.area || '';
     const area = areaKey ? areaLabel(areaKey, isAr, getAreas()) : '';

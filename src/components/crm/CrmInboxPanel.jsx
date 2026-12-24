@@ -21,7 +21,7 @@ import './CrmInboxPanel.css';
 import './client-card.css';
 import { canViewLeadPhone, maskPhoneNumber } from '../../utils/rbacRules';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
-import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { phoneMatchesQuery, isSellerLead } from '../../utils/crmLeadViews';
 import { claimLeadAtomic } from '../../services/leads';
 import { normalizeAreaKey, getAreaById } from '../../utils/areasData';
 import { sanitizeAndMergeNotes, formatPhoneNumber } from '../../utils/crmNoteSanitizer';
@@ -108,14 +108,9 @@ function classifyLeadCategory(lead) {
     return 'visits';
   }
 
-  // Sellers & Valuations
-  if (
-    type === 'seller' ||
-    type === 'valuation' ||
-    landing.includes('/sell') ||
-    landing.includes('/valuation') ||
-    Boolean(details.askingPrice)
-  ) {
+  // Sellers & Valuations: the same check every report/funnel uses, so a seller lead never lands
+  // among buyer requests just because it lacks an asking price yet or a literal seller/valuation type
+  if (landing.includes('/sell') || landing.includes('/valuation') || isSellerLead(lead)) {
     return 'sellers';
   }
 
@@ -451,6 +446,8 @@ export default function CrmInboxPanel({
         if (res.reason === 'already_claimed') {
           triggerToast?.(isAr ? `عذراً، هذا الطلب تم استلامه للتو بواسطة "${res.claimedBy}".` : `Already claimed by ${res.claimedBy}`, 'warning');
           onUpdateLead?.(lead.id, { ownerName: res.claimedBy, claimedBy: res.claimedBy });
+        } else if (res.reason === 'offline') {
+          triggerToast?.(isAr ? 'استلام العميل محتاج إنترنت، علشان ميتاخدش من اتنين في نفس الوقت.' : 'Claiming a client needs a connection, so two people cannot take the same one.', 'warning');
         } else {
           triggerToast?.(isAr ? 'تعذر استلام الطلب، يرجى المحاولة لاحقاً' : 'Failed to claim lead', 'error');
         }

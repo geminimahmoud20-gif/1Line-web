@@ -17,6 +17,57 @@ const STATIC_ASSETS = [
   '/apple-touch-icon.png'
 ];
 
+// The CRM's own files, saved after a team member signs in (src/utils/offlineShell.js), one cache per build. The page is
+// stored last, so a build is used only when all of its files are here.
+const CRM_CACHE = 'oneline-crm-';
+const CRM_SHELL = '/__crm-shell';
+const CRM_SLOW_MS = 8000;
+
+const saveCrm = async () => {
+  const list = await (await fetch('/crm-offline.json', { cache: 'no-store' })).json();
+  const name = CRM_CACHE + list.id;
+  const cache = await caches.open(name);
+  if (!(await cache.match(CRM_SHELL, { ignoreVary: true }))) {
+    const page = await fetch('/crm', { cache: 'no-store' });
+    const html = await page.clone().text();
+    // Mid-deploy the page and the list can come from two builds: try again next time
+    if (!page.ok || !html.includes(list.entry)) { await caches.delete(name); throw new Error('two builds'); }
+    const queue = [...list.files];
+    const worker = async () => {
+      for (let file = queue.shift(); file; file = queue.shift()) {
+        if (await cache.match(file, { ignoreVary: true })) continue;
+        const known = file.startsWith('/assets/') ? await caches.match(file, { ignoreVary: true }) : null; // built files never change
+        const response = known || await fetch(file);
+        if (!response.ok || response.redirected) throw new Error(file);
+        // A removed file can be answered with the site's page: never save that as a script
+        if (/\.(js|css)$/.test(file) && (response.headers.get('content-type') || '').includes('html')) throw new Error(file);
+        await cache.put(file, response);
+      }
+    };
+    await Promise.all([1, 2, 3, 4].map(worker));
+    await cache.put(CRM_SHELL, page);
+  }
+  const names = await caches.keys();
+  await Promise.all(names.filter((k) => k.startsWith(CRM_CACHE) && k !== name).map((k) => caches.delete(k)));
+};
+
+/** The CRM page: always the network's when it answers, the saved one when it doesn't */
+const crmPage = async (request) => {
+  const network = fetch(request);
+  const saved = await caches.match(CRM_SHELL, { ignoreVary: true });
+  if (!saved) return network;
+  return Promise.race([
+    network.catch(() => saved),
+    new Promise((resolve) => { setTimeout(resolve, CRM_SLOW_MS, saved); })
+  ]);
+};
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'oneline_crm_offline') return;
+  const reply = (ok) => event.ports?.[0]?.postMessage({ ok });
+  event.waitUntil(saveCrm().then(() => reply(true), () => caches.match(CRM_SHELL, { ignoreVary: true }).then((s) => reply(Boolean(s)))));
+});
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
@@ -30,7 +81,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key !== CACHE_NAME && !key.startsWith(CRM_CACHE)) {
             return caches.delete(key);
           }
         })
@@ -59,7 +110,13 @@ self.addEventListener('fetch', (event) => {
   // them under the worker's own fetch policy instead of the page's.
   if (url.origin !== self.location.origin) return;
 
-  // Server functions & CRM admin portal: never cache or intercept them
+  // The CRM's page: kept only for opening without internet (never in the site's own cache)
+  if (event.request.mode === 'navigate' && /^\/crm($|\/)/.test(url.pathname)) {
+    event.respondWith(crmPage(event.request));
+    return;
+  }
+
+  // Server functions and the CRM's other addresses: never cache or intercept them
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/crm')) return;
 
   // Pages: always the network. Each good response refreshes the offline copy of the app shell,
@@ -78,7 +135,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    // ignoreVary: a page's scripts are asked for with an Origin header the saved copy was fetched without
+    caches.match(event.request, { ignoreVary: true }).then((cachedResponse) => {
       if (cachedResponse) {
         // Fetch fresh copy in background to keep cache up-to-date
         fetch(event.request).then((networkResponse) => {

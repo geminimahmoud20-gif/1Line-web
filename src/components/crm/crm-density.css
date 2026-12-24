@@ -1,25 +1,7 @@
 /* =============================================================
    CRM table density & ergonomics — audit phase 2 (2026-09-26)
-   DEF-06 sticky columns · DEF-07 inline selects · DEF-18 spec clamp
+   DEF-06 sticky columns · DEF-18 spec clamp
    ============================================================= */
-
-/* ── DEF-07: in-row selects read as light chips, not form fields ──
-   index.css forces `select { min-height: 52px !important }` (touch targets for public
-   forms); inside table rows that made every status/owner chip 60px tall. */
-.crm-layout .crm-table :is(.crm-status-select, .crm-agent-select) {
-  min-height: 0 !important;
-  height: auto !important;
-  line-height: 1.5 !important;
-}
-.crm-layout .crm-status-select-wrap,
-.crm-layout .crm-agent-select-wrap {
-  padding-block: 4px !important;
-  min-height: 28px;
-}
-/* The selects set outline:none — give the chip a visible keyboard focus instead */
-.crm-layout :is(.crm-status-select-wrap, .crm-agent-select-wrap):focus-within {
-  box-shadow: 0 0 0 2px var(--crm-card), 0 0 0 4px var(--crm-accent);
-}
 
 /* ── DEF-18: requirements cell capped at two lines ── */
 .crm-layout .crm-table td[data-label="المواصفات"] > div,
@@ -99,10 +81,6 @@
 html:not(.dark-theme):not([data-theme="dark"]) .crm-layout { --crm-canvas: var(--ui-surface); }
 
 /* ── DEF-17 / DEF-22: row click + keyboard triage ── */
-.crm-layout .crm-table tbody tr.crm-lead-row { cursor: pointer; }
-.crm-layout .crm-table tbody tr.crm-lead-row.is-kbd-active td { background: var(--crm-accent-soft) !important; }
-.crm-layout .crm-table tbody tr.crm-lead-row.is-kbd-active td:first-child { box-shadow: inset -3px 0 0 var(--crm-accent); }
-.crm-layout.ltr-dir .crm-table tbody tr.crm-lead-row.is-kbd-active td:first-child { box-shadow: inset 3px 0 0 var(--crm-accent); }
 .crm-kbd-hint {
   margin: 0 0 8px;
   font-size: var(--crm-text-xs);

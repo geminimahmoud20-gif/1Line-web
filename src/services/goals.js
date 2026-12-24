@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { setDoc } from './offlineWrites.js';
 
 // Monthly goals (crm_goals/current, shape and access in firestore.rules): staff read, a lead manager writes.
 

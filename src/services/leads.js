@@ -1,13 +1,16 @@
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 import { DESK_BY_ROLE, UNASSIGNED_DESK } from '../utils/rbacRules.js';
 import { enqueuePendingLead, readPendingLeads, writePendingLeads } from '../utils/leadQueue.js';
-import { collection, getDocs, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
+import { arrayUnion, collection, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
+import { writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
 import { notifyStaff, requestAutoAssign } from './staffNotify.js';
 import { submitPublicLead } from './publicLead.js';
 import { phoneVariants } from '../utils/phoneVariants.js';
 import { CONTACT_FIELDS, withoutContactFields } from '../utils/leadContactFields.js';
+import { isOfflineReady, offlineNow } from '../utils/offlineSession.js';
+import { addedEntries, newestFirst } from '../utils/leadHistoryMerge.js';
 
 // ===================== LEADS & OFFLINE SYNC QUEUE =====================
 
@@ -247,7 +250,7 @@ export const subscribeToLeads = (callback, maxCount = 150) => {
     // which the CRM needs to know the list is complete
     let unsubLeads = () => {};
     const start = () => { unsubLeads = onSnapshot(buildQuery(), { includeMetadataChanges: true }, (snapshot) => {
-      leads = snapshot.docs.map(d => ({ ...d.data(), id: d.id }));
+      leads = snapshot.docs.map(d => newestFirst({ ...d.data(), id: d.id }));
       if (desk) leads = leads.sort((x, y) => createdMillis(y) - createdMillis(x)).slice(0, maxCount);
       // fromCache snapshots can hold only this device's pending writes — not the full list
       meta = { fromCache: snapshot.metadata.fromCache };
@@ -317,6 +320,15 @@ export const updateLeadField = async (leadId, fieldUpdates) => {
       const leadRef = doc(db, 'leads', leadId);
       const { lead, contact } = splitLeadFields(fieldUpdates);
       const touchesContact = Object.keys(contact).length > 0 || 'assignedTo' in lead;
+      // Without internet the client's log here may be hours old by the time this is sent: add our own lines to
+      // whatever a colleague wrote meanwhile, instead of putting the whole old list back over it
+      if (isOfflineReady() && offlineNow()) {
+        const saved = (await getDoc(leadRef).catch(() => null))?.data() || {};
+        for (const list of ['activityLogs', 'stageHistory']) {
+          const added = addedEntries(saved[list], lead[list]);
+          if (added) lead[list] = arrayUnion(...added);
+        }
+      }
       const batch = writeBatch(db);
       // merge also supports leads that were created locally before Firebase
       // was connected, instead of failing because the document does not exist.
@@ -452,7 +464,7 @@ export const fetchAllLeadsForBackup = async () => {
       const q = lastDoc
         ? query(collection(db, 'leads'), orderBy('createdAt', 'desc'), startAfter(lastDoc), limit(500))
         : query(collection(db, 'leads'), orderBy('createdAt', 'desc'), limit(500));
-      const snap = await getDocs(q);
+      const snap = await getDocsFromServer(q);
       if (snap.empty) break;
       snap.docs.forEach((d) => leadDocs.push({ id: d.id, ...d.data() }));
       if (snap.docs.length < 500) break;
@@ -466,7 +478,7 @@ export const fetchAllLeadsForBackup = async () => {
     for (let i = 0; i < ids.length; i += 30) {
       const chunk = ids.slice(i, i + 30);
       try {
-        const cSnap = await getDocs(query(collection(db, 'lead_contacts'), where(documentId(), 'in', chunk)));
+        const cSnap = await getDocsFromServer(query(collection(db, 'lead_contacts'), where(documentId(), 'in', chunk)));
         cSnap.docs.forEach((cd) => contactsMap.set(cd.id, cd.data()));
       } catch (err) {
         console.warn('Backup fetch contacts chunk warning:', err);
@@ -522,7 +534,7 @@ export const restoreLeads = async (leads = []) => {
   try {
     for (let i = 0; i < uniqueValid.length; i += 30) {
       const chunk = uniqueValid.slice(i, i + 30);
-      const existing = await getDocs(query(collection(db, 'leads'), where(documentId(), 'in', chunk.map((l) => String(l.id)))));
+      const existing = await getDocsFromServer(query(collection(db, 'leads'), where(documentId(), 'in', chunk.map((l) => String(l.id)))));
       const present = new Set(existing.docs.map((d) => d.id));
       const batch = writeBatch(db);
       let writes = 0;
@@ -556,8 +568,8 @@ export const moveLeadsToArea = async (fromArea, toArea) => {
   if (!isFirebaseConfigured() || !db || !fromArea || !toArea) return { ok: false, moved: 0 };
   try {
     const [byArea, byDetails] = await Promise.all([
-      getDocs(query(collection(db, 'leads'), where('area', '==', fromArea))),
-      getDocs(query(collection(db, 'leads'), where('details.area', '==', fromArea))),
+      getDocsFromServer(query(collection(db, 'leads'), where('area', '==', fromArea))),
+      getDocsFromServer(query(collection(db, 'leads'), where('details.area', '==', fromArea))),
     ]);
     const changes = new Map();
     byArea.docs.forEach((d) => changes.set(d.id, { area: toArea }));
@@ -668,27 +680,34 @@ export const fetchClientOtherRequests = async (phoneOrWhatsapp, excludeLeadId = 
     const variants = phoneVariants(String(phoneOrWhatsapp));
     if (!variants || variants.length === 0) return [];
 
-    const foundIds = new Set();
+    // A desk's person may only query their own queue: without this filter the rules refuse the whole query
+    let claims = {};
+    try { claims = await getUserClaims(auth?.currentUser); } catch { /* rules decide */ }
+    const desk = claims?.desk || DESK_BY_ROLE[claims?.role] || null;
+    const deskFilter = desk ? [where('assignedTo', 'in', [desk, UNASSIGNED_DESK])] : [];
+
+    // The numbers live in lead_contacts, not on the lead: keep them, the client file matches requests by phone
+    const contacts = new Map();
     for (const field of ['phone', 'whatsapp', 'altPhone']) {
       try {
-        const snap = await getDocs(query(collection(db, 'lead_contacts'), where(field, 'in', variants.slice(0, 10)), limit(20)));
+        const snap = await getDocs(query(collection(db, 'lead_contacts'), where(field, 'in', variants.slice(0, 10)), ...deskFilter, limit(20)));
         snap.docs.forEach((d) => {
-          if (String(d.id) !== String(excludeLeadId)) foundIds.add(d.id);
+          if (String(d.id) !== String(excludeLeadId)) contacts.set(d.id, d.data());
         });
       } catch { /* rule limits or index */ }
     }
 
-    if (foundIds.size === 0) return [];
+    if (contacts.size === 0) return [];
 
     const results = [];
-    const idList = Array.from(foundIds).slice(0, 15);
     await Promise.all(
-      idList.map(async (id) => {
+      [...contacts.keys()].slice(0, 15).map(async (id) => {
         try {
           const lSnap = await getDoc(doc(db, 'leads', id));
-          if (lSnap.exists()) {
-            results.push({ id, ...lSnap.data() });
-          }
+          if (!lSnap.exists()) return;
+          const lead = { ...lSnap.data(), id };
+          LEAD_CONTACT_FIELDS.forEach((f) => { if (contacts.get(id)[f]) lead[f] = contacts.get(id)[f]; });
+          results.push(lead);
         } catch { /* skip */ }
       })
     );
@@ -819,6 +838,8 @@ export const claimLeadAtomic = async (leadId, staffName, options = {}) => {
   const targetDb = options.db || db;
   if (!targetDb) return { ok: false, reason: 'no-db' };
   if (!leadId || !staffName) return { ok: false, reason: 'invalid-argument' };
+  // First come, first served needs the server: a claim made offline could take a client a colleague already has
+  if (offlineNow()) return { ok: false, reason: 'offline' };
 
   const leadRef = doc(targetDb, 'leads', String(leadId));
   const contactRef = doc(targetDb, 'lead_contacts', String(leadId));

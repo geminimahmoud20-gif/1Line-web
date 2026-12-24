@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, getDocs, limit, orderBy, query, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp } from 'firebase/firestore';
+import { setDoc } from './offlineWrites.js';
 
 // Decision-pipeline daily snapshots (decision_snapshots/{dateKey}, shape and access in
 // firestore.rules): staff read, a lead manager writes. One doc per calendar day, overwritten

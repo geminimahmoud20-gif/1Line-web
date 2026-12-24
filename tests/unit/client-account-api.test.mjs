@@ -109,3 +109,45 @@ test('one phone number is rate-limited after repeated lookups', async () => {
   }
   assert.ok(statuses.at(-1) === 429, `expected the last request to be rate-limited, got ${statuses.at(-1)}`);
 });
+
+// ── GET: the team's list ─────────────────────────────────────────────────────
+const { GET } = await import('../../api/client-account.js');
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const token = (claims) => `${b64({ alg: 'none' })}.${b64(claims)}.`;
+const list = (claims, q = '') => GET(new Request(`https://www.1lineestate.com/api/client-account${q}`, { headers: claims ? { authorization: `Bearer ${token(claims)}` } : {} }));
+const page = (docs, next) => new Response(JSON.stringify({ documents: docs, ...(next ? { nextPageToken: next } : {}) }), { status: 200 });
+const docOf = (name) => ({ fields: { name: { stringValue: name }, whatsapp: { stringValue: '+201001234567' }, verificationToken: { stringValue: '1L-9' } } });
+const listFetch = (fn) => { globalThis.fetch = async (url) => (String(url).includes('/token') ? new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }), { status: 200 }) : fn(String(url))); };
+
+test('a token signed by nobody is refused outside the emulator', async () => {
+  assert.equal((await list({ role: 'super_admin' })).status, 401);
+  assert.equal((await list(null)).status, 401);
+});
+
+test('only lead managers get the list, every page of it, without the token', async (t) => {
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = 'localhost:9099';
+  t.after(() => { delete process.env.FIREBASE_AUTH_EMULATOR_HOST; });
+  let reads = 0;
+  listFetch((u) => { reads += 1; return u.includes('pageToken=n2') ? page([docOf('B')]) : page([docOf('A')], 'n2'); });
+  for (const claims of [{}, { role: 'viewer' }, { role: 'finance' }, { role: 'sales_agent' }, { staff: true, role: 'r1', perms: ['ld.all', 'ld.phone'] }]) {
+    assert.equal((await list(claims)).status, 403, JSON.stringify(claims));
+  }
+  assert.equal(reads, 0);
+  const res = await list({ role: 'sales_manager' });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.deepEqual(body.accounts.map((a) => a.name), ['A', 'B']);
+  assert.equal(body.truncated, false);
+  assert.equal(body.accounts[0].verificationToken, undefined);
+  assert.equal(reads, 2);
+  // the next screen is answered from the short cache; «تحديث» reads again
+  await list({ staff: true, role: 'r2', perms: ['ld.manage'] });
+  assert.equal(reads, 2);
+  await list({ admin: true }, '?fresh=1');
+  assert.equal(reads, 4);
+  // the daily quota is named, not hidden
+  listFetch(() => new Response('{}', { status: 429 }));
+  const q = await list({ admin: true }, '?fresh=1');
+  assert.equal(q.status, 503);
+  assert.equal((await q.json()).error, 'quota');
+});

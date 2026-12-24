@@ -1,9 +1,11 @@
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 import { canPublishInventoryUser, getUserClaims } from './auth.js';
 import { isManagerRole } from '../utils/stageGate.js';
+import { isOfflineReady, offlineNow } from '../utils/offlineSession.js';
 import { approvalStamp, STAFF_IDENTITY_FIELDS } from '../utils/publishApproval.js';
 
-import { collection, addDoc, doc, setDoc, deleteDoc, query, where, onSnapshot, serverTimestamp, writeBatch, deleteField, updateDoc, runTransaction } from 'firebase/firestore';
+import { collection, doc, query, where, onSnapshot, serverTimestamp, deleteField, runTransaction, getDocFromCache, FieldPath } from 'firebase/firestore';
+import { addDoc, setDoc, deleteDoc, writeBatch, updateDoc } from './offlineWrites.js';
 
 // ===================== PROPERTIES =====================
 
@@ -134,6 +136,23 @@ export const upsertCatalogItem = async (collectionName, item) => {
 };
 
 /**
+ * The same change without internet: only the fields that changed wait on the device, so sending them later does not
+ * undo what a colleague changed in the rest of the listing.
+ */
+async function patchLater(ref, id, patch, fallbackItem, approver) {
+  const snap = await getDocFromCache(ref).catch(() => null);
+  const base = snap?.exists() ? snap.data() : { ...(fallbackItem || {}), id };
+  const stamped = approvalStamp({ ...base, ...patch, id: base.id ?? id, deleted: false, updatedAt: new Date().toISOString() }, approver);
+  const { data, bytes } = toFirestorePayload(stamped);
+  if (bytes > MAX_DOC_BYTES) return { ok: false, reason: 'too-large' };
+  // Not in this device's copy: the whole item goes, as for a new one
+  const changed = snap?.exists() ? Object.keys({ ...base, ...data }).filter((k) => JSON.stringify(base[k]) !== JSON.stringify(data[k])) : Object.keys(data);
+  const fields = Object.fromEntries(changed.map((k) => [k, k in data ? data[k] : deleteField()]));
+  if (changed.length) await setDoc(ref, fields, { mergeFields: changed.map((k) => new FieldPath(k)) });
+  return { ok: true, item: stamped };
+}
+
+/**
  * Atomically merge a partial update (`patch`) into the latest server document using a Firestore
  * transaction, so concurrent edits from two staff members never wipe out each other's changes.
  */
@@ -145,6 +164,7 @@ export const patchCatalogItem = async (collectionName, id, patch = {}, fallbackI
   const approver = await currentApprover();
   const ref = doc(db, collectionName, String(id));
   try {
+    if (isOfflineReady() && offlineNow()) return await patchLater(ref, id, patch, fallbackItem, approver);
     const savedItem = await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       const base = snap.exists() ? snap.data() : (fallbackItem && typeof fallbackItem === 'object' ? fallbackItem : { id });

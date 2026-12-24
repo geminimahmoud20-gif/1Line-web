@@ -9,6 +9,15 @@ import { taskCounts, delegatedLate } from './tasks.js';
 
 const isOpen = (l) => !l.isArchived && l.status !== 'lost' && l.status !== 'closed' && l.status !== 'inactive';
 const NO_OWNER = (l) => !l.ownerUid && !l.ownerName && !l.claimedBy && (!l.assignedTo || l.assignedTo === 'Unassigned');
+/**
+ * The last moment of the local day as the ISO text follow-up dates are saved in. A date is stored either as a day
+ * («2026-12-24») or a full UTC time; compared with the bare day, every time later today counted as «not yet».
+ */
+export function endOfDayIso(now = Date.now()) {
+  const d = new Date(now);
+  d.setHours(23, 59, 59, 999);
+  return d.toISOString();
+}
 export const RESEND_AFTER_MS = 4 * 3600 * 1000;
 /** A salesperson with this many clients past the reply target is «متكدّس»: the manager hears who */
 export const PILE_LIMIT = 3;

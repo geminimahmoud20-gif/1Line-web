@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, Calendar, Car, Clock, Edit3, Trash2, ChevronRight, ChevronLeft, AlertTriangle, Search, FolderOpen, MoreHorizontal, ShieldAlert, TrendingUp, Users, Archive, Hourglass, CopyPlus, ArrowLeft, ArrowRight, Zap, FileText, Filter, Plus, Flame, Phone, Wallet, Sparkles, CheckCircle2, MapPin, Handshake, CheckCheck, PauseCircle, XCircle } from 'lucide-react';
+import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, ChevronRight, ChevronLeft, AlertTriangle, Search, ShieldAlert, TrendingUp, Users, ArrowLeft, ArrowRight, Zap, Filter, Plus, Sparkles, CheckCircle2, MapPin, Handshake, CheckCheck, PauseCircle, XCircle } from 'lucide-react';
 import SiteVisitModal from './SiteVisitModal';
 import FieldInspectionModal from './FieldInspectionModal';
 import KanbanCard from './KanbanCard';
@@ -14,22 +14,19 @@ import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { pipelineKind, askingPriceOf } from '../../utils/leadPipeline';
 import { ownerMessageFor } from '../../utils/ownerMessages';
-import { clientRoleOf } from '../../utils/clientRole';
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import StageDeliverableModal from './StageDeliverableModal';
 import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } from '../../services/stateMachineEngine';
 import { addTask } from '../../firebaseLazy';
-import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
-import { PageHeader, KpiRow, KpiTile, Chip, Button, Field, Input, useConfirm } from '../ui';
+import { KpiRow, KpiTile, Chip, Field, Input, useConfirm } from '../ui';
 import { archivePrompt } from '../../utils/deleteConfirm';
 import './kanban-redesign.css';
 import './kanban-mobile.css';
 import './kanban-decision.css';
 import './client-card.css';
-import { stageSinceMs, isStalled, daysLabel, shortMoney, moneyScale, STALE_DAYS, relativeTimeLabel } from '../../utils/pipelineCards';
-import PhoneText from './PhoneText';
-import { attentionOf, decisionList, attentionSummary, sortByAttention, BIG_DEAL } from '../../utils/dealSignals';
+import { stageSinceMs, isStalled, daysLabel, shortMoney, moneyScale } from '../../utils/pipelineCards';
+import { attentionOf, decisionList, attentionSummary, sortByAttention } from '../../utils/dealSignals';
 import { leadSituation, listingByLead } from '../../utils/leadSituation';
 import { generatePlaybookTasksForStage } from '../../utils/tasks';
 
@@ -48,14 +45,6 @@ const STAGE_ICONS = {
 const stageIcon = (stageId) => {
   const Icon = STAGE_ICONS[stageId] || Sparkles;
   return <Icon size={15} aria-hidden="true" />;
-};
-
-const leadInitials = (name) => {
-  const clean = String(name || '').trim();
-  if (!clean) return '؟';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
 };
 
 // Seven columns: five steps ending in «إغلاق» (a lead in the old «توقيع وحجز» step sits there too), then
@@ -165,7 +154,19 @@ export default function KanbanPipeline({
     return !prev;
   });
   const BASE_OR_SELLER = (filterType === 'seller' || filterType === 'broker') ? SELLER_COLUMNS : BASE_STAGES;
-  const PIPELINE_STAGES = showEndColumns ? BASE_OR_SELLER : BASE_OR_SELLER.slice(0, PROGRESS_COUNT);
+  // On the desktop board, the merged "الكل" tab keeps buyer and owner leads on two separate sets of
+  // columns — each worded for its own side — instead of one set of buyer-worded columns holding
+  // both (a lead's own type badge alone wasn't enough: the column itself read as buyer-only).
+  // Phone mode (one stage at a time, picked from BASE_OR_SELLER below) keeps its existing buyer-only
+  // wording for "الكل" for now — a second, smaller fix if it also needs splitting.
+  const isAllSplitView = !isPhone && filterType === 'all';
+  const sidedStages = (list, kind) => (showEndColumns ? list : list.slice(0, PROGRESS_COUNT)).map((s) => ({ ...s, kind }));
+  const PIPELINE_STAGES = isAllSplitView
+    ? [...sidedStages(BASE_STAGES, 'buyer'), ...sidedStages(SELLER_COLUMNS, 'seller')]
+    : (showEndColumns ? BASE_OR_SELLER : BASE_OR_SELLER.slice(0, PROGRESS_COUNT));
+  // The column's own data key (buyer/seller "new" no longer collide in the split "الكل" view);
+  // drag-and-drop still targets the plain stage id, which is the lead's real status value.
+  const colKey = (stage) => (stage.kind ? `${stage.kind}:${stage.id}` : stage.id);
   const phoneStageId = BASE_OR_SELLER.some((st) => st.id === phoneStage) ? phoneStage : BASE_OR_SELLER[0].id;
   const [searchQuery, setSearchQuery] = useState('');
   const [kanbanFilters, setKanbanFilters] = useState(EMPTY_KANBAN_FILTERS);
@@ -214,7 +215,7 @@ export default function KanbanPipeline({
     try { localStorage.setItem('oneline_kanban_collapsed_stages', JSON.stringify(next)); } catch { /* ignore storage error */ }
     return next;
   };
-  const collapseAll = () => setCollapsedStages(saveCollapsed(PIPELINE_STAGES.map((st) => st.id)));
+  const collapseAll = () => setCollapsedStages(saveCollapsed(PIPELINE_STAGES.map((st) => colKey(st))));
   const expandAll = () => setCollapsedStages(saveCollapsed([]));
 
   // A second scrollbar above the board, kept in sync, so wide boards scroll without going to the bottom
@@ -295,7 +296,10 @@ export default function KanbanPipeline({
     return 0;
   };
 
-  // Lead Type Badge
+  // Lead Type Badge. `lead.type` alone misses an owner/seller tagged another way (valuation,
+  // seller_instant, details.sellerRole/askingPrice, a sell-portal source, …) — isSellerLead() is
+  // the same check the buyer/seller counts and filters above already use, so the badge agrees with
+  // them instead of calling a seller a "مشتري" under the merged "الكل" tab.
   const getLeadTypeBadge = (lead) => {
     const type = lead.type || 'buyer';
     switch (type) {
@@ -309,6 +313,9 @@ export default function KanbanPipeline({
         return { label: isAr ? 'وسيط عقاري' : 'Broker', bg: 'var(--crm-info-soft)', color: 'var(--crm-info)', border: 'var(--crm-info-line)' };
       case 'buyer':
       default:
+        if (isSellerLead(lead)) {
+          return { label: isAr ? 'بائع (عرض عقار)' : 'Seller', bg: 'var(--crm-warn-soft)', color: 'var(--crm-warn)', border: 'var(--crm-warn-line)' };
+        }
         return { label: isAr ? 'مشتري' : 'Buyer', bg: 'var(--crm-info-soft)', color: 'var(--crm-info)', border: 'var(--crm-info-line)' };
     }
   };
@@ -431,14 +438,19 @@ export default function KanbanPipeline({
     let activeTotal = 0;
     let forecast = 0;
     let wonCount = 0;
-    BASE_OR_SELLER.forEach((s) => {
-      groups[s.id] = [];
-      stats[s.id] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
+    const initStages = isAllSplitView
+      ? [...BASE_STAGES.map((s) => ({ ...s, kind: 'buyer' })), ...SELLER_COLUMNS.map((s) => ({ ...s, kind: 'seller' }))]
+      : BASE_OR_SELLER;
+    initStages.forEach((s) => {
+      groups[colKey(s)] = [];
+      stats[colKey(s)] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
     });
     filteredLeads.forEach((l) => {
       if (onlyAttention && !attentionOf(l, { now, value: getLeadBudget(l) })) return;
       const rawStatus = l.status || 'new';
-      const st = boardColumnOf(rawStatus);
+      const stId = boardColumnOf(rawStatus);
+      // In the split "الكل" view a buyer's "new" and an owner's "new" are two different columns
+      const st = isAllSplitView ? `${isSellerLead(l) ? 'seller' : 'buyer'}:${stId}` : stId;
       if (!groups[st]) {
         groups[st] = [];
         stats[st] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
@@ -446,15 +458,15 @@ export default function KanbanPipeline({
       groups[st].push(l);
       stats[st].count += 1;
       if (rawStatus === 'closed') wonCount += 1;
-      if (PROGRESS_STAGE_IDS.includes(st)) activeTotal += 1;
+      if (PROGRESS_STAGE_IDS.includes(stId)) activeTotal += 1;
       const b = getLeadBudget(l);
       stats[st].totalVolume += b;
       if (b > 0) {
         stats[st].budgetedCount += 1;
         if (rawStatus === 'closing') {
           forecast += b * STAGE_WEIGHT.closing;
-        } else if (STAGE_WEIGHT[st] && st !== 'closed') {
-          forecast += b * STAGE_WEIGHT[st];
+        } else if (STAGE_WEIGHT[stId] && stId !== 'closed') {
+          forecast += b * STAGE_WEIGHT[stId];
         }
       } else {
         stats[st].unbudgetedCount += 1;
@@ -483,7 +495,7 @@ export default function KanbanPipeline({
       weightedForecast: Math.round(forecast),
       winRate: decided > 0 ? Math.round((wonCount / decided) * 100) : 0
     };
-  }, [filteredLeads, BASE_OR_SELLER, onlyAttention, now, boardSort]);
+  }, [filteredLeads, BASE_OR_SELLER, isAllSplitView, onlyAttention, now, boardSort]);
 
   // Clients who only registered an account: counted apart so none is forgotten
   const accountCount = useMemo(() => leads.filter((l) => !l.isArchived && isOpenLead(l) && matchesType(l, 'account')).length, [leads]);
@@ -1110,33 +1122,34 @@ export default function KanbanPipeline({
         style={{
           display: 'grid',
           gridTemplateColumns: isPhone ? 'minmax(0, 1fr)' : PIPELINE_STAGES.map((s) => {
-            if (collapsedStages.includes(s.id)) return '50px';
-            const empty = !(leadsByStage[s.id] || []).length;
+            if (collapsedStages.includes(colKey(s))) return '50px';
+            const empty = !(leadsByStage[colKey(s)] || []).length;
             if (compact) return empty ? 'minmax(155px, 0.55fr)' : 'minmax(220px, 1fr)';
             return empty ? 'minmax(195px, 0.65fr)' : 'minmax(272px, 1fr)';
           }).join(' ')
         }}
       >
         {(isPhone ? BASE_OR_SELLER.filter((st) => st.id === phoneStageId) : PIPELINE_STAGES).map((stage) => {
-          const isCollapsed = !isPhone && collapsedStages.includes(stage.id);
-          const allStageLeads = leadsByStage[stage.id] || [];
+          const stageKey = colKey(stage);
+          const isCollapsed = !isPhone && collapsedStages.includes(stageKey);
+          const allStageLeads = leadsByStage[stageKey] || [];
           const isFilteringActive = Boolean(searchQuery.trim() || hasActiveKanbanFilters(kanbanFilters) || onlyAttention);
-          const isOpen = isFilteringActive || openStages.includes(stage.id);
+          const isOpen = isFilteringActive || openStages.includes(stageKey);
           const stageLeads = isOpen ? allStageLeads : allStageLeads.slice(0, CARDS_PER_STAGE);
           const hiddenCount = allStageLeads.length - stageLeads.length;
-          const { count, totalVolume, unbudgetedCount } = stageStatsMap[stage.id] || { count: 0, totalVolume: 0, unbudgetedCount: 0 };
-          const isDragOver = dragOverStageId === stage.id;
+          const { count, totalVolume, unbudgetedCount } = stageStatsMap[stageKey] || { count: 0, totalVolume: 0, unbudgetedCount: 0 };
+          const isDragOver = dragOverStageId === stageKey;
 
           if (isCollapsed) {
             return (
               <div
-                key={stage.id}
+                key={stageKey}
                 data-stage-id={stage.id}
                 className={`kanban-stage-column is-collapsed${isDragOver ? ' is-dragover' : ''}`}
-                onDragOver={(e) => handleDragOver(e, stage.id)}
-                onDragLeave={() => setDragOverStageId((prev) => (prev === stage.id ? null : prev))}
+                onDragOver={(e) => handleDragOver(e, stageKey)}
+                onDragLeave={() => setDragOverStageId((prev) => (prev === stageKey ? null : prev))}
                 onDrop={(e) => handleDrop(e, stage.id)}
-                onClick={() => toggleStageCollapse(stage.id)}
+                onClick={() => toggleStageCollapse(stageKey)}
                 title={isAr ? `انقر لتوسيع مرحلة "${stage.title_ar}" (${count} صفقات)` : `Click to expand "${stage.title_en}" (${count})`}
               >
                 <button
@@ -1144,7 +1157,7 @@ export default function KanbanPipeline({
                   className="kanban-stage-collapse-btn"
                   onClick={(e) => {
                     e.stopPropagation();
-                    toggleStageCollapse(stage.id);
+                    toggleStageCollapse(stageKey);
                   }}
                   title={isAr ? 'توسيع المرحلة' : 'Expand stage'}
                 >
@@ -1164,13 +1177,13 @@ export default function KanbanPipeline({
 
           return (
             <div
-              key={stage.id}
+              key={stageKey}
               data-stage-id={stage.id}
               className={`kanban-stage-column${isDragOver ? ' is-dragover' : ''}`}
-              onDragOver={(e) => handleDragOver(e, stage.id)}
+              onDragOver={(e) => handleDragOver(e, stageKey)}
               onDragLeave={(e) => {
                 if (!e.currentTarget.contains(e.relatedTarget)) {
-                  setDragOverStageId((prev) => (prev === stage.id ? null : prev));
+                  setDragOverStageId((prev) => (prev === stageKey ? null : prev));
                 }
               }}
               onDrop={(e) => handleDrop(e, stage.id)}
@@ -1180,7 +1193,7 @@ export default function KanbanPipeline({
                 <div className="kb-col-bar" data-stage-id={stage.id}>
                   <div className="kb-col-bar__start">
                     <span className="kb-col-bar__icon">{stageIcon(stage.id)}</span>
-                    <h2 className="kanban-stage-title">{isAr ? stage.title_ar : stage.title_en}</h2>
+                    <h2 className="kanban-stage-title" title={isAr ? stage.title_ar : stage.title_en}>{isAr ? stage.title_ar : stage.title_en}</h2>
                     <span className="kanban-stage-count-pill">{count}</span>
                   </div>
                   <div className="kanban-stage-actions">
@@ -1203,7 +1216,7 @@ export default function KanbanPipeline({
                       className="kb-col-bar__btn"
                       onClick={(e) => {
                         e.stopPropagation();
-                        toggleStageCollapse(stage.id);
+                        toggleStageCollapse(stageKey);
                       }}
                       title={isAr ? 'طي هذا العمود لتقليل العرض' : 'Collapse column'}
                       aria-label={isAr ? 'طي العمود' : 'Collapse'}
@@ -1268,7 +1281,10 @@ export default function KanbanPipeline({
                     const isPropRejected = linkedProp?.approval === 'rejected' || linkedProp?.status === 'rejected';
                     const situation = leadSituation(lead, linkedProp);
 
-                    const stageIndex = PIPELINE_STAGES.findIndex(s => s.id === boardColumnOf(lead.status));
+                    // The lead's own stage list (buyer or seller wording), not PIPELINE_STAGES: in the
+                    // split "الكل" view that array holds both sides' "new"/"contacted"/... ids, and a
+                    // plain id search would always resolve to whichever side comes first in the array.
+                    const stageIndex = stagesOfLead(lead).findIndex(s => s.id === boardColumnOf(lead.status));
 
                     return (
                       <KanbanCard
@@ -1304,7 +1320,7 @@ export default function KanbanPipeline({
                         onScheduleVisit={setSchedulingVisitLead}
                         onInspectLead={setInspectionLead}
                         onArchive={handleArchive}
-                        onDeleteLead={onDeleteLead ? handleDeleteLead : null}
+                        onAskDelete={onDeleteLead ? handleDeleteLead : null}
                         onUpdateLead={onUpdateLead}
                         onClassify={handleClassify}
                         clientTypes={CLIENT_TYPES}
@@ -1318,7 +1334,7 @@ export default function KanbanPipeline({
                     type="button"
                     className="kanban-stage-more"
                     aria-expanded={isOpen}
-                    onClick={() => toggleStageOpen(stage.id)}
+                    onClick={() => toggleStageOpen(stageKey)}
                   >
                     {isOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
                     {isOpen

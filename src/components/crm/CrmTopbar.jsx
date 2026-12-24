@@ -1,8 +1,10 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useSyncExternalStore } from 'react';
 import './team-notes.css';
-import { Menu, Search, X, Plus, ChevronDown, Bell, Lock, Rocket, Globe, LogOut, Users, Building, Zap, Sparkles, CheckCircle2, AlertTriangle, ArrowRight, ArrowLeft, UserRound, House, Eye, Download, Inbox } from 'lucide-react';
+import { Menu, Search, X, Plus, ChevronDown, Bell, Lock, Rocket, Globe, LogOut, Users, Building, Zap, Sparkles, CheckCircle2, AlertTriangle, ArrowRight, ArrowLeft, UserRound, House, Eye, Download, Inbox, WifiOff } from 'lucide-react';
 import { getMergedCrmRoles } from './crmRoles';
 import InstallAppButton from '../common/InstallAppButton';
+import { offlineShellState, subscribeOfflineShell } from '../../utils/offlineShell';
+import { canUnlockOffline } from '../../utils/offlineSession';
 import { LOCK_OPTIONS, getLockMinutes, setLockMinutes, lockLabel, markCrmActive } from '../../utils/idleLock';
 import { getActiveAccessConfig, subscribeToAccessConfig } from '../../services/accessConfig';
 import { desktopAlertsState, enableDesktopAlerts, describeDownload, panelHeadline, intakeHeadline, INTAKE_KINDS } from '../../utils/newLeadAlerts';
@@ -11,7 +13,7 @@ import { ageLabel } from '../../utils/inboxView';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import PhoneText from './PhoneText';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
-import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { phoneMatchesQuery, isSellerLead } from '../../utils/crmLeadViews';
 import { normalizePhoneNumber } from '../../utils/securityShield';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +24,7 @@ const SHORTCUT_LABEL = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.te
 // What a request is, for the bell's icon: an owner offering a unit, a viewing, or a buyer
 const leadKind = (l) => {
   if (l?.type === 'visit' || l?.type === 'viewing') return 'viewing';
-  if (l?.type === 'seller' || l?.type === 'valuation' || l?.landingPage === '/sell') return 'seller';
+  if (l?.landingPage === '/sell' || isSellerLead(l)) return 'seller';
   return 'buyer';
 };
 const KIND_ICON = { seller: House, viewing: Eye, buyer: UserRound };
@@ -46,6 +48,7 @@ export default function CrmTopbar({
   setActiveTab,
   systemSubTab,
   onLogout,
+  onLock,
   setShowGoLiveWizard,
   onToggleMobileSidebar,
   onRequestOpen,
@@ -58,6 +61,7 @@ export default function CrmTopbar({
   const [showUserMenu, setShowUserMenu] = useState(false);
   // This device's auto-lock delay (utils/idleLock); the CRM page applies it
   const [lockMinutes, setLockMinutesState] = useState(getLockMinutes);
+  const offlineShell = useSyncExternalStore(subscribeOfflineShell, offlineShellState, offlineShellState);
   const [notifTab, setNotifTab] = useState('all'); // 'all' | 'leads' | 'downloads' | 'demands'
   const [alertsState, setAlertsState] = useState(desktopAlertsState);
   const [accessCfg, setAccessCfg] = useState(getActiveAccessConfig);
@@ -181,6 +185,7 @@ export default function CrmTopbar({
     demands: isAr ? 'طلبات المشترين' : 'Buyer Demands',
     projects: isAr ? 'المشروعات الكبرى' : 'Mega Projects',
     tasks: isAr ? 'مهامي' : 'My tasks',
+    chat: isAr ? 'محادثة الفريق' : 'Team chat',
     performance: isAr ? 'مركز التقارير' : 'Reports Center',
     campaigns: isAr ? 'تقرير الحملات' : 'Campaign Report',
     ads: isAr ? 'الإعلانات والحملات' : 'Ads & Campaigns',
@@ -193,12 +198,15 @@ export default function CrmTopbar({
   };
 
   const systemSubTitles = {
+    team: isAr ? 'الفريق والصلاحيات' : 'Team & roles',
     areas: isAr ? 'المناطق والأحياء' : 'Districts CMS',
     corporate: isAr ? 'هوية المؤسس والشركة' : 'Corporate & Founder CMS',
     site: isAr ? 'إعدادات الموقع' : 'Site settings',
     backup: isAr ? 'النسخ الاحتياطي والبيانات' : 'Backups & Restore',
+    alerts: isAr ? 'تنبيهات الطلبات' : 'Request alerts',
     automation: isAr ? 'الأتمتة والتنبيهات' : 'Automations',
-    errors: isAr ? 'أخطاء الموقع' : 'Site errors'
+    errors: isAr ? 'أخطاء الموقع' : 'Site errors',
+    uikit: isAr ? 'مكتبة التصميم' : 'UI kit'
   };
 
   const currentTabName = tabTitles[activeTab] || activeTab;
@@ -728,6 +736,22 @@ export default function CrmTopbar({
                   {LOCK_OPTIONS.map((m) => <option key={m} value={m}>{lockLabel(m, isAr)}</option>)}
                 </select>
               </label>
+              {(offlineShell === 'ready' || offlineShell === 'reload') && (
+                <div className="crm-user-menu__info">
+                  <WifiOff size={14} aria-hidden="true" />
+                  <span>{offlineShell === 'reload'
+                    ? (isAr ? 'حدّث الصفحة مرة علشان الجهاز يشتغل من غير إنترنت' : 'Reload once so this device can work offline')
+                    : canUnlockOffline()
+                    ? (isAr ? 'الجهاز ده جاهز يشتغل من غير إنترنت' : 'This device is ready to work offline')
+                    : (isAr ? 'علشان يفتح من غير إنترنت، اخرج وادخل مرة بكلمة السر' : 'Sign out and in once so the password works offline')}</span>
+                </div>
+              )}
+              {onLock && (
+                <button type="button" role="menuitem" className="crm-user-menu__item" onClick={() => { setShowUserMenu(false); onLock(); }}>
+                  <Lock size={16} aria-hidden="true" />
+                  <span>{isAr ? 'اقفل اللوحة دلوقتي' : 'Lock now'}</span>
+                </button>
+              )}
               <div className="crm-user-menu__divider" />
               <button type="button" role="menuitem" className="crm-user-menu__item is-danger" onClick={onLogout}>
                 <LogOut size={16} aria-hidden="true" />

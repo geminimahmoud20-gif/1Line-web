@@ -15,7 +15,7 @@ import SystemSection, { RestrictedSection } from '../components/crm/SystemSectio
 import { announceNewLeads, announceDownloads, announceIntake } from '../utils/newLeadAlerts';
 import { unlockChimeOnFirstTouch } from '../utils/notificationHub';
 import { getDynamicPhone } from '../utils/founderCmsData';
-import { subscribeToClientDownloads, subscribeToIntake, logoutUser, stripStaffIdentity, updateTask, addTaskWithId, loadSettings } from '../firebaseLazy';
+import { subscribeToClientDownloads, subscribeToIntake, stripStaffIdentity, updateTask, addTaskWithId, loadSettings } from '../firebaseLazy';
 import { hasStaffIdentity } from '../utils/publishApproval';
 import useIdleLock from '../components/crm/useIdleLock';
 import { setManifestFor } from '../utils/appManifest';
@@ -64,6 +64,9 @@ import { getAreas } from '../utils/areasData';
 import { findExistingLeadListing } from '../utils/listingDedupe';
 import { buildPrepopulatedPropertyFromLead, mergeInspectionDataIntoListing } from '../utils/supplyGapMatcher';
 import { userDisplayName } from '../utils/assignees';
+import { checkPasswordOffline, canUnlockOffline, offlineNow, unlockDevice, OFFLINE_DAYS } from '../utils/offlineSession';
+import { prepareOfflineCrm } from '../utils/offlineShell';
+import OfflineBar from '../components/crm/OfflineBar';
 import { setActorName } from '../utils/actorName';
 import './CrmPage.app.css';
 
@@ -96,7 +99,7 @@ export default function CrmPage({
   onDeleteDemand,
   onUnpublishDemand
 }) {
-  const { isAuthInitializing, authSlow, currentUser, userRole } = useAuth();
+  const { isAuthInitializing, authSlow, currentUser, userRole, lockCrm, unlockCrm } = useAuth();
   const { handleImportProperties, handleImportLeads, requestLiveCatalog } = useProperties();
   // Staff edit the catalog: switch from the cached public copy to the live listener
   useEffect(() => { if (currentUser) requestLiveCatalog(); }, [currentUser, requestLiveCatalog]);
@@ -122,6 +125,8 @@ export default function CrmPage({
       }
     }
   }, [setCrmAuthenticated]);
+  // Once signed in, keep the CRM's own files on the device so it opens without internet
+  useEffect(() => (crmAuthenticated ? prepareOfflineCrm() : undefined), [crmAuthenticated]);
   // While the CRM is open, "Install" installs the 1Line CRM app (crm.webmanifest), not the site
   useEffect(() => {
     setManifestFor('/crm');
@@ -221,7 +226,7 @@ export default function CrmPage({
   // Private chats: one subscription for the sidebar's unread count and the chat page
   usePrivateChatsSync(currentUser?.uid);
   const { unread: unreadChatCount } = usePrivateChats(currentUser?.uid);
-  const { tasks: allTasks, ready: tasksReady } = useTasks();
+  const { tasks: allTasks, synced: tasksSynced } = useTasks();
   // Team notes and chat: this person's name card (so colleagues can @mention them), the colleagues' cards, and
   // the messages addressed to them, which ring and toast when one arrives while the CRM is open
   const teamSelf = currentUser?.uid ? {
@@ -255,11 +260,11 @@ export default function CrmPage({
     }
   }, [allTasks, leads, crmAuthenticated]);
   // A client who was given to this person by hand (or by a manager) gets the same first-week follow-up the
-  // automatic assignment makes, once the person's tasks are loaded and show none for him
+  // automatic assignment makes, once the server's own list of the person's tasks shows none for him
   const cadenced = useRef(new Set());
   useEffect(() => {
     const uid = currentUser?.uid;
-    if (!crmAuthenticated || !tasksReady || !uid || !can.editLeads) return;
+    if (!crmAuthenticated || !tasksSynced || !uid || !can.editLeads) return;
     const todo = leadsNeedingCadence(leads, allTasks, uid).filter((l) => !cadenced.current.has(l.id));
     if (!todo.length) return;
     todo.forEach((l) => cadenced.current.add(l.id));
@@ -271,7 +276,7 @@ export default function CrmPage({
         for (const { id, task } of cadenceTasks({ lead: l, seller, createdBy: uid })) await addTaskWithId(id, task);
       }
     })();
-  }, [allTasks, tasksReady, leads, crmAuthenticated, currentUser, can.editLeads]);
+  }, [allTasks, tasksSynced, leads, crmAuthenticated, currentUser, can.editLeads]);
   const canAddMap = { lead: can.editLeads, property: can.editListings, demand: can.manageDemands, project: can.editProjects, retarget: can.retarget };
   // Returns false when blocked so callers that check `=== false` don't report success
   const guard = (allowed, fn) => (...args) => {
@@ -295,12 +300,11 @@ export default function CrmPage({
   const [showPassword, setShowPassword] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [loginError, setLoginError] = useState('');
-  // Auto-lock after the chosen idle minutes (top bar → account menu): sign out, ask for the password again
+  // Auto-lock after the chosen idle minutes (top bar → account menu), or «اقفل اللوحة دلوقتي»: ask for the password again
   const lockForIdle = useCallback(async () => {
     try { sessionStorage.setItem(LOCKED_FLAG, '1'); sessionStorage.removeItem('crm_auth'); } catch { /* storage unavailable */ }
-    try { await logoutUser(); } catch { /* already signed out */ }
-    setCrmAuthenticated(false);
-  }, [setCrmAuthenticated]);
+    await lockCrm();
+  }, [lockCrm]);
   useIdleLock(crmAuthenticated, lockForIdle);
   if (!crmAuthenticated && typeof window !== 'undefined') {
     let idleLocked = false;
@@ -324,6 +328,7 @@ export default function CrmPage({
     }
   }
   const [isVerifying, setIsVerifying] = useState(false);
+  const [replaceOwnerFor, setReplaceOwnerFor] = useState(''); // the email that was warned about another member's unsent changes
   const [resetNotice, setResetNotice] = useState(null); // { ok: boolean, text: string }
   const [resetSending, setResetSending] = useState(false);
   const [resetCooldownUntil, setResetCooldownUntil] = useState(0);
@@ -619,6 +624,25 @@ export default function CrmPage({
       return;
     }
 
+    // The password this device remembers, when the sign-in service can't be reached
+    const openOffline = async () => {
+      const check = await checkPasswordOffline(email, password);
+      if (check.ok) {
+        if (unlockCrm(check.uid)) { resetFailedAttempts(); return { success: true }; }
+        return { success: false, message: isAr ? 'مفيش إنترنت، والحساب محتاج يدخل مرة وهو متصل.' : 'No connection, and this account needs to sign in online once.' };
+      }
+      if (check.reason === 'wrong') {
+        recordFailedAttempt();
+        return { success: false, message: isAr ? 'كلمة السر غلط.' : 'Wrong password.' };
+      }
+      return {
+        success: false,
+        message: check.reason === 'expired'
+          ? (isAr ? `عدّى أكتر من ${OFFLINE_DAYS} أيام من غير إنترنت. اتصل بالنت وادخل مرة علشان تكمل.` : `More than ${OFFLINE_DAYS} days without a connection. Go online and sign in once to continue.`)
+          : (isAr ? 'مفيش إنترنت. أول دخول على الجهاز ده لازم يكون بإنترنت، وبعدها يفتح من غيره.' : 'No connection. The first sign-in on this device needs one; after that it opens without.')
+      };
+    };
+
     let res;
     if (!isFirebaseAuthAvailable()) {
       // 🔒 Cryptographically secure salted SHA-256 verification with brute-force rate limiter
@@ -641,9 +665,21 @@ export default function CrmPage({
         return;
       }
       try {
-        await loginUser(email, password);
-        resetFailedAttempts();
-        res = { success: true };
+        if (offlineNow()) {
+          res = await openOffline();
+        } else {
+          const { reload } = await loginUser(email, password, { replaceOwner: replaceOwnerFor === email });
+          resetFailedAttempts();
+          unlockDevice();
+          if (reload) {
+            sessionStorage.setItem('crm_auth', 'true');
+            markCrmActive();
+            window.location.reload();
+            return;
+          }
+          unlockCrm();
+          res = { success: true };
+        }
       } catch (err) {
         // Fallback: in development or if local admin credentials match
         let localFallback = false;
@@ -661,7 +697,17 @@ export default function CrmPage({
           }
         }
 
-        if (!localFallback) {
+        if (!localFallback && err?.code === 'crm/unsent-changes') {
+          setReplaceOwnerFor(email);
+          res = {
+            success: false,
+            message: isAr
+              ? `على الجهاز ده ${err.count} تعديل لسه مترفعش لحساب ${err.email}. الأحسن صاحبه يدخل ويرفعهم. لو دوست «تسجيل الدخول» تاني هيتمسحوا.`
+              : `This device holds ${err.count} changes not uploaded yet from ${err.email}. They should sign in to upload them. Signing in again here will erase them.`
+          };
+        } else if (!localFallback && err?.code === 'auth/network-request-failed' && canUnlockOffline()) {
+          res = await openOffline();
+        } else if (!localFallback) {
           const errCode = err?.code || '';
           if (errCode !== 'auth/network-request-failed') recordFailedAttempt();
           let genericMsg = isAr 
@@ -989,6 +1035,7 @@ export default function CrmPage({
             sessionStorage.removeItem('crm_auth');
             if (onLogout) onLogout();
           }}
+          onLock={lockForIdle}
           triggerToast={triggerToast}
           showGoLiveWizard={showGoLiveWizard}
           setShowGoLiveWizard={setShowGoLiveWizard}
@@ -1047,6 +1094,7 @@ export default function CrmPage({
           <MessagesHub uid={currentUser?.uid} lang={lang} hidden={activeTab === 'chat'} onOpenMention={openMention} />
           {/* The setup notices share one card instead of stacking as separate boxes above every page */}
           <div className="crm-notices">
+            <OfflineBar isAr={isAr} />
             <LeadsLoadError />
             {can.editLeads && (
               <PushReminderPrompt manager={Boolean(can.campaigns)} name={userDisplayName(currentUser)} />
@@ -1085,6 +1133,7 @@ export default function CrmPage({
             <DemandsManagerPanel
               openRequest={openRequest}
               readOnly={!can.manageDemands}
+              seesAccounts={can.campaigns}
               demands={demands}
               properties={properties}
               onAddDemand={guard(can.manageDemands, onAddDemand)}

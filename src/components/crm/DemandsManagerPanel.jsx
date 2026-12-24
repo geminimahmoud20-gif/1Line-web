@@ -16,7 +16,11 @@ import { formatWhatsAppPhone, scoreForBuyer, MATCH_THRESHOLD } from '../../utils
 import { liveListings } from '../../utils/marketStats';
 import { recordTimeLabel } from '../../utils/relativeTime';
 import { phoneProblem } from '../../utils/contactValidation';
+import { validateCashBudget, validateInstallmentPlan } from '../../utils/buyerRequest';
 import { useConfirm } from '../ui';
+import AccountBadge from './AccountBadge';
+import usePlatformAccounts from '../../hooks/usePlatformAccounts';
+import { accountStatus } from '../../utils/platformAccounts';
 import './demands-approval.css';
 
 
@@ -34,8 +38,10 @@ export default function DemandsManagerPanel({
   canPublish: canPublishProp,
   triggerToast,
   openRequest = null,
-  readOnly = false
+  readOnly = false,
+  seesAccounts = false
 }) {
+  const platform = usePlatformAccounts(seesAccounts);
   const confirm = useConfirm();
   // Only the general manager, or a role with «ينشر», publishes a request (firestore.rules enforces it too)
   const isManager = canPublishProp ?? userRole === 'super_admin';
@@ -46,6 +52,7 @@ export default function DemandsManagerPanel({
   const [typeFilter, setTypeFilter] = useState('all');
   const [areaFilter, setAreaFilter] = useState('all');
   const [urgencyFilter, setUrgencyFilter] = useState('all');
+  const [paymentFilter, setPaymentFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingDemand, setEditingDemand] = useState(null);
@@ -65,21 +72,26 @@ export default function DemandsManagerPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once, when the list first arrives
   }, [canPublish, hasDemands]);
 
-  // Auto-matching properties: the same scoring engine (type + area + budget + size + payment,
-  // all firm requirements) used everywhere else in the CRM, over published/priced units only —
-  // a sold, hidden, draft or trashed listing is never offered as a match.
+  // Auto-matching properties: the same scoring engine (type + area + budget + down/monthly + size + payment)
+  // sorted highest score first.
   const getMatchingProperties = (demand) => {
     if (!demand || !properties || properties.length === 0) return [];
-    return liveListings(properties).filter((p) => {
+    const scored = [];
+    for (const p of liveListings(properties)) {
       const fit = scoreForBuyer(p, {
         propertyType: demand.type,
         area: demand.area,
         budget: demand.budget,
+        down: demand.down || demand.downPayment,
+        monthly: demand.monthly || demand.monthlyInstallment,
         minSize: demand.minSize,
         paymentMethod: demand.paymentMethod
       });
-      return fit && fit.score >= MATCH_THRESHOLD;
-    });
+      if (fit && fit.score >= MATCH_THRESHOLD) {
+        scored.push({ ...p, _matchScore: fit.score, _matchReasons: fit.reasons || [] });
+      }
+    }
+    return scored.sort((a, b) => b._matchScore - a._matchScore);
   };
 
   // Memoized Filtered List
@@ -92,6 +104,11 @@ export default function DemandsManagerPanel({
       if (typeFilter !== 'all' && demand.type !== typeFilter) return false;
       if (areaFilter !== 'all' && !inArea(demand.area, areaFilter, getAreas())) return false;
       if (urgencyFilter !== 'all' && (demand.urgency || 'medium') !== urgencyFilter) return false;
+      if (paymentFilter !== 'all') {
+        const isInst = /تقسيط|installment/i.test(String(demand.paymentMethod || ''));
+        if (paymentFilter === 'installments' && !isInst) return false;
+        if (paymentFilter === 'cash' && isInst) return false;
+      }
 
       if (searchQuery.trim()) {
         const q = normalizeArabicText(searchQuery);
@@ -104,7 +121,7 @@ export default function DemandsManagerPanel({
       }
       return true;
     });
-  }, [demands, statusFilter, typeFilter, areaFilter, urgencyFilter, searchQuery]);
+  }, [demands, statusFilter, typeFilter, areaFilter, urgencyFilter, paymentFilter, searchQuery]);
 
   const handleExportCsv = () => {
     const headers = {
@@ -232,6 +249,33 @@ export default function DemandsManagerPanel({
       return;
     }
 
+    const isInst = formData.paymentMethod === 'installments' || formData.paymentMethod === 'installment';
+    let instFields = {};
+    if (isInst) {
+      const instCheck = validateInstallmentPlan({
+        down: formData.downPayment ?? formData.down,
+        monthly: formData.monthlyInstallment ?? formData.monthly,
+        isAr
+      });
+      if (!instCheck.ok) {
+        triggerToast?.(instCheck.message, 'error');
+        return;
+      }
+      instFields = {
+        paymentMethod: 'installments',
+        down: instCheck.downNum,
+        downPayment: instCheck.downNum,
+        monthly: instCheck.monthlyNum,
+        monthlyInstallment: instCheck.monthlyNum
+      };
+    } else if (formData.paymentMethod === 'cash') {
+      const cashCheck = validateCashBudget({ budget: parsedBudget, isAr });
+      if (!cashCheck.ok) {
+        triggerToast?.(cashCheck.message, 'error');
+        return;
+      }
+    }
+
     if (formData.phone && formData.phone.trim()) {
       const pErr = phoneProblem(formData.phone.trim(), null, isAr);
       if (pErr) {
@@ -242,6 +286,7 @@ export default function DemandsManagerPanel({
 
     const demandPayload = {
       ...formData,
+      ...instFields,
       area_ar: areaObj.name_ar || areaObj.label_ar || '',
       area_en: areaObj.name_en || areaObj.label_en || areaObj.name_ar || '',
       budget: parsedBudget,
@@ -474,6 +519,17 @@ export default function DemandsManagerPanel({
               <option value="low">{isAr ? 'تخطيط استثماري' : 'Future Planning'}</option>
             </select>
 
+            <select
+              value={paymentFilter}
+              aria-label={isAr ? 'تصفية حسب طريقة الدفع' : 'Filter by payment'}
+              onChange={(e) => setPaymentFilter(e.target.value)}
+              className="crm-select-custom-pill"
+            >
+              <option value="all">{isAr ? 'كل طرق الدفع' : 'All payment methods'}</option>
+              <option value="cash">{isAr ? 'كاش فوري' : 'Cash'}</option>
+              <option value="installments">{isAr ? 'تقسيط' : 'Installments'}</option>
+            </select>
+
             <div className="crm-search-pill-wrapper" style={{ minWidth: '220px' }}>
               <Search size={15} className="crm-search-pill-icon" />
               <input
@@ -654,7 +710,8 @@ export default function DemandsManagerPanel({
                         <div>
                           <strong style={{ color: 'var(--crm-warn)' }}>
                             {demand.clientName || (isAr ? 'عميل بدون اسم' : 'Anonymous Buyer')}
-                          </strong>
+                          </strong>{' '}
+                          <AccountBadge status={accountStatus(demand, platform.index, platform)} isAr={isAr} showNo />
                           {demand.phone && (
                             <div style={{ color: 'var(--crm-muted)', marginTop: '2px', direction: 'ltr', textAlign: 'right' }}>
                               {canViewPhone ? demand.phone : maskPhoneNumber(demand.phone, userRole)}

@@ -69,16 +69,6 @@ const QUESTIONS = [
 const digits = (v) => String(v ?? '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/\D/g, '').slice(0, 9);
 const money = (v) => (v ? Number(v).toLocaleString('en-US') : '');
 
-function OptionButton({ checked, onClick, Icon, label, sub }) {
-  return (
-    <button type="button" role="radio" aria-checked={checked}
-      className={`mt-option${checked ? ' is-on' : ''}`} onClick={onClick}>
-      <span className="mt-option-icon"><Icon size={20} aria-hidden="true" /></span>
-      <span className="mt-option-text"><strong>{label}</strong>{sub && <small>{sub}</small>}</span>
-    </button>
-  );
-}
-
 // Area step: a flat ~20-chip list reads as noise, so sub-areas are grouped under their main area
 // (the same main/sub split the CRM's area manager already arranges areas into) — a main area with
 // sub-areas opens into its own short block instead of adding to one long row of near-duplicate chips.
