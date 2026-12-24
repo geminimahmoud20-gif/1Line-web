@@ -295,7 +295,10 @@ export default function KanbanPipeline({
     return 0;
   };
 
-  // Lead Type Badge
+  // Lead Type Badge. `lead.type` alone misses an owner/seller tagged another way (valuation,
+  // seller_instant, details.sellerRole/askingPrice, a sell-portal source, …) — isSellerLead() is
+  // the same check the buyer/seller counts and filters above already use, so the badge agrees with
+  // them instead of calling a seller a "مشتري" under the merged "الكل" tab.
   const getLeadTypeBadge = (lead) => {
     const type = lead.type || 'buyer';
     switch (type) {
@@ -309,6 +312,9 @@ export default function KanbanPipeline({
         return { label: isAr ? 'وسيط عقاري' : 'Broker', bg: 'var(--crm-info-soft)', color: 'var(--crm-info)', border: 'var(--crm-info-line)' };
       case 'buyer':
       default:
+        if (isSellerLead(lead)) {
+          return { label: isAr ? 'بائع (عرض عقار)' : 'Seller', bg: 'var(--crm-warn-soft)', color: 'var(--crm-warn)', border: 'var(--crm-warn-line)' };
+        }
         return { label: isAr ? 'مشتري' : 'Buyer', bg: 'var(--crm-info-soft)', color: 'var(--crm-info)', border: 'var(--crm-info-line)' };
     }
   };
@@ -1180,7 +1186,7 @@ export default function KanbanPipeline({
                 <div className="kb-col-bar" data-stage-id={stage.id}>
                   <div className="kb-col-bar__start">
                     <span className="kb-col-bar__icon">{stageIcon(stage.id)}</span>
-                    <h2 className="kanban-stage-title">{isAr ? stage.title_ar : stage.title_en}</h2>
+                    <h2 className="kanban-stage-title" title={isAr ? stage.title_ar : stage.title_en}>{isAr ? stage.title_ar : stage.title_en}</h2>
                     <span className="kanban-stage-count-pill">{count}</span>
                   </div>
                   <div className="kanban-stage-actions">
