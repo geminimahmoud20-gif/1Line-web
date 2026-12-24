@@ -5,6 +5,10 @@
   overflow-x: auto;
   padding: 4px 0 8px;
   scrollbar-width: none;
+  /* Fades the row's edges so a stage pill cut off at either side reads as "more to scroll to",
+     not as a clipping bug. */
+  mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
 }
 .crm-kanban__stagepick::-webkit-scrollbar { display: none; }
 .crm-kanban__stagepick button {
