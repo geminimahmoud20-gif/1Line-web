@@ -1,8 +1,6 @@
-import { Phone, MessageSquare, Calendar, Send, Building, Download, ExternalLink, Plus, Search, Compass, Edit3, FileText, MapPin } from 'lucide-react';
+import { Phone, MessageSquare, Calendar, Send, Building, Download, ExternalLink, Plus, Search, Edit3, FileText, MapPin } from 'lucide-react';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../../utils/calendarHelper';
 import { Button, Badge, Select, Input } from '../../ui';
-import LeadCommissionBox from './LeadCommissionBox';
-import SellerAskingPrice from './SellerAskingPrice';
 import { auditContactUse } from '../../../utils/contactAudit';
 import { isSellerLead, firstContactPatch, sellerMissing, leadBudget, SELLER_DETAIL_LABELS } from '../../../utils/crmLeadViews';
 import { askingPriceOf } from '../../../utils/leadPipeline';
@@ -10,11 +8,8 @@ import { sharePagesFor, sharePageMessage, completeDetailsMessage } from '../../.
 import { SITE_URL } from '../../../config/siteConfig';
 import { useState } from 'react';
 import { answersFacts } from '../../../utils/buyerMatch';
-import { attributionFacts } from '../../../utils/attributionTouches';
 import LeadTasks from './LeadTasks';
-import ClientTimeline from '../client-file/ClientTimeline';
 import { buildTimeline } from '../../../utils/clientTimeline';
-import { sellerRoleOf, SELLER_ROLE_LABEL } from '../../../utils/sellerRole';
 import { PROPERTY_TYPES } from '../../../data/propertiesData';
 import { getAreas } from '../../../utils/areasData';
 import { areaNameOf } from '../../../utils/areaLookup';
@@ -22,8 +17,6 @@ import { OUTCOMES, STAGE_RULES, attemptsOf, outcomesOf, outcomeById, FOLLOW_UP_A
 import { lostReasonsFor } from '../../../utils/crmLeadViews';
 import { useSiteSettings } from '../../../utils/siteSettings';
 import ReviewRequestCard from './ReviewRequestCard';
-import ClientRequestsCard from './ClientRequestsCard';
-import { findExistingLeadListing } from '../../../utils/listingDedupe';
 import { unitDisplayCode } from '../../../utils/propertyCode';
 
 export default function LeadDrawerOverview({
@@ -32,7 +25,6 @@ export default function LeadDrawerOverview({
   handleLogCall,
   handleScheduleViewing,
   isAr,
-  onConvertToProperty,
   properties = [],
   selectedViewingPropId,
   setSelectedViewingPropId,
@@ -43,13 +35,8 @@ export default function LeadDrawerOverview({
   whatsappTemplates,
   onUpdateLead,
   triggerToast,
-  newNote,
-  setNewNote,
-  onAddNote,
   agentName = '',
-  view = 'work',
   onOpenClient,
-  allLeads = [],
   activeRole,
   onOpenInspection = () => {}
 }) {
@@ -59,10 +46,8 @@ export default function LeadDrawerOverview({
   const scheduledDate = scheduledTime ? new Date(scheduledTime) : null;
   const hasSchedule = scheduledDate && Number.isFinite(scheduledDate.getTime());
   const viewingProp = properties.find(p => p.id === (lead?.viewingPropertyId || details.propertyId));
-  const existingListing = isSeller ? findExistingLeadListing(properties, lead?.id, [lead?.convertedPropertyId, ...(Array.isArray(details.listingIds) ? details.listingIds : [])]) : null;
   const siteSettings = useSiteSettings();
   const L = (ar, en) => (isAr ? ar : en);
-  const sellerRole = sellerRoleOf(lead);
   const SELLER_OUTCOME_LABELS = {
     reached: 'تم التواصل مع المالك',
     interested: 'أكّد الرغبة في البيع والسعر',
@@ -112,6 +97,8 @@ export default function LeadDrawerOverview({
     const prevPrice = askingPriceOf(lead) || Number(String(lead?.budget || 0).replace(/[^0-9.]/g, ''));
     onUpdateLead(lead.id, {
       budget: cleanNum,
+      // The deal's value (leadBudget) reads the top-level price first, the file reads the one in details: write both
+      askingPrice: cleanNum,
       details: {
         ...(lead.details || {}),
         askingPrice: cleanNum,
@@ -191,9 +178,6 @@ export default function LeadDrawerOverview({
     start: scheduledDate
   }) : '';
 
-  // What the one-step card collects (it asks little by design): type, area and the rough price; the size, address
-  // and photos only come from the full form
-  const isQuick = /1-step/i.test(String(lead?.source || ''));
   const rawArea = details.area || lead?.area;
   const quickType = PROPERTY_TYPES.find((t) => t.id === (details.propertyType || lead?.propertyType))?.name_ar;
   const quickArea = !rawArea ? '' : rawArea === 'all' ? L('كل المناطق', 'All areas') : areaNameOf(rawArea, getAreas(), isAr);
@@ -228,7 +212,8 @@ export default function LeadDrawerOverview({
     [L('التشطيب', 'Finishing'), finishDisplay],
     [L('العنوان', 'Address'), fullAddress, true],
     [L('المميزات', 'Features'), Array.isArray(details.featuresAr) ? details.featuresAr.join('، ') : (Array.isArray(details.features) ? details.features.join('، ') : ''), true],
-    [L('المستندات', 'Legal'), details.legalSummaryAr || details.legal || (isAr ? 'سليمة وجاهزة للمعاينة' : 'Ready')]
+    // Nothing recorded is «not set»: this used to say the papers were sound
+    [L('المستندات', 'Legal'), details.legalSummaryAr || details.legal || L('غير محددة', 'Not set')]
   ].filter(([, v]) => Boolean(v));
   // Newer requests name each photo's spot (street, frontage…) in photoLabels, same order as images
   const sellerPhotos = (Array.isArray(details.images) ? details.images : [])
@@ -253,15 +238,11 @@ export default function LeadDrawerOverview({
   ].filter(([, v]) => Boolean(v));
   const briefFacts = isSeller ? sellerFacts : (matchFacts.length ? matchFacts : buyerBasics);
 
-  // Where the client came from: the source, the campaign and ad, the page, and a return after an earlier visit
-  const sourceFacts = attributionFacts(lead);
   // What the client wrote himself (the notes without the team's log lines)
   const words = buildTimeline(lead).words;
 
   return (
     <div className="crm-ld__stack">
-      {view === 'work' && (
-      <>
       {/* 0. What he asked for, in short (the whole file is under «العميل») */}
       <section className="crm-ld__block crm-ld__brief" aria-labelledby="crm-ld-brief">
         <div className="crm-ld__block-head">
@@ -424,8 +405,6 @@ export default function LeadDrawerOverview({
         )}
         {words && <p className="cf-words"><small>{L('كتب بنفسه', 'In his words')}</small>{words}</p>}
       </section>
-
-      <ClientRequestsCard lead={lead} allLeads={allLeads} isAr={isAr} />
 
       {lead?.status === 'closed' && <ReviewRequestCard lead={lead} egWhatsapp={egWhatsapp} googleUrl={siteSettings.reviews?.googleUrl || ''} isAr={isAr} onUpdateLead={onUpdateLead} />}
 
@@ -592,100 +571,7 @@ export default function LeadDrawerOverview({
         )}
       </section>
       )}
-      </>
-      )}
 
-      {view === 'client' && (
-      <>
-      {/* 2. What he asked for */}
-      {(isSeller || matchFacts.length > 0 || words) && (
-        <section className="crm-ld__block" aria-labelledby="crm-ld-seller">
-          <div className="crm-ld__block-head">
-            <h3 id="crm-ld-seller" className="crm-ld__h">
-              {isSeller ? <Building size={16} aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}
-              {isSeller ? L('العقار المعروض للبيع', 'Property for sale') : L('طلب العميل', 'What he asked for')}
-            </h3>
-            {isSeller && sellerRole && <Badge tone={sellerRole === 'broker' ? 'warning' : 'accent'}>{L(`من ${SELLER_ROLE_LABEL[sellerRole].ar}`, `From ${SELLER_ROLE_LABEL[sellerRole].en.toLowerCase()}`)}</Badge>}
-          </div>
-          {isSeller && isQuick && (
-            <p className="crm-ld__hint">{L('طلب سريع: الاسم والرقم ونوع العقار بس. المساحة والعنوان والصور لسه محتاجة منه (ابعتله صفحة «سجّل وحدتك» من «الأدوات»).', 'Quick request: name, phone and type only. Size, address and photos are still to collect (send the listing page from Tools).')}</p>
-          )}
-          {isSeller && missing.length > 0 && (
-            <div className="crm-ld__missing">
-              <span>{L(`ناقص: ${missing.join('، ')}`, `Missing: ${missing.join(', ')}`)}</span>
-              {egWhatsapp && (
-                <a
-                  href={`https://wa.me/${egWhatsapp}?text=${encodeURIComponent(completeMessage)}`}
-                  onClick={sendCompletion}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ui-btn ui-btn--secondary ui-btn--sm"
-                >
-                  <Send size={16} aria-hidden="true" />{L('ابعت له رابط تكملة البيانات', 'Send the form to complete it')}
-                </a>
-              )}
-            </div>
-          )}
-          {(isSeller ? sellerFacts : matchFacts).length > 0 && (
-            <dl className="crm-ld__facts">
-              {(isSeller ? sellerFacts : matchFacts).map(([label, value, wide]) => (
-                <div key={label} className={wide ? 'crm-ld__fact--wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div>
-              ))}
-            </dl>
-          )}
-          {sellerPhotos.length > 0 && (
-          <div className="crm-ld__photos-preview">
-            <span className="crm-ld__photos-label">
-              📸 {isAr ? `صور العقار المرفوعة (${sellerPhotos.length})` : `Uploaded photos (${sellerPhotos.length})`}:
-            </span>
-            <ul className="crm-ld__photos">
-              {sellerPhotos.map((photo, pIdx) => (
-                <li key={photo.url || pIdx}>
-                  <a href={photo.url} target="_blank" rel="noopener noreferrer">
-                    <img src={photo.url} alt={photo.label || 'صورة العقار'} loading="lazy" />
-                    {photo.label && <span>{photo.label}</span>}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {words && <p className="cf-words"><small>{L('كتب بنفسه', 'In his words')}</small>{words}</p>}
-          {isSeller && onUpdateLead && <SellerAskingPrice key={lead.id} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} />}
-          {isSeller && onConvertToProperty && (
-            <Button block icon={<Building size={16} aria-hidden="true" />} onClick={() => onConvertToProperty(lead)}>
-              {existingListing ? L('فتح وتعديل العقار المربوط', 'Edit linked listing') : L('اعمل منه مسودة عقار', 'Create a listing draft')}
-            </Button>
-          )}
-        </section>
-      )}
-      </>
-      )}
-
-      {/* 3. Everything that happened */}
-      {view === 'history' && (
-      <ClientTimeline lead={lead} isAr={isAr} newNote={newNote} setNewNote={setNewNote} onAddNote={onAddNote} />
-      )}
-
-      {view === 'client' && (
-      <>
-      {/* 4. Tools, folded */}
-      {sourceFacts.length > 0 && (
-        <details className="crm-ld__block crm-ld__fold">
-          <summary className="crm-ld__fold-sum"><Compass size={16} aria-hidden="true" />{L('من فين جه؟', 'Where from')}</summary>
-          <dl className="crm-ld__facts">
-            {sourceFacts.map(([label, value, wide]) => (
-              <div key={label} className={wide ? 'crm-ld__fact--wide' : undefined}><dt>{label}</dt><dd>{value}</dd></div>
-            ))}
-          </dl>
-        </details>
-      )}
-
-      <LeadCommissionBox key={lead?.id} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} />
-      </>
-      )}
-
-      {view === 'work' && (
         <div className="crm-ld__tools">
           <h3 className="crm-ld__tools-h">{L('إرسال وحجز', 'Send & book')}</h3>
       {egWhatsapp && (
@@ -775,7 +661,6 @@ export default function LeadDrawerOverview({
         )}
       </section>
     </div>
-      )}
     </div>
   );
 }

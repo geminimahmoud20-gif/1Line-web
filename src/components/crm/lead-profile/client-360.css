@@ -1,0 +1,49 @@
+/* The client file: the person on one side, the work on the other. One column until there is room for two. */
+.crm-ld__main { display: flex; flex-direction: column; gap: var(--ui-s-4); min-width: 0; }
+.crm-ld__badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.c360-side { display: flex; flex-direction: column; gap: var(--ui-s-3); min-width: 0; }
+.c360-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-3); }
+.c360-phone { font-size: var(--ui-fs-4); font-weight: var(--ui-fw-bold); font-variant-numeric: tabular-nums; }
+.c360-actions { display: flex; gap: var(--ui-s-2); }
+.c360-actions a { text-decoration: none; }
+.c360-toggle { display: flex; align-items: center; gap: var(--ui-s-2); min-height: var(--ui-touch); padding: 0 var(--ui-s-3); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); background: var(--ui-surface-2); color: var(--ui-text); font: var(--ui-fw-semibold) var(--ui-fs-2) / 1.4 var(--ui-font); cursor: pointer; }
+.c360-toggle > span:first-child { flex: 1; text-align: start; }
+.c360-toggle:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
+.c360-toggle[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.c360-body { display: flex; flex-direction: column; }
+.c360-body[hidden] { display: none; }
+.c360-sec { display: flex; flex-direction: column; align-items: stretch; gap: var(--ui-s-2); padding: var(--ui-s-3) 0; border-top: 1px solid var(--ui-line); }
+.c360-sec:first-child { border-top: 0; padding-top: 0; }
+.c360-sec h3 { display: flex; justify-content: space-between; margin: 0; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-bold); color: var(--ui-text); }
+.c360-sec > .ui-btn { align-self: flex-start; }
+.c360-why { margin: 0; font-size: var(--ui-fs-1); color: var(--ui-text-2); line-height: var(--ui-lh); }
+.c360-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.c360-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ui-s-2); margin: 0; }
+.c360-stats > div { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.c360-stats dd { margin: 0; font-size: var(--ui-fs-5); font-weight: var(--ui-fw-bold); font-variant-numeric: tabular-nums; }
+.c360-stats dt { font-size: var(--ui-fs-1); color: var(--ui-text-3); }
+.c360-gap { display: flex; gap: var(--ui-s-2); margin: 0; padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md); font-size: var(--ui-fs-2); background: var(--ui-info-tint); color: var(--ui-info); }
+.c360-gap.is-up { background: var(--ui-warning-tint); color: var(--ui-warning); }
+.c360-gap svg { flex: none; margin-top: 2px; }
+.c360-facts { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.c360-facts > div { display: flex; justify-content: space-between; gap: var(--ui-s-3); font-size: var(--ui-fs-2); }
+.c360-facts dt { color: var(--ui-text-3); white-space: nowrap; }
+.c360-facts dd { margin: 0; text-align: end; font-weight: var(--ui-fw-semibold); overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.crm-ld__main .crm-ld__decide { margin-bottom: 0; }
+.c360-listings { list-style: none; margin: 0; padding: 0; }
+.c360-listings li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); padding: var(--ui-s-2) 0; font-size: var(--ui-fs-2); }
+.c360-listings li + li { border-top: 1px solid var(--ui-line); }
+.c360-listings__t { flex: 1 1 160px; min-width: 0; font-weight: var(--ui-fw-semibold); overflow-wrap: anywhere; }
+.c360-listings a { color: var(--ui-info); font-weight: var(--ui-fw-semibold); }
+
+@media (min-width: 1000px) {
+  .ui-drawer--wide .crm-ld { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: var(--ui-s-5); }
+  .ui-drawer--wide .c360-side { position: sticky; top: 0; padding-inline-end: var(--ui-s-4); border-inline-end: 1px solid var(--ui-line); }
+  .c360-toggle { display: none; }
+  .c360-body[hidden] { display: flex; }
+  .c360-actions, .c360-actions a { flex: 1; }
+}
+@media (max-width: 639px) {
+  .c360-actions { width: 100%; }
+  .c360-actions a { flex: 1; min-height: var(--ui-touch); }
+}

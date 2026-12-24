@@ -1,10 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import {
-  RefreshCw, Search, ChevronDown, FolderOpen, MessageCircle, UserPlus, Inbox, Download, Eye, Heart,
-  Scale, Calculator, Megaphone, RotateCcw
-} from 'lucide-react';
+import { RefreshCw, Search, ChevronDown, FolderOpen, MessageCircle, RotateCcw } from 'lucide-react';
 import { Avatar, Badge, Button, Chip, EmptyState, ErrorState, Skeleton } from '../ui';
 import PhoneText from './PhoneText';
+import ClientEvents from './ClientEvents';
 import { fetchClientOtherRequests } from '../../firebaseLazy';
 import { ACCOUNT_VIEWS, buildAccountRows, filterAccountRows, withMoreLeads } from '../../utils/platformAccounts';
 import { isAccountLead } from '../../utils/crmLeadViews';
@@ -12,7 +10,6 @@ import { dealStageName } from '../../utils/dealStages';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
 import './platform-accounts.css';
 
-const ICONS = { signup: UserPlus, request: Inbox, demand: Megaphone, download: Download, view: Eye, favorite: Heart, compare: Scale, calculator: Calculator, whatsapp: MessageCircle };
 const PAGE = 40;
 const EVENTS = 15;
 
@@ -45,7 +42,6 @@ function AccountDetail({ row, onOpenLead }) {
     return () => { live = false; };
   }, [row.phone]);
   const full = useMemo(() => withMoreLeads(row, more.leads), [row, more.leads]);
-  const byId = new Map(full.leads.map((l) => [String(l.id), l]));
   const events = all ? full.events : full.events.slice(0, EVENTS);
   return (
     <div className="pa-detail">
@@ -55,21 +51,7 @@ function AccountDetail({ row, onOpenLead }) {
         {!row.primary && full.primary && <Button size="sm" variant="secondary" icon={<FolderOpen size={15} aria-hidden="true" />} onClick={() => onOpenLead(full.primary)}>افتح ملفه</Button>}
       </div>
       {events.length === 0 ? <p className="pa-detail__none">مفيش حركة متسجلة غير الحساب نفسه.</p> : (
-        <ol className="pa-events">
-          {events.map((e) => {
-            const Icon = ICONS[e.kind] || Inbox;
-            const lead = e.leadId ? byId.get(String(e.leadId)) : null;
-            return (
-              <li key={e.id} className={`pa-event is-${e.kind}`}>
-                <span className="pa-event__icon" aria-hidden="true"><Icon size={14} /></span>
-                <span className="pa-event__text"><b>{e.text}</b>{e.detail && <span>{e.detail}</span>}</span>
-                {lead && <Badge>{dealStageName(lead.status)}{lead.isArchived ? ' · مؤرشف' : ''}</Badge>}
-                <time dateTime={new Date(e.at).toISOString()}>{fmtDay(e.at)}</time>
-                {lead && <Button size="sm" variant="ghost" onClick={() => onOpenLead(lead)}>افتح</Button>}
-              </li>
-            );
-          })}
-        </ol>
+        <ClientEvents events={events} leads={full.leads} onOpenLead={onOpenLead} />
       )}
       {full.events.length > EVENTS && (
         <Button size="sm" variant="ghost" onClick={() => setAll((v) => !v)}>{all ? 'أقل' : `كل الحركات (${full.events.length})`}</Button>
