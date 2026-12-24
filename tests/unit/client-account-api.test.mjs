@@ -47,21 +47,21 @@ test('an unknown action or a bad phone is a 400', async () => {
   assert.equal((await post({ action: 'lookup', phone: '123' })).status, 400);
 });
 
-test('lookup on an unknown number says account: null, not an error', async () => {
+test('lookup on an unknown number says it does not exist, not an error', async () => {
   mockFirestore();
   const res = await post({ action: 'lookup', phone: '+201001234567' });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, account: null });
+  assert.deepEqual(await res.json(), { ok: true, exists: false });
 });
 
-test('lookup returns only the public fields, never the verification token', async () => {
+test('lookup says yes and nothing about whose number it is', async () => {
   mockFirestore({
     onRead: () => new Response(JSON.stringify({
       fields: {
         id: { stringValue: 'c1' },
         name: { stringValue: 'Ahmed' },
         whatsapp: { stringValue: '+201001234567' },
-        verified: { booleanValue: true },
+        email: { stringValue: 'a@b.co' },
         verificationToken: { stringValue: '1L-9999' },
         verificationMethod: { stringValue: 'whatsapp_pending' },
         createdAt: { stringValue: '2026-01-01T00:00:00.000Z' }
@@ -69,10 +69,7 @@ test('lookup returns only the public fields, never the verification token', asyn
     }), { status: 200 })
   });
   const res = await post({ action: 'lookup', phone: '+201001234567' });
-  const { account } = await res.json();
-  assert.equal(account.name, 'Ahmed');
-  assert.equal(account.verificationToken, undefined);
-  assert.equal(account.createdAt, undefined);
+  assert.deepEqual(await res.json(), { ok: true, exists: true });
 });
 
 test('save rejects an account with no usable name or phone', async () => {

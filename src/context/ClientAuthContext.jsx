@@ -59,6 +59,7 @@ export function ClientAuthProvider({
   // One-time backfill: an account created before cross-device sign-in existed was never mirrored
   // server-side. Push it once per browser session so this same customer can sign in elsewhere too.
   const backfilledRef = useRef(false);
+  const registeredElsewhere = useRef(''); // the number the server said is registered, asked on this device
   useEffect(() => {
     if (backfilledRef.current || !clientUser) return;
     backfilledRef.current = true;
@@ -293,8 +294,9 @@ export function ClientAuthProvider({
       type: 'client'
     });
 
-    // Register lead in CRM pipeline with full verified metadata
-    if (typeof handleAddNewLead === 'function' && !known) {
+    // Register lead in CRM pipeline with full verified metadata (a number registered on another device has one already)
+    const alreadyClient = known || registeredElsewhere.current === phoneKey(sessionToUse.whatsapp);
+    if (typeof handleAddNewLead === 'function' && !alreadyClient) {
       try {
         await handleAddNewLead(sanitizeObject({
           name: verifiedAccount.name,
@@ -359,22 +361,23 @@ export function ClientAuthProvider({
   }, [initiateClientRegistration, completeClientVerification]);
 
   /**
-   * «عندي حساب»: a client comes back with their WhatsApp number — on this device if it was
-   * registered here, otherwise from the server (so a different device/browser works too).
-   * Returns { ok: true, account } or { ok: false, reason: 'invalid' | 'unknown' | 'offline' }.
+   * «عندي حساب»: a client comes back with their WhatsApp number, on the device they registered on.
+   * For a number registered elsewhere the server only says so: a phone number is not proof of who is asking,
+   * so the client types their name again on this device ('other-device').
+   * Returns { ok: true, account } or { ok: false, reason: 'invalid' | 'unknown' | 'other-device' | 'offline' }.
    */
   const signInClient = useCallback(async ({ whatsapp, country = '+20' }) => {
     const raw = String(whatsapp || '').replace(/\D/g, '');
     const countryObj = SUPPORTED_COUNTRIES.find((c) => c.code === country) || SUPPORTED_COUNTRIES[0];
     if (!raw || (countryObj?.regex && !countryObj.regex.test(raw))) return { ok: false, reason: 'invalid' };
     const fullPhone = intlPhone(country, raw);
-    let known = findAccount(localStorage, fullPhone);
+    const known = findAccount(localStorage, fullPhone);
     if (!known) {
       const remote = await lookupAccountRemote(fullPhone);
       if (remote === null) return { ok: false, reason: 'offline' };
-      if (!remote.account) return { ok: false, reason: 'unknown' };
-      known = remote.account;
-      rememberAccount(localStorage, known); // cache locally so next sign-in on this device is instant
+      if (!remote.exists) return { ok: false, reason: 'unknown' };
+      registeredElsewhere.current = phoneKey(fullPhone);
+      return { ok: false, reason: 'other-device' };
     }
 
     const account = { ...known, verified: true, lastSignInAt: new Date().toISOString() };

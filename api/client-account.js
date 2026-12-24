@@ -1,14 +1,11 @@
 // =============================================================
-//  Vercel Function: client accounts, shared across devices for "عندي حساب" sign-in.
-//    POST { action: 'lookup', phone }  → { ok: true, account } | { ok: true, account: null }
+//  Vercel Function: the numbers registered on the site, for "عندي حساب" and the CRM's list.
+//    POST { action: 'lookup', phone }  → { ok: true, exists: true | false }, never whose number it is
 //    POST { action: 'save', account }  → { ok: true } (create-only: never overwrites an existing account)
 //    GET  (a super admin's or a role with ld.manage's ID token) → { ok: true, accounts, truncated }: every
 //         account, for «حسابات المنصة» in the CRM. ?fresh=1 skips the short server cache.
-//  Accounts were previously device-local only (localStorage), so a real customer signing in from a
-//  different device/browser always failed. This mirrors the account to Firestore via a service
-//  account (firestore.rules denies this collection to every client, so only this function can read
-//  or write it) so sign-in can find it from anywhere. The trust model is unchanged: nothing here
-//  checks that a number belongs to the person typing it, exactly as before this change.
+//  Firestore rules deny this collection to every browser; only this function reads or writes it. Nothing checks that a
+//  number belongs to the person typing it, so a visitor learns only whether it is registered.
 //
 //  Environment: FIREBASE_SERVICE_ACCOUNT (same key as api/lead.js).
 // =============================================================
@@ -73,8 +70,6 @@ function phoneDocId(raw) {
 }
 
 // Only what signInClient needs to restore a session — never the verification token or raw email
-const PUBLIC_FIELDS = ['id', 'name', 'email', 'whatsapp', 'phone', 'country', 'countryFlag', 'verified', 'verifiedAt', 'verificationMethod', 'role'];
-
 function sanitizeAccount(a) {
   if (!a || typeof a !== 'object') return null;
   const name = String(a.name || '').trim().slice(0, 100);
@@ -176,15 +171,13 @@ export async function POST(request) {
     if (!docId) return json(400, { error: 'bad-request' });
     if (limitPhone(docId)) return json(429, { error: 'slow-down' });
     try {
-      const res = await fetch(`https://firestore.googleapis.com/v1/${docRoot}/client_accounts/${docId}`, {
+      const res = await fetch(`https://firestore.googleapis.com/v1/${docRoot}/client_accounts/${docId}?mask.fieldPaths=id`, {
         headers: { authorization: `Bearer ${await accessToken(sa)}` }
       });
-      if (res.status === 404) return json(200, { ok: true, account: null });
+      if (res.status === 404) return json(200, { ok: true, exists: false });
       if (!res.ok) return json(502, { error: 'read-failed' });
-      const doc = await res.json();
-      const full = decodeFields(doc.fields);
-      const account = Object.fromEntries(PUBLIC_FIELDS.filter((k) => full[k] !== undefined).map((k) => [k, full[k]]));
-      return json(200, { ok: true, account });
+      // Only yes or no. Knowing a number proves nothing about who is asking, so nothing of the account leaves here
+      return json(200, { ok: true, exists: true });
     } catch (error) {
       console.error('client-account lookup failed:', error?.message || error);
       return json(502, { error: 'read-failed' });

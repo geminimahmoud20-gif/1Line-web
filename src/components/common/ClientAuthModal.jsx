@@ -177,6 +177,13 @@ export default function ClientAuthModal({ lang = 'ar' }) {
       setPhoneError(isAr ? `اكتب رقم واتساب صحيح (${countryObj.placeholder})` : `Enter a valid WhatsApp number (${countryObj.placeholder})`);
       return;
     }
+    if (res.reason === 'other-device') {
+      switchMode('new');
+      setErrorMsg(isAr
+        ? 'الرقم ده مسجّل من جهاز تاني. اكتب اسمك تاني علشان حسابك يتفتح على الجهاز ده.'
+        : 'This number was registered on another device. Enter your name again to open your account on this one.');
+      return;
+    }
     if (res.reason === 'offline') {
       setErrorMsg(isAr
         ? 'في مشكلة في الاتصال، جرّب تاني بعد شوية.'
