@@ -1,48 +1,32 @@
-import { Users, Clock, CalendarClock, CheckCircle2 } from 'lucide-react';
+import { Clock, CalendarClock, CheckCircle2, Flame, UserX } from 'lucide-react';
 
-export default function LeadsKpiStrip({
-  isAr,
-  leadsCount,
-  leadsHasMore,
-  filteredCount,
-  counts,
-  kpiStats,
-  leadFilter,
-  setLeadFilter
-}) {
+/** What needs doing now, one tap each (a second tap shows everyone again). Who the clients are is in the chips below */
+export default function LeadsKpiStrip({ isAr, counts, kpiStats, leadFilter, setLeadFilter, temperatureFilter, setTemperatureFilter }) {
+  const L = (ar, en) => (isAr ? ar : en);
+  const view = (id) => () => setLeadFilter(leadFilter === id ? 'all' : id);
+  const tiles = [
+    { id: 'unanswered', Icon: Clock, label: L('مستني أول رد', 'Awaiting reply'), value: counts.unanswered, on: leadFilter === 'unanswered', act: view('unanswered'),
+      hint: counts.late > 0 ? L(`${counts.late} اتأخر الرد عليهم`, `${counts.late} waiting too long`) : L('الكل في الوقت', 'All on time'), tone: counts.late > 0 ? 'is-danger ui-tone-danger' : 'ui-tone-primary' },
+    { id: 'due', Icon: CalendarClock, label: L('متابعات النهارده', 'Follow-ups today'), value: counts.due, on: leadFilter === 'due', act: view('due'),
+      hint: counts.overdue > 0 ? L(`${counts.overdue} متأخرة`, `${counts.overdue} overdue`) : L('في ميعادها', 'On time'), tone: counts.overdue > 0 ? 'is-warn ui-tone-warning' : 'ui-tone-accent' },
+    { id: 'hot', Icon: Flame, label: L('ساخنين', 'Hot'), value: counts.hot, on: temperatureFilter === 'hot', act: () => setTemperatureFilter(temperatureFilter === 'hot' ? 'all' : 'hot'),
+      hint: L('قريبين من القرار', 'Close to deciding'), tone: 'ui-tone-warning' },
+    { id: 'unassigned', Icon: UserX, label: L('من غير مسؤول', 'Unassigned'), value: counts.unassigned, on: leadFilter === 'unassigned', act: view('unassigned'),
+      hint: counts.unassigned > 0 ? L('محتاجين توزيع', 'To hand out') : L('الكل متوزّع', 'All handed out'), tone: 'ui-tone-info' }
+  ];
   return (
-    <div className="crm-leads__kpis" role="group" aria-label={isAr ? 'ملخص العملاء' : 'Clients summary'}>
-      <button type="button" className={`crm-kpi ui-tone-info ${leadFilter === 'all' ? 'is-on' : ''}`} onClick={() => setLeadFilter('all')}>
-        <div className="crm-kpi__top">
-          <span className="crm-kpi__icon" aria-hidden="true"><Users size={16} /></span>
-          <span className="crm-kpi__label">{isAr ? 'إجمالي العملاء' : 'Clients'}</span>
-          <b className="crm-kpi__value">{leadsCount}{leadsHasMore ? '+' : ''}</b>
-        </div>
-        <small>{isAr ? `${filteredCount} ظاهر` : `${filteredCount} shown`}{counts.lost > 0 ? ` · ${counts.lost} ${isAr ? 'خسارة' : 'lost'}` : ''}</small>
-      </button>
-      <button type="button" className={`crm-kpi ${counts.late > 0 ? 'is-danger ui-tone-danger' : 'ui-tone-primary'} ${leadFilter === 'unanswered' ? 'is-on' : ''}`} onClick={() => setLeadFilter('unanswered')}>
-        <div className="crm-kpi__top">
-          <span className="crm-kpi__icon" aria-hidden="true"><Clock size={16} /></span>
-          <span className="crm-kpi__label">{isAr ? 'مستني أول رد' : 'Awaiting reply'}</span>
-          <b className="crm-kpi__value">{counts.unanswered}</b>
-        </div>
-        <small>{counts.late > 0 ? (isAr ? `${counts.late} اتأخر الرد عليهم` : `${counts.late} waiting too long`) : (isAr ? 'الكل في الوقت' : 'All on time')}</small>
-      </button>
-      <button type="button" className={`crm-kpi ${counts.overdue > 0 ? 'is-warn ui-tone-warning' : 'ui-tone-accent'} ${leadFilter === 'due' ? 'is-on' : ''}`} onClick={() => setLeadFilter('due')}>
-        <div className="crm-kpi__top">
-          <span className="crm-kpi__icon" aria-hidden="true"><CalendarClock size={16} /></span>
-          <span className="crm-kpi__label">{isAr ? 'متابعات النهارده' : 'Follow-ups today'}</span>
-          <b className="crm-kpi__value">{counts.due}</b>
-        </div>
-        <small>{counts.overdue > 0 ? (isAr ? `${counts.overdue} متأخرة` : `${counts.overdue} overdue`) : (isAr ? 'في ميعادها' : 'On time')}</small>
-      </button>
+    <div className="crm-leads__kpis" role="group" aria-label={L('محتاج شغل دلوقتي', 'Needs work now')}>
+      {tiles.map(({ id, Icon, label, value, on, act, hint, tone }) => (
+        <button key={id} type="button" aria-pressed={on} className={`crm-kpi ${tone}${on ? ' is-on' : ''}`} onClick={act}>
+          <span className="crm-kpi__icon" aria-hidden="true"><Icon size={16} /></span>
+          <span className="crm-kpi__text"><span className="crm-kpi__label">{label}</span><small>{hint}</small></span>
+          <b className="crm-kpi__value">{value}</b>
+        </button>
+      ))}
       <div className="crm-kpi is-static ui-tone-success">
-        <div className="crm-kpi__top">
-          <span className="crm-kpi__icon" aria-hidden="true"><CheckCircle2 size={16} /></span>
-          <span className="crm-kpi__label">{isAr ? 'نسبة الإغلاق' : 'Win rate'}</span>
-          <b className="crm-kpi__value"><bdi>{kpiStats.winRate}%</bdi></b>
-        </div>
-        <small>{kpiStats.decided > 0 ? (isAr ? `${kpiStats.won} من ${kpiStats.decided} قرار` : `${kpiStats.won} of ${kpiStats.decided} decided`) : (isAr ? 'من القرارات النهائية' : 'Final decisions')}</small>
+        <span className="crm-kpi__icon" aria-hidden="true"><CheckCircle2 size={16} /></span>
+        <span className="crm-kpi__text"><span className="crm-kpi__label">{L('نسبة الإغلاق', 'Win rate')}</span><small>{kpiStats.decided > 0 ? L(`${kpiStats.won} من ${kpiStats.decided} قرار`, `${kpiStats.won} of ${kpiStats.decided} decided`) : L('لسه مفيش قرارات', 'No decisions yet')}</small></span>
+        <b className="crm-kpi__value"><bdi>{kpiStats.decided > 0 ? `${kpiStats.winRate}%` : '—'}</bdi></b>
       </div>
     </div>
   );

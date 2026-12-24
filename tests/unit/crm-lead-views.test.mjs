@@ -492,3 +492,19 @@ test('quickLeadSearch: matches a client\'s name or phone, skips archived ones, c
   assert.deepEqual(quickLeadSearch(leads, ''), []);
   assert.equal(quickLeadSearch(leads, 'ا', 1).length, 1);
 });
+
+import { isBuyingClient, filterLeads as filterClients } from '../../src/utils/crmLeadViews.js';
+test('«شراء» includes everyone who asked to view a unit, never an owner, a broker or a bare account', () => {
+  const list = [
+    { id: 'buyer', type: 'buyer' },
+    { id: 'viewing', type: 'viewing_request' },
+    { id: 'visit-note', type: 'buyer', notes: 'عايز معاينة يوم الجمعة' },
+    { id: 'owner', type: 'seller', details: { visitDate: '2026-12-30' } },
+    { id: 'broker', type: 'broker', notes: 'معاينة' },
+    { id: 'investor', type: 'investor', visitDate: '2026-12-30' },
+    { id: 'account', type: 'account', notes: 'معاينة' }
+  ];
+  const want = ['buyer', 'viewing', 'visit-note'];
+  assert.deepEqual(list.filter(isBuyingClient).map((l) => l.id), want);
+  assert.deepEqual(filterClients(list, { leadFilter: 'buyer' }).map((l) => l.id), want);
+});

@@ -240,6 +240,13 @@ export function isBuyerLead(l = {}) {
   return !isSellerLead(l) && !isViewingLead(l) && !isAccountLead(l);
 }
 
+/** The «شراء» list: known buyers, and everyone who asked to view a unit (they are buying too, whatever the form called it) */
+export function isBuyingClient(l = {}) {
+  const type = (l.type || '').toLowerCase();
+  if (type === 'investor' || type === 'broker') return false;
+  return isBuyerLead(l) || (isViewingLead(l) && !isSellerLead(l) && !isAccountLead(l));
+}
+
 // The types a site sign-up is saved with (client_account* are older records)
 const ACCOUNT_TYPES = ['account', 'client_registration', 'client', 'client_account', 'client_account_verified'];
 const fromSignup = (l) => /حساب|client_account/i.test(String(l?.source || ''));
@@ -662,7 +669,7 @@ export function filterLeads(leads = [], opts = {}) {
     } else if (leadFilter === 'account') {
       if (!isAccountLead(l)) return false;
     } else if (leadFilter === 'buyer') {
-      if (!isBuyerLead(l)) return false;
+      if (!isBuyingClient(l)) return false;
     } else if (leadFilter === 'incomplete') {
       if (!needsDetails(l)) return false;
     } else if (leadFilter === 'converted') {

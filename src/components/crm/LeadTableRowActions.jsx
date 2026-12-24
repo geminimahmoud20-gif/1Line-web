@@ -2,7 +2,6 @@ import RowMenu from './RowMenu';
 import { firstContactPatch, isSellerLead } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
 import {
-  Eye,
   Phone,
   MessageSquare,
   User,
@@ -19,7 +18,6 @@ export default function LeadTableRowActions({
   isAr = true,
   canEdit = true,
   isSuperAdmin = false,
-  onQuickDrawer,
   onWhatsAppClick,
   onViewingProfileLead,
   onOpenEditLead,
@@ -51,18 +49,7 @@ export default function LeadTableRowActions({
         </a>
       )}
 
-      {/* Primary 1: Quick Drawer Fast Triage */}
-      <button
-        type="button"
-        className="crm-btn-quick"
-        onClick={() => onQuickDrawer?.(lead)}
-        title={isAr ? 'افتح درج العميل وسجّل مكالمة' : 'Open the client drawer'}
-      >
-        <Eye size={16} aria-hidden="true" />
-        <span>{isAr ? 'افتح' : 'Open'}</span>
-      </button>
-
-      {/* Primary 2: WhatsApp Direct Contact */}
+      {/* WhatsApp Direct Contact */}
       <button
         type="button"
         className="crm-icon-btn is-whatsapp"
