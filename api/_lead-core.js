@@ -6,6 +6,7 @@
 // =============================================================
 import { CONTACT_FIELDS } from '../src/utils/leadContactFields.js';
 import { looksLikeGibberishWord, looksLikeFakeNumber } from '../src/utils/contactValidation.js';
+import { asVisitorLead } from '../src/utils/visitorLead.js';
 import { validateInstallmentPlan, validateCashBudget } from '../src/utils/buyerRequest.js';
 
 export const LEAD_LIMITS = {
@@ -17,7 +18,10 @@ export const LEAD_LIMITS = {
 const FORBIDDEN = new Set([
   'id', 'role', 'isAdmin', 'createdAt', 'updatedAt', 'ownerUid', 'ownerName', 'claimedBy',
   'isArchived', 'firstContactedAt', 'lastContactedAt', 'lastActivityAt', 'outcomes', 'callOutcomes',
-  '_cloud', '_inlineContact', 'queuedAt'
+  '_cloud', '_inlineContact', 'queuedAt', 'syncTries',
+  // The stage is the server's to decide (asVisitorLead below). A form that names one is still a real client: refusing
+  // it lost every booked viewing, because pages opened before a fix keep sending the old value
+  'status', 'stageHistory'
 ]);
 // The site routes a request to a team's desk itself (utils/leadRoutingEngine): keep a plausible desk name, never anything else
 const DESK_RE = /^[\p{L}\p{N} .'_-]{1,60}$/u;
@@ -59,11 +63,10 @@ export function sanitizePublicLead(input) {
   // here so a request posted straight to this endpoint, skipping the form, can't bypass it.
   if (name.split(/\s+/).some(looksLikeGibberishWord)) return { ok: false, error: 'bad-name' };
   lead.name = name;
-  if (Object.keys(lead).length > LEAD_LIMITS.keysMax) return { ok: false, error: 'too-many-fields' };
+  if (Object.keys(asVisitorLead(lead)).length > LEAD_LIMITS.keysMax) return { ok: false, error: 'too-many-fields' };
   for (const k of ['notes', 'message']) {
     if (lead[k] !== undefined && (typeof lead[k] !== 'string' || lead[k].length > LEAD_LIMITS.textMax)) return { ok: false, error: 'bad-text' };
   }
-  if (lead.status !== undefined && lead.status !== 'new') return { ok: false, error: 'bad-status' };
 
   // Same minimums «رشح لي عقاري» and the other request forms enforce client-side (src/utils/buyerRequest.js) —
   // here too, so a request posted straight to this endpoint can't carry a budget below the floor the team agreed on.
@@ -87,7 +90,7 @@ export function sanitizePublicLead(input) {
     if (contact[k] && contact[k].length > LEAD_LIMITS.phoneMax) return { ok: false, error: 'bad-phone' };
   }
   if (contact.email && (contact.email.length > 120 || !/^[^@\s]+@[^@\s]+$/.test(contact.email))) delete contact.email;
-  return { ok: true, lead, contact };
+  return { ok: true, lead: asVisitorLead(lead), contact };
 }
 
 /**
