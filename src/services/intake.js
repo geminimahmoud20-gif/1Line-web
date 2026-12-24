@@ -1,6 +1,7 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
 
-import { collection, updateDoc, doc, query, orderBy, limit, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, orderBy, limit, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { updateDoc } from './offlineWrites.js';
 
 import { notifyStaff } from './staffNotify.js';
 import { createRequestWithContact, splitRequestFields, updateRequestContact, withRequestContacts } from './requestContacts.js';

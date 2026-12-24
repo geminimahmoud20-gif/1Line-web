@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, query, orderBy, limit, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, orderBy, limit, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { updateDoc } from './offlineWrites.js';
 
 // ===================== WHATSAPP TAPS FROM THE SITE =====================
 // Written by api/contact-intent.js (reference, page, unit; no personal data). Staff see them in

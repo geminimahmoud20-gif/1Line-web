@@ -1,7 +1,8 @@
 // Who added a listing and why it was sent back: property_meta/{id}, staff-only (the listing itself is public).
 // Shapes and access are in firestore.rules; the pure helpers are src/utils/listingMeta.js.
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, addDoc, setDoc, getDocs, query, where, documentId } from 'firebase/firestore';
+import { collection, doc, getDocs, query, where, documentId } from 'firebase/firestore';
+import { addDoc, setDoc } from './offlineWrites.js';
 import { userDisplayName } from '../utils/assignees.js';
 
 const cache = new Map(); // id → the document's data, or null when there is none

@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, where, limit } from 'firebase/firestore';
+import { collection, doc, onSnapshot, query, where, limit } from 'firebase/firestore';
+import { setDoc, addDoc, updateDoc, deleteDoc } from './offlineWrites.js';
 
 // CRM tasks (crm_tasks/{id}, shape and access in firestore.rules). A salesperson subscribes to the tasks
 // assigned to them; a manager to everyone's. Changing the assignee is the manager's.
@@ -13,7 +14,8 @@ export function subscribeToTasks({ uid, all = false } = {}, callback, onError) {
   const q = all ? query(base, limit(MAX)) : query(base, where('assigneeUid', '==', uid), limit(MAX));
   return onSnapshot(
     q,
-    (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    { includeMetadataChanges: true }, // also hear «now confirmed by the server» (hooks/useTasks synced)
+    (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() })), { fromCache: snap.metadata.fromCache }),
     (err) => { console.warn('tasks subscription:', err?.code || err?.message); onError?.(err); callback([]); }
   );
 }

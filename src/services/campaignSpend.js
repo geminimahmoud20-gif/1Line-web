@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { setDoc } from './offlineWrites.js';
 
 // What each ad campaign cost, shared by the sales managers (campaign_spend/all, managers only).
 // Used by the CRM «تقرير الحملات».

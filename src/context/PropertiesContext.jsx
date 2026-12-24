@@ -44,6 +44,7 @@ import { isRecordArray, readStoredJson, rememberMyDemand } from '../utils/browse
 import { normalizeAreaKey } from '../utils/areasData';
 import { statusStamp } from '../utils/propertyStatus';
 import { enqueuePendingLead, pendingLeadCount } from '../utils/leadQueue';
+import { isLocked, isOfflineReady } from '../utils/offlineSession';
 import { track, propertyFacts, analyticsVisitorId } from '../utils/analytics';
 import { fetchPublicCatalog, PUBLIC_CATALOG_REFRESH_MS, PUBLIC_CATALOG_RETRY_MS } from '../utils/publicCatalog';
 import { applySiteSettings, SITE_SETTINGS_KEY } from '../utils/siteSettings';
@@ -679,7 +680,12 @@ export function PropertiesProvider({ children }) {
     persistLeads(nextLeads);
 
     if (isFirebaseActive() && finalLead) {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+      // The team's device keeps its own changes in order (services/offlineWrites.js), so an edit made to this client
+      // before the connection returns is not overwritten by a queued first copy
+      const teamDevice = isOfflineReady() && !isLocked();
+      if (offline && teamDevice) triggerToast(lang === 'ar' ? 'اتسجل على الجهاز، وهيترفع أول ما النت يرجع.' : 'Saved on this device. It uploads when you are back online.', 'info');
+      if (offline && !teamDevice) {
         enqueuePendingLead(finalLead);
         triggerToast(lang === 'ar' ? 'تم حفظ الطلب محلياً دون اتصال وسيتم رفعه تلقائياً فور توفر الإنترنت 📶' : 'Saved offline! Will sync automatically when connected.', 'info');
       } else {

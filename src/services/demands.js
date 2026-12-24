@@ -1,6 +1,7 @@
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 
-import { collection, getDocs, getDoc, updateDoc, deleteDoc, doc, setDoc, query, where, orderBy, limit, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { updateDoc, deleteDoc, setDoc, writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { createRequestWithContact, splitRequestFields, updateRequestContact, withRequestContacts, requestContactRef } from './requestContacts.js';
 
@@ -75,7 +76,7 @@ export const syncPublicDemand = async (demandId) => {
 export const reconcilePublicDemands = async (demands) => {
   if (!isFirebaseConfigured() || !db || !Array.isArray(demands)) return 0;
   try {
-    const existing = await getDocs(collection(db, 'public_demands'));
+    const existing = await getDocsFromServer(collection(db, 'public_demands'));
     const existingIds = new Set(existing.docs.map((d) => d.id));
     let added = 0;
     for (const demand of demands) {
@@ -218,7 +219,7 @@ export const updateDemandStatus = async (demandId, updates) => {
 export const moveDemandsToArea = async (fromArea, toArea) => {
   if (!isFirebaseConfigured() || !db || !fromArea || !toArea) return { ok: false, moved: 0 };
   try {
-    const snap = await getDocs(query(collection(db, 'demands'), where('area', '==', fromArea)));
+    const snap = await getDocsFromServer(query(collection(db, 'demands'), where('area', '==', fromArea)));
     let moved = 0;
     for (const d of snap.docs) {
       if (await updateDemandStatus(d.id, { area: toArea })) moved += 1;

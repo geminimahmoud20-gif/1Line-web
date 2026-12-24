@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import localMediaUpload from './scripts/vite-local-media.mjs'
+import crmOffline from './scripts/vite-crm-offline.mjs'
 
 function getSafeOutDir() {
   if (process.platform === 'win32') {
@@ -24,7 +25,7 @@ function getSafeOutDir() {
 // https://vite.dev/config/
 export default defineConfig({
   // localMediaUpload: dev-server-only endpoint that saves CRM video uploads into public/videos
-  plugins: [react(), localMediaUpload()],
+  plugins: [react(), localMediaUpload(), crmOffline()],
   server: {
     watch: {
       ignored: ['**/dist/**', '**/cypress/**', '**/tests/**']

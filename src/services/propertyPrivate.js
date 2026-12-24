@@ -2,7 +2,8 @@
 // (what the owner told us, his lowest price, where the keys are, and whether/until when the listing is exclusive to us)
 // is saved in property_private/{id}, a document with the same id that only staff can read (firestore.rules).
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
-import { doc, getDoc, setDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { setDoc, deleteDoc } from './offlineWrites.js';
 import { cleanExclusive } from '../utils/exclusivity.js';
 
 export const PRIVATE_NOTES_MAX = 3000;

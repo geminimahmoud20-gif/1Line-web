@@ -6,9 +6,10 @@
 // =============================================================
 
 import { initializeApp } from 'firebase/app';
-import { getFirestore, initializeFirestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
+import { deviceOwner, setOfflineReady, takeWipe } from './utils/offlineSession.js';
 // Files go to Vercel Blob via /api/cms-upload (Firebase Storage was never enabled), so no Storage SDK here.
 
 const firebaseConfig = {
@@ -37,8 +38,28 @@ let auth = null;
 const useEmulators = import.meta.env?.VITE_FIREBASE_EMULATORS === 'true'
   && typeof window !== 'undefined' && ['localhost', '127.0.0.1'].includes(window.location.hostname);
 
+// The CRM keeps its data and unsent changes on the device, so it opens and saves without internet
+// (services/offlineWrites.js). Only for the team: a visitor's page keeps nothing, as before.
+const keepsData = typeof window !== 'undefined' && typeof indexedDB !== 'undefined'
+  && (/^\/crm($|\/)/.test(window.location.pathname) || Boolean(deviceOwner()));
+const CACHE_BYTES = 200 * 1024 * 1024;
+
+// Does this browser really keep it? (some private windows refuse, and Firestore then quietly uses memory)
+let durable = Promise.resolve(false);
+const probeStorage = () => new Promise((resolve) => {
+  try {
+    const req = indexedDB.open('oneline-offline-probe', 1);
+    req.onsuccess = () => { req.result.close(); resolve(true); };
+    req.onerror = () => resolve(false);
+  } catch { resolve(false); }
+});
+/** Resolves true when changes made here survive closing the page */
+export const isDurable = () => durable;
+
 try {
   if (isFirebaseConfigured()) {
+    // Signed out, or another person signed in: erase the last person's copy before anything opens it
+    if (typeof indexedDB !== 'undefined' && takeWipe()) indexedDB.deleteDatabase(`firestore/[DEFAULT]/${firebaseConfig.projectId}/main`);
     app = initializeApp(firebaseConfig);
     // App Check (anti-spam for public forms): active only when VITE_RECAPTCHA_SITE_KEY (a reCAPTCHA
     // Enterprise site key — classic v3 keys are deprecated) is set. With it on, turn on "Enforce" for Firestore in Firebase Console → App Check, so
@@ -50,7 +71,15 @@ try {
     }
     // Cypress proxies the browser's traffic, which breaks Firestore's streaming channel; long polling
     // goes through it. Test builds only — production keeps the default transport.
-    db = useEmulators ? initializeFirestore(app, { experimentalForceLongPolling: true }) : getFirestore(app);
+    const settings = {
+      ...(useEmulators ? { experimentalForceLongPolling: true } : {}),
+      ...(keepsData ? { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_BYTES }) } : {})
+    };
+    db = Object.keys(settings).length ? initializeFirestore(app, settings) : getFirestore(app);
+    if (keepsData) {
+      durable = probeStorage();
+      durable.then(setOfflineReady);
+    }
     auth = getAuth(app);
     if (useEmulators) {
       connectFirestoreEmulator(db, '127.0.0.1', 8080);

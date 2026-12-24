@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, setDoc, getDoc, deleteDoc, onSnapshot, query, where, limit, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, query, where, limit } from 'firebase/firestore';
+import { setDoc, deleteDoc, writeBatch } from './offlineWrites.js';
 
 // Team notes and chat (crm_notes, crm_mentions, team_directory: shapes and access in firestore.rules,
 // the documents themselves are built by src/utils/teamNotes.js).

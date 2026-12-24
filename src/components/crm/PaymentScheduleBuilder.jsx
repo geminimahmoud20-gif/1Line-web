@@ -107,7 +107,7 @@ export default function PaymentScheduleBuilder({
 
   const RECEIPT_ERRORS = {
     forbidden: 'الإيصالات للإدارة المالية والمدير العام بس.',
-    offline: 'مفيش اتصال بقاعدة البيانات. جرّب تاني.',
+    offline: 'رقم الإيصال بيتاخد من السيرفر، فلازم إنترنت علشان يطلع. جرّب لما النت يرجع.',
     error: 'الإيصال ماتسجلش. جرّب تاني.'
   };
   const handleIssueReceipt = async () => {

@@ -10,6 +10,7 @@ export const HARD_RECOVERY_GAP_MS = 60 * 1000;
 
 /** True when a hard recovery was not already tried in the last minute (so a real outage cannot loop) */
 export function canHardRecover(storage, now = Date.now()) {
+  if (globalThis.navigator?.onLine === false) return false;
   try {
     const last = Number(storage?.getItem(HARD_RECOVERY_KEY) || 0);
     return !last || now - last > HARD_RECOVERY_GAP_MS;
@@ -24,6 +25,8 @@ export function canHardRecover(storage, now = Date.now()) {
  */
 export async function hardReload(env = {}, now = Date.now()) {
   const { navigator: nav, caches: cacheStore, storage, reload } = env;
+  // Without internet the saved copy is all there is: deleting it would leave a blank page
+  if (nav?.onLine === false) { reload?.(); return; }
   try { storage?.setItem(HARD_RECOVERY_KEY, String(now)); } catch { /* private mode */ }
   try {
     const regs = (await nav?.serviceWorker?.getRegistrations?.()) || [];

@@ -1,7 +1,8 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
 import { UNASSIGNED_DESK } from '../utils/rbacRules.js';
 
-import { collection, addDoc, deleteDoc, doc, setDoc, query, where, orderBy, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { collection, doc, query, where, orderBy, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { addDoc, deleteDoc, setDoc } from './offlineWrites.js';
 
 // ===================== DEALS & SALES PIPELINE =====================
 
