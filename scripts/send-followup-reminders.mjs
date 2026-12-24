@@ -30,10 +30,10 @@
 // =============================================================
 
 import { initAdmin } from './backup-format.mjs';
-import { digestFor, shouldSend } from '../src/utils/reminderDigest.js';
+import { digestFor, endOfDayIso, shouldSend } from '../src/utils/reminderDigest.js';
 import { dueSoonFor, taskAlertPayload } from '../src/utils/nextStep.js';
-import { localDayKey } from '../src/utils/crmLeadViews.js';
-import { assignmentPayload } from '../src/utils/tasks.js';
+import { assignmentPayload, autoCompletion, tasksOfEndedLeads } from '../src/utils/tasks.js';
+import { cadenceTasks, leadsNeedingCadence } from '../src/utils/followUpCadence.js';
 import { freshListings, matchAlerts, matchAlertPayload, freshBuyers, buyerMatchAlerts, buyerMatchAlertPayload, OPEN_BUYER_STAGES } from '../src/utils/matchAlerts.js';
 import { linkOpenAlerts, linkOpenPayload, linkOpenLogEntry, linkOpenFollowUpTask } from '../src/utils/linkOpenAlerts.js';
 import { exclusiveAlerts, exclusiveAlertPayload, cleanExclusive, todayKey } from '../src/utils/exclusivity.js';
@@ -90,14 +90,22 @@ if (!subscribers.length) {
 // ── What can matter ──
 // The job runs every 15 minutes: a timed task is announced shortly before it is due, and the digest of waiting
 // clients still goes out about once an hour (shouldSend's minimum gap).
-const today = localDayKey(now);
 const nowMs = now.getTime();
 const taskSnap = await db.collection('crm_tasks').where('status', '==', 'open').get();
 let tasks = taskSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
-// Server-side task cleanup: auto-close open tasks belonging to closed/lost/archived leads
+let leads = [];
+// The digest goes out about once an hour per person (shouldSend's gap), so the clients are read only when someone
+// is due one: this job runs every 15 minutes, and reading every new and due client each time was most of its cost.
+const GAP_MS = 55 * 60 * 1000;
+const digestDue = force || subscribers.some((d) => {
+  const at = Date.parse(d.data().lastDigest?.at || '');
+  return !at || nowMs - at >= GAP_MS;
+});
+// Server-side task cleanup: auto-close open tasks of closed or lost clients. It reads each task's client, so it runs with
+// the digest (about hourly), not every time
 const taskLeadIds = [...new Set(tasks.map((t) => t.leadId).filter(Boolean))];
-if (taskLeadIds.length) {
+if (digestHours && digestDue && taskLeadIds.length) {
   const refLeads = [];
   for (let i = 0; i < taskLeadIds.length; i += 100) {
     const chunk = taskLeadIds.slice(i, i + 100).map((id) => db.doc(`leads/${id}`));
@@ -118,17 +126,9 @@ if (taskLeadIds.length) {
   }
 }
 
-let leads = [];
-// The digest goes out about once an hour per person (shouldSend's gap), so the clients are read only when someone
-// is due one: this job runs every 15 minutes, and reading every new and due client each time was most of its cost.
-const GAP_MS = 55 * 60 * 1000;
-const digestDue = force || subscribers.some((d) => {
-  const at = Date.parse(d.data().lastDigest?.at || '');
-  return !at || nowMs - at >= GAP_MS;
-});
 if (digestHours && digestDue) {
   const [due, fresh] = await Promise.all([
-    db.collection('leads').where('nextFollowUpAt', '<=', `${today}`).get(),
+    db.collection('leads').where('nextFollowUpAt', '<=', endOfDayIso(nowMs)).get(),
     db.collection('leads').where('status', '==', 'new').get()
   ]);
   const byId = new Map();

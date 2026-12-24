@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules', 'scripts/**']),
+  globalIgnores(['dist', 'node_modules', 'scripts/**/*.cjs', 'scripts/crm-audit/**', 'scripts/mobile-qa-scanner.mjs']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -34,6 +34,12 @@ export default defineConfig([
       }],
       'react-hooks/set-state-in-effect': 'warn',
     },
+  },
+  {
+    // The scheduled jobs: nothing loads them before GitHub runs them, so a forgotten import stopped the reminders for days
+    files: ['scripts/*.mjs'],
+    languageOptions: { globals: globals.node },
+    rules: { 'no-undef': 'error' },
   },
   {
     // Cypress specs run on Mocha + Chai with the cy/Cypress globals

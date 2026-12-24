@@ -9,7 +9,9 @@ name: Firestore backup
 
 on:
   schedule:
-    - cron: '17 1 * * *'   # 03:17 / 04:17 Cairo time, every day
+    # After Firebase's daily read allowance renews (midnight in California: 07:00 or 08:00 UTC). At 01:17, which
+    # GitHub really started around 07:00, the day's allowance was already used up and every backup failed.
+    - cron: '17 8 * * *'
   workflow_dispatch:
   push:
     branches: ['deploy/firebase-backup']   # run one now without waiting for the schedule
@@ -17,6 +19,10 @@ on:
 concurrency:
   group: firebase-backup
   cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read   # the failure alert looks for an earlier failed run, so a job that is down messages once a day
 
 jobs:
   backup:
@@ -43,8 +49,11 @@ jobs:
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13
-          node scripts/backup-firestore.mjs backups
+          set -o pipefail
+          {
+            npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13
+            node scripts/backup-firestore.mjs backups
+          } 2>&1 | tee "$RUNNER_TEMP/job.log"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -52,6 +61,13 @@ jobs:
           path: backups/*.1lbk
           retention-days: 30
           if-no-files-found: error
+
+      - name: Tell the owner on WhatsApp
+        if: failure()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/alert-job-failure.mjs backup
 
       - name: Remove key
         if: always()
