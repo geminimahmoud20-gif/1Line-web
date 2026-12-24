@@ -120,6 +120,8 @@ export const CrmAdminPanel = ({
   useEffect(() => { setPhonePolicy({ mask: !isSuperRole }); return () => setPhonePolicy({ mask: false }); }, [isSuperRole]);
   const seesAllLeads = isSuperRole || perms.includes('ld.all') || perms.includes('ld.manage');
   const seesPhones = isSuperRole || perms.includes('ld.phone');
+  // The site's accounts carry every client's number: lead managers only (api/client-account.js checks it too)
+  const seesAccounts = isSuperRole || perms.includes('ld.manage');
   const canEditLeads = isSuperRole || canEditLeadsRole(activeRole, perms);
   const canExport = isSuperRole || canExportCsv(activeRole, perms);
   const canRetarget = isSuperRole || (canEditLeads && seesPhones);
@@ -1090,6 +1092,9 @@ export const CrmAdminPanel = ({
           canExport={canExport}
           canClaimLead={canClaimLead}
           canCloseDeals={isSuperRole || canCloseDealsPerm(perms)}
+          demands={demands}
+          intake={intake}
+          seesAccounts={seesAccounts}
           sourceFilter={sourceFilter}
           setSourceFilter={setSourceFilter}
           dateFilter={dateFilter}
@@ -1401,6 +1406,7 @@ export const CrmAdminPanel = ({
         triggerToast={triggerToast}
         activeRole={activeRole}
         mayAssignTasks={isSuperRole || canAssignTasks(perms)}
+        seesAccounts={seesAccounts}
       />
 
       {/* ⚠️ MODAL: CONCURRENCY CONFLICT RESOLUTION */}

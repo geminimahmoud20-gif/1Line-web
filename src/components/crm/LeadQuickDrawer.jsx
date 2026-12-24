@@ -41,6 +41,9 @@ import { userDisplayName } from '../../utils/assignees';
 import LeadTeamPanel from './lead-profile/LeadTeamPanel';
 import useTeamMembers from '../../hooks/useTeamMembers';
 import PhoneText from './PhoneText';
+import AccountBadge from './AccountBadge';
+import usePlatformAccounts from '../../hooks/usePlatformAccounts';
+import { accountStatus } from '../../utils/platformAccounts';
 import { attentionOf, nextStepFor as stepFor } from '../../utils/dealSignals';
 import { clientRoleOf, missingFor } from '../../utils/clientRole';
 import { ownerMessages } from '../../utils/ownerMessages';
@@ -81,8 +84,10 @@ export default function LeadQuickDrawer({
   isAr = true,
   triggerToast,
   activeRole = 'super_admin',
-  mayAssignTasks = false
+  mayAssignTasks = false,
+  seesAccounts = false
 }) {
+  const platform = usePlatformAccounts(seesAccounts && Boolean(lead));
   const [newNote, setNewNote] = useState('');
   const [selectedViewingPropId, setSelectedViewingPropId] = useState('');
   const [viewingDateTime, setViewingDateTime] = useState('');
@@ -736,6 +741,7 @@ export default function LeadQuickDrawer({
           {/* Who this client is, first of all: owner, broker, buyer, investor or a site account */}
           <section className={`crm-ld__role is-${role.id}`} aria-label={isAr ? 'نوع العميل' : 'Client type'}>
             <Badge tone={role.tone}>{isAr ? role.ar : role.en}</Badge>
+            <AccountBadge status={accountStatus(lead, platform.index, platform)} isAr={isAr} showNo />
             {role.hint && isAr && <span className="crm-ld__role-hint">{role.hint}</span>}
             {dealValue >= HIGH_VALUE_DEAL_THRESHOLD && (
               lead.isFounderApproved ? (

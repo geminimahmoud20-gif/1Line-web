@@ -4,7 +4,7 @@
 //  own lead — a viewing stays a viewing and a seller stays a seller — this only gathers them, so the
 //  team sees one person instead of three strangers. Pure; tests/unit/client-file.test.mjs runs it.
 // =============================================================
-import { phoneKey, leadSourceKey, LEAD_SOURCES, leadCreatedMs, isOpenLead, isSellerLead } from './crmLeadViews.js';
+import { phoneKey, leadSourceKey, LEAD_SOURCES, leadCreatedMs, isOpenLead, isSellerLead, isAccountLead, leadShowsAccount } from './crmLeadViews.js';
 import { dealStageName } from './dealStages.js';
 
 const KIND_LABELS = {
@@ -16,19 +16,28 @@ const KIND_LABELS = {
   sell: { ar: 'طلب بيع', en: 'Sell request' },
   broker: { ar: 'وسيط', en: 'Broker' },
   referral: { ar: 'ترشيح', en: 'Referral' },
-  special_request: { ar: 'طلب خاص', en: 'Special request' }
+  special_request: { ar: 'طلب خاص', en: 'Special request' },
+  buyer_instant: { ar: 'طلب ترشيح عقار', en: 'Match request' },
+  buyer_demand: { ar: 'طلب شراء معلن', en: 'Published demand' },
+  buyer_demand_quiz: { ar: 'طلب شراء معلن', en: 'Published demand' },
+  viewing_request: { ar: 'طلب معاينة', en: 'Viewing request' },
+  visit: { ar: 'طلب معاينة', en: 'Viewing request' },
+  viewing: { ar: 'طلب معاينة', en: 'Viewing request' },
+  reservation_request: { ar: 'طلب حجز', en: 'Reservation request' },
+  price_offer: { ar: 'عرض سعر', en: 'Price offer' },
+  callback_request: { ar: 'طلب مكالمة', en: 'Callback request' },
+  investor: { ar: 'استثمار', en: 'Investment' },
+  valuation: { ar: 'طلب تقييم', en: 'Valuation' },
+  trade_in: { ar: 'تبديل عقار', en: 'Trade-in' }
 };
 
 /** What this request is, in a word: sign-up, buy, sell, broker ... */
 export function requestKind(lead = {}, isAr = true) {
   const key = String(lead.type || '').toLowerCase();
-  const l = KIND_LABELS[key] || (isSellerLead(lead) ? KIND_LABELS.seller : null);
+  const l = KIND_LABELS[key] || (isAccountLead(lead) ? KIND_LABELS.account : isSellerLead(lead) ? KIND_LABELS.seller : null);
   if (l) return isAr ? l.ar : l.en;
   return isAr ? 'طلب' : 'Request';
 }
-
-const isAccountLead = (l) => ['account', 'client'].includes(String(l?.type || '').toLowerCase())
-  || /client_account|حساب|تسجيل/i.test(String(l?.source || ''));
 
 const phoneKeysOf = (l) => [phoneKey(l?.phone), phoneKey(l?.whatsapp)].filter(Boolean);
 
@@ -55,6 +64,7 @@ export function otherRequests(lead, allLeads = [], isAr = true) {
       open: isOpenLead(l),
       archived: Boolean(l.isArchived),
       isAccount: isAccountLead(l),
+      showsAccount: leadShowsAccount(l),
       owner: ownerOf(l),
       createdMs: leadCreatedMs(l)
     }));
@@ -68,7 +78,7 @@ export function clientFileSummary(lead, allLeads = [], isAr = true) {
     others,
     total: others.length + 1,
     open: (isOpenLead(lead) ? 1 : 0) + others.filter((o) => o.open).length,
-    hasAccount: isAccountLead(lead) || others.some((o) => o.isAccount),
+    hasAccount: leadShowsAccount(lead) || others.some((o) => o.showsAccount),
     kinds: [...new Set(all.map((x) => x.kind || requestKind(x, isAr)))]
   };
 }

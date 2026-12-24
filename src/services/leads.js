@@ -668,27 +668,34 @@ export const fetchClientOtherRequests = async (phoneOrWhatsapp, excludeLeadId = 
     const variants = phoneVariants(String(phoneOrWhatsapp));
     if (!variants || variants.length === 0) return [];
 
-    const foundIds = new Set();
+    // A desk's person may only query their own queue: without this filter the rules refuse the whole query
+    let claims = {};
+    try { claims = await getUserClaims(auth?.currentUser); } catch { /* rules decide */ }
+    const desk = claims?.desk || DESK_BY_ROLE[claims?.role] || null;
+    const deskFilter = desk ? [where('assignedTo', 'in', [desk, UNASSIGNED_DESK])] : [];
+
+    // The numbers live in lead_contacts, not on the lead: keep them, the client file matches requests by phone
+    const contacts = new Map();
     for (const field of ['phone', 'whatsapp', 'altPhone']) {
       try {
-        const snap = await getDocs(query(collection(db, 'lead_contacts'), where(field, 'in', variants.slice(0, 10)), limit(20)));
+        const snap = await getDocs(query(collection(db, 'lead_contacts'), where(field, 'in', variants.slice(0, 10)), ...deskFilter, limit(20)));
         snap.docs.forEach((d) => {
-          if (String(d.id) !== String(excludeLeadId)) foundIds.add(d.id);
+          if (String(d.id) !== String(excludeLeadId)) contacts.set(d.id, d.data());
         });
       } catch { /* rule limits or index */ }
     }
 
-    if (foundIds.size === 0) return [];
+    if (contacts.size === 0) return [];
 
     const results = [];
-    const idList = Array.from(foundIds).slice(0, 15);
     await Promise.all(
-      idList.map(async (id) => {
+      [...contacts.keys()].slice(0, 15).map(async (id) => {
         try {
           const lSnap = await getDoc(doc(db, 'leads', id));
-          if (lSnap.exists()) {
-            results.push({ id, ...lSnap.data() });
-          }
+          if (!lSnap.exists()) return;
+          const lead = { ...lSnap.data(), id };
+          LEAD_CONTACT_FIELDS.forEach((f) => { if (contacts.get(id)[f]) lead[f] = contacts.get(id)[f]; });
+          results.push(lead);
         } catch { /* skip */ }
       })
     );
