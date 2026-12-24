@@ -11,7 +11,7 @@ import { ageLabel } from '../../utils/inboxView';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import PhoneText from './PhoneText';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
-import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { phoneMatchesQuery, isSellerLead } from '../../utils/crmLeadViews';
 import { normalizePhoneNumber } from '../../utils/securityShield';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ const SHORTCUT_LABEL = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.te
 // What a request is, for the bell's icon: an owner offering a unit, a viewing, or a buyer
 const leadKind = (l) => {
   if (l?.type === 'visit' || l?.type === 'viewing') return 'viewing';
-  if (l?.type === 'seller' || l?.type === 'valuation' || l?.landingPage === '/sell') return 'seller';
+  if (l?.landingPage === '/sell' || isSellerLead(l)) return 'seller';
   return 'buyer';
 };
 const KIND_ICON = { seller: House, viewing: Eye, buyer: UserRound };
