@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ClipboardList, ChevronDown } from 'lucide-react';
 import { Button } from '../../ui';
 import { getAreas } from '../../../utils/areasData';
@@ -39,9 +39,6 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
   const [form, setForm] = useState(() => formFromAnswers(current));
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    setForm(formFromAnswers(current));
-  }, [lead?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const areas = useMemo(() => placeAreas(getAreas()), []);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
   const toggleArea = (id) => setForm((f) => ({ ...f, areas: f.areas.includes(id) ? f.areas.filter((x) => x !== id) : [...f.areas, id].slice(0, 8) }));
