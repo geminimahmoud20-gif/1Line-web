@@ -6,6 +6,7 @@
 // =============================================================
 import { CONTACT_FIELDS } from '../src/utils/leadContactFields.js';
 import { looksLikeGibberishWord, looksLikeFakeNumber } from '../src/utils/contactValidation.js';
+import { validateInstallmentPlan, validateCashBudget } from '../src/utils/buyerRequest.js';
 
 export const LEAD_LIMITS = {
   nameMin: 2, nameMax: 100, textMax: 2000, keysMax: 60,
@@ -63,6 +64,20 @@ export function sanitizePublicLead(input) {
     if (lead[k] !== undefined && (typeof lead[k] !== 'string' || lead[k].length > LEAD_LIMITS.textMax)) return { ok: false, error: 'bad-text' };
   }
   if (lead.status !== undefined && lead.status !== 'new') return { ok: false, error: 'bad-status' };
+
+  // Same minimums «رشح لي عقاري» and the other request forms enforce client-side (src/utils/buyerRequest.js) —
+  // here too, so a request posted straight to this endpoint can't carry a budget below the floor the team agreed on.
+  const down = lead.details?.down;
+  const monthly = lead.details?.monthly;
+  if ((down !== undefined && down !== '') || (monthly !== undefined && monthly !== '')) {
+    if (!validateInstallmentPlan({ down, monthly }).ok) return { ok: false, error: 'bad-budget' };
+  } else {
+    const payment = String(lead.details?.payment || lead.details?.paymentMethod || '').toLowerCase();
+    const isCash = /cash|كاش/.test(payment);
+    if (isCash && lead.budget !== undefined && lead.budget !== '' && !validateCashBudget({ budget: lead.budget }).ok) {
+      return { ok: false, error: 'bad-budget' };
+    }
+  }
 
   // A request needs a way to reach the person: at least one real, non-placeholder phone or WhatsApp number
   const reach = [contact.phone, contact.whatsapp].map(digits)

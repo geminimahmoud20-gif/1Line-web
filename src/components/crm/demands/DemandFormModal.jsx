@@ -132,13 +132,13 @@ export default function DemandFormModal({
           {/* Budget & Urgency */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div className="form-group-item">
-              <label>{isAr ? 'الميزانية (جنيه مصري)' : 'Budget (EGP)'} *</label>
+              <label>{isAr ? 'الميزانية (≥ 1,000,000 بمعدل 100,000)' : 'Budget (EGP)'} *</label>
               <input
                 type="number"
                 required
                 value={formData.budget}
                 onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
-                step="50000"
+                step="100000"
               />
             </div>
 
@@ -172,16 +172,45 @@ export default function DemandFormModal({
             <div className="form-group-item">
               <label>{isAr ? 'طريقة الدفع' : 'Payment Method'}</label>
               <select
-                value={formData.paymentMethod || ''}
+                value={formData.paymentMethod === 'installment' ? 'installments' : (formData.paymentMethod || '')}
                 aria-label={isAr ? 'طريقة الدفع' : 'Payment method'}
                 onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
               >
                 <option value="">{isAr ? 'غير محدد' : 'Any'}</option>
-                <option value="cash">{isAr ? 'كاش فوري' : 'Cash'}</option>
-                <option value="installment">{isAr ? 'تقسيط' : 'Installments'}</option>
+                <option value="cash">{isAr ? 'كاش فوري (≥ 1M بمعدل 100k)' : 'Cash (≥ 1M, step 100k)'}</option>
+                <option value="installments">{isAr ? 'تقسيط (مقدم ≥ 250k، قسط 25k ومضاعفاتها)' : 'Installments (down ≥ 250k, 25k steps)'}</option>
               </select>
             </div>
           </div>
+
+          {(formData.paymentMethod === 'installments' || formData.paymentMethod === 'installment') && (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+              <div className="form-group-item">
+                <label>{isAr ? 'المقدم المتاح (≥ 250,000) *' : 'Down payment (≥ 250,000) *'}</label>
+                <input
+                  type="number"
+                  min="250000"
+                  step="50000"
+                  required
+                  placeholder="250000"
+                  value={formData.downPayment ?? formData.down ?? ''}
+                  onChange={(e) => setFormData({ ...formData, downPayment: e.target.value, down: e.target.value })}
+                />
+              </div>
+              <div className="form-group-item">
+                <label>{isAr ? 'القسط الشهري (25,000 ومضاعفاتها) *' : 'Monthly (25k multiples) *'}</label>
+                <input
+                  type="number"
+                  min="25000"
+                  step="25000"
+                  required
+                  placeholder="25000"
+                  value={formData.monthlyInstallment ?? formData.monthly ?? ''}
+                  onChange={(e) => setFormData({ ...formData, monthlyInstallment: e.target.value, monthly: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
 
           {/* Publishing Status */}
           <div className="form-group-item">

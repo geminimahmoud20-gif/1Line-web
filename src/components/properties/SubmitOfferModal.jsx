@@ -11,13 +11,13 @@ import { normalizeBookingPhone, phoneProblem, nameProblem } from '../../utils/co
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
 import { unitDisplayCode } from '../../utils/propertyCode';
+import { validateCashBudget, validateInstallmentPlan, MIN_CASH_BUDGET, CASH_BUDGET_STEP } from '../../utils/buyerRequest';
+import { useClientAuth } from '../../context/ClientAuthContext';
 import SubmissionSuccess from '../common/SubmissionSuccess';
 
 const money = (n) => (n ? Number(n).toLocaleString('en-US') : '0');
-// Enforced in JS, not just as the HTML `min`/`step` hints: a real offer is at least half a million,
-// in steps of 50,000 (so 550,000 is fine, 525,000 is not).
-const MIN_OFFER = 500000;
-const OFFER_STEP = 50000;
+const MIN_OFFER = MIN_CASH_BUDGET;
+const OFFER_STEP = CASH_BUDGET_STEP;
 
 export default function SubmitOfferModal({
   isOpen = false,
@@ -27,17 +27,22 @@ export default function SubmitOfferModal({
   onSubmitOffer,
   triggerToast
 }) {
+  const { clientUser, activateClientDirectly } = useClientAuth();
   const [proposedPrice, setProposedPrice] = useState('');
   const [selectedDiscount, setSelectedDiscount] = useState(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [paymentPreference, setPaymentPreference] = useState('cash'); // 'cash' | 'installments' | 'financing'
+  const [downPayment, setDownPayment] = useState('');
+  const [monthlyInstallment, setMonthlyInstallment] = useState('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [success, setSuccess] = useState(false);
   const [hp, setHp] = useState('');
   const nameRef = useRef(null);
+  const effectiveName = name || clientUser?.name || '';
+  const effectivePhone = phone || String(clientUser?.whatsapp || clientUser?.phone || '').replace(/^\+20/, '0');
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -79,10 +84,17 @@ export default function SubmitOfferModal({
     if (e.target === e.currentTarget) onClose();
   };
 
+  const isAlreadyBooked = ['reserved', 'deposit_paid', 'contracted', 'sold'].includes(property.status);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (busy) return;
     setErr('');
+
+    if (isAlreadyBooked) {
+      setErr(L('عذراً، هذه الوحدة محجوزة أو مباعة ولا تقبل عروض أسعار حالياً.', 'This unit is already booked or sold.'));
+      return;
+    }
 
     const spam = checkFormSpamProtection(hp, 'property_price_offer');
     if (!spam.allowed) {
@@ -90,27 +102,41 @@ export default function SubmitOfferModal({
       return;
     }
 
-    const nErr = nameProblem(name, isAr);
+    const nErr = nameProblem(effectiveName, isAr);
     if (nErr) {
       setErr(nErr);
       return;
     }
 
-    const fullPhone = normalizeBookingPhone(phone);
-    const pErr = phoneProblem(fullPhone || phone, null, isAr);
+    const fullPhone = normalizeBookingPhone(effectivePhone);
+    const pErr = phoneProblem(fullPhone || effectivePhone, null, isAr);
     if (!fullPhone || pErr) {
       setErr(pErr || L('يرجى كتابة رقم هاتف صالح', 'Enter a valid phone number'));
       return;
     }
 
     const offerAmount = Number(proposedPrice);
-    if (!offerAmount || offerAmount < MIN_OFFER) {
-      setErr(L(`أقل سعر مقترح مقبول هو ${money(MIN_OFFER)} ج.م`, `The minimum proposed price is ${money(MIN_OFFER)} EGP`));
-      return;
-    }
-    if (offerAmount % OFFER_STEP !== 0) {
-      setErr(L(`السعر المقترح لازم يكون من مضاعفات ${money(OFFER_STEP)} ج.م`, `The proposed price must be a multiple of ${money(OFFER_STEP)} EGP`));
-      return;
+    if (paymentPreference === 'cash') {
+      const cashCheck = validateCashBudget({ budget: offerAmount, isAr });
+      if (!cashCheck.ok) {
+        setErr(cashCheck.message);
+        return;
+      }
+    } else if (paymentPreference === 'installments') {
+      if (!offerAmount || offerAmount < MIN_OFFER) {
+        setErr(L(`أقل سعر مقترح مقبول هو ${money(MIN_OFFER)} ج.م`, `The minimum proposed price is ${money(MIN_OFFER)} EGP`));
+        return;
+      }
+      const instCheck = validateInstallmentPlan({ down: downPayment, monthly: monthlyInstallment, isAr });
+      if (!instCheck.ok) {
+        setErr(instCheck.message);
+        return;
+      }
+    } else {
+      if (!offerAmount || offerAmount < MIN_OFFER || offerAmount % OFFER_STEP !== 0) {
+        setErr(L(`السعر المقترح لازم لا يقل عن ${money(MIN_OFFER)} ج.م وبمعدل ${money(OFFER_STEP)} ج.م`, `Proposed price must be at least ${money(MIN_OFFER)} EGP in ${money(OFFER_STEP)} increments`));
+        return;
+      }
     }
 
     setBusy(true);
@@ -121,19 +147,28 @@ export default function SubmitOfferModal({
         financing: 'تمويل عقاري بنكي'
       }[paymentPreference] || paymentPreference;
 
+      const instNote = paymentPreference === 'installments'
+        ? ` | المقدم: ${money(downPayment)} ج.م | القسط الشهري: ${money(monthlyInstallment)} ج.م`
+        : '';
+
       const record = {
-        name: name.trim(),
+        name: effectiveName.trim(),
         phone: fullPhone,
         whatsapp: fullPhone,
         propertyId: property.id,
         propertyTitle: propTitle,
         propertyPrice: listPrice,
         offeredPrice: offerAmount,
+        paymentMethod: paymentPreference,
+        ...(paymentPreference === 'installments' ? {
+          down: Number(String(downPayment).replace(/\D/g, '')) || 0,
+          monthly: Number(String(monthlyInstallment).replace(/\D/g, '')) || 0
+        } : {}),
         area: property.areaKey || '',
         propertyType: property.type || 'residential',
         type: 'price_offer',
         source: 'عرض سعر تفاوضي (Modal)',
-        notes: `عرض سعر تفاوضي على وحدة (${propTitle} - كود ${code}) | سعر المالك المعروض: ${money(listPrice)} ج.م | السعر المقترح من المشتري: ${money(offerAmount)} ج.م | طريقة الدفع: ${paymentLabelAr}${notes.trim() ? ` | ملاحظة: ${notes.trim()}` : ''}`,
+        notes: `عرض سعر تفاوضي على وحدة (${propTitle} - كود ${code}) | سعر المالك المعروض: ${money(listPrice)} ج.م | السعر المقترح من المشتري: ${money(offerAmount)} ج.م | طريقة الدفع: ${paymentLabelAr}${instNote}${notes.trim() ? ` | ملاحظة: ${notes.trim()}` : ''}`,
         createdAt: new Date().toISOString()
       };
 
@@ -141,6 +176,9 @@ export default function SubmitOfferModal({
         await onSubmitOffer(record);
       } else {
         await saveLead(record);
+      }
+      if (!clientUser && typeof activateClientDirectly === 'function') {
+        activateClientDirectly({ name: effectiveName.trim(), whatsapp: fullPhone, country: '+20' }, { silentToast: true }).catch(() => {});
       }
 
       setSuccess(true);
@@ -264,7 +302,7 @@ export default function SubmitOfferModal({
                   autoComplete="name"
                   maxLength={70}
                   placeholder={L('اسمك الكريم', 'Your name')}
-                  value={name}
+                  value={effectiveName}
                   onChange={(e) => setName(e.target.value)}
                   required
                 />
@@ -276,7 +314,7 @@ export default function SubmitOfferModal({
                   type="tel"
                   dir="ltr"
                   placeholder="01012345678"
-                  value={phone}
+                  value={effectivePhone}
                   onChange={(e) => setPhone(e.target.value)}
                   required
                 />
@@ -302,6 +340,37 @@ export default function SubmitOfferModal({
                   ))}
                 </div>
               </fieldset>
+
+              {paymentPreference === 'installments' && (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <label className="lx-field">
+                    <span>{L('المقدم (≥ 250,000) *', 'Down (≥ 250,000) *')}</span>
+                    <input
+                      type="number"
+                      min="250000"
+                      step="50000"
+                      dir="ltr"
+                      placeholder="250000"
+                      value={downPayment}
+                      onChange={(e) => setDownPayment(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="lx-field">
+                    <span>{L('القسط الشهري (25k ومضاعفاتها) *', 'Monthly (25k steps) *')}</span>
+                    <input
+                      type="number"
+                      min="25000"
+                      step="25000"
+                      dir="ltr"
+                      placeholder="25000"
+                      value={monthlyInstallment}
+                      onChange={(e) => setMonthlyInstallment(e.target.value)}
+                      required
+                    />
+                  </label>
+                </div>
+              )}
 
               <label className="lx-field">
                 <span>{L('ملاحظة إضافية للمالك (اختياري)', 'Note for seller (optional)')}</span>

@@ -5,7 +5,6 @@ import {
 } from 'lucide-react';
 import PhoneText from './PhoneText';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
-import { pipelineKind } from '../../utils/leadPipeline';
 import { clientRoleOf } from '../../utils/clientRole';
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import { isAccountLead } from '../../utils/crmLeadViews';
@@ -54,7 +53,7 @@ export default function KanbanCard({
   onScheduleVisit,
   onInspectLead,
   onArchive,
-  onDeleteLead,
+  onAskDelete,
   onUpdateLead,
   onClassify,
   clientTypes,
@@ -169,8 +168,8 @@ export default function KanbanCard({
                 {isAr ? 'أرشفة (إخفاء، مش مسح)' : 'Archive (hide)'}
               </button>
             )}
-            {onDeleteLead && (
-              <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); onDeleteLead(lead); }}>
+            {onAskDelete && (
+              <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); onAskDelete(lead); }}>
                 <Trash2 size={14} aria-hidden="true" />{isAr ? 'حذف العميل' : 'Delete'}
               </button>
             )}

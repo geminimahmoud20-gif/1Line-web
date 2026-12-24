@@ -317,7 +317,7 @@ export default function LeadDrawerOverview({
                     <dd className="crm-ld__fact-val">
                       <span>{value}</span>
                       {isSeller && isPrice && onUpdateLead && (
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <div className="crm-ld__inline-actions">
                           <button
                             type="button"
                             className="crm-ld__inline-edit-btn"
@@ -329,8 +329,7 @@ export default function LeadDrawerOverview({
                           {isSuspiciouslyLowForTotal && details.size > 0 && (
                             <button
                               type="button"
-                              className="ui-btn ui-btn--secondary ui-btn--xs"
-                              style={{ fontSize: 'var(--crm-text-xs)', padding: '2px 6px', height: '22px' }}
+                              className="ui-btn ui-btn--secondary ui-btn--xs crm-ld__calc-btn"
                               onClick={() => {
                                 const calculated = details.size * rawAskingPrice;
                                 setInlinePriceInput(String(calculated));
@@ -407,8 +406,8 @@ export default function LeadDrawerOverview({
           </div>
         )}
         {sellerPhotos.length > 0 && (
-          <div className="crm-ld__photos-preview" style={{ marginTop: '12px' }}>
-            <span style={{ fontSize: 'var(--crm-text-xs)', fontWeight: 600, color: 'var(--ui-text-3)', display: 'block', marginBottom: '6px' }}>
+          <div className="crm-ld__photos-preview">
+            <span className="crm-ld__photos-label">
               📸 {isAr ? `صور العقار المرفوعة (${sellerPhotos.length})` : `Uploaded photos (${sellerPhotos.length})`}:
             </span>
             <ul className="crm-ld__photos">
@@ -635,8 +634,8 @@ export default function LeadDrawerOverview({
             </dl>
           )}
           {sellerPhotos.length > 0 && (
-          <div className="crm-ld__photos-preview" style={{ marginTop: '12px' }}>
-            <span style={{ fontSize: 'var(--crm-text-xs)', fontWeight: 600, color: 'var(--ui-text-3)', display: 'block', marginBottom: '6px' }}>
+          <div className="crm-ld__photos-preview">
+            <span className="crm-ld__photos-label">
               📸 {isAr ? `صور العقار المرفوعة (${sellerPhotos.length})` : `Uploaded photos (${sellerPhotos.length})`}:
             </span>
             <ul className="crm-ld__photos">

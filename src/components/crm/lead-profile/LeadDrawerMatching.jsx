@@ -47,10 +47,10 @@ export default function LeadDrawerMatching({
     return map;
   }, [properties]);
 
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- deps list is correct; the compiler's own inference just disagrees with it
+  const activityLogs = lead?.activityLogs;
   const sentMap = useMemo(() => {
     const map = new Map();
-    for (const log of (lead?.activityLogs || [])) {
+    for (const log of (activityLogs || [])) {
       const action = String(log.action || '');
       const idx = action.indexOf(SENT_MARK);
       if (idx === -1) continue;
@@ -62,7 +62,7 @@ export default function LeadDrawerMatching({
       }
     }
     return map;
-  }, [lead?.activityLogs]);
+  }, [activityLogs]);
 
   const formatSentDate = (iso) => {
     if (!iso) return '';
@@ -143,7 +143,7 @@ export default function LeadDrawerMatching({
   const hasApprovedNominations = (lead.nominations?.length || 0) >= 3;
   const hasOpenSearchRequest = Boolean(lead.hasOpenSearchRequest || lead.searchRequest);
   const parsedReq = useMemo(() => requestOf(lead).answers, [lead]);
-  const budget = useMemo(() => {
+  const budgetText = () => {
     if (parsedReq.payment === 'installments') {
       const parts = [
         parsedReq.down ? `${L('مقدم', 'Down')} ${shortMoney(parsedReq.down, isAr)}` : '',
@@ -153,7 +153,8 @@ export default function LeadDrawerMatching({
     }
     const cash = parsedReq.budget || lead.budget || lead.details?.budget || lead.propertyPrice;
     return cash ? shortMoney(cash, isAr) : '';
-  }, [parsedReq, lead, isAr]);
+  };
+  const budget = budgetText();
   const dismissedIds = lead.details?.matchDismissed || [];
   const pct = lead.commissionPct > 0 && lead.commissionPct <= 20 ? lead.commissionPct : BUYER_COMMISSION_PCT;
 
