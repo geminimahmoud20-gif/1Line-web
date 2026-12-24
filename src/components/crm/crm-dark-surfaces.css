@@ -25,7 +25,7 @@
 }
 
 /* Stat tiles, filter pills, search boxes */
-:is(.dark-theme, [data-theme="dark"]) .crm-layout :is(.crm-stat-card, .crm-search-box-wrap, .crm-status-select-wrap) {
+:is(.dark-theme, [data-theme="dark"]) .crm-layout :is(.crm-stat-card, .crm-search-box-wrap) {
   background-color: var(--crm-card) !important;
   border-color: var(--crm-line) !important;
   color: var(--crm-ink);
@@ -94,7 +94,7 @@
   box-shadow: var(--crm-shadow) !important;
 }
 :is(.dark-theme, [data-theme="dark"]) .crm-layout .crm-table-container :is(h3, h4) { color: var(--crm-ink) !important; }
-:is(.dark-theme, [data-theme="dark"]) .crm-layout :is(select:not(.crm-status-select):not(.crm-agent-select), input[type="text"], input[type="number"], input[type="search"], textarea) {
+:is(.dark-theme, [data-theme="dark"]) .crm-layout :is(select:not(.clt-select), input[type="text"], input[type="number"], input[type="search"], textarea) {
   background-color: var(--crm-subtle) !important;
   border-color: var(--crm-line-strong) !important;
   color: var(--crm-ink) !important;
