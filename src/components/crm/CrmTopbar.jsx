@@ -11,7 +11,7 @@ import { ageLabel } from '../../utils/inboxView';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import PhoneText from './PhoneText';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
-import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { phoneMatchesQuery, isSellerLead } from '../../utils/crmLeadViews';
 import { normalizePhoneNumber } from '../../utils/securityShield';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ const SHORTCUT_LABEL = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.te
 // What a request is, for the bell's icon: an owner offering a unit, a viewing, or a buyer
 const leadKind = (l) => {
   if (l?.type === 'visit' || l?.type === 'viewing') return 'viewing';
-  if (l?.type === 'seller' || l?.type === 'valuation' || l?.landingPage === '/sell') return 'seller';
+  if (l?.landingPage === '/sell' || isSellerLead(l)) return 'seller';
   return 'buyer';
 };
 const KIND_ICON = { seller: House, viewing: Eye, buyer: UserRound };
@@ -181,6 +181,7 @@ export default function CrmTopbar({
     demands: isAr ? 'طلبات المشترين' : 'Buyer Demands',
     projects: isAr ? 'المشروعات الكبرى' : 'Mega Projects',
     tasks: isAr ? 'مهامي' : 'My tasks',
+    chat: isAr ? 'محادثة الفريق' : 'Team chat',
     performance: isAr ? 'مركز التقارير' : 'Reports Center',
     campaigns: isAr ? 'تقرير الحملات' : 'Campaign Report',
     ads: isAr ? 'الإعلانات والحملات' : 'Ads & Campaigns',
@@ -193,12 +194,15 @@ export default function CrmTopbar({
   };
 
   const systemSubTitles = {
+    team: isAr ? 'الفريق والصلاحيات' : 'Team & roles',
     areas: isAr ? 'المناطق والأحياء' : 'Districts CMS',
     corporate: isAr ? 'هوية المؤسس والشركة' : 'Corporate & Founder CMS',
     site: isAr ? 'إعدادات الموقع' : 'Site settings',
     backup: isAr ? 'النسخ الاحتياطي والبيانات' : 'Backups & Restore',
+    alerts: isAr ? 'تنبيهات الطلبات' : 'Request alerts',
     automation: isAr ? 'الأتمتة والتنبيهات' : 'Automations',
-    errors: isAr ? 'أخطاء الموقع' : 'Site errors'
+    errors: isAr ? 'أخطاء الموقع' : 'Site errors',
+    uikit: isAr ? 'مكتبة التصميم' : 'UI kit'
   };
 
   const currentTabName = tabTitles[activeTab] || activeTab;
