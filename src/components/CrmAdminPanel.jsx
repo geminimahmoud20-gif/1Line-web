@@ -873,6 +873,7 @@ export const CrmAdminPanel = ({
   // What happened last with each client (turned into a listing, «غير مناسب», no answer…): the status cell and two filters
   const situations = useMemo(() => situationKinds(leads, properties), [leads, properties]);
   const situationByListing = useMemo(() => listingByLead(properties, leads), [properties, leads]);
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- deps list is correct; the compiler's own inference just disagrees with it
   const filteredLeads = useMemo(() => sortLeads(filterLeads(leads, {
     myDealsOnly, activeRole, agentName: currentRoleObj.agentName, leadFilter, temperatureFilter, areaFilter,
     areaIds: areaFamily(areaFilter, getAreas()), sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situationById: situations

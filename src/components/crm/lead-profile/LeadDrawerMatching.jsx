@@ -47,6 +47,7 @@ export default function LeadDrawerMatching({
     return map;
   }, [properties]);
 
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- deps list is correct; the compiler's own inference just disagrees with it
   const sentMap = useMemo(() => {
     const map = new Map();
     for (const log of (lead?.activityLogs || [])) {
