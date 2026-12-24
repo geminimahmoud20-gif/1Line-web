@@ -37,6 +37,17 @@ test('a gibberish name or an obviously fake phone is rejected even posted straig
   assert.equal(sanitizePublicLead({ name: 'Abdelrahman Khaled', whatsapp: '+96550101778' }).ok, true);
 });
 
+test('a budget below the team\'s floor is rejected even posted straight to the endpoint', () => {
+  // installments: down >= 250,000, monthly >= 25,000 (and a multiple of it)
+  assert.equal(sanitizePublicLead({ ...good, details: { ...good.details, down: '200000', monthly: '10000' } }).error, 'bad-budget');
+  assert.equal(sanitizePublicLead({ ...good, details: { ...good.details, down: '250000', monthly: '25000' } }).ok, true);
+  // cash: budget >= 1,000,000, in 100,000 increments
+  assert.equal(sanitizePublicLead({ ...good, budget: '500000', details: { ...good.details, payment: 'cash' } }).error, 'bad-budget');
+  assert.equal(sanitizePublicLead({ ...good, budget: '1000000', details: { ...good.details, payment: 'cash' } }).ok, true);
+  // a form that carries no budget fields at all (e.g. a referral) is unaffected
+  assert.equal(sanitizePublicLead(good).ok, true);
+});
+
 test('a WhatsApp number alone is enough; a bad email is dropped not fatal', () => {
   const r = sanitizePublicLead({ name: 'سارة', whatsapp: '+20 100 123 4567', email: 'not-an-email' });
   assert.equal(r.ok, true);
