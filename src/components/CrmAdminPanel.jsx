@@ -109,7 +109,6 @@ export const CrmAdminPanel = ({
   const activeRole = propActiveRole || userRole || 'super_admin';
   const confirm = useConfirm();
   const isAr = lang === 'ar';
-  const myDealsOnly = false; // desk scoping happens below, on the data itself
 
   // ── What this account may see and do (mirrors firestore.rules) ─────────────
   // perms come from the token (CrmPage passes them, or the simulated role's set); desk is the
@@ -291,6 +290,16 @@ export const CrmAdminPanel = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [viewingLogsLead]);
 
+
+  // Filtered Leads list with Multi-Dimensional Search & Workflow Stages (Memoized)
+  const duplicateIds = useMemo(() => duplicatesById(leads), [leads]);
+  // What happened last with each client (turned into a listing, «غير مناسب», no answer…): the status cell and two filters
+  const situations = useMemo(() => situationKinds(leads, properties), [leads, properties]);
+  const situationByListing = useMemo(() => listingByLead(properties, leads), [properties, leads]);
+  const filteredLeads = useMemo(() => sortLeads(filterLeads(leads, {
+    activeRole, leadFilter, temperatureFilter, areaFilter,
+    areaIds: areaFamily(areaFilter, getAreas()), sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situationById: situations
+  }), leadSort), [leads, activeRole, leadFilter, temperatureFilter, areaFilter, sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situations, leadSort]);
 
   // Active Role Permissions and Agent Claim Helper
   const allCurrentRoles = getMergedCrmRoles(getActiveAccessConfig());
@@ -867,16 +876,6 @@ export const CrmAdminPanel = ({
     window.open(`https://wa.me/?text=${encodeURIComponent(dispatchText)}`, '_blank');
   };
 
-
-  // Filtered Leads list with Multi-Dimensional Search & Workflow Stages (Memoized)
-  const duplicateIds = useMemo(() => duplicatesById(leads), [leads]);
-  // What happened last with each client (turned into a listing, «غير مناسب», no answer…): the status cell and two filters
-  const situations = useMemo(() => situationKinds(leads, properties), [leads, properties]);
-  const situationByListing = useMemo(() => listingByLead(properties, leads), [properties, leads]);
-  const filteredLeads = useMemo(() => sortLeads(filterLeads(leads, {
-    myDealsOnly, activeRole, agentName: currentRoleObj.agentName, leadFilter, temperatureFilter, areaFilter,
-    areaIds: areaFamily(areaFilter, getAreas()), sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situationById: situations
-  }), leadSort), [leads, myDealsOnly, activeRole, currentRoleObj.agentName, leadFilter, temperatureFilter, areaFilter, sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situations, leadSort]);
 
   // A selection belongs to the list it was made in: changing the view, search or any filter drops it,
   // so a bulk action never reaches clients that are no longer on screen

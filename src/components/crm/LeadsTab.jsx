@@ -1,8 +1,8 @@
 import { ALL_STATUSES, STAGE_NAMES } from '../../utils/stages';
 import {
-  Download, Trash2, Clock, Plus, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown,
+  Trash2, Clock, Plus, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown,
   Copy, Upload, Columns3, Rows3, Timer, CopyPlus, Plane, Ban, CalendarClock,
-  Megaphone, Globe, MessageCircle, Users, Share2, FileUp, PenLine, CircleHelp, CheckCircle2
+  Megaphone, Globe, MessageCircle, Users, Share2, FileUp, PenLine, CircleHelp
 } from 'lucide-react';
 import { formatFollowUp, formatBudget, campaignLabel } from '../../utils/crmLabels';
 import DeskOptions from './DeskOptions';
@@ -139,9 +139,10 @@ export default function LeadsTab({
   const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
   const mergePlans = useMemo(() => (mergeAllOpen ? planDuplicateMerges(leads) : []), [mergeAllOpen, leads]);
 
-  useEffect(() => {
-    setPageLimit(PAGE_SIZE);
-  }, [leadFilter, temperatureFilter, sourceFilter, dateFilter, areaFilter, ownerFilter, searchQuery, leadSort]);
+  // A new filter, search or order starts from the first page again
+  const listKey = [leadFilter, temperatureFilter, sourceFilter, dateFilter, areaFilter, ownerFilter, searchQuery, leadSort].join('|');
+  const [pagedKey, setPagedKey] = useState(listKey);
+  if (pagedKey !== listKey) { setPagedKey(listKey); setPageLimit(PAGE_SIZE); }
 
   const visibleLeads = useMemo(() => filteredLeads.slice(0, pageLimit), [filteredLeads, pageLimit]);
   const visibleIdSet = useMemo(() => new Set(filteredLeads.map((x) => x.id)), [filteredLeads]);
