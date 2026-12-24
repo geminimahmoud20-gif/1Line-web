@@ -1,5 +1,6 @@
 import { auth, db, isFirebaseConfigured } from '../firebase.js';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { setDoc } from './offlineWrites.js';
 
 // Phone reminders for follow-ups and late replies (Web Push). The hourly job
 // (scripts/send-followup-reminders.mjs) creates the VAPID key pair the first time it runs and

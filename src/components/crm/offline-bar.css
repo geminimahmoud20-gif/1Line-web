@@ -1,0 +1,4 @@
+/* OfflineBar: lists inside the notice of alert-health-banner.css */
+.offline-bar__body { flex: 1 1 200px; min-width: 0; }
+.offline-bar__list { margin: 6px 0 0; padding-inline-start: 18px; font-size: var(--ui-fs-2); line-height: 1.7; color: var(--ui-text-2); overflow-wrap: anywhere; }
+.offline-bar__list span { color: var(--ui-text-3, var(--ui-text-2)); margin-inline-start: 6px; }

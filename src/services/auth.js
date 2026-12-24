@@ -1,6 +1,10 @@
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 
-import { collection, addDoc, serverTimestamp, doc, onSnapshot } from 'firebase/firestore';
+import { collection, serverTimestamp, doc, onSnapshot } from 'firebase/firestore';
+import { addDoc } from './offlineWrites.js';
+import { allWritesSent } from './offlineSync.js';
+import { canUnlockOffline, deviceOwner, isOfflineReady, lockDevice, markWipe, offlineClaims, offlineNow, rememberClaims, rememberPassword } from '../utils/offlineSession.js';
+import { pendingCount } from '../utils/syncJournal.js';
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'firebase/auth';
 
 // ===================== UTILITY =====================
@@ -26,11 +30,32 @@ const refreshedFor = new Set();
  */
 export const getUserClaims = async (user) => {
   if (!user) return {};
-  let claims = (await user.getIdTokenResult())?.claims || {};
-  if (!hasRoleClaim(claims) && !refreshedFor.has(user.uid)) {
-    refreshedFor.add(user.uid);
-    claims = (await user.getIdTokenResult(true))?.claims || {};
+  // With no connection an expired token can't be renewed: the role the server last gave holds for a few days
+  const remembered = offlineClaims(user.uid);
+  if (remembered && offlineNow()) return remembered;
+  const ask = askClaims(user);
+  if (!remembered) return ask;
+  let timer;
+  const slow = new Promise((resolve) => { timer = setTimeout(resolve, CLAIMS_WAIT_MS, remembered); });
+  try {
+    return await Promise.race([ask, slow]);
+  } catch (error) {
+    if (error?.code === 'auth/network-request-failed') return remembered;
+    throw error;
+  } finally {
+    clearTimeout(timer);
   }
+};
+
+const CLAIMS_WAIT_MS = 6000;
+const askClaims = async (user) => {
+  let result = await user.getIdTokenResult();
+  if (!hasRoleClaim(result?.claims || {}) && !refreshedFor.has(user.uid)) {
+    refreshedFor.add(user.uid);
+    result = await user.getIdTokenResult(true);
+  }
+  const claims = result?.claims || {};
+  if (hasRoleClaim(claims)) rememberClaims(user.uid, claims, Date.parse(result.issuedAtTime));
   return claims;
 };
 
@@ -162,9 +187,16 @@ export const logAuditEvent = async ({
 /**
  * Sign in with email and password using Firebase Auth.
  */
-export const loginUser = async (email, password) => {
+export const loginUser = async (email, password, { replaceOwner = false } = {}) => {
   if (!isFirebaseAuthAvailable()) {
     throw new Error('Firebase Auth is not configured');
+  }
+
+  // Another member's unsent changes are still on this device: only their own sign-in can send them
+  const owner = deviceOwner();
+  const otherOwner = Boolean(owner?.email) && owner.email !== String(email).trim().toLowerCase();
+  if (otherOwner && pendingCount() > 0 && !replaceOwner) {
+    throw Object.assign(new Error('unsent changes of another member'), { code: 'crm/unsent-changes', email: owner.email, count: pendingCount() });
   }
 
   const credential = await signInWithEmailAndPassword(auth, email, password);
@@ -184,7 +216,13 @@ export const loginUser = async (email, password) => {
     details: { loginMethod: 'email_password' }
   });
 
-  return credential;
+  const switched = Boolean(owner?.uid) && owner.uid !== credential.user.uid;
+  if (switched) markWipe();
+  await rememberPassword({ uid: credential.user.uid, email, password });
+  const token = await credential.user.getIdTokenResult();
+  rememberClaims(credential.user.uid, token.claims, Date.parse(token.issuedAtTime));
+  // The last member's clients must not stay in this one's list: the page starts again from an empty copy
+  return { credential, reload: switched };
 };
 
 /**
@@ -204,20 +242,31 @@ export const requestPasswordReset = async (email, lang = 'ar') => {
 };
 
 /**
- * Sign out the current user.
+ * End the session. Resolves 'locked' (the password opens it again, with or without internet; data and unsent changes
+ * stay) or 'signed-out'. On a device that keeps the CRM's data, signing out also erases it, so the caller must load a
+ * new page ({ erased: true }).
+ *   idle: the auto-lock. Locks whenever this device can be opened again with the password.
+ *   A sign-out also only locks while changes are unsent: erasing the device would lose them.
  */
-export const logoutUser = async () => {
-  if (isFirebaseAuthAvailable()) {
-    const currentUser = auth?.currentUser;
-    if (currentUser) {
-      // Sent before signing out (afterwards the rules reject it), but never holds logout up for long
-      await Promise.race([
-        logAuditEvent({ actionType: 'CRM_LOGOUT', targetCollection: 'users', targetId: currentUser.uid }),
-        new Promise((resolve) => setTimeout(resolve, 3000))
-      ]);
-    }
-    return signOut(auth);
+export const endSession = async ({ idle = false } = {}) => {
+  if (!isFirebaseAuthAvailable()) return { result: 'signed-out', erased: false };
+  const currentUser = auth?.currentUser;
+  const keeps = isOfflineReady() && Boolean(currentUser && deviceOwner());
+  const canReopen = canUnlockOffline() && Boolean(offlineClaims(currentUser?.uid));
+  if (keeps && ((idle && canReopen) || offlineNow() || !(await allWritesSent()))) {
+    lockDevice();
+    return { result: 'locked', erased: false };
   }
+  if (currentUser) {
+    // Sent before signing out (afterwards the rules reject it), but never holds logout up for long
+    await Promise.race([
+      logAuditEvent({ actionType: 'CRM_LOGOUT', targetCollection: 'users', targetId: currentUser.uid }).then(() => allWritesSent(3000)),
+      new Promise((resolve) => setTimeout(resolve, 3000))
+    ]);
+  }
+  await signOut(auth);
+  if (keeps) markWipe();
+  return { result: 'signed-out', erased: keeps };
 };
 
 /**
@@ -283,6 +332,8 @@ function watchForcedSignOut(user) {
       try { sessionStorage.setItem(FORCED_SIGNOUT_KEY, '1'); } catch { /* storage unavailable */ }
       try { sessionStorage.removeItem('crm_auth'); } catch { /* storage unavailable */ }
       await signOut(auth).catch(() => {});
+      // Access was taken back: nothing of the CRM stays on the device
+      if (deviceOwner()) { markWipe(); window.location.reload(); }
     }
   }, () => { /* no doc yet or offline: nothing to do */ });
 }

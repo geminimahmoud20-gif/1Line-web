@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, getDoc, setDoc, updateDoc, writeBatch, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
+import { setDoc, updateDoc, writeBatch } from './offlineWrites.js';
 import { buildChat, buildMessage, afterSend } from '../utils/privateChat.js';
 
 // Private team chats (chats and chats/{id}/messages: who reads them is decided in firestore.rules).

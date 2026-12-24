@@ -446,6 +446,8 @@ export default function CrmInboxPanel({
         if (res.reason === 'already_claimed') {
           triggerToast?.(isAr ? `عذراً، هذا الطلب تم استلامه للتو بواسطة "${res.claimedBy}".` : `Already claimed by ${res.claimedBy}`, 'warning');
           onUpdateLead?.(lead.id, { ownerName: res.claimedBy, claimedBy: res.claimedBy });
+        } else if (res.reason === 'offline') {
+          triggerToast?.(isAr ? 'استلام العميل محتاج إنترنت، علشان ميتاخدش من اتنين في نفس الوقت.' : 'Claiming a client needs a connection, so two people cannot take the same one.', 'warning');
         } else {
           triggerToast?.(isAr ? 'تعذر استلام الطلب، يرجى المحاولة لاحقاً' : 'Failed to claim lead', 'error');
         }

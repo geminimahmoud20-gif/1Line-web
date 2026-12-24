@@ -1,6 +1,7 @@
 import { db, auth } from '../firebase.js';
 
-import { collection, doc, setDoc, query, where, limit, onSnapshot, writeBatch, deleteField } from 'firebase/firestore';
+import { collection, doc, query, where, limit, onSnapshot, deleteField } from 'firebase/firestore';
+import { setDoc, writeBatch } from './offlineWrites.js';
 
 import { getUserClaims } from './auth.js';
 

@@ -19,6 +19,7 @@ export * from './services/team.js';
 export * from './services/downloads.js';
 export { listPlatformAccounts } from './services/platformAccounts.js';
 export * from './services/deals.js';
+export { settleQueuedWrites } from './services/offlineSync.js';
 export { issueReceipt } from './services/receipts.js';
 export { loadNotifyStatus, sendTestAlert, loadAlertsSeenAt, saveAlertsSeenAt, runDailyReport } from './services/staffNotify.js';
 export { loadAuditEvents } from './services/auditLog.js';

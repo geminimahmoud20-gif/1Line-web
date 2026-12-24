@@ -1,6 +1,7 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
 
-import { getDoc, doc, setDoc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { getDoc, getDocFromServer, doc, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { setDoc } from './offlineWrites.js';
 import { reportError } from '../utils/errorReporter.js';
 
 // ===================== SETTINGS / CMS =====================
@@ -51,7 +52,7 @@ export const saveSettings = async (key, data) => {
  */
 export const settingsExist = async (key) => {
   if (!isFirebaseConfigured() || !db) throw new Error('Firebase is not configured');
-  const snapshot = await getDoc(doc(db, 'settings', key));
+  const snapshot = await getDocFromServer(doc(db, 'settings', key));
   return snapshot.exists();
 };
 

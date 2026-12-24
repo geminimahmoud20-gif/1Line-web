@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, addDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { collection, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { addDoc } from './offlineWrites.js';
 
 // ===================== CLIENT DOWNLOADS =====================
 // A registered client (site account) downloaded a brochure, story card or file: one bounded

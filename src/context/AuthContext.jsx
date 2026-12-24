@@ -1,10 +1,15 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { logoutUser, monitorAuthState } from '../firebaseLazy';
+import { endSession, monitorAuthState } from '../firebaseLazy';
+import { isLocked, unlockDevice, LOCK_KEY } from '../utils/offlineSession';
 import { usePreferences } from './PreferencesContext';
 import { useUIModal } from './UIModalContext';
 
 const AuthContext = createContext(null);
+// A locked device (utils/offlineSession) shows the sign-in screen although Firebase still knows the account
+if (typeof window !== 'undefined' && isLocked()) {
+  try { sessionStorage.removeItem('crm_auth'); } catch { /* storage unavailable */ }
+}
 /** After this long the check says it is slow; after this long the sign-in screen opens (ms) */
 export const AUTH_SLOW_MS = 6000;
 export const AUTH_GIVE_UP_MS = 15000;
@@ -49,9 +54,19 @@ export function AuthProvider({ children }) {
   const { lang } = usePreferences();
   const { triggerToast } = useUIModal();
 
+  const sessionProfile = useRef(null); // who Firebase says is signed in, also while the screen is locked
+  const showLocked = useCallback(() => {
+    try { sessionStorage.removeItem('crm_auth'); } catch { /* ignore */ }
+    setCrmAuthenticated(false);
+    setCurrentUser(null);
+  }, []);
+
   useEffect(() => {
     const unsub = monitorAuthState((isAuth, userProfile) => {
-      if (isAuth) {
+      sessionProfile.current = isAuth ? userProfile || null : null;
+      if (isAuth && isLocked()) {
+        showLocked();
+      } else if (isAuth) {
         setCrmAuthenticated(true);
         setCurrentUser(userProfile || null);
         try { sessionStorage.setItem('crm_auth', 'true'); } catch { /* ignore */ }
@@ -65,9 +80,31 @@ export function AuthProvider({ children }) {
       }
       setIsAuthInitializing(false);
     });
+    // Locked from another window of the CRM on this device
+    const onStorage = (e) => { if (e.key === LOCK_KEY && e.newValue === '1') showLocked(); };
+    window.addEventListener('storage', onStorage);
     return () => {
       if (typeof unsub === 'function') unsub();
+      window.removeEventListener('storage', onStorage);
     };
+  }, [showLocked]);
+
+  /** Lock the screen now, or after the idle time. The device is erased only when it can't be opened again by password */
+  const lockCrm = useCallback(async () => {
+    const end = await endSession({ idle: true }).catch(() => null);
+    showLocked();
+    if (end?.erased) window.location.reload();
+    return end?.result || 'signed-out';
+  }, [showLocked]);
+
+  /** The password was right: back to the session under the lock. False when Firebase has none (uid: who it must be) */
+  const unlockCrm = useCallback((uid) => {
+    const profile = sessionProfile.current;
+    if (!profile || (uid && profile.uid !== uid)) return false;
+    unlockDevice();
+    setCurrentUser(profile);
+    setCrmAuthenticated(true);
+    return true;
   }, []);
 
   useEffect(() => {
@@ -84,9 +121,17 @@ export function AuthProvider({ children }) {
     } catch {
       /* ignore */
     }
-    await logoutUser();
+    const end = await endSession().catch(() => null);
     setCrmAuthenticated(false);
     setCurrentUser(null);
+    if (end?.result === 'locked') {
+      triggerToast(lang === 'ar'
+        ? 'فيه تعديلات لسه مترفعتش، فقفلنا اللوحة بس. افتحها بكلمة السر، واخرج لما النت يرجع.'
+        : 'Some changes are not uploaded yet, so the CRM was only locked. Sign out once you are back online.', 'info');
+      return;
+    }
+    // A fresh page: the CRM's saved data on this device is erased as it opens
+    if (end?.erased) { window.location.assign('/'); return; }
     navigate('/');
     triggerToast(lang === 'ar' ? 'تم تسجيل الخروج بنجاح' : 'Logged out successfully', 'info');
   }, [navigate, lang, triggerToast]);
@@ -98,7 +143,9 @@ export function AuthProvider({ children }) {
     userRole: currentUser?.role || 'guest',
     isAuthInitializing,
     authSlow,
-    handleCrmLogout
+    handleCrmLogout,
+    lockCrm,
+    unlockCrm
   };
 
   return (
