@@ -4,6 +4,8 @@ import {
   CopyPlus, FileText, Flame, Phone, MessageSquare, Archive, Banknote
 } from 'lucide-react';
 import PhoneText from './PhoneText';
+import { useConfirm } from '../ui/confirmContext';
+import { deletePrompt } from '../../utils/deleteConfirm';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { pipelineKind } from '../../utils/leadPipeline';
 import { clientRoleOf } from '../../utils/clientRole';
@@ -60,8 +62,12 @@ export default function KanbanCard({
   clientTypes,
   placeMenu
 }) {
+  const confirm = useConfirm();
   const closeMenu = (e) => e.currentTarget.closest('details')?.removeAttribute('open');
   const leadName = lead.name?.trim() || (isAr ? 'عميل بدون اسم' : 'Unnamed lead');
+  const confirmDelete = async () => {
+    if (await confirm(deletePrompt({ names: [leadName], isAr }))) onDeleteLead(lead);
+  };
   const rawSize = lead.details?.minSize || lead.details?.size || lead.size;
   const subtitleParts = [propType, area, rawSize ? `${rawSize}${isAr ? 'م²' : 'm²'}` : null].filter(Boolean);
   const comm = leadCommission(lead);
@@ -170,7 +176,7 @@ export default function KanbanCard({
               </button>
             )}
             {onDeleteLead && (
-              <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); onDeleteLead(lead); }}>
+              <button type="button" className="is-danger" onClick={(e) => { closeMenu(e); confirmDelete(); }}>
                 <Trash2 size={14} aria-hidden="true" />{isAr ? 'حذف العميل' : 'Delete'}
               </button>
             )}
