@@ -54,14 +54,15 @@ const TIMEFRAME_OPTIONS = [
 // One question per screen (the «رشح لي عقاري» pattern) instead of a wall of fields: each screen
 // only ever asks one thing, in the 1Line advisor's voice. 'matchcheck' is not a question the
 // visitor answers — it's an inserted checkpoint (see below) — so it carries no q/hint text.
+// Each id here must have a matching `cur.id === '<id>'` answer branch below (the only ones
+// implemented are 'specs', 'budget_payment', 'matchcheck' and 'contact' — a stale, more granular
+// version of this list used to drive `step`/`cur` here with ids ('type','area','budget','payment',
+// 'timeframe','details') that had no matching branch at all, so the very first step showed its
+// question with no way to answer it and "Next" stayed disabled forever — a dead end on this form).
 const QUESTIONS = [
-  { id: 'type', q_ar: 'بتدوّر على أنهي نوع عقار؟', q_en: 'What are you looking for?', hint_ar: 'كل نوع عقار سوقه مختلف، فهنفهم طلبك صح من الأول.', hint_en: 'Each type has its own market, so we get your request right.' },
-  { id: 'area', q_ar: 'في أنهي منطقة؟', q_en: 'In which area?', hint_ar: 'اختار منطقة واحدة تناسبك.', hint_en: 'Pick the area that suits you.' },
-  { id: 'budget', q_ar: 'في حدود كام ميزانيتك؟', q_en: 'What is your budget?', hint_ar: 'رقم تقريبي كفاية، ومش بيتبعت لحد غير فريقنا.', hint_en: 'A rough number is enough, and it stays private.' },
-  { id: 'payment', q_ar: 'حابب تدفع إزاي؟', q_en: 'How would you like to pay?', hint_ar: 'عشان نوصف طلبك صح للبائعين المحتملين.', hint_en: 'So we describe your request accurately to sellers.' },
+  { id: 'specs', q_ar: 'بتدوّر على أنهي عقار؟', q_en: 'What are you looking for?', hint_ar: 'نوع العقار والمنطقة، عشان نفهم طلبك صح من الأول.', hint_en: 'Property type and area, so we get your request right.' },
+  { id: 'budget_payment', q_ar: 'في حدود كام ميزانيتك، وحابب تدفع إزاي؟', q_en: 'What is your budget, and how would you like to pay?', hint_ar: 'رقم تقريبي كفاية، ومش بيتبعت لحد غير فريقنا.', hint_en: 'A rough number is enough, and it stays private.' },
   { id: 'matchcheck' },
-  { id: 'timeframe', q_ar: 'مستعجل على الشراء، ولا ممكن تستنى؟', q_en: 'In a hurry, or can you wait?', hint_ar: 'بيوضح للبائع مدى جديتك، من غير ما يأثر في السعر.', hint_en: 'Shows the seller how serious you are.' },
-  { id: 'details', q_ar: 'حابب تضيف حاجة تانية؟', q_en: 'Anything else to add?', hint_ar: 'المساحة والملاحظات اختياريين — سيبهم فاضيين لو مش متأكد.', hint_en: 'Size and notes are optional — leave blank if unsure.' },
   { id: 'contact', q_ar: 'آخر حاجة، إزاي نتواصل معاك؟', q_en: 'Last step — how do we reach you?', hint_ar: 'بياناتك خاصة ومحمية، ومش هتظهر للعامة أبداً.', hint_en: 'Your details stay private and are never shown publicly.' }
 ];
 
@@ -791,11 +792,11 @@ export default function AddDemandModal({
                   </button>
                 )}
                 {cur.id === 'contact' ? (
-                  <button type="submit" className="mt-btn is-primary" disabled={isSubmitting}>
+                  <button key="submit" type="submit" className="mt-btn is-primary" disabled={isSubmitting}>
                     {isSubmitting ? L('جاري الإرسال...', 'Submitting...') : (<><Send size={17} aria-hidden="true" />{L('إرسال الطلب', 'Submit request')}</>)}
                   </button>
                 ) : (
-                  <button type="button" className="mt-btn is-primary" disabled={!canNext} onClick={goNext}>
+                  <button key="next" type="button" className="mt-btn is-primary" disabled={!canNext} onClick={goNext}>
                     {nextLabel}<Next size={17} aria-hidden="true" />
                   </button>
                 )}
