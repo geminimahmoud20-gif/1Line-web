@@ -56,7 +56,6 @@ export default function ClientRequestsCard({ lead, allLeads = [], isAr }) {
       <p className="crm-ld__hint">
         {L(`${s.total} طلبات بنفس الرقم`, `${s.total} requests under this phone`)}
         {s.open > 0 && ` · ${L(`${s.open} مفتوح`, `${s.open} open`)}`}
-        {' · '}{s.hasAccount ? L('عنده حساب على الموقع', 'Has a site account') : L('مفيش حساب على الموقع', 'No site account')}
       </p>
       <ul className="crm-ld__reqs">
         {s.others.map((o) => (

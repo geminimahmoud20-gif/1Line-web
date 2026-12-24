@@ -119,3 +119,8 @@
 /* App.css pins `.crm-table-container h3/h4 { color: #0f172a !important }`, which beats even inline
    colours — headings on navy cards stayed near-black (1.03:1). Higher specificity + !important. */
 .crm-layout .crm-table-container .crm-surface-navy :is(h3, h4) { color: var(--crm-accent-text) !important; }
+
+/* A search field drawn as one box (icon + input): the box takes the colour the input gets above */
+:is(.dark-theme, [data-theme="dark"]) .crm-layout :is(.pa-search, .crm-leads__search) {
+  background-color: var(--crm-subtle);
+}
