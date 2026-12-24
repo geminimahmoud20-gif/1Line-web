@@ -85,3 +85,13 @@ test('the saved files are the CRM\'s, not the other pages of the site', () => {
   assert.equal(entry, '/i.js');
   assert.deepEqual(files, ['/crm.css', '/crm.js', '/fb.js', '/i.js', '/tab.js', '/v.js']);
 });
+
+test('every CRM service saves through offlineWrites, so none of them hangs without internet', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../../src/services/', import.meta.url);
+  // Visitors' counters and error reports are never queued
+  const direct = fs.readdirSync(dir).filter((f) => f.endsWith('.js') && !['offlineWrites.js', 'adStats.js', 'clientErrors.js'].includes(f))
+    .filter((f) => [...fs.readFileSync(new URL(f, dir), 'utf8').matchAll(/import \{([^}]*)\} from 'firebase\/firestore'/g)]
+      .some((m) => /\b(setDoc|addDoc|updateDoc|deleteDoc|writeBatch)\b/.test(m[1])));
+  assert.deepEqual(direct, []);
+});

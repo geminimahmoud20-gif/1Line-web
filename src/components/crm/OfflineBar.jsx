@@ -11,6 +11,7 @@ const watchOnline = (l) => {
   return () => { window.removeEventListener('online', l); window.removeEventListener('offline', l); };
 };
 const CHECK_MS = 60 * 1000;
+const STUCK_MS = 45 * 1000;
 const SHOWN = 6;
 const time = (at) => new Date(at).toLocaleString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
@@ -22,6 +23,15 @@ export default function OfflineBar({ isAr = true }) {
   const shown = journal.filter((e) => !isQuiet(e));
   const waiting = shown.filter((e) => e.state === 'queued');
   const refused = shown.filter((e) => e.state === 'rejected');
+  // A page that opened offline may never get the site check (App Check) it needs to send: a reload gets it.
+  // Nothing is lost meanwhile, the changes stay on the device.
+  const [stuck, setStuck] = useState(false);
+  const uploading = online && waiting.length > 0;
+  useEffect(() => {
+    if (!uploading) return undefined;
+    const timer = setTimeout(setStuck, STUCK_MS, true);
+    return () => { clearTimeout(timer); setStuck(false); };
+  }, [uploading]);
   const anyQueued = journal.some((e) => e.state === 'queued');
 
   // Changes left by a page that was closed: confirm them once the connection is back
@@ -69,6 +79,11 @@ export default function OfflineBar({ isAr = true }) {
           </div>
           {n > 0 && (
             <div className="crm-alert-health__actions">
+              {stuck && (
+                <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={() => window.location.reload()}>
+                  {isAr ? 'حدّث الصفحة علشان يترفعوا' : 'Reload to finish uploading'}
+                </button>
+              )}
               <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {open ? (isAr ? 'إخفاء' : 'Hide') : (isAr ? 'شوفهم' : 'Show')}
               </button>

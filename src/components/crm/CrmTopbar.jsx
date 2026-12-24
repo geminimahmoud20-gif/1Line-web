@@ -732,10 +732,12 @@ export default function CrmTopbar({
                   {LOCK_OPTIONS.map((m) => <option key={m} value={m}>{lockLabel(m, isAr)}</option>)}
                 </select>
               </label>
-              {offlineShell === 'ready' && (
+              {(offlineShell === 'ready' || offlineShell === 'reload') && (
                 <div className="crm-user-menu__info">
                   <WifiOff size={14} aria-hidden="true" />
-                  <span>{canUnlockOffline()
+                  <span>{offlineShell === 'reload'
+                    ? (isAr ? 'حدّث الصفحة مرة علشان الجهاز يشتغل من غير إنترنت' : 'Reload once so this device can work offline')
+                    : canUnlockOffline()
                     ? (isAr ? 'الجهاز ده جاهز يشتغل من غير إنترنت' : 'This device is ready to work offline')
                     : (isAr ? 'علشان يفتح من غير إنترنت، اخرج وادخل مرة بكلمة السر' : 'Sign out and in once so the password works offline')}</span>
                 </div>

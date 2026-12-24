@@ -1,7 +1,9 @@
 // The CRM's own files (page, scripts, styles, fonts) saved by the service worker, so /crm opens without internet.
 // public/sw.js does the saving from /crm-offline.json (scripts/vite-crm-offline.mjs); this asks for it once the CRM is
 // idle, and tells the CRM whether the device is ready.
-let state = 'unknown'; // 'unknown' | 'ready' | 'failed'
+import { isOfflineReady } from './offlineSession.js';
+
+let state = 'unknown'; // 'unknown' | 'ready' | 'reload' (opened from the site, so the data is not kept yet) | 'failed'
 const listeners = new Set();
 const set = (next) => { if (next !== state) { state = next; listeners.forEach((l) => l()); } };
 export const offlineShellState = () => state;
@@ -18,7 +20,7 @@ export function prepareOfflineCrm() {
     try {
       const reg = await navigator.serviceWorker.ready;
       const channel = new MessageChannel();
-      channel.port1.onmessage = (e) => set(e.data?.ok ? 'ready' : 'failed');
+      channel.port1.onmessage = (e) => set(!e.data?.ok ? 'failed' : isOfflineReady() ? 'ready' : 'reload');
       reg.active?.postMessage({ type: 'oneline_crm_offline' }, [channel.port2]);
       // Ask the browser not to clear the saved clients and unsent changes when the phone runs low on space
       navigator.storage?.persist?.().catch(() => {});
