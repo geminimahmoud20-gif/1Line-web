@@ -112,6 +112,18 @@ function finishRow(row) {
   return { ...row, requests, primary: pickPrimary(row.leads.filter((l) => !l.mergedInto || !parentLoaded(l, ids))), events, lastAt: events[0]?.at || 0 };
 }
 
+/**
+ * The same row for one client's file, account or not. A record with no readable number (a role that sees no
+ * phones) still gets its own request and browsing.
+ */
+export function personActivity(lead, { leads = [], demands = [], intake = [], downloads = [], index = null } = {}) {
+  const account = index ? keysOf(lead).map((k) => index.get(k)).find(Boolean) : null;
+  const seed = { id: account?.id || '', name: lead.name, phone: lead.phone, whatsapp: lead.whatsapp, verifiedAt: account?.verifiedAt, createdAt: account?.createdAt };
+  const all = leads.some((l) => String(l.id) === String(lead.id)) ? leads : [lead, ...leads];
+  const [row] = buildAccountRows({ accounts: [seed], leads: all.filter((l) => keysOf(l).some((k) => keysOf(lead).includes(k))), demands, intake, downloads });
+  return row || finishRow({ key: '', accountId: '', name: lead.name || '', phone: '', email: '', flag: '', registeredAt: 0, leads: [lead], demands: [], intake: [], downloads: [] });
+}
+
 /** The same row with records fetched later (the client's whole history) added to it */
 export function withMoreLeads(row, more = []) {
   const have = new Set(row.leads.map((l) => String(l.id)));

@@ -1407,6 +1407,7 @@ export const CrmAdminPanel = ({
         activeRole={activeRole}
         mayAssignTasks={isSuperRole || canAssignTasks(perms)}
         seesAccounts={seesAccounts}
+        intake={intake}
       />
 
       {/* ⚠️ MODAL: CONCURRENCY CONFLICT RESOLUTION */}

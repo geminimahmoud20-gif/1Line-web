@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Phone, MessageSquare, Building, ChevronRight, ChevronLeft, Trash2, AlertTriangle, CircleCheckBig, ShieldAlert } from 'lucide-react';
+import { Building, ChevronRight, ChevronLeft, Trash2, AlertTriangle, CircleCheckBig, ShieldAlert } from 'lucide-react';
 import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { getAreas } from '../../utils/areasData';
 import { areaNameOf } from '../../utils/areaLookup';
@@ -16,21 +16,18 @@ import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } 
 import { addTask } from '../../firebaseLazy';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { auditContactUse } from '../../utils/contactAudit';
-import { leadScore, LEAD_SCORE_HIGH, isSellerLead, isAccountLead, firstContactPatch, leadBudget, isOpenLead } from '../../utils/crmLeadViews';
+import { leadScore, isSellerLead, isAccountLead, firstContactPatch, leadBudget, isOpenLead } from '../../utils/crmLeadViews';
 import { outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
 import { useAuth } from '../../context/AuthContext';
 import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
 import NextStepSheet from './NextStepSheet';
-import { sellerRoleOf, SELLER_ROLE_LABEL } from '../../utils/sellerRole';
 import { dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
-import { sourceText } from '../../utils/crmLabels';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
 import { scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
 import { liveListings } from '../../utils/marketStats';
 import { Drawer, Button, IconButton, Badge, Tabs, useConfirm } from '../ui';
 import ClientDetails from './client-file/ClientDetails';
-import ClientJourney from './client-file/ClientJourney';
 import ClientTimeline from './client-file/ClientTimeline';
 import ClientDocuments from './client-file/ClientDocuments';
 import { buildTimeline } from '../../utils/clientTimeline';
@@ -39,8 +36,13 @@ import BrokerFile from './lead-profile/BrokerFile';
 import { brokerUnits, brokerDemands, brokerLeadsOf } from '../../utils/brokerFile';
 import { userDisplayName } from '../../utils/assignees';
 import LeadTeamPanel from './lead-profile/LeadTeamPanel';
+import ClientSideCard from './lead-profile/ClientSideCard';
+import ClientPlatformTab from './lead-profile/ClientPlatformTab';
+import LeadCommissionBox from './lead-profile/LeadCommissionBox';
+import useClientHistory from '../../hooks/useClientHistory';
+import { personActivity } from '../../utils/platformAccounts';
+import { clientInsights } from '../../utils/clientInsights';
 import useTeamMembers from '../../hooks/useTeamMembers';
-import PhoneText from './PhoneText';
 import AccountBadge from './AccountBadge';
 import usePlatformAccounts from '../../hooks/usePlatformAccounts';
 import { accountStatus } from '../../utils/platformAccounts';
@@ -85,7 +87,8 @@ export default function LeadQuickDrawer({
   triggerToast,
   activeRole = 'super_admin',
   mayAssignTasks = false,
-  seesAccounts = false
+  seesAccounts = false,
+  intake = []
 }) {
   const platform = usePlatformAccounts(seesAccounts && Boolean(lead));
   const [newNote, setNewNote] = useState('');
@@ -166,6 +169,20 @@ export default function LeadQuickDrawer({
       || null;
   }, [lead, properties]);
   const hasActiveLinkedProperty = Boolean(linkedProperty && isActiveListing(linkedProperty));
+
+  // Everything this person did under the same number: requests (older ones fetched once per file), demands,
+  // downloads and saved browsing. The side card, the platform tab and the counts all read this one result.
+  const history = useClientHistory(lead);
+  const people = useMemo(() => {
+    const map = new Map([...allLeads, ...filteredLeads].map((l) => [String(l.id), l]));
+    history.leads.forEach((l) => { if (!map.has(String(l.id))) map.set(String(l.id), l); });
+    return [...map.values()];
+  }, [allLeads, filteredLeads, history.leads]);
+  const activity = useMemo(
+    () => (lead ? personActivity(lead, { leads: people, demands, intake, downloads: platform.downloads || [], index: platform.index }) : null),
+    [lead, people, demands, intake, platform.downloads, platform.index]
+  );
+  const insights = useMemo(() => (lead ? clientInsights(lead, activity, properties) : null), [lead, activity, properties]);
 
   // Refresh clock & clear transient per-lead UI state whenever switching leads (Prev/Next navigation)
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -625,17 +642,13 @@ export default function LeadQuickDrawer({
     }
   }
 
-  const headerLine = [
-    sourceText(lead.source),
-    cleanHolder ? (isAr ? `المسؤول: ${cleanHolder}` : `Owner: ${cleanHolder}`) : null,
-    lead.autoAssigned ? (isAr ? 'توزيع تلقائي' : 'auto-assigned') : null
-  ].filter(Boolean).join(' · ');
   const historyCount = buildTimeline(lead).events.length;
   // The decision first: what is wrong with this deal, and the one thing to do next
   const dealValue = leadBudget(lead);
   const signal = isOpenLead(lead) ? attentionOf(lead, { now: nowMs, value: dealValue }) : null;
   const accountOnly = isOpenLead(lead) && isAccountLead(lead) && !isSellerLead(lead);
   const role = clientRoleOf(lead);
+  const account = accountStatus(activity?.registeredAt ? { hasAccount: true } : lead, platform.index, platform);
   const missing = missingFor(lead);
   const nextLine = isOpenLead(lead) ? (accountOnly ? stepFor(lead, 'new') : stepFor(lead)) : '';
   const setClientType = (type) => {
@@ -661,50 +674,18 @@ export default function LeadQuickDrawer({
         open
         onClose={safeClose}
         title={lead.name || (isAr ? 'عميل بدون اسم' : 'Unnamed client')}
-        description={headerLine ? (
-          <span className="crm-ld__desc" title={headerLine}>
-            <span className="crm-ld__desc-item">{sourceText(lead.source)}</span>
-            {hasRealPhone && (
-              <span className="crm-ld__desc-item crm-ld__desc-phone" dir="ltr">
-                <Phone size={11} aria-hidden="true" style={{ verticalAlign: 'middle', marginInlineEnd: '3px' }} />
-                <PhoneText leadId={lead.id} value={phoneText === '—' ? '' : phoneText} surface="drawer-head" isAr={isAr} />
-              </span>
-            )}
-            {cleanHolder && (
-              <span className="crm-ld__desc-item crm-ld__desc-owner">
-                {isAr ? `المسؤول: ${cleanHolder}` : `Owner: ${cleanHolder}`}
-              </span>
-            )}
-            {lead.autoAssigned && (
-              <span className="crm-ld__desc-item">{isAr ? 'توزيع تلقائي' : 'auto-assigned'}</span>
-            )}
+        size="wide"
+        description={(
+          <span className="crm-ld__badges">
+            <Badge tone={role.tone}>{isAr ? role.ar : role.en}</Badge>
+            <AccountBadge status={account} isAr={isAr} showNo />
+            {temperature && <Badge tone={temperature.tone} dot>{isAr ? temperature.ar : temperature.en}</Badge>}
+            {lead.isArchived && <Badge>{isAr ? 'مؤرشف' : 'Archived'}</Badge>}
           </span>
-        ) : null}
+        )}
         closeLabel={isAr ? 'إغلاق' : 'Close'}
         headerActions={(
           <div className="crm-ld__nav">
-            {hasRealPhone && (
-              <div className="crm-ld__nav-contact">
-                <a
-                  href={`https://wa.me/${egWhatsapp}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={handleWhatsAppClick}
-                  className="crm-ld__nav-btn crm-ld__nav-btn--wa"
-                  title={isAr ? 'محادثة واتساب مباشرة' : 'WhatsApp'}
-                >
-                  <MessageSquare size={14} aria-hidden="true" />
-                </a>
-                <a
-                  href={`tel:${cleanPhone}`}
-                  onClick={handleCallClick}
-                  className="crm-ld__nav-btn crm-ld__nav-btn--call"
-                  title={isAr ? 'اتصال هاتف' : 'Call'}
-                >
-                  <Phone size={14} aria-hidden="true" />
-                </a>
-              </div>
-            )}
             <IconButton
               size="sm"
               label={prevLead ? `${isAr ? 'العميل السابق' : 'Previous'}: ${prevLead.name || ''}` : (isAr ? 'العميل السابق' : 'Previous')}
@@ -730,7 +711,7 @@ export default function LeadQuickDrawer({
               </Button>
             )}
             {sellerFile && onConvertToProperty && (
-              <Button variant="secondary" size="sm" icon={<Building size={16} aria-hidden="true" />} onClick={() => onConvertToProperty(lead)}>
+              <Button variant="secondary" size="sm" icon={<Building size={16} aria-hidden="true" />} onClick={handleSafeConvertToProperty}>
                 {hasActiveLinkedProperty ? (isAr ? 'تعديل العقار المربوط' : 'Edit linked listing') : (isAr ? 'حوّله لعقار' : 'To listing')}
               </Button>
             )}
@@ -738,35 +719,44 @@ export default function LeadQuickDrawer({
         )}
       >
         <div className="crm-ld" data-stage={lead.status || 'new'}>
-          {/* Who this client is, first of all: owner, broker, buyer, investor or a site account */}
-          <section className={`crm-ld__role is-${role.id}`} aria-label={isAr ? 'نوع العميل' : 'Client type'}>
-            <Badge tone={role.tone}>{isAr ? role.ar : role.en}</Badge>
-            <AccountBadge status={accountStatus(lead, platform.index, platform)} isAr={isAr} showNo />
-            {role.hint && isAr && <span className="crm-ld__role-hint">{role.hint}</span>}
-            {dealValue >= HIGH_VALUE_DEAL_THRESHOLD && (
-              lead.isFounderApproved ? (
-                <Badge tone="success">{isAr ? '✓ معتمدة من المؤسس (د. محمود الباز)' : '✓ Founder Approved'}</Badge>
-              ) : (
-                <div className="crm-ld__founder-pending">
-                  <Badge tone="danger">{isAr ? '⚠️ بانتظار اعتماد المؤسس (+5M)' : 'Pending Founder Approval'}</Badge>
-                  {activeRole === 'super_admin' && (
-                    <button
-                      type="button"
-                      onClick={handleApproveHighValue}
-                      className="crm-ld__founder-approve-btn"
-                    >
-                      {isAr ? 'اعتماد الصفقة الآن ✍️' : 'Approve Now'}
-                    </button>
-                  )}
-                </div>
-              )
-            )}
-            {missing.length > 0 && (
-              <button type="button" className="crm-ld__role-missing" onClick={() => setActiveTab('client')} title={isAr ? 'افتح بيانات العميل وكمّلها' : 'Open the client details'}>
-                {isAr ? `ناقص: ${missing.map((m) => m.ar).join(' · ')}` : `Missing: ${missing.length}`}
-              </button>
-            )}
-          </section>
+          <ClientSideCard
+            lead={lead}
+            isAr={isAr}
+            phoneText={phoneText === '—' ? '' : phoneText}
+            callHref={hasRealPhone ? `tel:${cleanPhone}` : ''}
+            waHref={hasRealPhone ? `https://wa.me/${egWhatsapp}` : ''}
+            onCall={handleCallClick}
+            onWhatsApp={handleWhatsAppClick}
+            holder={cleanHolder}
+            score={score}
+            account={account}
+            activity={activity}
+            insights={insights}
+            historyLoading={history.loading}
+            missing={missing}
+            onFill={() => setActiveTab('client')}
+            onOpenActivity={() => setActiveTab('platform')}
+          />
+          <div className="crm-ld__main">
+          {(role.hint || dealValue >= HIGH_VALUE_DEAL_THRESHOLD) && (
+            <section className="crm-ld__role" aria-label={isAr ? 'تنبيهات الملف' : 'File notices'}>
+              {role.hint && isAr && <span className="crm-ld__role-hint">{role.hint}</span>}
+              {dealValue >= HIGH_VALUE_DEAL_THRESHOLD && (
+                lead.isFounderApproved ? (
+                  <Badge tone="success">{isAr ? '✓ معتمدة من المؤسس (د. محمود الباز)' : '✓ Founder Approved'}</Badge>
+                ) : (
+                  <div className="crm-ld__founder-pending">
+                    <Badge tone="danger">{isAr ? '⚠️ بانتظار اعتماد المؤسس (+5M)' : 'Pending Founder Approval'}</Badge>
+                    {activeRole === 'super_admin' && (
+                      <button type="button" onClick={handleApproveHighValue} className="crm-ld__founder-approve-btn">
+                        {isAr ? 'اعتماد الصفقة الآن ✍️' : 'Approve Now'}
+                      </button>
+                    )}
+                  </div>
+                )
+              )}
+            </section>
+          )}
           {nextLine && (
             <section className={`crm-ld__decide${signal ? ` is-${signal.tone}` : ''}`} aria-label={isAr ? 'القرار المطلوب' : 'Next decision'}>
               <span className="crm-ld__decide-icon" aria-hidden="true">{signal ? <AlertTriangle size={18} /> : <CircleCheckBig size={18} />}</span>
@@ -803,29 +793,6 @@ export default function LeadQuickDrawer({
               )}
             </div>
           )}
-
-          <section className="crm-ld__summary" aria-label={isAr ? 'ملخص العميل' : 'Client summary'}>
-            <div className="crm-ld__contact">
-              <span className="crm-ld__phone"><Phone size={14} aria-hidden="true" /><PhoneText leadId={lead.id} value={phoneText === '—' ? '' : phoneText} surface="drawer" isAr={isAr} /></span>
-              <Badge tone={score.score >= LEAD_SCORE_HIGH ? 'success' : 'warning'} title={score.reasons.join(' • ')}>
-                {isAr ? `اهتمام ${score.score}%` : `Score ${score.score}%`}
-              </Badge>
-              {temperature && <Badge tone={temperature.tone} dot>{isAr ? temperature.ar : temperature.en}</Badge>}
-              {isSeller && sellerRoleOf(lead) && (
-                <Badge tone={sellerRoleOf(lead) === 'broker' ? 'warning' : 'accent'}>{SELLER_ROLE_LABEL[sellerRoleOf(lead)][isAr ? 'ar' : 'en']}</Badge>
-              )}
-            </div>
-            {hasRealPhone && (
-              <div className="crm-ld__quick">
-                <a href={`tel:${cleanPhone}`} onClick={handleCallClick} className="ui-btn ui-btn--secondary ui-btn--sm">
-                  <Phone size={16} aria-hidden="true" />{isAr ? 'اتصال' : 'Call'}
-                </a>
-                <a href={`https://wa.me/${egWhatsapp}`} target="_blank" rel="noopener noreferrer" onClick={handleWhatsAppClick} className="ui-btn ui-btn--secondary ui-btn--sm">
-                  <MessageSquare size={16} aria-hidden="true" />{isAr ? 'واتساب' : 'WhatsApp'}
-                </a>
-              </div>
-            )}
-          </section>
 
           <section className="crm-ld__stage" aria-labelledby="crm-ld-stage">
             <div className="crm-ld__stage-head">
@@ -941,13 +908,14 @@ export default function LeadQuickDrawer({
             onChange={setActiveTab}
             items={[
               { id: 'work', label: isAr ? 'الشغل' : 'Work' },
-              { id: 'client', label: isAr ? 'العميل' : 'Client' },
-              { id: 'docs', label: isAr ? 'المستندات' : 'Docs', count: (lead?.documents || []).length || null },
-              { id: 'team', label: isAr ? 'الفريق' : 'Team' },
-              { id: 'history', label: isAr ? 'السجل' : 'History', count: historyCount || null },
+              { id: 'platform', label: isAr ? 'طلباته ونشاطه' : 'Activity', count: activity?.events.length || null },
               sellerFile
                 ? { id: 'matching', label: isAr ? 'مشترين مناسبين' : 'Buyers', count: sellerBuyers.length }
                 : { id: 'matching', label: isAr ? 'العقارات المناسبة' : 'Matches', count: matchingResult.matches.length },
+              { id: 'client', label: isAr ? 'بياناته' : 'Details' },
+              { id: 'history', label: isAr ? 'سجل الفريق' : 'Team log', count: historyCount || null },
+              { id: 'docs', label: isAr ? 'المستندات' : 'Docs', count: (lead?.documents || []).length || null },
+              { id: 'team', label: isAr ? 'الفريق' : 'Team' },
               ...(showBrokerFile ? [{ id: 'broker', label: isAr ? 'ملف الوسيط' : 'Broker file', count: brokerCount || null }] : [])
             ]}
           />
@@ -955,17 +923,14 @@ export default function LeadQuickDrawer({
           {activeTab === 'work' && (
             <LeadDrawerOverview
               key={lead.id}
-              view="work"
               activeRole={activeRole}
               onOpenClient={() => setActiveTab('client')}
-              allLeads={allLeads.length ? allLeads : filteredLeads}
               lead={lead}
               egWhatsapp={hasRealPhone ? egWhatsapp : ''}
               handleLogCall={handleLogCall}
               agentName={userDisplayName(currentUser)}
               handleScheduleViewing={handleScheduleViewing}
               isAr={isAr}
-              onConvertToProperty={handleSafeConvertToProperty}
               properties={properties}
               selectedViewingPropId={selectedViewingPropId}
               setSelectedViewingPropId={setSelectedViewingPropId}
@@ -976,15 +941,28 @@ export default function LeadQuickDrawer({
               whatsappTemplates={whatsappTemplates}
               onUpdateLead={onUpdateLead}
               triggerToast={triggerToast}
-              newNote={newNote}
-              setNewNote={setNewNote}
-              onAddNote={handleAddNote}
               onOpenInspection={() => setInspectionOpen(true)}
             />
           )}
 
           {activeTab === 'client' && (
-            <ClientDetails key={lead.id} lead={lead} onUpdateLead={onUpdateLead} isAr={isAr} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} userRole={activeRole} />
+            <div className="crm-ld__stack">
+              <ClientDetails key={lead.id} lead={lead} onUpdateLead={onUpdateLead} isAr={isAr} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} userRole={activeRole} />
+              <LeadCommissionBox key={`commission-${lead.id}`} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} />
+            </div>
+          )}
+
+          {activeTab === 'platform' && (
+            <ClientPlatformTab
+              key={lead.id}
+              lead={lead}
+              isAr={isAr}
+              allLeads={people}
+              activity={activity}
+              insights={insights}
+              loading={history.loading}
+              properties={properties}
+            />
           )}
 
           {activeTab === 'docs' && (
@@ -998,19 +976,13 @@ export default function LeadQuickDrawer({
           )}
 
           {activeTab === 'history' && (
-            <div className="crm-ld__stack">
-              <ClientTimeline
-                lead={lead}
-                isAr={isAr}
-                newNote={newNote}
-                setNewNote={setNewNote}
-                onAddNote={handleAddNote}
-              />
-              <details className="crm-ld__block crm-ld__fold" open>
-                <summary className="crm-ld__fold-sum">{isAr ? 'رحلة الزائر على الموقع' : 'Visitor journey'}</summary>
-                <ClientJourney lead={lead} properties={properties} isAr={isAr} />
-              </details>
-            </div>
+            <ClientTimeline
+              lead={lead}
+              isAr={isAr}
+              newNote={newNote}
+              setNewNote={setNewNote}
+              onAddNote={handleAddNote}
+            />
           )}
 
           {activeTab === 'matching' && sellerFile && (
@@ -1046,6 +1018,7 @@ export default function LeadQuickDrawer({
             <LeadTeamPanel key={lead.id} lead={lead} isAr={isAr} triggerToast={triggerToast} onUpdateLead={onUpdateLead} members={members} canAssign={mayAssignTasks} activeRole={activeRole} />
           )}
 
+          </div>
         </div>
       </Drawer>
       {(nextStepFor || nextStepConfig) && (
