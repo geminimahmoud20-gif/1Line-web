@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { encrypt, encodeValue, initAdmin, checkPassphrase } from './backup-format.mjs';
+import { encrypt, encodeValue, initAdmin, checkPassphrase, PARENTS, SAMPLE } from './backup-format.mjs';
 
 const passphrase = process.env.BACKUP_PASSPHRASE;
 try { checkPassphrase(passphrase); } catch (e) { console.error(e.message); process.exit(1); }
@@ -38,8 +38,17 @@ async function logRun(fields) {
 const collections = {};
 let total = 0;
 
+// Asking a document for its sub-collections costs a read, so asking every one doubled what the backup reads
+async function dumpNested(name, refs) {
+  let found = PARENTS.has(name);
+  for (let i = 0; i < refs.length && (found || i < SAMPLE); i += 1) {
+    for (const sub of await refs[i].listCollections()) { found = true; await dumpCollection(sub); }
+  }
+}
+
 async function dumpCollection(ref) {
   const docs = [];
+  const nested = []; // documents whose sub-collections were not asked about yet
   // Page through so large collections don't load in one request
   let last = null;
   for (;;) {
@@ -48,13 +57,14 @@ async function dumpCollection(ref) {
     const snap = await q.get();
     for (const d of snap.docs) {
       docs.push({ id: d.id, data: encodeValue(d.data(), admin) });
-      for (const sub of await d.ref.listCollections()) await dumpCollection(sub);
+      nested.push(d.ref);
     }
     if (snap.size < 500) break;
     last = snap.docs[snap.docs.length - 1];
   }
   collections[ref.path] = docs;
   total += docs.length;
+  await dumpNested(ref.id, nested);
 }
 
 try {

@@ -78,6 +78,13 @@ export function decodeValue(v, admin, db) {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, decodeValue(x, admin, db)]));
 }
 
+/**
+ * Collections whose documents hold sub-collections (firestore.rules nested matches). Any other collection is asked
+ * on its first SAMPLE documents only; one that turns out to have some is then asked in full.
+ */
+export const PARENTS = new Set(['chats', 'ad_stats', 'analytics_visitors']);
+export const SAMPLE = 20;
+
 /** firebase-admin from GOOGLE_APPLICATION_CREDENTIALS, or the emulator when FIRESTORE_EMULATOR_HOST is set */
 export async function initAdmin() {
   const fs = await import('node:fs');
