@@ -22,6 +22,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
   const open = useMemo(() => tasks.filter((t) => String(t.leadId) === String(lead?.id) && t.status !== 'done')
     .sort((a, b) => String(a.dueAt || '9999').localeCompare(String(b.dueAt || '9999'))), [tasks, lead?.id]);
   const [flowTask, setFlowTask] = useState(null);
+  // eslint-disable-next-line react-hooks/purity -- intentional: a fresh reference timestamp per lead, not a pure derivation
   const now = useMemo(() => Date.now(), [lead?.id]); // refresh reference timestamp per lead
   if (!lead?.id) return null;
   // A manager adding a task from a client's file gives it to the person who holds the client (shown in their list)
