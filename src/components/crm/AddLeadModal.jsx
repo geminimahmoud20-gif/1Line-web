@@ -11,7 +11,7 @@ import useBodyScrollLock from '../../hooks/useBodyScrollLock';
 import AreaOptions from '../common/AreaOptions';
 import { nameProblem, nameNote, phoneProblem } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake } from '../../utils/buyerMatch';
-import { validateInstallmentPlan, validateCashBudget } from '../../utils/buyerRequest';
+import { validateInstallmentPlan } from '../../utils/buyerRequest';
 
 export default function AddLeadModal({
   isOpen,

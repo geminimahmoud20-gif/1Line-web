@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, Calendar, Car, Clock, Edit3, Trash2, ChevronRight, ChevronLeft, AlertTriangle, Search, FolderOpen, MoreHorizontal, ShieldAlert, TrendingUp, Users, Archive, Hourglass, CopyPlus, ArrowLeft, ArrowRight, Zap, FileText, Filter, Plus, Flame, Phone, Wallet, Sparkles, CheckCircle2, MapPin, Handshake, CheckCheck, PauseCircle, XCircle } from 'lucide-react';
+import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, ChevronRight, ChevronLeft, AlertTriangle, Search, ShieldAlert, TrendingUp, Users, ArrowLeft, ArrowRight, Zap, Filter, Plus, Sparkles, CheckCircle2, MapPin, Handshake, CheckCheck, PauseCircle, XCircle } from 'lucide-react';
 import SiteVisitModal from './SiteVisitModal';
 import FieldInspectionModal from './FieldInspectionModal';
 import KanbanCard from './KanbanCard';
@@ -14,22 +14,19 @@ import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { pipelineKind, askingPriceOf } from '../../utils/leadPipeline';
 import { ownerMessageFor } from '../../utils/ownerMessages';
-import { clientRoleOf } from '../../utils/clientRole';
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import StageDeliverableModal from './StageDeliverableModal';
 import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } from '../../services/stateMachineEngine';
 import { addTask } from '../../firebaseLazy';
-import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
-import { PageHeader, KpiRow, KpiTile, Chip, Button, Field, Input, useConfirm } from '../ui';
+import { KpiRow, KpiTile, Chip, Field, Input, useConfirm } from '../ui';
 import { archivePrompt } from '../../utils/deleteConfirm';
 import './kanban-redesign.css';
 import './kanban-mobile.css';
 import './kanban-decision.css';
 import './client-card.css';
-import { stageSinceMs, isStalled, daysLabel, shortMoney, moneyScale, STALE_DAYS, relativeTimeLabel } from '../../utils/pipelineCards';
-import PhoneText from './PhoneText';
-import { attentionOf, decisionList, attentionSummary, sortByAttention, BIG_DEAL } from '../../utils/dealSignals';
+import { stageSinceMs, isStalled, daysLabel, shortMoney, moneyScale } from '../../utils/pipelineCards';
+import { attentionOf, decisionList, attentionSummary, sortByAttention } from '../../utils/dealSignals';
 import { leadSituation, listingByLead } from '../../utils/leadSituation';
 import { generatePlaybookTasksForStage } from '../../utils/tasks';
 
@@ -48,14 +45,6 @@ const STAGE_ICONS = {
 const stageIcon = (stageId) => {
   const Icon = STAGE_ICONS[stageId] || Sparkles;
   return <Icon size={15} aria-hidden="true" />;
-};
-
-const leadInitials = (name) => {
-  const clean = String(name || '').trim();
-  if (!clean) return '؟';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
 };
 
 // Seven columns: five steps ending in «إغلاق» (a lead in the old «توقيع وحجز» step sits there too), then
@@ -1331,7 +1320,7 @@ export default function KanbanPipeline({
                         onScheduleVisit={setSchedulingVisitLead}
                         onInspectLead={setInspectionLead}
                         onArchive={handleArchive}
-                        onDeleteLead={onDeleteLead ? handleDeleteLead : null}
+                        onAskDelete={onDeleteLead ? handleDeleteLead : null}
                         onUpdateLead={onUpdateLead}
                         onClassify={handleClassify}
                         clientTypes={CLIENT_TYPES}

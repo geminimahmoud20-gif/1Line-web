@@ -1085,6 +1085,7 @@ export default function CrmPage({
             <DemandsManagerPanel
               openRequest={openRequest}
               readOnly={!can.manageDemands}
+              seesAccounts={can.campaigns}
               demands={demands}
               properties={properties}
               onAddDemand={guard(can.manageDemands, onAddDemand)}

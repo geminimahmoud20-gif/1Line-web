@@ -1,8 +1,8 @@
 import { ALL_STATUSES, STAGE_NAMES } from '../../utils/stages';
 import {
-  Download, Trash2, Clock, Plus, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown,
+  Trash2, Clock, Plus, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown,
   Copy, Upload, Columns3, Rows3, Timer, CopyPlus, Plane, Ban, CalendarClock,
-  Megaphone, Globe, MessageCircle, Users, Share2, FileUp, PenLine, CircleHelp, CheckCircle2
+  Megaphone, Globe, MessageCircle, Users, Share2, FileUp, PenLine, CircleHelp
 } from 'lucide-react';
 import { formatFollowUp, formatBudget, campaignLabel } from '../../utils/crmLabels';
 import DeskOptions from './DeskOptions';
@@ -14,7 +14,7 @@ import { ownersTable } from '../../utils/ownerPerformance';
 import ExportMenu from './ExportMenu';
 import DataImportModal from './DataImportModal';
 import { getAreas } from '../../utils/areasData';
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import LostReasonModal from './LostReasonModal';
 import MergeLeadsModal from './MergeLeadsModal';
 import MergeAllModal from './MergeAllModal';
@@ -25,18 +25,22 @@ import { validateStageTransition, handoffToCrmTask } from '../../services/stateM
 import { addTask } from '../../firebaseLazy';
 import { useTasks } from '../../hooks/useTasks';
 import { nextTaskFor, bucketOf, dueLabel, generatePlaybookTasksForStage } from '../../utils/tasks';
-import { needsDetails, LEAD_SOURCES, LEAD_SORTS, LOST_REASONS, leadSourceKey, waitingMs, responseSlaMs, escalationLevel, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, getLeadVisitDate, getLeadVisitSlot, isViewingLead, isSellerLead, isAccountLead, isBuyerLead, leadCreatedMs, leadCampaign } from '../../utils/crmLeadViews';
+import { needsDetails, LEAD_SOURCES, LEAD_SORTS, LOST_REASONS, leadSourceKey, waitingMs, responseSlaMs, escalationLevel, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, getLeadVisitDate, getLeadVisitSlot, isViewingLead, isSellerLead, isAccountLead, leadShowsAccount, isBuyerLead, leadCreatedMs, leadCampaign } from '../../utils/crmLeadViews';
 import { useProperties } from '../../context/PropertiesContext';
 import LeadTableRowActions from './LeadTableRowActions';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { leadScore, LEAD_SCORE_HIGH } from '../../utils/crmLeadViews';
-import { PageHeader, Button, Chip, Select, Badge, EmptyState } from '../ui';
+import { PageHeader, Button, Chip, Select, Badge, EmptyState, SegmentedControl, Skeleton } from '../ui';
 import { cx } from '../ui/cx';
 import './leads-tab.css';
 import './client-card.css';
 import PhoneText from './PhoneText';
 import LeadsKpiStrip from './LeadsKpiStrip';
 import { auditPhoneCopy } from '../../utils/contactAudit';
+import AccountBadge from './AccountBadge';
+import usePlatformAccounts from '../../hooks/usePlatformAccounts';
+import { accountStatus, indexAccounts } from '../../utils/platformAccounts';
+const PlatformAccountsPanel = lazy(() => import('./PlatformAccountsPanel'));
 const MORE_FILTER_KEYS = ['incomplete', 'converted', 'not_fit', 'qualified', 'account', 'stale', 'dupes', 'archived', 'won', 'inactive', 'lost'];
 const PAGE_SIZE = 50;
 
@@ -130,8 +134,17 @@ export default function LeadsTab({
   canEdit = true,
   canExport = false,
   canClaimLead = () => false,
-  canCloseDeals = true
+  canCloseDeals = true,
+  demands = [],
+  intake = [],
+  seesAccounts = false
 }) {
+  // «العملاء» or «حسابات المنصة». The accounts list is read only once it is opened
+  const [section, setSection] = useState('clients');
+  const showAccounts = seesAccounts && section === 'accounts';
+  const platform = usePlatformAccounts(showAccounts);
+  // Known from the clients themselves (no extra read): every request of a number that signed up carries the badge
+  const signedUp = useMemo(() => indexAccounts(leads.filter(leadShowsAccount)), [leads]);
   const [lostFor, setLostFor] = useState(null);
   const [blockerModal, setBlockerModal] = useState(null);
   const [mergeGroup, setMergeGroup] = useState(null);
@@ -139,9 +152,10 @@ export default function LeadsTab({
   const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
   const mergePlans = useMemo(() => (mergeAllOpen ? planDuplicateMerges(leads) : []), [mergeAllOpen, leads]);
 
-  useEffect(() => {
-    setPageLimit(PAGE_SIZE);
-  }, [leadFilter, temperatureFilter, sourceFilter, dateFilter, areaFilter, ownerFilter, searchQuery, leadSort]);
+  // A new filter, search or order starts from the first page again
+  const listKey = [leadFilter, temperatureFilter, sourceFilter, dateFilter, areaFilter, ownerFilter, searchQuery, leadSort].join('|');
+  const [pagedKey, setPagedKey] = useState(listKey);
+  if (pagedKey !== listKey) { setPagedKey(listKey); setPageLimit(PAGE_SIZE); }
 
   const visibleLeads = useMemo(() => filteredLeads.slice(0, pageLimit), [filteredLeads, pageLimit]);
   const visibleIdSet = useMemo(() => new Set(filteredLeads.map((x) => x.id)), [filteredLeads]);
@@ -466,6 +480,41 @@ export default function LeadsTab({
     triggerToast?.(isAr ? `تم ضبط حرارة ${done} عميل إلى: ${tempLabels[newTemp] || newTemp}` : `Updated temperature for ${done} leads`, done ? 'success' : 'error');
   };
 
+  const sectionSwitch = seesAccounts ? (
+    <SegmentedControl
+      className="crm-leads__section"
+      label={isAr ? 'القسم' : 'Section'}
+      value={section}
+      onChange={setSection}
+      options={[{ value: 'clients', label: isAr ? 'العملاء' : 'Clients' }, { value: 'accounts', label: isAr ? 'حسابات المنصة' : 'Site accounts' }]}
+    />
+  ) : null;
+
+  if (showAccounts) {
+    return (
+      <div className="crm-leads">
+        <PageHeader
+          title={isAr ? 'حسابات المنصة' : 'Site accounts'}
+          description={isAr ? 'مين سجّل حساب على الموقع، وطلب إيه، وعمل إيه' : 'Who registered on the site, what they asked for and did'}
+          actions={sectionSwitch}
+        />
+        <Suspense fallback={<Skeleton lines={7} height={34} />}>
+          <PlatformAccountsPanel
+            platform={platform}
+            leads={leads}
+            demands={demands}
+            intake={intake}
+            leadsHasMore={leadsHasMore}
+            loadMoreLeads={loadMoreLeads}
+            onOpenLead={setQuickDrawerLead}
+            onWhatsApp={onWhatsAppClick}
+            showEmail={isSuperAdmin}
+          />
+        </Suspense>
+      </div>
+    );
+  }
+
   return (
     <div className={cx('crm-leads', compact && 'is-compact')}>
       {lostFor && (
@@ -535,6 +584,7 @@ export default function LeadsTab({
         )}
         actions={(
           <>
+            {sectionSwitch}
             {canEdit && (
               <Button icon={<UserPlus size={16} aria-hidden="true" />} onClick={() => setShowAddLeadModal(true)}>
                 {isAr ? 'عميل جديد' : 'New client'}
@@ -963,6 +1013,7 @@ export default function LeadsTab({
                           {l.cityOrExpat && l.cityOrExpat !== 'سوهاج' && (
                             <Badge tone="info" icon={<Plane size={12} aria-hidden="true" />}>{l.cityOrExpat}</Badge>
                           )}
+                          <AccountBadge status={accountStatus(l, platform.index) === 'yes' ? 'yes' : accountStatus(l, signedUp)} isAr={isAr} />
                         </div>
 
                         <div className="crm-client-identity-row">

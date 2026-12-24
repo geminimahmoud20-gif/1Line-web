@@ -1,5 +1,5 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, addDoc, onSnapshot, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, getDocs, onSnapshot, query, orderBy, limit, serverTimestamp } from 'firebase/firestore';
 
 // ===================== CLIENT DOWNLOADS =====================
 // A registered client (site account) downloaded a brochure, story card or file: one bounded
@@ -40,6 +40,17 @@ export const subscribeToClientDownloads = (callback, max = 50) => {
       (snap) => callback(snap.docs.map((d) => ({ ...d.data(), id: d.id }))),
       () => {} // other roles may not read it
     );
+  } catch {
+    return null;
+  }
+};
+
+/** Managers: the latest downloads once (no live listener), for «حسابات المنصة». null when they could not be read */
+export const loadClientDownloads = async (max = 200) => {
+  if (!isFirebaseConfigured() || !db) return null;
+  try {
+    const snap = await getDocs(query(collection(db, 'client_downloads'), orderBy('createdAt', 'desc'), limit(max)));
+    return snap.docs.map((d) => ({ ...d.data(), id: d.id }));
   } catch {
     return null;
   }
