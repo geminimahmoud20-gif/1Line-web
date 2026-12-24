@@ -21,7 +21,7 @@ import './CrmInboxPanel.css';
 import './client-card.css';
 import { canViewLeadPhone, maskPhoneNumber } from '../../utils/rbacRules';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
-import { phoneMatchesQuery } from '../../utils/crmLeadViews';
+import { phoneMatchesQuery, isSellerLead } from '../../utils/crmLeadViews';
 import { claimLeadAtomic } from '../../services/leads';
 import { normalizeAreaKey, getAreaById } from '../../utils/areasData';
 import { sanitizeAndMergeNotes, formatPhoneNumber } from '../../utils/crmNoteSanitizer';
@@ -108,14 +108,9 @@ function classifyLeadCategory(lead) {
     return 'visits';
   }
 
-  // Sellers & Valuations
-  if (
-    type === 'seller' ||
-    type === 'valuation' ||
-    landing.includes('/sell') ||
-    landing.includes('/valuation') ||
-    Boolean(details.askingPrice)
-  ) {
+  // Sellers & Valuations: the same check every report/funnel uses, so a seller lead never lands
+  // among buyer requests just because it lacks an asking price yet or a literal seller/valuation type
+  if (landing.includes('/sell') || landing.includes('/valuation') || isSellerLead(lead)) {
     return 'sellers';
   }
 

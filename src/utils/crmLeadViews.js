@@ -240,25 +240,30 @@ export function isBuyerLead(l = {}) {
   return !isSellerLead(l) && !isViewingLead(l) && !isAccountLead(l);
 }
 
-// A client who said what they want (buy, sell, invest…) is no longer «just an account», whatever the source says
-const REAL_TYPES = ['buyer', 'request', 'seller', 'seller_instant', 'valuation', 'investor', 'broker', 'rent', 'tenant', 'landlord'];
+/** The «شراء» list: known buyers, and everyone who asked to view a unit (they are buying too, whatever the form called it) */
+export function isBuyingClient(l = {}) {
+  const type = (l.type || '').toLowerCase();
+  if (type === 'investor' || type === 'broker') return false;
+  return isBuyerLead(l) || (isViewingLead(l) && !isSellerLead(l) && !isAccountLead(l));
+}
+
+// The types a site sign-up is saved with (client_account* are older records)
+const ACCOUNT_TYPES = ['account', 'client_registration', 'client', 'client_account', 'client_account_verified'];
+const fromSignup = (l) => /حساب|client_account/i.test(String(l?.source || ''));
 
 /**
  * Someone who only registered an account on the site: they have not said they want to buy or sell, so they belong to
- * neither pipeline until someone asks them. Once the type is set to a real one it stops being an account lead.
+ * neither pipeline until someone asks them. Any other type (a viewing, a price offer, a purchase…) is a real request,
+ * whatever the source says: a sign-up that later sent a request keeps «تسجيل حساب بالموقع» as its source.
  */
 export function isAccountLead(l = {}) {
   const type = (l.type || '').toLowerCase();
-  const source = (l.source || '').toLowerCase();
-  if (REAL_TYPES.includes(type)) return false;
-  return (
-    type === 'account' ||
-    type === 'client_registration' ||
-    type === 'client' ||
-    source.includes('حساب') ||
-    source.includes('client_account')
-  );
+  if (type) return ACCOUNT_TYPES.includes(type);
+  return fromSignup(l);
 }
+
+/** This record shows its client signed up on the site: a sign-up, one that became a request, or one merged into it */
+export const leadShowsAccount = (l = {}) => Boolean(l && (l.hasAccount || isAccountLead(l) || fromSignup(l)));
 
 // ── Money, dates and attention flags (dashboard + filters) ───────────────────
 
@@ -500,7 +505,9 @@ const MAX_LOGS = 100;
  */
 export function buildMergedLead(primary, others = [], nowIso = new Date().toISOString()) {
   const all = [primary, ...others];
-  const pick = (f) => all.map((l) => l[f]).find((v) => v !== undefined && v !== null && v !== '');
+  const pick = (f, from = all) => from.map((l) => l[f]).find((v) => v !== undefined && v !== null && v !== '');
+  // A site sign-up says nothing about what the client wants: a real request in the group decides the type
+  const asked = all.filter((l) => !isAccountLead(l));
   const created = all.map(leadCreatedMs).filter(Boolean);
   const stage = all.map((l) => l.status || 'new').filter((s) => s in STAGE_RANK)
     .sort((a, b) => STAGE_RANK[b] - STAGE_RANK[a])[0] || 'new';
@@ -524,10 +531,11 @@ export function buildMergedLead(primary, others = [], nowIso = new Date().toISOS
     mergedFrom: [...new Set([...(primary.mergedFrom || []), ...others.map((l) => String(l.id))])]
   };
   if (assigned) fields.assignedTo = assigned;
+  if (all.some(leadShowsAccount)) fields.hasAccount = true;
   if (created.length) fields.createdAt = new Date(Math.min(...created)).toISOString();
   if (firstContacts.length) fields.firstContactedAt = new Date(Math.min(...firstContacts)).toISOString();
   ['temperature', 'budget', 'propertyType', 'area', 'type', 'source', 'cityOrExpat', 'nextFollowUpAt', 'propertyId', 'propertyTitle', 'propertyPrice']
-    .forEach((f) => { const v = pick(f); if (v !== undefined) fields[f] = v; });
+    .forEach((f) => { const v = pick(f, f === 'type' && asked.length ? asked : all); if (v !== undefined) fields[f] = v; });
   return fields;
 }
 
@@ -661,7 +669,7 @@ export function filterLeads(leads = [], opts = {}) {
     } else if (leadFilter === 'account') {
       if (!isAccountLead(l)) return false;
     } else if (leadFilter === 'buyer') {
-      if (!isBuyerLead(l)) return false;
+      if (!isBuyingClient(l)) return false;
     } else if (leadFilter === 'incomplete') {
       if (!needsDetails(l)) return false;
     } else if (leadFilter === 'converted') {

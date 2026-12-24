@@ -202,6 +202,15 @@
     width: 26px;
     height: 26px;
   }
+  /* The 760px cap below is sized for desktop; on a phone or tablet tall enough to hit it
+     (≈900–1050px, e.g. most big-screen Android phones and iPads), the centered hero content
+     is shorter than that, and the dead space it leaves pushes the next section's heading down
+     to where the floating bottom nav (.mobile-floating-bottom-bar, only shown at this width)
+     sits on first paint — hiding part of it until the visitor scrolls. A lower cap here keeps
+     the hero centered but removes most of that dead space. */
+  .hx-hero {
+    min-height: min(calc(100svh - 64px), 600px);
+  }
 }
 
 .hx-hero-inner {

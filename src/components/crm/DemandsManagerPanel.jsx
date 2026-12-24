@@ -18,6 +18,9 @@ import { recordTimeLabel } from '../../utils/relativeTime';
 import { phoneProblem } from '../../utils/contactValidation';
 import { validateCashBudget, validateInstallmentPlan } from '../../utils/buyerRequest';
 import { useConfirm } from '../ui';
+import AccountBadge from './AccountBadge';
+import usePlatformAccounts from '../../hooks/usePlatformAccounts';
+import { accountStatus } from '../../utils/platformAccounts';
 import './demands-approval.css';
 
 
@@ -35,8 +38,10 @@ export default function DemandsManagerPanel({
   canPublish: canPublishProp,
   triggerToast,
   openRequest = null,
-  readOnly = false
+  readOnly = false,
+  seesAccounts = false
 }) {
+  const platform = usePlatformAccounts(seesAccounts);
   const confirm = useConfirm();
   // Only the general manager, or a role with «ينشر», publishes a request (firestore.rules enforces it too)
   const isManager = canPublishProp ?? userRole === 'super_admin';
@@ -705,7 +710,8 @@ export default function DemandsManagerPanel({
                         <div>
                           <strong style={{ color: 'var(--crm-warn)' }}>
                             {demand.clientName || (isAr ? 'عميل بدون اسم' : 'Anonymous Buyer')}
-                          </strong>
+                          </strong>{' '}
+                          <AccountBadge status={accountStatus(demand, platform.index, platform)} isAr={isAr} showNo />
                           {demand.phone && (
                             <div style={{ color: 'var(--crm-muted)', marginTop: '2px', direction: 'ltr', textAlign: 'right' }}>
                               {canViewPhone ? demand.phone : maskPhoneNumber(demand.phone, userRole)}

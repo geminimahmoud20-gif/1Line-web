@@ -16,7 +16,7 @@ export default function useLeadKeyboardTriage({ list, onOpen, onWhatsApp }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (!document.querySelector('.crm-table[data-kbd="leads"]')) return;
+      if (!document.querySelector('[data-kbd="leads"]')) return;
       if (document.querySelector('.ui-overlay, .crm-modal-backdrop, .track-modal-backdrop, .crm-command-modal')) return;
       const t = e.target;
       if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
@@ -29,7 +29,7 @@ export default function useLeadKeyboardTriage({ list, onOpen, onWhatsApp }) {
       else if (e.code === 'KeyW' && lead) { e.preventDefault(); wa?.(lead); }
       else if (e.code === 'KeyS' && lead) {
         e.preventDefault();
-        document.querySelector(`.crm-table tr[data-lead-id="${CSS.escape(String(lead.id))}"] .crm-status-select`)?.focus();
+        document.querySelector(`[data-kbd="leads"] tr[data-lead-id="${CSS.escape(String(lead.id))}"] [data-triage="stage"]`)?.focus();
       }
     };
     window.addEventListener('keydown', onKey);
@@ -38,7 +38,7 @@ export default function useLeadKeyboardTriage({ list, onOpen, onWhatsApp }) {
 
   useEffect(() => {
     if (kbdIndex < 0) return;
-    document.querySelectorAll('.crm-table[data-kbd="leads"] tbody tr')[kbdIndex]?.scrollIntoView({ block: 'nearest' });
+    document.querySelectorAll('[data-kbd="leads"] tbody tr')[kbdIndex]?.scrollIntoView({ block: 'nearest' });
   }, [kbdIndex]);
 
   return [kbdIndex, setKbdIndex];

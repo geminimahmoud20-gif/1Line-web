@@ -116,77 +116,6 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
 }
 
-/* ── Clean Table Status Pills with Integrated Select ────────── */
-.crm-status-select-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 999px;
-  padding: 3px 10px;
-  font-size: var(--crm-text-xs);
-  font-weight: 600;
-  transition: all 160ms ease;
-  cursor: pointer;
-}
-.crm-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.crm-status-select {
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent !important;
-  border: none !important;
-  padding: 0 14px 0 0 !important;
-  font-size: var(--crm-text-xs) !important;
-  font-weight: 700 !important;
-  cursor: pointer !important;
-  outline: none !important;
-  color: inherit !important;
-  font-family: inherit;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
-  background-repeat: no-repeat !important;
-  background-position: left center !important;
-}
-.rtl-dir .crm-status-select {
-  padding: 0 0 0 14px !important;
-  background-position: left center !important;
-}
-.ltr-dir .crm-status-select {
-  padding: 0 14px 0 0 !important;
-  background-position: right center !important;
-}
-
-/* Status variants: soft, calming, non-clashing surfaces in both light and dark mode */
-.status-pill-new { background: var(--crm-info-soft) !important; color: var(--crm-info) !important; border: 1px solid var(--crm-info-line) !important; }
-.status-pill-new .crm-status-dot { background: var(--crm-info); }
-
-.status-pill-contacted { background: var(--crm-warn-soft) !important; color: var(--crm-warn) !important; border: 1px solid var(--crm-warn-line) !important; }
-.status-pill-contacted .crm-status-dot { background: var(--crm-warn); }
-
-.status-pill-site_visit { background: rgba(14, 165, 233, 0.12) !important; color: #0284C7 !important; border: 1px solid rgba(14, 165, 233, 0.35) !important; }
-.status-pill-site_visit .crm-status-dot { background: #0EA5E9; }
-
-:is(.dark-theme, [data-theme="dark"]) .status-pill-site_visit { color: #38BDF8 !important; }
-
-.status-pill-negotiating { background: var(--crm-violet-soft) !important; color: var(--crm-violet) !important; border: 1px solid var(--crm-violet-line) !important; }
-.status-pill-negotiating .crm-status-dot { background: var(--crm-violet); }
-
-.status-pill-closing { background: var(--crm-accent-soft) !important; color: var(--crm-accent-text) !important; border: 1px solid rgba(179, 138, 69, 0.35) !important; }
-.status-pill-closing .crm-status-dot { background: var(--crm-accent); }
-
-.status-pill-closed { background: var(--crm-positive-soft) !important; color: var(--crm-positive) !important; border: 1px solid var(--crm-positive-line) !important; }
-.status-pill-closed .crm-status-dot { background: var(--crm-positive); }
-
-.status-pill-lost { background: var(--crm-danger-soft) !important; color: var(--crm-danger) !important; border: 1px solid var(--crm-danger-line) !important; }
-.status-pill-lost .crm-status-dot { background: var(--crm-danger); }
-
-.status-pill-inactive { background: var(--crm-subtle); color: var(--crm-muted); border: 1px solid var(--crm-line-strong); }
-.status-pill-inactive .crm-status-dot { background: var(--crm-muted); }
-
 /* ── Clean Table Next Action Cell ──────────────────────────── */
 .crm-next-action-cell {
   cursor: pointer;
@@ -233,21 +162,6 @@
 }
 
 /* ── Clean Table Agent Chip with Integrated Select ─────────── */
-.crm-agent-select-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--crm-subtle);
-  border: 1px solid var(--crm-line);
-  border-radius: 8px;
-  padding: 3px 8px;
-  transition: all 140ms ease;
-}
-.crm-agent-select-wrap:hover {
-  border-color: var(--crm-line-strong);
-  background: var(--crm-card);
-}
 .crm-agent-avatar-sm {
   width: 22px;
   height: 22px;
@@ -266,30 +180,6 @@
   background: rgba(255, 255, 255, 0.12);
   color: #E5C384;
   border-color: rgba(212, 175, 55, 0.4);
-}
-.crm-agent-select {
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent !important;
-  border: none !important;
-  padding: 0 12px 0 0 !important;
-  font-size: var(--crm-text-xs) !important;
-  font-weight: 600 !important;
-  color: var(--crm-ink) !important;
-  cursor: pointer !important;
-  outline: none !important;
-  font-family: inherit;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important;
-  background-repeat: no-repeat !important;
-  background-position: left center !important;
-}
-.rtl-dir .crm-agent-select {
-  padding: 0 0 0 12px !important;
-  background-position: left center !important;
-}
-.ltr-dir .crm-agent-select {
-  padding: 0 12px 0 0 !important;
-  background-position: right center !important;
 }
 
 /* ── Harmonized Table Action Buttons (Zero Clutter) ────────── */
