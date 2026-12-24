@@ -169,6 +169,8 @@ export const submitIntakeRecord = lazyCall('submitIntakeRecord');
 export const updateIntakeRecord = lazyCall('updateIntakeRecord');
 export const fetchLeadById = lazyCall('fetchLeadById');
 export const fetchClientOtherRequests = lazyCall('fetchClientOtherRequests');
+export const listPlatformAccounts = lazyCall('listPlatformAccounts');
+export const loadClientDownloads = lazyCall('loadClientDownloads');
 
 export const subscribeToLeads = lazySubscribe('subscribeToLeads');
 export const subscribeToClientDownloads = lazySubscribe('subscribeToClientDownloads');

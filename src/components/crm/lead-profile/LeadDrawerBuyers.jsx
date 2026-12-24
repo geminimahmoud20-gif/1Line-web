@@ -23,7 +23,7 @@ export default function LeadDrawerBuyers({ lead, buyers = [], areaName, propType
   const L = (ar, en) => (isAr ? ar : en);
   const [showDismissed, setShowDismissed] = useState(false);
   const unit = useMemo(() => sellerUnitOf(lead), [lead]);
-  const dismissedIds = lead?.details?.buyerDismissed || [];
+  const dismissedIds = useMemo(() => lead?.details?.buyerDismissed || [], [lead]);
   const pct = lead?.commissionPct > 0 && lead?.commissionPct <= 20 ? lead.commissionPct : SELLER_COMMISSION_PCT;
 
   const visibleBuyers = useMemo(
