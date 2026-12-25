@@ -6,15 +6,16 @@
 //  Pure: tests/unit/decision-insights.test.mjs
 // =============================================================
 import { kpiScorecard, KPI_TARGETS } from './kpiScorecard.js';
-import { orgReport } from './orgReport.js';
-import { flowReport } from './flowReport.js';
-import { cohortReports } from './performanceReport.js';
+import { orgReport, orgLeads } from './orgReport.js';
+import { flowReport, flowLeads } from './flowReport.js';
+import { cohortReports, metricLeads } from './performanceReport.js';
+import { LOST_REASONS } from './crmLeadViews.js';
 import { resolveRange } from './reportPeriods.js';
 import { detectAreaSupplyDeficits } from './supplyGapMatcher.js';
 import { findDuplicateListingPairs } from './listingDedupe.js';
 import { getOfferListings } from './propertyOffers.js';
 import { STAGE_LABELS } from './performanceReport.js';
-import { commissionForecast } from './commission.js';
+import { commissionForecast, leadsMissingValue } from './commission.js';
 import { departmentGaps, totalHeadcountShortfall, budgetVsSpend, sharedMemberConflicts } from './departmentOps.js';
 
 const SEVERITY_RANK = { critical: 0, warning: 1, info: 2 };
@@ -57,6 +58,7 @@ const MIN_MISSING_VALUE = 3;
  * access/capacity/spend: the saved access config, goals (capacity) and monthly ad spend — already
  * loaded the same way KpiScorecardPanel and OrgCapacityPanel load them.
  * areas: getAreas() — the configured districts.
+ * An insight about particular clients or listings carries them (leads / properties), for the list it opens.
  * Returns insights sorted critical → warning → info (ties keep the rule order below).
  */
 export function buildDecisionInsights({
@@ -102,6 +104,7 @@ export function buildDecisionInsights({
       detail_ar: `${flow.bottleneck.late} من ${flow.bottleneck.count} عميل عدّوا الوقت المسموح للمرحلة دي (${flow.bottleneck.latePct}%)، أطول انتظار ${flow.bottleneck.oldestDays} يوم.`,
       action_ar: 'راجع العملاء المتأخرين في المرحلة دي وحدد ليه واقفين',
       tab: 'flow',
+      leads: flowLeads(leads, 'late', { stage: flow.bottleneck.id, now }),
     });
   }
 
@@ -122,6 +125,7 @@ export function buildDecisionInsights({
         detail_ar: `${a.name} شايل ${a.open} عميل من سعة ${a.capacity} (${a.pct}%)، في حين ${b.name} عنده مساحة (${b.open} من ${b.capacity}, ${b.pct}%).`,
         action_ar: `انقل جزء من عملاء ${a.name} لـ ${b.name}`,
         tab: 'org',
+        leads: orgLeads(leads, [a.uid], { now }),
       });
     } else if (over.length) {
       const a = over[0];
@@ -133,6 +137,7 @@ export function buildDecisionInsights({
         detail_ar: `شايل ${a.open} عميل من سعة ${a.capacity} (${a.pct}%)، ومفيش حد تاني عنده مساحة دلوقتي.`,
         action_ar: 'فكّر تزوّد السعة أو توقف استقبال عملاء جداد له مؤقتاً',
         tab: 'org',
+        leads: orgLeads(leads, [a.uid], { now }),
       });
     }
     if (org.unassigned.open > 0) {
@@ -144,6 +149,7 @@ export function buildDecisionInsights({
         detail_ar: `${org.unassigned.sellers} ملاك و${org.unassigned.buyers} مشترين مستنيين حد يستلمهم.`,
         action_ar: 'وزّعهم على الفريق دلوقتي قبل ما يبردوا',
         tab: 'org',
+        leads: orgLeads(leads, [''], { now }),
       });
     }
   }
@@ -173,9 +179,10 @@ export function buildDecisionInsights({
       severity: cohort.funnel.topLostReason.count >= 10 ? 'warning' : 'info',
       category: 'sales',
       title_ar: 'أكتر سبب بيخسرنا عملاء',
-      detail_ar: `«${cohort.funnel.topLostReason.id}» سبب خسارة ${cohort.funnel.topLostReason.count} عميل آخر 30 يوم.`,
+      detail_ar: `«${LOST_REASONS.find((x) => x.id === cohort.funnel.topLostReason.id)?.ar || 'سبب آخر'}» سبب خسارة ${cohort.funnel.topLostReason.count} عميل آخر 30 يوم.`,
       action_ar: 'راجع السبب ده مع الفريق — ممكن يكون حل واحد يوقف نزيف العملاء',
       tab: 'risk',
+      leads: metricLeads(leads, range30, 'lostReason', now, cohort.funnel.topLostReason.id),
     });
   }
 
@@ -192,6 +199,7 @@ export function buildDecisionInsights({
         detail_ar: `القيمة ${k.value ?? '—'}${k.unit}، والهدف ${k.target?.good ?? '—'}${k.unit}.`,
         action_ar: 'شوف تفاصيله في تبويب المؤشرات',
         tab: 'kpi',
+        leads: k.leads || [],
       });
     });
   }
@@ -207,6 +215,7 @@ export function buildDecisionInsights({
       detail_ar: 'نفس الوحدة مدخلة أكتر من مرة — بتوهم الفريق والعملاء بمعروض أكبر من الحقيقي.',
       action_ar: 'ادمجهم من أداة «دمج المكررين» في قائمة العقارات',
       tab: 'stock',
+      properties: properties.filter((p) => dupPairs.has(String(p?.id))),
     });
   }
   const endingSoon = getOfferListings(properties, now).filter((o) => o.offer.msLeft <= 2 * 24 * 3600000);
@@ -219,6 +228,7 @@ export function buildDecisionInsights({
       detail_ar: 'لو العرض ده بينجح، فكّر تمدده بدل ما يختفي من الواجهة لوحده.',
       action_ar: 'راجع العروض اللي قربت تخلص',
       tab: 'marketing',
+      properties: endingSoon.map((o) => o.property),
     });
   }
 
@@ -235,6 +245,7 @@ export function buildDecisionInsights({
       detail_ar: `${pct}% من الصفقات المفتوحة (${commission.missingValue} من ${totalOpenValued}) من غير قيمة صفقة مسجّلة — توقع العمولة بتاعهم مش داخل في تقرير الفلوس.`,
       action_ar: 'اطلب من الفريق يسجّل قيمة الصفقة لكل عميل في مرحلة متقدمة',
       tab: 'sales',
+      leads: leadsMissingValue(leads),
     });
   }
 

@@ -15,6 +15,8 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { Card, Button, Badge, KpiRow, KpiTile } from '../ui';
+import { useReportList } from '../../hooks/useReportList';
+import ReportListDrawer from './ReportListDrawer';
 import { matchSellerLeadsToSupplyDeficits } from '../../utils/supplyGapMatcher';
 import './supply-gap-opportunity.css';
 
@@ -66,6 +68,13 @@ export default function SupplyGapOpportunityPanel({
     }
     return matchedDeficits;
   }, [matchedDeficits, filterMode]);
+
+  const drawer = useReportList();
+  // One client may fit several areas: each is listed once, like the total counts them
+  const openCandidates = () => drawer.show(L('وحدات مرشحة لسد العجز', 'Matched candidate units'),
+    [...new Map(matchedDeficits.flatMap((d) => d.matchingLeads).map((c) => [c.leadId, c.leadRef])).values()]);
+  const openCritical = () => drawer.showRows(L('مناطق عجزها حاد', 'Critical deficit areas'),
+    matchedDeficits.filter((d) => d.severity === 'critical').map((d) => ({ id: d.areaId, name: d.areaName, sub: [d.deficitReason] })), 'area');
 
   const handleConvertCandidate = (candidate) => {
     if (onConvertToProperty) {
@@ -140,14 +149,14 @@ export default function SupplyGapOpportunityPanel({
             bespoke card style of its own (that duplication was its own source of visual noise). */}
         <KpiRow label={L('أرقام العجز في المعروض', 'Supply gap figures')}>
           <KpiTile label={L('مناطق تعاني من عجز حاد', 'Critical deficit areas')} value={criticalDeficitCount}
-            unit={L('مناطق', 'areas')} tone="danger" icon={<AlertOctagon size={16} />} />
+            unit={L('مناطق', 'areas')} tone="danger" icon={<AlertOctagon size={16} />} onClick={openCritical} />
           <KpiTile label={L('وحدات مرشحة لسد العجز', 'Matched candidate units')} value={totalOpportunityCount}
-            unit={L('وحدات مسجلة', 'units')} tone="success" icon={<Building2 size={16} />} />
+            unit={L('وحدات مسجلة', 'units')} tone="success" icon={<Building2 size={16} />} onClick={openCandidates} />
           <KpiTile label={L('قيمة المعروض غير المستغل', 'Hidden supply value')}
             value={totalOpportunityValue >= 1e6 ? totalOpportunityValue / 1e6 : totalOpportunityValue}
             digits={totalOpportunityValue >= 1e6 ? 1 : 0}
             unit={totalOpportunityValue >= 1e6 ? L('مليون ج.م', 'M EGP') : L('ج.م', 'EGP')}
-            tone="warning" icon={<TrendingUp size={16} />} />
+            tone="warning" icon={<TrendingUp size={16} />} onClick={openCandidates} />
         </KpiRow>
 
         {/* Deficit Areas List */}
@@ -350,6 +359,7 @@ export default function SupplyGapOpportunityPanel({
           </div>
         )}
       </Card>
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </div>
   );
 }

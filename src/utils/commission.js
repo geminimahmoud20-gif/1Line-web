@@ -62,6 +62,9 @@ const sameMonth = (iso, now) => {
   return !Number.isNaN(d.getTime()) && d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth();
 };
 
+/** Open deals with no value written: the ones the forecast leaves out */
+export const leadsMissingValue = (leads = []) => leads.filter((l) => l && !l.isArchived && OPEN.includes(l.status || 'new') && !leadCommission(l).value);
+
 /** Open pipeline (gross if all close, weighted by stage) and commission on deals won this month */
 export function commissionForecast(leads = [], { now = Date.now(), fallback } = {}) {
   let gross = 0;

@@ -369,6 +369,7 @@ export default function ReportsHub({
               me={me}
               lang={lang}
               onJumpTab={changeTab}
+              onOpenLead={onOpenLead}
               canManage={canManage}
               triggerToast={triggerToast}
             />
@@ -414,11 +415,12 @@ export default function ReportsHub({
                   <h2 id="hub-mk-monthly" className="xs-h">{L('الأداء الشهري والتكلفة', 'Monthly performance & spend')}</h2>
                   <Badge tone="info">{L('آخر 6 شهور', 'Last 6 months')}</Badge>
                 </div>
-                <MarketingMonthlyPanel leads={leads} lang={lang} canManage={canManage} triggerToast={triggerToast} />
+                <MarketingMonthlyPanel onOpenLead={onOpenLead} leads={leads} lang={lang} canManage={canManage} triggerToast={triggerToast} />
               </section>
-              <MarketingReportPanel leads={leads} range={range} now={now} lang={lang} onOpenTab={onOpenTab} />
+              <MarketingReportPanel onOpenLead={onOpenLead} leads={leads} range={range} now={now} lang={lang} onOpenTab={onOpenTab} />
               <ReportFold title={L('تقرير الحملات التفصيلي (UTM و Meta Ads)', 'Detailed campaign report (UTM & Meta Ads)')} badge={<Badge tone="accent">{L('حسب الفترة المختارة', 'Follows selected period')}</Badge>}>
                   <CampaignReportPanel
+                    onOpenLead={onOpenLead}
                     leads={leads}
                     properties={properties}
                     lang={lang}
@@ -457,7 +459,7 @@ export default function ReportsHub({
                 <div className="pr-sec-head">
                   <Badge tone="neutral">{L('الوضع الحالي (لحظي)', 'Live snapshot')}</Badge>
                 </div>
-                <PropertyDeepReportsPanel properties={properties} leads={leads} lang={lang} seesPhones={seesPhones} triggerToast={triggerToast} />
+                <PropertyDeepReportsPanel onOpenLead={onOpenLead} properties={properties} leads={leads} lang={lang} seesPhones={seesPhones} triggerToast={triggerToast} />
               </div>
               <div id="stock-portfolio" className="pr-stock-sec">
                 <div className="pr-sec-head">
@@ -474,9 +476,9 @@ export default function ReportsHub({
             </>
           )}
           {tab === 'flow' && <FlowReportPanel side={side} onSide={setSide} leads={leads} lang={lang} onOpenLead={onOpenLead} />}
-          {tab === 'org' && <OrgCapacityPanel leads={leads} members={members} me={me} lang={lang} canManage={canManage} triggerToast={triggerToast} />}
+          {tab === 'org' && <OrgCapacityPanel onOpenLead={onOpenLead} leads={leads} members={members} me={me} lang={lang} canManage={canManage} triggerToast={triggerToast} />}
           {tab === 'kpi' && <KpiScorecardPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
-          {tab === 'goals' && <GoalsPanel side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
+          {tab === 'goals' && <GoalsPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
           {tab === 'risk' && <LostReportPanel side={side} onSide={setSide} leads={leads} range={range} prevRange={prevRange} lang={lang} onOpenLead={onOpenLead} />}
         </SectionBoundary>}
       </div>

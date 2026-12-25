@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Megaphone, Copy, Link2, RefreshCw, Users, ChevronDown, ChevronUp } from 'lucide-react';
-import { campaignReport, campaignTotals, typeSummary } from '../../utils/campaignReport';
+import { useReportList } from '../../hooks/useReportList';
+import { campaignReport, campaignTotals, campaignLeads, typeSummary } from '../../utils/campaignReport';
 import { sumDays } from '../../utils/analyticsSummary';
 import { resolveRange, addDays } from '../../utils/reportPeriods';
 import { LOST_REASONS } from '../../utils/crmLeadViews';
 import { STAGE_NAMES } from '../../utils/stages';
 import { loadCampaignSpend, saveCampaignSpend, loadCampaignLinks, saveCampaignLinks, pullMetaSpend, subscribeToContactIntents, loadAnalyticsDays } from '../../firebaseLazy';
 import { EmptyState } from '../ui';
+import ReportListDrawer from './ReportListDrawer';
+import ReportNumber from './ReportNumber';
 import { campaignLabel } from '../../utils/crmLabels';
 import { customCampaignName, withCampaignName, setCampaignNames } from '../../utils/campaignNames';
 import { saveSettings } from '../../firebaseLazy';
@@ -120,9 +123,11 @@ function LinkBuilder({ L, onCopied, properties = [] }) {
 }
 
 /** «تقرير الحملات»: what each ad brought, how far those clients got, and what that cost. */
-export default function CampaignReportPanel({ leads = [], properties = [], lang = 'ar', seesPhones = false, triggerToast, externalRange = null }) {
+export default function CampaignReportPanel({ leads = [], properties = [], lang = 'ar', seesPhones = false, triggerToast, onOpenLead, externalRange = null }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
+  const drawer = useReportList();
+  const cell = (n, id, list, title, who = '') => <ReportNumber n={n} label={title} onOpen={() => drawer.show(who ? `${who}: ${title}` : title, campaignLeads(list, id))} />;
   const [by, setBy] = useState('campaign');
   const [now] = useState(() => Date.now());
   const [preset, setPreset] = useState('30');
@@ -346,9 +351,9 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
           <div className="cr-totals">
             {by === 'campaign' && <div><b>{fmt(totalSessions)}</b><span>{L('زيارات الموقع (كل الحملات المتتبّعة)', 'Site visits (every tracked campaign)')}</span></div>}
             <div><b>{totals.contacts}</b><span>{L('ضغطة تواصل (لسه من غير فورم)', 'Contact taps (no form yet)')}</span></div>
-            <div><b>{totals.leads}</b><span>{L('عميل', 'Leads')}{totals.requests > totals.leads ? <small> {L(`(من ${totals.requests} طلب)`, `(from ${totals.requests} requests)`)}</small> : null}</span></div>
-            <div><b>{totals.visits}</b><span>{L('وصل لمعاينة', 'Reached a visit')}</span></div>
-            <div><b>{totals.closed}</b><span>{L('اتقفل', 'Closed')}</span></div>
+            <div><b>{cell(totals.leads, 'leads', rows, L('عملاء الحملات', 'Campaign clients'))}</b><span>{L('عميل', 'Leads')}{totals.requests > totals.leads ? <small> {L(`(من ${totals.requests} طلب)`, `(from ${totals.requests} requests)`)}</small> : null}</span></div>
+            <div><b>{cell(totals.visits, 'visits', rows, L('وصل لمعاينة', 'Reached a visit'))}</b><span>{L('وصل لمعاينة', 'Reached a visit')}</span></div>
+            <div><b>{cell(totals.closed, 'closed', rows, L('اتقفل', 'Closed'))}</b><span>{L('اتقفل', 'Closed')}</span></div>
             <div><b>{fmt(totals.costPerLead)}</b><span>{L('تكلفة العميل (ج.م)', 'Cost / lead')}</span></div>
             <div><b>{fmt(totals.costPerVisit)}</b><span>{L('تكلفة المعاينة (ج.م)', 'Cost / visit')}</span></div>
             <div><b>{fmtRatio(totals.returnPerEgp)}</b><span>{L('العائد لكل جنيه مصروف', 'Return per EGP spent')}</span></div>
@@ -364,9 +369,9 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
                     <strong>{k.label}</strong>
                     <dl>
                       <div><dt>{L('تواصل', 'Taps')}</dt><dd>{k.contacts || 0}</dd></div>
-                      <div><dt>{L('عملاء', 'Leads')}</dt><dd>{k.leads}</dd></div>
-                      <div><dt>{L('معاينة', 'Visits')}</dt><dd>{k.visits}</dd></div>
-                      <div><dt>{L('اتقفل', 'Closed')}</dt><dd>{k.closed}</dd></div>
+                      <div><dt>{L('عملاء', 'Leads')}</dt><dd>{cell(k.leads, 'leads', k.rows, L('عملاء', 'Leads'), k.label)}</dd></div>
+                      <div><dt>{L('معاينة', 'Visits')}</dt><dd>{cell(k.visits, 'visits', k.rows, L('معاينة', 'Visits'), k.label)}</dd></div>
+                      <div><dt>{L('اتقفل', 'Closed')}</dt><dd>{cell(k.closed, 'closed', k.rows, L('اتقفل', 'Closed'), k.label)}</dd></div>
                       <div><dt>{L('تكلفة العميل', 'Cost / lead')}</dt><dd>{fmt(k.costPerLead)}</dd></div>
                     </dl>
                   </div>
@@ -392,11 +397,11 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
                 <dl className="cr-nums">
                   {r.sessions !== null && <div><dt>{L('زيارات الموقع', 'Site visits')}</dt><dd>{r.sessions}{r.sessions ? <small> ({r.sessionToLeadRate}%)</small> : null}</dd></div>}
                   <div><dt>{L('تواصل', 'Taps')}</dt><dd>{r.contacts || 0}</dd></div>
-                  <div><dt>{L('عملاء', 'Leads')}</dt><dd>{r.leads}</dd></div>
-                  <div><dt>{L('اتكلّم', 'Contacted')}</dt><dd>{r.contacted}</dd></div>
-                  <div><dt>{L('معاينة', 'Visits')}</dt><dd>{r.visits}{r.leads ? <small> ({r.visitRate}%)</small> : null}</dd></div>
-                  <div><dt>{L('اتقفل', 'Closed')}</dt><dd>{r.closed}</dd></div>
-                  <div><dt>{L('ضاع', 'Lost')}</dt><dd>{r.lost}</dd></div>
+                  <div><dt>{L('عملاء', 'Leads')}</dt><dd>{cell(r.leads, 'leads', [r], L('عملاء', 'Leads'), campaignLabel(r.campaign))}</dd></div>
+                  <div><dt>{L('اتكلّم', 'Contacted')}</dt><dd>{cell(r.contacted, 'contacted', [r], L('اتكلّم', 'Contacted'), campaignLabel(r.campaign))}</dd></div>
+                  <div><dt>{L('معاينة', 'Visits')}</dt><dd>{cell(r.visits, 'visits', [r], L('معاينة', 'Visits'), campaignLabel(r.campaign))}{r.leads ? <small> ({r.visitRate}%)</small> : null}</dd></div>
+                  <div><dt>{L('اتقفل', 'Closed')}</dt><dd>{cell(r.closed, 'closed', [r], L('اتقفل', 'Closed'), campaignLabel(r.campaign))}</dd></div>
+                  <div><dt>{L('ضاع', 'Lost')}</dt><dd>{cell(r.lost, 'lost', [r], L('ضاع', 'Lost'), campaignLabel(r.campaign))}</dd></div>
                 </dl>
                 <div className="cr-money">
                   <label>
@@ -442,6 +447,7 @@ export default function CampaignReportPanel({ leads = [], properties = [], lang 
             : L('المصروف بيتحفظ ويظهر لكل المديرين. الأرقام من العملاء المسجّلين في الـ CRM.', 'Spend is shared with the other managers. Counts come from the leads in the CRM.')}</p>
         </>
       )}
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </div>
   );
 }

@@ -23,6 +23,28 @@ export function lastMonths(count = 6, now = Date.now()) {
   return Array.from({ length: count }, (_, i) => monthKey(new Date(d.getFullYear(), d.getMonth() - i, 1).getTime()));
 }
 
+/** What one client counts as; the monthly numbers and the list behind each (monthlyLeads) both read this */
+const factsOf = (l) => {
+  const owners = Boolean(isSellerLead(l));
+  const accounts = !owners && Boolean(isAccountLead(l));
+  return {
+    leads: true, owners, accounts, buyers: !owners && !accounts,
+    ads: leadSourceKey(l) === 'ads',
+    qualified: reachedAny(l, QUALIFIED), visits: reachedAny(l, VISITED), deals: (l.status || 'new') === 'closed',
+  };
+};
+
+/** The clients behind a number: id is 'leads', 'ads', 'owners', 'buyers', 'qualified', 'visits' or 'deals'; ads keeps the ones from ads; no month = every shown month */
+export function monthlyLeads(leads = [], id, { month = '', ads = false, months = 6, now = Date.now() } = {}) {
+  const keys = new Set(month ? [month] : lastMonths(months, now));
+  return leads.filter((l) => {
+    const created = l && !l.isArchived && leadCreatedMs(l);
+    if (!created || !keys.has(monthKey(created))) return false;
+    const f = factsOf(l);
+    return Boolean(f[id]) && (!ads || f.ads);
+  });
+}
+
 const ratio = (a, b) => (a && b ? Math.round(a / b) : 0);
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
 
@@ -47,12 +69,7 @@ export function marketingMonthly(leads = [], spendMonths = {}, { months = 6, now
     if (!created) continue;
     const r = rows[monthKey(created)];
     if (!r) continue;
-    const owner = isSellerLead(l);
-    const account = !owner && isAccountLead(l);
-    const fromAds = leadSourceKey(l) === 'ads';
-    const q = reachedAny(l, QUALIFIED);
-    const v = reachedAny(l, VISITED);
-    const d = (l.status || 'new') === 'closed';
+    const { owners: owner, accounts: account, ads: fromAds, qualified: q, visits: v, deals: d } = factsOf(l);
     r.leads += 1;
     if (owner) r.owners += 1; else if (account) r.accounts += 1; else r.buyers += 1;
     if (q) r.qualified += 1;

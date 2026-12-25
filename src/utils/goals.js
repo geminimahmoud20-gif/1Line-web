@@ -77,11 +77,25 @@ export function normalizeGoals(raw) {
   return { team: { ...sidesOf(raw?.team), ...cleanCapacity(raw?.team) }, people };
 }
 
+// What puts a client in each number; the count and the list behind it (goalLeads) both read this
+const COUNTS = {
+  leads: (l, win) => inRange(leadCreatedMs(l), win),
+  viewings: (l, win) => inRange(enteredAt(l, VISITED), win),
+  closed: (l, win) => inRange(outcomeMs(l, 'closed'), win),
+  commission: (l, win) => inRange(outcomeMs(l, 'closed'), win)
+};
+const goalSide = (l) => (isSellerLead(l) ? 'seller' : 'buyer');
+
+/** The clients behind one goal's number (for the commission: the deals that paid it); uid keeps one person's */
+export function goalLeads(leads = [], sideId, key, { uid = '', now = Date.now() } = {}) {
+  const win = monthWindow(now);
+  return leads.filter((l) => l && !l.isArchived && goalSide(l) === sideId && (!uid || l.ownerUid === uid) && Boolean(COUNTS[key]?.(l, win)));
+}
+
 const emptyCount = () => ({ leads: 0, viewings: 0, closed: 0, commission: 0 });
 const add = (acc, l, win) => {
-  if (inRange(leadCreatedMs(l), win)) acc.leads += 1;
-  if (inRange(enteredAt(l, VISITED), win)) acc.viewings += 1;
-  if (inRange(outcomeMs(l, 'closed'), win)) { acc.closed += 1; acc.commission += leadCommission(l).gross; }
+  for (const id of ['leads', 'viewings', 'closed']) if (COUNTS[id](l, win)) acc[id] += 1;
+  if (COUNTS.commission(l, win)) acc.commission += leadCommission(l).gross;
 };
 
 /** This month's counts per side, for the whole team and per owner: { team: { buyer, seller }, people: { uid: { name, buyer, seller } } } */
@@ -91,7 +105,7 @@ export function monthActuals(leads = [], now = Date.now()) {
   const people = {};
   for (const l of leads) {
     if (!l || l.isArchived) continue;
-    const side = isSellerLead(l) ? 'seller' : 'buyer';
+    const side = goalSide(l);
     add(team[side], l, win);
     if (l.ownerUid) {
       const p = people[l.ownerUid] || { name: l.ownerName || '', buyer: emptyCount(), seller: emptyCount() };

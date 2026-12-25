@@ -11,8 +11,13 @@ import { loadMonthlySpend } from '../../firebaseLazy';
 import { buildDecisionInsights } from '../../utils/decisionInsights';
 import { departmentGaps, totalHeadcountShortfall, budgetVsSpend } from '../../utils/departmentOps';
 import { snapshotOf, dateKeyOf } from '../../utils/decisionTrend';
+import { useReportList } from '../../hooks/useReportList';
+import { propertyRows, deptRowsOf } from '../../utils/listRows';
+import { countText } from '../../utils/sideReport';
+import { areaNameOf } from '../../utils/areaLookup';
+import ReportListDrawer from './ReportListDrawer';
 import { getAreas } from '../../utils/areasData';
-import { EmptyState, IconBadge, Badge, KpiRow, KpiTile } from '../ui';
+import { Button, EmptyState, IconBadge, Badge, KpiRow, KpiTile } from '../ui';
 import DecisionPipelineMap from './DecisionPipelineMap';
 import DepartmentOpsEditor from './DepartmentOpsEditor';
 import DecisionTrendBar from './DecisionTrendBar';
@@ -33,10 +38,12 @@ const money = (n) => Number(n || 0).toLocaleString('en-US');
  * 2) Prioritized, filterable action queue (urgent decisions first)
  * 3) Clean 2D company pipeline map & department capacity editor
  */
-export default function DecisionCenterPanel({ leads = [], properties = [], demands = [], members = [], me = null, lang = 'ar', onJumpTab, canManage = false, triggerToast }) {
+export default function DecisionCenterPanel({ leads = [], properties = [], demands = [], members = [], me = null, lang = 'ar', onJumpTab, onOpenLead, canManage = false, triggerToast }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const Go = isAr ? ChevronLeft : ChevronRight;
+  const drawer = useReportList();
+  const queueRef = useRef(null);
   const { goals } = useGoals();
   const { ops, ready: opsReady, save: saveOps } = useDepartmentOps();
   const { snapshots, save: saveSnapshot } = useDecisionSnapshots();
@@ -99,6 +106,20 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snapshotData, opsReady]);
 
+  // A tile that counts decisions shows them: the list below is filtered and brought into view
+  const showQueue = (severity) => {
+    setSeverityFilter(severity);
+    queueRef.current?.scrollIntoView({ block: 'start' });
+  };
+  const configured = deptRows.filter((d) => d.configured);
+  const openDepts = () => drawer.showRows(L('جاهزية الأقسام', 'Department coverage'), deptRowsOf(configured, { isAr }), 'dept');
+  const openInsight = (ins) => {
+    if (ins.leads?.length) { drawer.show(ins.title_ar, ins.leads); return; }
+    const areas = getAreas();
+    const areaNames = Object.fromEntries(ins.properties.map((p) => [p.areaKey, areaNameOf(p.areaKey, areas, isAr) || '']));
+    drawer.showRows(ins.title_ar, propertyRows(ins.properties, { isAr, areaNames }));
+  };
+
   return (
     <div className="rd dc-root">
       {/* 1. Executive Summary KPIs */}
@@ -108,35 +129,43 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
           value={counts.critical}
           icon={counts.critical > 0 ? <AlertOctagon size={18} /> : <CheckCircle2 size={18} />}
           tone={counts.critical > 0 ? 'danger' : 'success'}
-          foot={counts.critical > 0 ? L('تحتاج تدخّل فوري', 'Needs immediate action') : L('لا توجد حالات حرجة', 'No critical issues')}
+          hint={counts.critical > 0 ? L('تحتاج تدخّل فوري', 'Needs immediate action') : L('لا توجد حالات حرجة', 'No critical issues')}
+          onClick={() => showQueue('critical')}
         />
         <KpiTile
           label={L('تنبيهات متابعة', 'Warnings')}
           value={counts.warning}
           icon={<AlertTriangle size={18} />}
           tone={counts.warning > 0 ? 'warning' : 'neutral'}
-          foot={L(`${counts.info} ملحوظة إضافية`, `${counts.info} additional notes`)}
+          hint={L(`${counts.info} ملحوظة إضافية`, `${counts.info} additional notes`)}
+          onClick={() => showQueue('warning')}
         />
         <KpiTile
           label={L('جاهزية الأقسام', 'Department coverage')}
-          value={configuredDepts ? `${coveredDepts} / ${configuredDepts}` : '—'}
+          value={configuredDepts ? coveredDepts : null}
+          unit={L(`من ${configuredDepts}`, `of ${configuredDepts}`)}
+          emptyText={L('لسه متحددتش', 'Not set up yet')}
+          onClick={configuredDepts ? openDepts : undefined}
           icon={<Layers size={18} />}
           tone={configuredDepts > 0 && coveredDepts === configuredDepts ? 'success' : shortfall > 0 ? 'warning' : 'info'}
-          foot={shortfall > 0 ? L(`عجز ${shortfall} موظف`, `${shortfall} staff shortfall`) : L('طاقة الفريق مغطّية الحمل', 'Team covers current load')}
+          hint={!configuredDepts ? L('حدّد فريق كل قسم من تحت', 'Pick each department’s staff below') : shortfall > 0 ? L(`عجز ${shortfall} موظف`, `${shortfall} staff shortfall`) : L('طاقة الفريق مغطّية الحمل', 'Team covers current load')}
         />
         <KpiTile
           label={L('صرف الإعلانات vs الميزانية', 'Ad spend vs budget')}
-          value={budget.budget > 0 ? `${Math.round((budget.actual / budget.budget) * 100)}%` : money(budget.actual)}
+          value={budget.planned > 0 ? Math.round((budget.actual / budget.planned) * 100) : budget.actual || null}
+          unit={budget.planned > 0 ? '%' : L('ج', 'EGP')}
+          emptyText={L('مش متسجّل', 'Not entered')}
+          onClick={onJumpTab ? () => onJumpTab('marketing') : undefined}
           icon={<Banknote size={18} />}
-          tone={budget.budget > 0 && budget.actual > budget.budget ? 'danger' : 'primary'}
-          foot={budget.budget > 0 ? L(`${money(budget.actual)} من ${money(budget.budget)} ج`, `${money(budget.actual)} of ${money(budget.budget)} EGP`) : L('حدّد ميزانية من الأقسام تحت', 'Set budget in dept editor below')}
+          tone={budget.over ? 'danger' : 'primary'}
+          hint={budget.planned > 0 ? L(`${money(budget.actual)} من ${money(budget.planned)} ج`, `${money(budget.actual)} of ${money(budget.planned)} EGP`) : L('حدّد ميزانية من الأقسام تحت', 'Set budget in dept editor below')}
         />
       </KpiRow>
 
       <DecisionTrendBar snapshots={snapshots} lang={lang} />
 
       {/* 2. Prioritized Action Queue */}
-      <section className="rd-card dc-queue" aria-labelledby="dc-queue-title">
+      <section ref={queueRef} className="rd-card dc-queue" aria-labelledby="dc-queue-title">
         <div className="rd-card__head">
           <div>
             <h2 id="dc-queue-title" className="rd-card__title">
@@ -193,6 +222,11 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
                     <p className="dc-insight__action">
                       <b>{L('الإجراء المقترح:', 'Suggested action:')}</b> {ins.action_ar}
                     </p>
+                    {(ins.leads?.length > 0 || ins.properties?.length > 0) && (
+                      <Button size="sm" variant="secondary" className="pr-alert__go" onClick={() => openInsight(ins)}>
+                        {L('افتح', 'Open')} {ins.leads?.length ? countText(ins.leads.length, isAr) : countText(ins.properties.length, isAr, 'listing')}
+                      </Button>
+                    )}
                   </div>
                   {onJumpTab && (
                     <button type="button" className="rd-alert__go dc-insight__btn" onClick={() => onJumpTab(ins.tab)}>
@@ -233,6 +267,7 @@ export default function DecisionCenterPanel({ leads = [], properties = [], deman
           onSave={(departments) => saveOps(departments, me?.uid || '')}
         />
       )}
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </div>
   );
 }

@@ -83,7 +83,7 @@ export default function ListingsReport({
 
       {/* Deep Analytics: DOM, Demand Density, Exclusivity, CMA */}
       <div className="crm-lrep__deep">
-        <PropertyDeepReportsPanel properties={properties} leads={leads} lang={isAr ? 'ar' : 'en'} seesPhones={seesPhones} triggerToast={triggerToast} />
+        <PropertyDeepReportsPanel onOpenLead={onOpenLead} properties={properties} leads={leads} lang={isAr ? 'ar' : 'en'} seesPhones={seesPhones} triggerToast={triggerToast} />
       </div>
 
       {r.readyHidden > 0 && (

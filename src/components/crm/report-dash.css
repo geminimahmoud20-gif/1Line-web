@@ -241,3 +241,4 @@ button.rd-row:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .rd-kpi-edit__row { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 4.5rem; align-items: center; gap: var(--ui-s-2); margin-block-end: var(--ui-s-2); font-size: var(--ui-fs-2); }
 .rd-kpi-edit__row input { width: 100%; padding: 4px var(--ui-s-2); border: 1px solid var(--ui-line); border-radius: var(--ui-r-sm); text-align: center; font: inherit; }
 .rd-kpi-edit__actions { display: flex; gap: var(--ui-s-2); }
+.dc-insight .pr-alert__go { margin-block-start: var(--ui-s-2); }
