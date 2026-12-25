@@ -208,7 +208,7 @@ export default function CrmPage({
     [leads, activeRole, userPerms, userDesk]
   );
   const seesEveryLead = activeRole === 'super_admin' || Boolean(userPerms?.includes('ld.all') || userPerms?.includes('ld.manage'));
-  useLeadCountsSync(visibleLeads, { enabled: Boolean(crmAuthenticated && currentUser && leadsHasMore && (seesEveryLead || userDesk)), desk: seesEveryLead ? '' : userDesk || '' });
+  useLeadCountsSync(visibleLeads, { enabled: Boolean(crmAuthenticated && currentUser && leadsHasMore !== false && (seesEveryLead || userDesk)), uid: currentUser?.uid || '', desk: seesEveryLead ? '' : userDesk || '' });
   const can = {
     // Inventory by kind of item; «ينشر» (inv.publish) also edits what it approves, and
     // only «ينشر» takes a save live, anyone else's waits for approval
@@ -1006,6 +1006,7 @@ export default function CrmPage({
         setSystemSubTab={setSystemSubTab}
         isAr={isAr}
         leads={visibleLeads}
+        leadsComplete={leadsHasMore === false}
         properties={properties}
         demands={demands}
         pendingDemandsBadge={pendingDemandsCount > 0 ? `${pendingDemandsCount} معلق` : null}

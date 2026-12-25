@@ -48,3 +48,12 @@ export function moveBuckets(buckets, seen, leads = [], countedAt = 0) {
 
 /** What the screens show: `open` is what «العملاء» lists by default (not archived, not lost) */
 export const totalsOf = (b) => (b ? { open: b.active + b.closed + b.inactive, lost: b.lost, won: b.closed, inactive: b.inactive, archived: b.archived } : null);
+
+/** The count kept on the device: { buckets, countedAt }, or null when it is missing or not a count */
+export function parseSaved(text) {
+  try {
+    const v = JSON.parse(text || 'null');
+    const ok = v?.countedAt > 0 && ['active', 'archived', ...SIDES].every((k) => Number.isInteger(v.buckets?.[k]) && v.buckets[k] >= 0);
+    return ok ? { buckets: v.buckets, countedAt: v.countedAt } : null;
+  } catch { return null; }
+}

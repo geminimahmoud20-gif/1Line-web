@@ -58,7 +58,9 @@ export default function useFullLeadStats(liveLeads, { enabled, hasMore }) {
 
   const stats = useMemo(() => {
     if (!hasMore || !state.leads) {
-      return { leads: liveLeads, coverage: { complete: !hasMore, loading: Boolean(hasMore && state.loading), failed: state.failed, count: liveLeads.length } };
+      // null: the server has not said yet whether the live list is everyone, so it is not called complete
+      const waiting = hasMore === null && navigator.onLine !== false;
+      return { leads: liveLeads, coverage: { complete: hasMore === false, loading: waiting || Boolean(hasMore && !state.failed), failed: state.failed, count: liveLeads.length } };
     }
     const byId = new Map(state.leads.map((l) => [String(l.id), l]));
     liveLeads.forEach((l) => byId.set(String(l.id), { ...byId.get(String(l.id)), ...l }));

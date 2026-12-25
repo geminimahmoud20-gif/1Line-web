@@ -925,7 +925,7 @@ export function PropertiesProvider({ children }) {
   // reached through searchAllLeads. Leads found by a search stay in the list (flag _searched)
   // when the live window refreshes.
   const [leadsWindow, setLeadsWindow] = useState(LEADS_PAGE);
-  const [leadsHasMore, setLeadsHasMore] = useState(false);
+  const [leadsHasMore, setLeadsHasMore] = useState(() => (isFirebaseActive() ? null : false)); // null until the server has answered: nobody knows yet if these are all
   const [leadsError, setLeadsError] = useState('');
   useEffect(() => {
     if (!isFirebaseActive()) return undefined;
@@ -934,6 +934,7 @@ export function PropertiesProvider({ children }) {
         if (meta?.signedOut) {
           // Signed out: drop every CRM lead from memory, keep only this device's own requests
           setLeadsError('');
+          setLeadsHasMore(null);
           setLeads((prev) => prev.filter((l) => !isCloudLead(l)));
           return;
         }

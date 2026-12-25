@@ -388,10 +388,10 @@ export default function LeadsTab({
   };
 
   // Only the newest clients are loaded: a count of them is «at least»
-  const shown = (n) => (leadsHasMore && n > 0 ? `${n}+` : n);
+  const shown = (n) => (leadsHasMore !== false && n > 0 ? `${n}+` : n);
   // These five are counted by the server over every client, so they match the menu
   const totals = useLeadCounts();
-  const real = (server, loaded) => (leadsHasMore && totals ? totals[server] : shown(loaded));
+  const real = (server, loaded) => (leadsHasMore !== false && totals ? totals[server] : shown(loaded));
 
   const sectionSwitch = seesAccounts ? (
     <SegmentedControl
