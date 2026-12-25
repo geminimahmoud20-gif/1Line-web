@@ -69,6 +69,15 @@ export function mergeFields(primary, incoming, incomingId, nowIso = new Date().t
   } else if (isAccountLead(incoming) && !isAccountLead(primary.data)) {
     upgrade.hasAccount = true;
   }
+  // WhatsApp messages stay under the record they arrived in (read through mergedFrom); the open one shows the total
+  const count = Number(incoming.whatsappMessages) || 0;
+  if (count) {
+    upgrade.whatsappMessages = (Number(primary.data.whatsappMessages) || 0) + count;
+    if (ms(incoming.lastWhatsAppAt) > ms(primary.data.lastWhatsAppAt)) {
+      upgrade.lastWhatsAppAt = incoming.lastWhatsAppAt;
+      upgrade.lastWhatsAppMessage = incoming.lastWhatsAppMessage || '';
+    }
+  }
   return {
     primary: {
       ...upgrade,

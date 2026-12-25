@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { encrypt, decrypt, PARENTS } from '../../scripts/backup-format.mjs';
+import { encrypt, decrypt, PARENTS, GROUPS } from '../../scripts/backup-format.mjs';
 
 const pass = 'correct horse battery staple';
 const sample = { format: 1, collections: { lead_contacts: [{ id: 'L1', data: { phone: '+201012345678' } }] } };
@@ -31,12 +31,13 @@ test('every collection with sub-collections in the rules is backed up in full', 
   const rules = fs.readFileSync(new URL('../../firestore.rules', import.meta.url), 'utf8');
   let parent = '';
   const parents = new Set();
+  const groups = {};
   for (const line of rules.split('\n')) {
     const m = line.match(/^( +)match \/([a-z_]+)\/\{/);
     if (!m) continue;
     if (m[1].length === 4) [, , parent] = m;
-    else if (m[1].length > 4) parents.add(parent);
+    else if (m[1].length > 4) { parents.add(parent); groups[m[2]] = parent; }
   }
   assert.ok(parents.size >= 3);
-  for (const p of parents) assert.ok(PARENTS.has(p), `${p} has sub-collections: add it to PARENTS in scripts/backup-format.mjs`);
+  for (const [name, p] of Object.entries(groups)) assert.ok(PARENTS.has(p) || GROUPS[p] === name, `${p} has sub-collections: add it to PARENTS in scripts/backup-format.mjs`);
 });

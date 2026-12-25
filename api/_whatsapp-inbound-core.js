@@ -4,11 +4,13 @@
 //  real sender number. A message carrying a site reference («رقم المرجع: W-7K3Q», added by
 //  src/utils/contactIntent.js) links the client to the page or unit the visitor tapped from.
 //
-//  One client per WhatsApp number: leads/wa-<number>. Its first message creates it (status new,
-//  unassigned, phone in lead_contacts like every other lead); later messages update it.
+//  A sender we already have (same phone) gets the message in their own file, whichever way they first came.
+//  Anyone else becomes a new client, leads/wa-<number> (phone in lead_contacts like every other lead).
+//  Each message is one document, leads/<client>/wa_messages/<id made from Meta's message id>, written together
+//  with the client: Meta sends the same event again when it is unsure, and the second time changes nothing.
 //  Tests: tests/unit/whatsapp-inbound.test.mjs
 // =============================================================
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { looksLikeJokeWhatsAppName } from '../src/utils/contactValidation.js';
 
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -69,13 +71,14 @@ export function inboundMessages(payload, { phoneNumberId = '' } = {}) {
         const waId = String(m?.from || '').replace(/\D/g, '');
         const phone = phoneFromWaId(waId);
         if (!phone) continue;
-        const text = String(textOf(m)).slice(0, 1000);
+        const text = String(textOf(m)).slice(0, 4000);
         const sec = Number(m.timestamp);
         out.push({
           waId,
           phone,
           name: (names.get(waId) || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80),
           text,
+          type: String(m.type || '').slice(0, 20),
           ref: (REF_RE.exec(text) || [''])[0],
           id: String(m.id || '').slice(0, 120),
           at: Number.isFinite(sec) && sec > 0 ? new Date(sec * 1000).toISOString() : new Date().toISOString()
@@ -87,6 +90,28 @@ export function inboundMessages(payload, { phoneNumberId = '' } = {}) {
 }
 
 export const leadIdFor = (msg) => `wa-${msg.waId}`;
+
+/** The message's own document id: the same for every delivery of the same message */
+export const messageDocId = (msg) => createHash('sha256').update(msg.id || `${msg.waId}|${msg.at}|${msg.text}`).digest('hex').slice(0, 32);
+
+const ENDED = ['closed', 'lost', 'inactive'];
+const lastSeen = (l) => Math.max(...[l.lastActivityAt, l.lastWhatsAppAt, l.createdAt, l.timestamp].map((v) => Date.parse(v || '') || 0));
+/**
+ * Which of this person's records the message belongs to: { id, lead } or null. A broker's own profile first (never one
+ * of their deals), then the open file last worked on, then the last ended one. Archived records are never used:
+ * nobody would see the message there.
+ */
+export function pickClient(rows = []) {
+  const rank = (l) => (l.type === 'broker' ? 2 : ENDED.includes(l.status) ? 0 : 1);
+  const live = rows.filter((r) => r?.lead && !r.lead.isArchived && !r.lead.mergedInto);
+  live.sort((a, b) => rank(b.lead) - rank(a.lead) || lastSeen(b.lead) - lastSeen(a.lead));
+  return live[0] || null;
+}
+
+/** The team hears about a client who writes again only after a silence, not on every line they type */
+export const QUIET_MS = 3 * 60 * 60 * 1000;
+export const wakesTeam = (lead, msg) => Date.parse(msg.at) - (Date.parse(lead?.lastWhatsAppAt || '') || 0) > QUIET_MS;
+
 
 // ── Firestore REST values ──
 const s = (v) => ({ stringValue: String(v ?? '') });
@@ -110,7 +135,7 @@ export function newLeadFields(msg, intent = null) {
     followUp: s('Pending Contact'),
     temperature: s(''),
     notes: s(notes),
-    lastWhatsAppMessage: s(msg.text),
+    lastWhatsAppMessage: s(msg.text.slice(0, 1000)),
     lastWhatsAppAt: ts(msg.at),
     whatsappMessages: { integerValue: '1' },
     createdBy: s('whatsapp_webhook'),
@@ -146,10 +171,16 @@ export function newLeadFields(msg, intent = null) {
 /** The protected contact doc (lead_contacts/<same id>), like every lead's */
 export const contactFields = (msg) => ({ phone: s(msg.phone), whatsapp: s(msg.phone), assignedTo: s('Unassigned') });
 
-/** Fields a later message updates on an existing client (plus whatsappMessages +1, a transform) */
-export function followUpFields(msg) {
-  const fields = { lastWhatsAppMessage: s(msg.text), lastWhatsAppAt: ts(msg.at), lastActivityAt: s(msg.at), updatedAt: ts(msg.at) };
-  return fields;
+/** The message itself. No phone in it: that stays in lead_contacts */
+export const messageFields = (msg) => ({
+  dir: s('in'), text: s(msg.text), type: s(msg.type || 'text'), at: ts(msg.at), waMessageId: s(msg.id),
+  ...(msg.ref ? { ref: s(msg.ref) } : {})
+});
+
+/** Fields a message updates on an existing client (plus whatsappMessages +1, a transform); a late one never hides a newer one */
+export function followUpFields(msg, lead = {}) {
+  if ((Date.parse(lead?.lastWhatsAppAt || '') || 0) > Date.parse(msg.at)) return {};
+  return { lastWhatsAppMessage: s(msg.text.slice(0, 1000)), lastWhatsAppAt: ts(msg.at), lastActivityAt: s(msg.at), updatedAt: ts(msg.at) };
 }
 
 /** The contact_intents/<ref> update marking the tap as linked to this client */
@@ -165,23 +196,44 @@ export function intentFromDoc(docJson) {
 }
 
 /**
- * Handles one POST. deps: { readIntent(ref) → intent|null, createLead(id, fields, contact) → 'created'|'exists'|false,
- * updateLead(id, fields) → bool, linkIntent(ref, leadId) → bool, appSecret, phoneNumberId }.
- * Always answers 200 to a signed request (Meta retries anything else for days), 401 otherwise.
+ * Handles one POST. deps: { appSecret, phoneNumberId, readIntent(ref) → intent|null, linkIntent(ref, leadId) → bool,
+ *   findClients(msg) → [{ id, lead }],
+ *   route(fields) → { fields, team, unitAgent }                       the new client's team
+ *   createLead(id, fields, contact, message) → 'created'|'exists'|false
+ *   addMessage(id, fields, message) → 'saved'|'exists'|false }      `message`: { id, fields }
+ * → { status, handled, events }. events: what the team should hear about afterwards, [{ kind: 'new'|'again', id, msg, … }].
+ * 401 for an unsigned request, 503 when a message could not be stored (Meta sends it again later), else 200.
  */
 export async function handleInbound(rawBody, signature, deps) {
-  if (typeof rawBody !== 'string' || rawBody.length > MAX_BODY_BYTES) return { status: 413, handled: 0 };
-  if (!validSignature(rawBody, signature, deps.appSecret)) return { status: 401, handled: 0 };
+  if (typeof rawBody !== 'string' || rawBody.length > MAX_BODY_BYTES) return { status: 413, handled: 0, events: [] };
+  if (!validSignature(rawBody, signature, deps.appSecret)) return { status: 401, handled: 0, events: [] };
   let payload;
-  try { payload = JSON.parse(rawBody); } catch { return { status: 200, handled: 0 }; }
+  try { payload = JSON.parse(rawBody); } catch { return { status: 200, handled: 0, events: [] }; }
   let handled = 0;
+  let failed = false;
+  const events = [];
   for (const msg of inboundMessages(payload, { phoneNumberId: deps.phoneNumberId })) {
-    const id = leadIdFor(msg);
+    const message = { id: messageDocId(msg), fields: messageFields(msg) };
     const intent = msg.ref ? await deps.readIntent(msg.ref) : null;
-    const created = await deps.createLead(id, newLeadFields(msg, intent), contactFields(msg));
-    if (created === 'exists') await deps.updateLead(id, followUpFields(msg));
-    if (created && intent && intent.status !== 'linked') await deps.linkIntent(msg.ref, id);
-    if (created) handled++;
+    const rows = await deps.findClients(msg);
+    const known = pickClient(rows);
+    let id = known?.id || '';
+    let done;
+    if (known) {
+      done = await deps.addMessage(id, followUpFields(msg, known.lead), message);
+      if (done === 'saved' && wakesTeam(known.lead, msg)) events.push({ kind: 'again', id, lead: known.lead, msg });
+    } else {
+      // Their old wa-<number> record is archived: a new file, not a hidden message
+      id = rows.some((r) => r.id === leadIdFor(msg)) ? `${leadIdFor(msg)}-${message.id.slice(0, 8)}` : leadIdFor(msg);
+      const { fields, team, unitAgent } = await deps.route(newLeadFields(msg, intent));
+      done = await deps.createLead(id, fields, { ...contactFields(msg), assignedTo: s(team) }, message);
+      if (done === 'created') events.push({ kind: 'new', id, fields, team, unitAgent, msg });
+      // Someone saved this client a moment ago (two messages together), or the look-up above failed
+      else if (done === 'exists') done = await deps.addMessage(id, followUpFields(msg), message);
+    }
+    if (!done) { failed = true; continue; }
+    if (intent && intent.status !== 'linked') await deps.linkIntent(msg.ref, id);
+    handled++;
   }
-  return { status: 200, handled };
+  return { status: failed ? 503 : 200, handled, events };
 }

@@ -4,7 +4,7 @@ import { cx } from '../ui/cx';
 import AccountBadge from './AccountBadge';
 import LeadTableRowActions from './LeadTableRowActions';
 import PhoneText from './PhoneText';
-import { Highlight, NextStep, OwnerPick, StagePick, StageTrack, VisitBadge, WaitBadge, hasNextStep, waitText } from './leadCells';
+import { Highlight, NextStep, OwnerPick, ReplyBadge, StagePick, StageTrack, VisitBadge, WaitBadge, hasNextStep, waitText } from './leadCells';
 import { formatBudget } from '../../utils/crmLabels';
 import { isOverdue, isViewingLead, localDayKey, waitingMs } from '../../utils/crmLeadViews';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
@@ -63,6 +63,7 @@ export default function LeadCard({
 
       <div className="lc-tags">
         <WaitBadge lead={l} now={now} isAr={isAr} />
+        <ReplyBadge lead={l} now={now} isAr={isAr} />
         {viewing && <VisitBadge lead={l} now={now} isAr={isAr} />}
         <AccountBadge status={account} isAr={isAr} />
         {expat && <Badge tone="info" icon={<Plane size={12} aria-hidden="true" />}>{expat}</Badge>}

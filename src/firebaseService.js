@@ -21,6 +21,7 @@ export { listPlatformAccounts } from './services/platformAccounts.js';
 export * from './services/deals.js';
 export { settleQueuedWrites } from './services/offlineSync.js';
 export { issueReceipt } from './services/receipts.js';
+export { loadLeadMessages } from './services/leadMessages.js';
 export { loadCommissionPayments, saveCommissionPayment, voidCommissionPayment } from './services/commissionPayments.js';
 export { loadNotifyStatus, sendTestAlert, loadAlertsSeenAt, saveAlertsSeenAt, runDailyReport } from './services/staffNotify.js';
 export { loadAuditEvents } from './services/auditLog.js';

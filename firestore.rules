@@ -261,6 +261,15 @@ service cloud.firestore {
                     && keepsContactFields()
                     && (!exists(contactPath(leadId)) || deskOf(getAfter(contactPath(leadId)).data) == deskOf(request.resource.data));
       allow delete: if isAdmin() || hasPerm('ld.delete');
+
+      // 💬 What the client wrote on the company's WhatsApp, stored by api/whatsapp-webhook.js (service account).
+      // Read by whoever may read the client; deleted only with them.
+      match /wa_messages/{msgId} {
+        allow read: if canSeeAllLeads()
+                    || (isDeskAgent() && inMyLeadQueue(get(leadPath(leadId)).data));
+        allow create, update: if false;
+        allow delete: if isAdmin() || hasPerm('ld.delete');
+      }
     }
 
     // 🛡️ 1b. LEAD CONTACTS — phone / WhatsApp / email per lead (doc id = lead id).

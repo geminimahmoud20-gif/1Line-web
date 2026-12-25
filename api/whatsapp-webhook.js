@@ -1,7 +1,7 @@
 // =============================================================
 //  Vercel Function: WhatsApp Cloud API webhook (Meta → this site).
 //    GET  ?hub.mode=subscribe&hub.verify_token=…&hub.challenge=…   Meta's subscription check
-//    POST signed message events → each customer message becomes / updates a client in the CRM
+//    POST signed message events → each customer message goes into its client's file (a new client if needed)
 //  The logic and the documents it writes: api/_whatsapp-inbound-core.js.
 //
 //  Environment (Vercel → Settings → Environment Variables):
@@ -12,7 +12,13 @@
 //  Without them the route answers 503 and nothing else changes.
 // =============================================================
 import { SignJWT, importPKCS8 } from 'jose';
-import { verifyChallenge, handleInbound, intentFromDoc, intentLinkFields } from './_whatsapp-inbound-core.js';
+import { verifyChallenge, handleInbound, intentFromDoc, intentLinkFields, QUIET_MS } from './_whatsapp-inbound-core.js';
+import { findEarlier } from './_returning-core.js';
+import { routeVisitorLead } from './_route-core.js';
+import { plain } from './_merge-run.js';
+import { assignLead } from './assign.js';
+import { alertLead } from './notify.js';
+import { inBackground } from './_background.js';
 
 const text = (status, body = '') => new Response(body, { status, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
 const serviceAccount = () => {
@@ -40,6 +46,20 @@ async function accessToken(sa) {
   return token;
 }
 
+/** After the message is stored: a new client gets an owner and an alert; a known one an alert with a link to their file */
+async function tellTeam(sa, { kind, id, msg, fields, team, unitAgent, lead }) {
+  const contact = { phone: msg.phone, whatsapp: msg.phone };
+  if (kind === 'new') {
+    const who = await assignLead({ sa, id, merged: true, unitAgent }).catch((e) => { console.error('whatsapp-webhook: assign failed', e?.message); return null; });
+    await alertLead(id, { data: { ...plain({ fields }), assignedTo: who?.team || team, ownerName: who?.owner || '' }, contact });
+    return;
+  }
+  // One alert for each quiet spell: messages sent together share its id
+  await alertLead(`${id.slice(0, 80)}-wa-${Math.floor(Date.parse(msg.at) / QUIET_MS)}`, {
+    data: { type: 'whatsapp_message', name: lead.name, assignedTo: lead.assignedTo, ownerName: lead.ownerName, message: msg.text }, contact, openId: id
+  });
+}
+
 export async function GET(request) {
   const challenge = verifyChallenge(new URL(request.url).searchParams, process.env.WHATSAPP_VERIFY_TOKEN);
   return challenge ? text(200, challenge) : text(403);
@@ -60,6 +80,25 @@ export async function POST(request) {
     return { ok: false, status: res.status, body };
   };
 
+  const fs = async (method, path, payload) => fetch(`${api}${path.startsWith(':') ? '' : '/'}${path}`, {
+    method, headers: await auth(), body: payload ? JSON.stringify(payload) : undefined
+  });
+  // The message is written with its client in one commit, only if it is not there yet
+  const messageWrite = (id, message) => ({
+    update: { name: `${root}/leads/${id}/wa_messages/${message.id}`, fields: message.fields }, currentDocument: { exists: false }
+  });
+  const save = async (what, writes, okAs) => {
+    try {
+      const r = await commit(writes);
+      if (r.ok) return okAs;
+      if (/ALREADY_EXISTS/.test(r.body)) return 'exists';
+      console.error(`whatsapp-webhook ${what} failed:`, r.status);
+    } catch (err) {
+      console.error(`whatsapp-webhook ${what} failed:`, err?.message || err);
+    }
+    return false;
+  };
+
   const deps = {
     appSecret,
     phoneNumberId: process.env.WHATSAPP_CLOUD_PHONE_ID || '',
@@ -69,33 +108,25 @@ export async function POST(request) {
         return res.ok ? intentFromDoc(await res.json()) : null;
       } catch { return null; }
     },
-    createLead: async (id, fields, contact) => {
-      try {
-        const r = await commit([
-          { update: { name: `${root}/leads/${id}`, fields }, currentDocument: { exists: false } },
-          { update: { name: `${root}/lead_contacts/${id}`, fields: contact } }
-        ]);
-        if (r.ok) return 'created';
-        if (r.status === 409 || /ALREADY_EXISTS|FAILED_PRECONDITION/.test(r.body)) return 'exists';
-        console.error('whatsapp-webhook create failed:', r.status, r.body);
-        return false;
-      } catch (err) {
-        console.error('whatsapp-webhook create failed:', err?.message || err);
-        return false;
-      }
+    findClients: async (msg) => (await findEarlier({ fs, plain, lead: { phone: msg.phone }, id: '' })).map(({ id, data }) => ({ id, lead: data })),
+    route: async (fields) => {
+      const { lead, unitAgent } = await routeVisitorLead({ fs, lead: plain({ fields }) });
+      return { fields: { ...fields, assignedTo: { stringValue: lead.assignedTo } }, team: lead.assignedTo, unitAgent };
     },
-    updateLead: async (id, fields) => {
-      try {
-        const r = await commit([{
-          update: { name: `${root}/leads/${id}`, fields },
-          updateMask: { fieldPaths: Object.keys(fields) },
-          updateTransforms: [{ fieldPath: 'whatsappMessages', increment: { integerValue: '1' } }],
-          currentDocument: { exists: true }
-        }]);
-        if (!r.ok) console.error('whatsapp-webhook update failed:', r.status, r.body);
-        return r.ok;
-      } catch { return false; }
-    },
+    createLead: async (id, fields, contact, message) => save('create', [
+      { update: { name: `${root}/leads/${id}`, fields }, currentDocument: { exists: false } },
+      { update: { name: `${root}/lead_contacts/${id}`, fields: contact } },
+      messageWrite(id, message)
+    ], 'created'),
+    addMessage: async (id, fields, message) => save('message', [
+      {
+        update: { name: `${root}/leads/${id}`, fields },
+        updateMask: { fieldPaths: Object.keys(fields) },
+        updateTransforms: [{ fieldPath: 'whatsappMessages', increment: { integerValue: '1' } }],
+        currentDocument: { exists: true }
+      },
+      messageWrite(id, message)
+    ], 'saved'),
     linkIntent: async (ref, leadId) => {
       try {
         const fields = intentLinkFields(leadId, new Date().toISOString());
@@ -109,6 +140,7 @@ export async function POST(request) {
     }
   };
 
-  const { status } = await handleInbound(await request.text(), request.headers.get('x-hub-signature-256'), deps);
+  const { status, events } = await handleInbound(await request.text(), request.headers.get('x-hub-signature-256'), deps);
+  if (events.length) await inBackground(async () => { for (const e of events) await tellTeam(sa, e); }, 'whatsapp-webhook: follow-up');
   return text(status, status === 200 ? 'ok' : '');
 }

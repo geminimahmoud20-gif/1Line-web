@@ -1,7 +1,7 @@
 // Pipeline decisions: which deals need a person today, why, and what to do next.
 // Pure helpers (no React), unit-tested in tests/unit/deal-signals.test.mjs.
 import { toMs, createdMs, stageSinceMs, isStalled, isNewOverdue } from './pipelineCards.js';
-import { isAccountLead, isSellerLead } from './crmLeadViews.js';
+import { awaitingReplyMs, isAccountLead, isSellerLead } from './crmLeadViews.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const BIG_DEAL = 5_000_000;
@@ -37,6 +37,7 @@ export const nextStepFor = (lead, status = lead?.status || 'new') => {
 };
 
 const REASONS = {
+  client_wrote: { tone: 'danger', label: 'بعت على واتساب ومستني رد', weight: 110 },
   new_overdue: { tone: 'danger', label: 'محدش كلّمه +24 ساعة', weight: 100 },
   follow_overdue: { tone: 'danger', label: 'متابعة فاتت', weight: 90 },
   big_idle: { tone: 'danger', label: 'صفقة كبيرة من غير حركة', weight: 80 },
@@ -81,6 +82,8 @@ export function attentionOf(lead, { now = Date.now(), value = 0 } = {}) {
       customLabel = 'صفقة كبرى (+5م)';
       customWeight = 115;
     }
+  } else if (awaitingReplyMs(lead, now)) {
+    id = 'client_wrote';
   } else if (Number.isFinite(follow) && follow < startOfDay(now)) {
     id = 'follow_overdue';
     days = Math.max(1, Math.round((startOfDay(now) - startOfDay(follow)) / DAY));

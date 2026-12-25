@@ -29,6 +29,7 @@ import { liveListings } from '../../utils/marketStats';
 import { Avatar, Drawer, Button, IconButton, Badge, Tabs, useConfirm } from '../ui';
 import ClientDetails from './client-file/ClientDetails';
 import ClientTimeline from './client-file/ClientTimeline';
+import ClientMessages from './client-file/ClientMessages';
 import ClientDocuments from './client-file/ClientDocuments';
 import { buildTimeline } from '../../utils/clientTimeline';
 import './stage-colors.css';
@@ -922,6 +923,7 @@ export default function LeadQuickDrawer({
             onChange={setActiveTab}
             items={[
               { id: 'work', label: isAr ? 'الشغل' : 'Work' },
+              ...(lead.lastWhatsAppAt ? [{ id: 'whatsapp', label: isAr ? 'واتساب' : 'WhatsApp', count: Number(lead.whatsappMessages) || null }] : []),
               { id: 'platform', label: isAr ? 'طلباته ونشاطه' : 'Activity', count: activity?.events.length || null },
               sellerFile
                 ? { id: 'matching', label: isAr ? 'مشترين مناسبين' : 'Buyers', count: sellerBuyers.length }
@@ -986,6 +988,20 @@ export default function LeadQuickDrawer({
               insights={insights}
               loading={history.loading}
               properties={properties}
+            />
+          )}
+
+          {activeTab === 'whatsapp' && (
+            <ClientMessages
+              key={lead.id}
+              lead={lead}
+              isAr={isAr}
+              waHref={hasRealPhone ? `https://wa.me/${egWhatsapp}` : ''}
+              onReply={handleWhatsAppClick}
+              onReplied={() => {
+                const at = new Date().toISOString();
+                onUpdateLead?.(lead.id, { lastContactedAt: at, lastActivityAt: at, _logAction: isAr ? 'رد على العميل في واتساب' : 'Replied on WhatsApp' }, lead.version);
+              }}
             />
           )}
 
