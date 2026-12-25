@@ -162,8 +162,8 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// Phone reminder from the hourly job (scripts/send-followup-reminders.mjs): a short digest of late
-// replies and follow-ups due; also a team @mention (scripts/send-mention-pushes.mjs, its own tag). Tapping it opens the clients list (notificationclick below).
+// Phone reminder from the hourly job (api/_job-reminders.js): a short digest of late
+// replies and follow-ups due; also a team @mention (api/_job-mentions.js, its own tag). Tapping it opens the clients list (notificationclick below).
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* plain text or empty */ }

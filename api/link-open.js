@@ -2,7 +2,7 @@
 //  Vercel Function: "a client opened a listing link the team sent them".
 //    POST { lead, property }   (src/utils/linkOpen.js, from the listing page opened with ?lc=<client id>)
 //  Checks the client exists, then records link_opens/{lead__property} (first and last open, how many times, and the
-//  salesperson who holds the client). The 15-minute reminder job tells that salesperson (scripts/send-followup-reminders.mjs).
+//  salesperson who holds the client). The 15-minute reminder job tells that salesperson (api/_job-reminders.js).
 //  Answers 204 whatever the client id, so it cannot be used to find out which ids exist.
 //
 //  Environment: FIREBASE_SERVICE_ACCOUNT (same key as api/lead.js). Without it: 503, the site is unaffected.

@@ -8,7 +8,10 @@
   "crons": [
     { "path": "/api/daily-report", "schedule": "0 22 * * *" },
     { "path": "/api/weekly-report", "schedule": "0 5 * * 6" },
-    { "path": "/api/merge-duplicates?days=14", "schedule": "30 1 * * *" }
+    { "path": "/api/merge-duplicates?days=14", "schedule": "30 1 * * *" },
+    { "path": "/api/jobs?job=followup-reminders", "schedule": "2,17,32,47 4-20 * * *" },
+    { "path": "/api/jobs?job=mention-pushes", "schedule": "*/10 5-21 * * *" },
+    { "path": "/api/jobs?job=reassign-unanswered", "schedule": "7,22,37,52 5-21 * * *" }
   ],
   "rewrites": [
     {

@@ -1,5 +1,5 @@
 // =============================================================
-//  Phone notifications for team @mentions (scripts/send-mention-pushes.mjs): which unread mentions still need
+//  Phone notifications for team @mentions (api/_job-mentions.js): which unread mentions still need
 //  one, grouped per person into one short message. Pure, so tests/unit/mention-push.test.mjs runs it.
 // =============================================================
 import { ENTITY_LABEL, noteSnippet } from './teamNotes.js';

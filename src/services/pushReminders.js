@@ -3,7 +3,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { setDoc } from './offlineWrites.js';
 
 // Phone reminders for follow-ups and late replies (Web Push). The hourly job
-// (scripts/send-followup-reminders.mjs) creates the VAPID key pair the first time it runs and
+// (api/_job-reminders.js) creates the VAPID key pair the first time it runs and
 // publishes the public half in settings/push; until then the option is not offered.
 // Each device's subscription is kept in push_subscriptions/{uid} (own document only).
 
