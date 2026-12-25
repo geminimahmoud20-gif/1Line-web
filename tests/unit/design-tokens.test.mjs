@@ -46,7 +46,7 @@ const ratio = (a, b) => {
 const ROLES = [
   'bg', 'surface', 'surface-2', 'line', 'line-strong', 'text', 'text-2', 'text-3', 'primary', 'primary-hover', 'on-primary',
   'primary-tint', 'primary-text', 'accent', 'accent-text', 'accent-tint', 'success', 'success-tint', 'warning', 'warning-tint',
-  'danger', 'danger-tint', 'info', 'info-tint', 'on-danger'
+  'danger', 'danger-tint', 'info', 'info-tint', 'on-danger', 'violet', 'violet-tint', 'teal', 'teal-tint', 'rose', 'rose-tint'
 ].map((r) => `--ui-${r}`);
 
 // [foreground, background] pairs that carry text
@@ -54,6 +54,7 @@ const TEXT_PAIRS = [
   ['text', 'surface'], ['text', 'bg'], ['text-2', 'surface'], ['text-2', 'surface-2'], ['text-3', 'surface'], ['text-3', 'bg'], ['text-3', 'surface-2'],
   ['on-primary', 'primary'], ['on-primary', 'primary-hover'], ['primary-text', 'primary-tint'], ['accent-text', 'accent-tint'], ['accent-text', 'surface'],
   ['success', 'success-tint'], ['warning', 'warning-tint'], ['danger', 'danger-tint'], ['info', 'info-tint'], ['on-danger', 'danger'],
+  ['violet', 'violet-tint'], ['teal', 'teal-tint'], ['rose', 'rose-tint'], ['violet', 'surface'], ['teal', 'surface'], ['rose', 'surface'],
   ['success', 'surface'], ['warning', 'surface'], ['danger', 'surface'], ['info', 'surface']
 ].map(([f, b]) => [`--ui-${f}`, `--ui-${b}`]);
 
@@ -72,9 +73,10 @@ test('text on every surface it is used on passes WCAG AA (4.5:1) in light and da
   }
 });
 
-test('the light palette stays at 24 colours or fewer', () => {
+// 24, plus three hues (and their tints) for stages and people
+test('the light palette stays at 30 colours or fewer', () => {
   const raw = new Set(Object.values(light).filter((v) => /^#[0-9A-Fa-f]{6}$/.test(v)).map((v) => v.toUpperCase()));
-  assert.ok(raw.size <= 24, `light palette has ${raw.size} colours`);
+  assert.ok(raw.size <= 30, `light palette has ${raw.size} colours`);
 });
 
 test('the UI kit uses tokens only: no raw colours, radii come from --ui-r-*', () => {
@@ -90,7 +92,7 @@ test('the UI kit uses tokens only: no raw colours, radii come from --ui-r-*', ()
 
 // Ratchet for the CRM before the redesign (docs/crm-redesign/AUDIT.md). Lower these numbers as screens
 // move to src/components/ui; raising them means new code skipped the design system.
-const CRM_LIMITS = { hex: 197, inlineStyle: 1194, important: 287 };
+const CRM_LIMITS = { hex: 192, inlineStyle: 1129, important: 227 };
 
 test('old CRM code does not gain hard-coded colours, inline styles or !important', () => {
   const files = walk('src/components/crm').filter((f) => /\.(jsx|css)$/.test(f) && !/UiKitPanel|ui-kit/.test(f));

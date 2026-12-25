@@ -19,6 +19,7 @@ export default function LeadTableRowActions({
   canEdit = true,
   isSuperAdmin = false,
   canArchive = false,
+  labels = false,
   onWhatsAppClick,
   onViewingProfileLead,
   onOpenEditLead,
@@ -36,7 +37,7 @@ export default function LeadTableRowActions({
       {(lead.phone || lead.whatsapp) && (
         <a
           href={`tel:${String(lead.phone || lead.whatsapp).replace(/[^0-9+]/g, '')}`}
-          className="crm-icon-btn is-call"
+          className={labels ? 'lc-btn is-call' : 'crm-icon-btn is-call'}
           onClick={(e) => {
             e.stopPropagation();
             auditContactUse(lead, 'call');
@@ -46,19 +47,19 @@ export default function LeadTableRowActions({
           title={isAr ? 'اتصل بالعميل' : 'Call'}
           aria-label={isAr ? `اتصل بـ ${lead.name || 'العميل'}` : `Call ${lead.name || 'client'}`}
         >
-          <Phone size={16} />
+          <Phone size={labels ? 18 : 16} />{labels && <span>{isAr ? 'اتصال' : 'Call'}</span>}
         </a>
       )}
 
       {/* WhatsApp Direct Contact */}
       <button
         type="button"
-        className="crm-icon-btn is-whatsapp"
+        className={labels ? 'lc-btn is-whatsapp' : 'crm-icon-btn is-whatsapp'}
         onClick={() => onWhatsAppClick?.(lead)}
         title={isAr ? 'محادثة العميل مباشرة عبر واتساب' : 'WhatsApp'}
         aria-label={isAr ? `واتساب ${lead.name || 'العميل'}` : `WhatsApp ${lead.name || 'client'}`}
       >
-        <MessageSquare size={16} />
+        <MessageSquare size={labels ? 18 : 16} />{labels && <span>{isAr ? 'واتساب' : 'WhatsApp'}</span>}
       </button>
 
       {/* Secondary Actions: Clean Context Menu */}

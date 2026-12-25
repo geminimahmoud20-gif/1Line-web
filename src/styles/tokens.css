@@ -40,6 +40,14 @@
   --ui-blue: #1D4ED8;
   --ui-blue-tint: #EFF6FF;
 
+  /* Hues that tell things apart (a stage, a person), never a status */
+  --ui-violet: #6D28D9;
+  --ui-violet-tint: #F3EFFE;
+  --ui-teal: #0F766E;
+  --ui-teal-tint: #E6F7F5;
+  --ui-rose: #BE185D;
+  --ui-rose-tint: #FDEFF6;
+
   /* ── Roles (components use these, never the raw scale above) ── */
   --ui-bg: var(--ui-n50);
   --ui-surface: var(--ui-n0);
@@ -161,6 +169,12 @@
   --ui-danger-tint: #33171B;
   --ui-info: #7AA2F7;
   --ui-info-tint: #15233F;
+  --ui-violet: #B69CFB;
+  --ui-violet-tint: #251D45;
+  --ui-teal: #5CD6C8;
+  --ui-teal-tint: #0F2C30;
+  --ui-rose: #F58CBB;
+  --ui-rose-tint: #371A2E;
   --ui-on-danger: #0A1424;
   --ui-overlay: color-mix(in srgb, #000000 62%, transparent);
   --ui-sh-1: 0 1px 2px color-mix(in srgb, #000000 40%, transparent);

@@ -41,12 +41,16 @@ export function formatLeadType(value, isAr = true) {
 /** Budget as "3,500,000 ج.م" whether stored as a number or a formatted string */
 export function formatBudget(value, isAr = true) {
   if (value === undefined || value === null || value === '') return '';
-  const n = typeof value === 'number' ? value : Number(String(value).replace(/[^\d.]/g, ''));
+  // Words or a range («3.5 مليون», «2-3 مليون») are shown as they were written: their digits alone say another amount
+  const plain = typeof value === 'number' || /^\s*[\d٠-٩][\d٠-٩,٬.٫]*\s*(ج\.?\s*م\.?|جنيه|egp|l\.?e\.?)?\s*$/i.test(value);
+  if (!plain) return String(value).trim();
+  const n = parseMoney(value);
   if (!Number.isFinite(n) || n <= 0) return String(value);
   return `${Math.round(n).toLocaleString('en-US')} ${isAr ? 'ج.م' : 'EGP'}`;
 }
 
 import { customCampaignName } from './campaignNamesStore.js';
+import { parseMoney } from './crmLeadViews.js';
 
 // ── Raw values shown to people: the source text, the campaign slug ───────────────────────────────
 
