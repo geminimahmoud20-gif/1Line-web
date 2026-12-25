@@ -1,4 +1,4 @@
-import { useId, useState, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Modal, Button, Input } from '../ui';
 import { buildTask, dayKeyFrom, KINDS, dueFromPreset } from '../../utils/tasks';
 import { suggestNextStep, composeDue } from '../../utils/nextStep';
@@ -31,6 +31,8 @@ export default function NextStepSheet({
   stages = [],
   me,
   isAr = true,
+  // Asked before anything is saved: a refusal's text stays here with what was typed; null means the caller took over
+  beforeSave,
   onSaved,
   onStageOnly,
   onSkip,
@@ -79,6 +81,8 @@ export default function NextStepSheet({
   const [time, setTime] = useState(s?.time || '11:00');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
 
   const handleClose = () => {
     if (onClose) onClose();
@@ -120,6 +124,12 @@ export default function NextStepSheet({
 
   const dueAt = composeDue(day, time, { needsTime: kind === 'visit' || kind === 'meeting' });
 
+  const refused = () => {
+    const why = beforeSave ? beforeSave({ newStage: selectedStage, lostReason: selectedStage === 'lost' ? lostReason : undefined }) : '';
+    if (why) setError(why);
+    return why !== '';
+  };
+
   // 1. Save Task AND update stage
   const save = async (e) => {
     e?.preventDefault();
@@ -142,6 +152,7 @@ export default function NextStepSheet({
       task = buildTask({ title: title || defaultTitle, dueAt, priority, kind, lead, me });
     }
 
+    if (refused()) return;
     setBusy(true);
 
     try {
@@ -167,6 +178,7 @@ export default function NextStepSheet({
       setError(isAr ? 'يرجى تحديد سبب خسارة الصفقة' : 'Please select a reason for the lost deal');
       return;
     }
+    if (refused()) return;
     setBusy(true);
     onStageOnly?.(selectedStage, {
       note: contactNote.trim(),
@@ -290,7 +302,7 @@ export default function NextStepSheet({
           </fieldset>
         )}
 
-        {error && <p className="ns__error" role="alert">{error}</p>}
+        {error && <p ref={errorRef} className="ns__error" role="alert">{error}</p>}
       </form>
     </Modal>
   );

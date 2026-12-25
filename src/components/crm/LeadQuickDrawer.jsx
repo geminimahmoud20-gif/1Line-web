@@ -17,7 +17,7 @@ import { addTask } from '../../firebaseLazy';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { auditContactUse } from '../../utils/contactAudit';
 import { leadScore, isSellerLead, isAccountLead, firstContactPatch, leadBudget, isOpenLead } from '../../utils/crmLeadViews';
-import { outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
+import { checkStageChange, isManagerRole, outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
 import { useAuth } from '../../context/AuthContext';
 import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
@@ -317,6 +317,21 @@ export default function LeadQuickDrawer({
 
     onUpdateLead(lead.id, updates, lead.version);
     triggerToast?.(isAr ? `تم تحديث مرحلة العميل إلى "${stageObj?.label_ar}"` : `Stage updated to ${stageObj?.label_en}`, 'success');
+  };
+
+  // The same two checks handleUnifiedSave runs, asked first: a refused move must not leave a task behind or lose the note
+  const checkBeforeSave = ({ newStage, lostReason }) => {
+    if (!newStage || newStage === lead.status) return '';
+    const gate = checkStageChange(lead, { status: newStage, ...(newStage === 'lost' ? { lostReason } : {}) }, { isManager: isManagerRole(activeRole) });
+    if (!gate.ok) return gate.message;
+    const validation = validateStageTransition(lead, newStage, { userRole: activeRole, lostReason, isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin' });
+    if (validation.allowed) return '';
+    // Something has to be filled in the file first: the notice there has the buttons for it
+    setInlineBlocker({ targetStatus: newStage, deliverableKey: validation.deliverableKey, missingDeliverable: validation.missingDeliverable });
+    triggerToast?.(validation.missingDeliverable, 'error');
+    setNextStepFor('');
+    setNextStepConfig(null);
+    return null;
   };
 
   const handleUnifiedSave = (meta = {}, task = null) => {
@@ -1038,6 +1053,7 @@ export default function LeadQuickDrawer({
           stages={stages}
           isAr={isAr}
           me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }}
+          beforeSave={checkBeforeSave}
           onSaved={(t, meta) => {
             setNextStepFor('');
             setNextStepConfig(null);
