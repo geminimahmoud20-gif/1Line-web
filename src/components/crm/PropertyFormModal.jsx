@@ -29,6 +29,7 @@ export default function PropertyFormModal({
   form,
   contactLead = null,
   saving = false,
+  canPublish = true,
   handleAddCustomAmenity,
   handleDragLeave,
   handleDragOver,
@@ -1023,7 +1024,7 @@ export default function PropertyFormModal({
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               {saving ? <Loader2 size={16} className="spin-animation" /> : <Save size={16} />}
-              <span>{editingPropertyId ? (isAr ? 'حفظ التعديلات' : 'Save Changes') : (isAr ? 'نشر العقار فوراً' : 'Publish Property')}</span>
+              <span>{editingPropertyId ? (isAr ? 'حفظ التعديلات' : 'Save Changes') : (form?.status || 'published') !== 'published' ? (isAr ? 'حفظ كمسودة مخفية' : 'Save hidden draft') : canPublish ? (isAr ? 'نشر العقار فوراً' : 'Publish Property') : (isAr ? 'ابعته للموافقة' : 'Send for approval')}</span>
             </button>
           </div>
         </form>

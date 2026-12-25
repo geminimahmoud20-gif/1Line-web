@@ -5,7 +5,7 @@ import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { FeaturedPeriodLabel } from './HomepageSlotsBoard';
 import { featuredBlocker } from '../../utils/featuredSlots';
 import { ISSUES, pricePerM2, photoCount } from '../../utils/listingReview';
-import { getNormalizedPropertyStatus } from '../../utils/crmLeadViews';
+import { getNormalizedPropertyStatus, isListedOnSite } from '../../utils/crmLeadViews';
 import { Badge, IconButton, Button, Select } from '../ui';
 import RowMenu from './RowMenu';
 import { propertyTypeLabel } from '../../utils/placeLabels';
@@ -197,8 +197,8 @@ export default function PropertyTableRow({
               </Badge>
               {canApprove && (
                 <>
-                  <Button size="sm" onClick={() => { if (onUpdateProperty(prop.id, approveUpdate()) !== false) triggerToast(isAr ? 'اتوافق عليها وهتظهر على الموقع' : 'Approved; it is now on the site', 'success'); }}>
-                    <Check size={14} aria-hidden="true" /> {isAr ? 'موافقة ونشر' : 'Approve'}
+                  <Button size="sm" onClick={() => { if (onUpdateProperty(prop.id, approveUpdate()) !== false) { const shows = isListedOnSite({ ...prop, ...approveUpdate() }); triggerToast(shows ? (isAr ? 'اتوافق عليها وهتظهر على الموقع' : 'Approved; it is now on the site') : (isAr ? 'اتوافق عليها، بس لسه مخفية. كمّل الناقص واعرضها علشان تظهر على الموقع.' : 'Approved, but still hidden. Complete it and show it to put it on the site.'), shows ? 'success' : 'info'); } }}>
+                    <Check size={14} aria-hidden="true" /> {isListedOnSite({ ...prop, ...approveUpdate() }) ? (isAr ? 'موافقة ونشر' : 'Approve and publish') : (isAr ? 'موافقة' : 'Approve')}
                   </Button>
                   {prop.approval === 'pending' && onRequestReject && (
                     <Button size="sm" variant="ghost" onClick={() => onRequestReject(prop)}>

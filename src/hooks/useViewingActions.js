@@ -1,4 +1,4 @@
-import { addTaskWithId, updateTask } from '../firebaseLazy';
+import { addTaskWithId, fetchLeadById, updateTask } from '../firebaseLazy';
 import { useAuth } from '../context/AuthContext';
 import { useProperties } from '../context/PropertiesContext';
 import { useTasks } from './useTasks';
@@ -7,7 +7,9 @@ import { canAssignTasks } from '../utils/accessModel';
 import { isManagerRole } from '../utils/stageGate';
 import { userDisplayName } from '../utils/assignees';
 import { validateStageTransition } from '../services/stateMachineEngine';
-import { bookingPatch, isVisitTask, viewingPatch, visitTaskId, visitTitle } from '../utils/viewings';
+import { bookingPatch, isVisitTask, lostBooking, viewingPatch, visitTaskId, visitTitle } from '../utils/viewings';
+
+const SETTLE_MS = 4000;
 
 /**
  * Booking a viewing and moving it on, the same from every screen: the client's record (with the result and the
@@ -24,6 +26,16 @@ export default function useViewingActions({ onUpdateLead, triggerToast, isAr = t
   const me = { uid: currentUser?.uid || '', name: userDisplayName(currentUser) };
   const mayAssign = role === 'super_admin' || canAssignTasks(currentUser?.perms || []);
   const openVisitOf = (leadId) => tasks.filter((t) => isVisitTask(t) && t.status === 'open' && String(t.leadId) === String(leadId));
+
+  // Two people can book the same client in the same moment. The record keeps the last one; whoever lost is told,
+  // and their task is closed or moved to the hour that stands, so no reminder comes for a viewing nobody has
+  const settle = async (lead, mine) => {
+    const stands = (await fetchLeadById(lead.id))?.lead?.siteVisit;
+    const fix = lostBooking(mine, stands);
+    if (!fix) return;
+    await updateTask(mine.taskId, fix.close ? completion(me) : { dueAt: fix.dueAt, updatedAt: new Date().toISOString() });
+    triggerToast?.(isAr ? `زميلك حجز لنفس العميل في نفس اللحظة. الميعاد المسجّل: ${stands.visitDate} الساعة ${stands.visitTime}.` : `A colleague booked this client at the same moment. The viewing on record: ${stands.visitDate} ${stands.visitTime}.`, 'error');
+  };
 
   const book = async (given, form) => {
     const lead = fresh(given);
@@ -45,6 +57,7 @@ export default function useViewingActions({ onUpdateLead, triggerToast, isAr = t
       ? await updateTask(old.id, { title: task.title, dueAt: task.dueAt, note: task.note, updatedAt: task.updatedAt, ...(mayAssign ? { assigneeUid: task.assigneeUid, assigneeName: task.assigneeName } : {}) })
       : await addTaskWithId(taskId, task);
     if (!saved) triggerToast?.(isAr ? 'الميعاد اتسجل في ملف العميل، بس مهمة التذكير ماتحفظتش. ضيفها من «مهامي».' : 'The viewing is saved, but its reminder task is not. Add it in My tasks.', 'error');
+    if (saved) setTimeout(() => { settle(lead, patch.siteVisit).catch(() => {}); }, SETTLE_MS);
     return patch.siteVisit;
   };
 

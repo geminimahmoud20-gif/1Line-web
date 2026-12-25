@@ -1506,6 +1506,7 @@ export default function PropertyManagerPanel({
           form={form}
           contactLead={linkedContactLead(form, leads)}
           saving={saving}
+          canPublish={canApprove}
           handleAddCustomAmenity={handleAddCustomAmenity}
           handleDragLeave={handleDragLeave}
           handleDragOver={handleDragOver}

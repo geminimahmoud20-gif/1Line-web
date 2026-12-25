@@ -21,6 +21,7 @@ import { useTasks } from '../../hooks/useTasks';
 import { nextTaskFor, generatePlaybookTasksForStage } from '../../utils/tasks';
 import { needsDetails, LEAD_SOURCES, LEAD_SORTS, awaitingReplyMs, waitingMs, responseSlaMs, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, isViewingLead, isSellerLead, isAccountLead, leadShowsAccount, isBuyingClient } from '../../utils/crmLeadViews';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { useAuth } from '../../context/AuthContext';
 import { useProperties } from '../../context/PropertiesContext';
 import { PageHeader, Button, Chip, Select, EmptyState, SegmentedControl, Skeleton } from '../ui';
 import { cx } from '../ui/cx';
@@ -290,6 +291,7 @@ export default function LeadsTab({
   };
   const [importOpen, setImportOpen] = useState(false);
   const { leadsHasMore, loadMoreLeads, searchAllLeads } = useProperties();
+  const { currentUser } = useAuth();
   // People on the team, for «المسؤول» by name (falls back to the names already holding leads)
   const teamMembers = useTeamMembers(leads);
   const [serverSearching, setServerSearching] = useState(false);
@@ -352,15 +354,11 @@ export default function LeadsTab({
         statusUpdatedAt: nowIso,
         lastActivityAt: nowIso
       };
-      if (check.nextTask) {
-        updates.latestHandoffTask = check.nextTask;
-        const crmTask = handoffToCrmTask(check.nextTask, l, null);
-        if (crmTask) addTask(crmTask).catch(() => {});
-      }
-      const playbookTasks = generatePlaybookTasksForStage(l, newStatus, null);
-      if (playbookTasks.length > 0) playbookTasks.forEach((pt) => addTask(pt).catch(() => {}));
+      if (check.nextTask) updates.latestHandoffTask = check.nextTask;
       const ok = await onUpdateLead(id, updates, l.version);
-      if (ok !== false) moved += 1;
+      if (ok === false) continue;
+      moved += 1;
+      [handoffToCrmTask(check.nextTask, l, currentUser), ...generatePlaybookTasksForStage(l, newStatus, currentUser)].forEach((t) => { if (t) addTask(t).catch(() => {}); });
     }
     const stageNames = Object.fromEntries(STAGE_OPTIONS.map((st) => [st.value, st.ar]));
     const skipped = visibleSelectedIds.length - moved;

@@ -42,6 +42,17 @@ export function bookingProblem({ day, time, propertyId, place } = {}, now = Date
 }
 
 /**
+ * After a booking: does the record still hold it? null when it does. When a colleague's booking replaced it in the
+ * same moment: { close: true } for a task nobody needs now, or { dueAt } to move the shared task to the hour that stands.
+ */
+export function lostBooking(mine, stands) {
+  if (!mine?.taskId || !stands?.taskId) return null;
+  if (stands.taskId !== mine.taskId) return { close: true };
+  if (stands.visitDate === mine.visitDate && stands.visitTime === mine.visitTime) return null;
+  return { dueAt: `${stands.visitDate}T${stands.visitTime}` };
+}
+
+/**
  * The fields to save for a booking (or a new time for one). The first booking logs «تم تحديد موعد معاينة» and, when
  * the stage lock allows, moves the client to the viewing stage; a new time only writes a line in the history.
  * form: { day, time, property?, propertyId, place, withName, notes }. mayMove(lead) is the screen's own stage check.
