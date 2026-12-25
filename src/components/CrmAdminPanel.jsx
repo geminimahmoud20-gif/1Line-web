@@ -1,3 +1,4 @@
+import { formChanges } from '../utils/leadSave';
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
 import { situationKinds, listingByLead } from '../utils/leadSituation';
 import { X, Clock } from 'lucide-react';
@@ -183,7 +184,7 @@ export const CrmAdminPanel = ({
   const [localAdminTab, setLocalAdminTab] = useState('dashboard');
   const adminTab = propAdminTab || localAdminTab;
   // Dashboard and reports numbers cover every lead this account may read, not only the newest 150 loaded live
-  const { leadsHasMore } = useProperties();
+  const { leadsHasMore, keepLead } = useProperties();
   const fullStats = useFullLeadStats(allLeads, { enabled: ['dashboard', 'performance', 'campaigns', 'agents', 'visitor_intelligence', 'analytics'].includes(adminTab), hasMore: leadsHasMore });
   const dashboardLeads = useMemo(() => (fullStats.leads === allLeads ? leads : scopeLeadsForAccess(fullStats.leads, { role: activeRole, perms, desk: myDesk })), [fullStats.leads, allLeads, leads, activeRole, perms, myDesk]);
   const setAdminTab = useCallback((tab) => {
@@ -231,34 +232,20 @@ export const CrmAdminPanel = ({
 
   // Open lead drawer directly when clicking desktop notifications or topbar alerts
   useEffect(() => {
-    let cancelled = false;
     const handleOpenFromEvent = async (e) => {
-      if (typeof window !== 'undefined' && window.__oneline_is_editing_property) {
-        return;
-      }
-      const targetLead = e.detail?.lead || leads.find((l) => l.id === e.detail?.leadId);
-      if (targetLead) {
-        setQuickDrawerLead(targetLead);
-        if (adminTab !== 'leads' && adminTab !== 'inbox') {
-          setAdminTab('leads');
-        }
-      } else if (e.detail?.leadId) {
-        // If not in the loaded window, fetch dynamically from Firestore
-        const res = await fetchLeadById(e.detail.leadId);
-        if (!cancelled && res.status === 'ok' && res.lead) {
-          setQuickDrawerLead(res.lead);
-          if (adminTab !== 'leads' && adminTab !== 'inbox') {
-            setAdminTab('leads');
-          }
-        }
-      }
+      if (typeof window !== 'undefined' && window.__oneline_is_editing_property) return;
+      const id = e.detail?.leadId;
+      let lead = leads.find((l) => l.id === (id || e.detail?.lead?.id)) || e.detail?.lead;
+      // Not in the loaded window: fetch it. The answer opens the file even if the live list changed meanwhile
+      if (!lead && id) lead = (await fetchLeadById(id).catch(() => null))?.lead;
+      if (!lead) return;
+      keepLead?.(lead);
+      setQuickDrawerLead(lead);
+      if (adminTab !== 'leads' && adminTab !== 'inbox') setAdminTab('leads');
     };
     window.addEventListener('oneline_open_lead', handleOpenFromEvent);
-    return () => {
-      cancelled = true;
-      window.removeEventListener('oneline_open_lead', handleOpenFromEvent);
-    };
-  }, [leads, adminTab, setAdminTab]);
+    return () => window.removeEventListener('oneline_open_lead', handleOpenFromEvent);
+  }, [leads, adminTab, setAdminTab, keepLead]);
   // A client asked for before this screen was open (a team mention): open it once the list is here
   useEffect(() => {
     const t = setTimeout(() => {
@@ -825,7 +812,8 @@ export const CrmAdminPanel = ({
     };
 
     if (onUpdateLead) {
-      const saved = await onUpdateLead(editingLead.id, updatedLeadData, editingLead.version);
+      // Only the boxes that were changed: the rest may have been corrected by a colleague while this form was open
+      const saved = await onUpdateLead(editingLead.id, formChanges(updatedLeadData, editingLead, leads.find((l) => l.id === editingLead.id) || editingLead), editingLead.version);
       if (saved === false) return;
     } else {
       setLeads(prev => prev.map(l => l.id === editingLead.id ? { ...l, ...updatedLeadData } : l));
@@ -1438,7 +1426,7 @@ export const CrmAdminPanel = ({
           onClose={() => setConflictModalState({ isOpen: false, conflictData: null, pendingUpdate: null })}
           onReload={() => {
             setConflictModalState({ isOpen: false, conflictData: null, pendingUpdate: null });
-            triggerToast?.(isAr ? 'تم تحديث البيانات لآخر نسخة مسجلة' : 'Reloaded latest version', 'info');
+            triggerToast?.(isAr ? 'اتساب تعديل زميلك، وتعديلك ماتسجّلش' : 'Kept their change; yours was not saved', 'info');
           }}
           onOverwrite={() => {
             if (conflictModalState.pendingUpdate && rawUpdateLead) {

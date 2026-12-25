@@ -3,6 +3,8 @@
 const keyOf = (v) => (v && typeof v === 'object' && !Array.isArray(v)
   ? `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${k}:${keyOf(v[k])}`).join()}}`
   : JSON.stringify(v));
+/** Equal by content, whatever the order of the keys */
+export const sameValue = (a, b) => a === b || keyOf(a) === keyOf(b);
 
 const FULL = 40; // the shorter of the two lists' caps (utils/stageHistory; the activity log holds 100)
 

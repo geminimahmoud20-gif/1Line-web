@@ -92,7 +92,7 @@ test('the UI kit uses tokens only: no raw colours, radii come from --ui-r-*', ()
 
 // Ratchet for the CRM before the redesign (docs/crm-redesign/AUDIT.md). Lower these numbers as screens
 // move to src/components/ui; raising them means new code skipped the design system.
-const CRM_LIMITS = { hex: 192, inlineStyle: 1092, important: 227 };
+const CRM_LIMITS = { hex: 192, inlineStyle: 1078, important: 227 };
 
 test('old CRM code does not gain hard-coded colours, inline styles or !important', () => {
   const files = walk('src/components/crm').filter((f) => /\.(jsx|css)$/.test(f) && !/UiKitPanel|ui-kit/.test(f));
