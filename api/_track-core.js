@@ -3,7 +3,7 @@
 //
 //  The browser sends batches of events; nothing is trusted. Each event type has a fixed list of
 //  fields with types and limits, so no free text (names, phones, notes) can ever be stored.
-//  Without consent the batch carries no visitor/session id and only feeds anonymous daily counts.
+//  A batch without a visitor id (a browser that keeps no storage) only feeds anonymous daily counts.
 //
 //  Firestore layout (written with the service account, read by staff only):
 //   analytics_daily/{YYYY-MM-DD}_{shard}   counters for the day (sharded: one doc takes ~1 write/s)
@@ -12,6 +12,8 @@
 //   analytics_visitors/{visitorId}/batches/{id}  the raw events, kept 180 days (consent only)
 //   analytics_sessions/{sessionId}         one visit, kept 180 days          (consent only)
 // =============================================================
+
+import { sourceKey, campaignKey } from '../src/utils/visitSource.js';
 
 export const DAILY_SHARDS = 8;
 export const RAW_RETENTION_DAYS = 180;
@@ -60,7 +62,8 @@ export const EVENT_SCHEMA = {
   form_start: { form: key },
   contact_click: { channel: oneOf('whatsapp', 'phone'), propertyId: key, placement: key },
   reservation_requested: { propertyId: key },
-  lead_submitted: { form: key, leadId: key },
+  // account: opening an account, which is not a request. repeat: this browser already sent one in the last month
+  lead_submitted: { form: key, leadId: key, account: oneOf(true), repeat: oneOf(true) },
   stage: { s: oneOf('viewed', 'engaged', 'planned', 'contacted', 'lead') },
 };
 
@@ -107,9 +110,9 @@ const sanitizeEvent = (raw, now) => {
 const sanitizeContext = (ctx = {}) => ({
   device: oneOf('mobile', 'tablet', 'desktop')(ctx.device) || 'unknown',
   lang: oneOf('ar', 'en')(ctx.lang) || 'ar',
-  source: key(ctx.source) || 'direct',
+  source: sourceKey(ctx.source) || 'direct',
   medium: key(ctx.medium),
-  campaign: key(ctx.campaign),
+  campaign: campaignKey(ctx.campaign) || undefined,
   referrer: str(80)(ctx.referrer),
   landing: path(ctx.landing),
   // The company's own browsers (staff who opened the CRM, or a device marked with ?internal=1)
@@ -131,6 +134,8 @@ export function sanitizeBatch(body, now = Date.now()) {
     firstSeen: num(0, 1e13)(body.firstSeen),
     newVisitor: body.newVisitor === true,
     dayFirst: body.dayFirst === true,
+    // Days since this visitor's previous day on the site (none for a new one)
+    dayGap: num(1, 400)(body.dayGap),
     ctx: sanitizeContext(body.ctx),
     events,
   };
@@ -199,7 +204,7 @@ export function buildWrites(batch, { docRoot, now = Date.now(), shard = 0, batch
       if (e.t === 'session_start') daily.inc(['internal', 'sessions']);
       else if (e.t === 'page_view') daily.inc(['internal', 'pageViews']);
       else if (e.t === 'contact_click') daily.inc(['internal', 'contacts']);
-      else if (e.t === 'lead_submitted') daily.inc(['internal', 'leads']);
+      else if (e.t === 'lead_submitted' && !e.m.account) daily.inc(['internal', 'leads']);
     }
     return [daily.toWrite()];
   }
@@ -214,7 +219,10 @@ export function buildWrites(batch, { docRoot, now = Date.now(), shard = 0, batch
 
   daily.inc(['batches']);
   if (!batch.consent) daily.inc(['anonymousBatches']);
-  if (batch.consent && batch.dayFirst) daily.inc(['visitors']);
+  if (batch.consent && batch.dayFirst) {
+    // visitorGaps lets a report count people, not days: whoever's previous day is inside its range was counted already
+    daily.inc(['visitors']).inc(['visitorGaps', batch.newVisitor || !batch.dayGap ? 'n' : String(batch.dayGap)]);
+  }
   if (batch.consent && batch.newVisitor) daily.inc(['newVisitors']);
 
   let intent = 0;
@@ -328,7 +336,12 @@ export function buildWrites(batch, { docRoot, now = Date.now(), shard = 0, batch
         session?.inc(['contacts']);
         break;
       case 'lead_submitted':
-        daily.inc(['leads']);
+        if (m.account) {
+          daily.inc(['accounts']);
+          visitor?.set('hasAccount', true);
+          break;
+        }
+        daily.inc([m.repeat ? 'repeatLeads' : 'leads']);
         if (visitor) {
           visitor.inc(['leads']);
           if (m.leadId) visitor.set('leadId', m.leadId);

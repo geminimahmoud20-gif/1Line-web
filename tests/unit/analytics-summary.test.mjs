@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sumDays, kpis, funnel, demand, visitorInterests, dayRange, formatSeconds, topEntries, periodDelta } from '../../src/utils/analyticsSummary.js';
+import { sumDays, kpis, funnel, demand, visitorInterests, dayRange, formatSeconds, topEntries, periodDelta, uniqueVisitors, cairoDayStart, sourceRows } from '../../src/utils/analyticsSummary.js';
 
 const shards = [
   { id: '2026-10-09_0', date: '2026-10-09', sessions: 10, visitors: 8, pageViews: 40, propertyViews: 20, engagedViews: 5, engagedSeconds: 500,
@@ -19,7 +19,7 @@ test('sums shards per day and overall, ignoring timestamps', () => {
 
 test('kpis, funnel and demand', () => {
   const { totals } = sumDays(shards);
-  const k = kpis(totals);
+  const k = kpis(totals, 17);
   assert.equal(k.contacts, 5);
   assert.equal(k.conversionRate, 10);
   assert.equal(k.conversionRatePerVisitor, 11.8); // 2 leads / 17 visitors
@@ -70,4 +70,26 @@ test('the team’s own visits are a separate figure, not part of the headline nu
   assert.equal(k.sessions, 15);
   assert.deepEqual(k.internal, { sessions: 5, pageViews: 9, contacts: 2, leads: 1 });
   assert.deepEqual(kpis({}).internal, { sessions: 0, pageViews: 0, contacts: 0, leads: 0 });
+});
+
+test('people are counted once however many days they came, and the old way says it is not people', () => {
+  // One person on ten days running, a second who came on the 12th and had last been here in November
+  const byDay = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`2026-12-${10 + i}`, { visitors: 1, visitorGaps: i ? { 1: 1 } : { n: 1 } }]));
+  byDay['2026-12-12'] = { visitors: 2, visitorGaps: { 1: 1, 20: 1 } };
+  assert.equal(uniqueVisitors(byDay, '2026-12-10', '2026-12-19'), 2);
+  assert.equal(uniqueVisitors(byDay, '2026-12-13', '2026-12-13'), 1);
+  assert.equal(uniqueVisitors({ ...byDay, '2026-12-11': { visitors: 1 } }, '2026-12-10', '2026-12-19'), null, 'a day recorded before the gaps');
+  const old = kpis({ visitors: 11, leads: 1 });
+  assert.equal(old.visitorsExact, false);
+  assert.equal(old.conversionRatePerVisitor, null);
+  assert.equal(kpis({ visitors: 11, leads: 1 }, 2).conversionRatePerVisitor, 50);
+});
+
+test('a Cairo day starts at the right moment, winter and summer', () => {
+  assert.equal(new Date(cairoDayStart('2026-12-25')).toISOString(), '2026-12-24T22:00:00.000Z');
+  assert.equal(new Date(cairoDayStart('2026-07-25')).toISOString(), '2026-07-24T21:00:00.000Z');
+});
+
+test('one source is one row, whatever the link called it', () => {
+  assert.deepEqual(sourceRows({ sources: { fb: 3, facebook: 4, fb_ads: 1, ig: 2, direct: 5 } }), [['facebook', 8], ['direct', 5], ['instagram', 2]]);
 });

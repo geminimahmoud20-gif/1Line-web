@@ -335,7 +335,9 @@ export default function PropertyDetailPage({
       if (tab && !tab.closed) {
         // Navigating this tab bypasses window.open, so contactIntent.js's wrapper (which tags the
         // message with a reference and records the silent "contact_intents" row) never sees this
-        // URL — do the same tagging/recording ourselves before navigating.
+        // URL — do the same tagging/recording ourselves before navigating. The analytics wrapper misses it
+        // too: the tap is counted here (the branch below is counted by the wrapper).
+        track('contact_click', { channel: 'whatsapp', propertyId: property.id, placement: opts.viaOffer ? 'property_offer' : 'property_detail' });
         tab.location = prepareWhatsAppUrl(url);
       } else {
         window.open(url, '_blank', 'noopener,noreferrer');

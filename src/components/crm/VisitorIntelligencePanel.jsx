@@ -6,9 +6,10 @@ import { recordTimeLabel } from '../../utils/relativeTime';
 import { leadCreatedMs } from '../../utils/crmLeadViews';
 import {
   sumDays, kpis, funnel, demand, periodDelta, topEntries, visitorInterests, formatSeconds, bandLabel, sourceLabel,
+  uniqueVisitors, cairoDayStart, sourceRows,
 } from '../../utils/analyticsSummary';
 import { resolveRange, comparisonRange, isRolling, dayOf, addDays, eachDay } from '../../utils/reportPeriods';
-import { loadAnalyticsDays, loadTopAnalyticsProperties, loadHotVisitors, loadRecentSessions } from '../../firebaseLazy';
+import { loadAnalyticsDays, loadTopAnalyticsProperties, loadHotVisitors, loadRecentSessions, countVisitorsSince, findVisitorLead } from '../../firebaseLazy';
 import { Section, Kpi, BarList, DayColumns, LevelBadge } from './analytics/AnalyticsBits';
 import { card } from './analytics/analyticsStyles';
 import { isInternalBrowser, setInternalBrowser } from '../../utils/analytics';
@@ -20,7 +21,7 @@ const WHATSAPP_LEAD_SOURCES = ['whatsapp', 'whatsapp_site'];
 
 /**
  * Visitor analytics from the server (/api/track → Firestore): every visitor on every device.
- * Visitors who declined analytics are counted anonymously; profiles exist only with consent.
+ * Each browser has a random id and no name; one that keeps no storage is counted without a profile.
  */
 export default function VisitorIntelligencePanel({ properties = [], leads = [], onOpenLead, lang = 'ar' }) {
   const isAr = lang === 'ar';
@@ -31,19 +32,21 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
   const range = useMemo(() => resolveRange(preset, anchorNow, custom), [preset, anchorNow, custom]);
   const prevRange = useMemo(() => comparisonRange(range, mode, { rolling: isRolling(preset) }), [range, mode, preset]);
   const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
-  const [state, setState] = useState({ loading: true, error: null, days: [], prevDays: [], props: [], visitors: [], sessions: [] });
+  const [state, setState] = useState({ loading: true, error: null, days: [], prevDays: [], props: [], visitors: [], sessions: [], people: null });
   const [refreshTick, setRefreshTick] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [internalOn, setInternalOn] = useState(isInternalBrowser);
 
   const load = useCallback(async (r, pr) => {
     setState((s) => ({ ...s, loading: true, error: null }));
-    const [d, p, v, s, pd] = await Promise.all([
+    const [d, p, v, s, pd, people] = await Promise.all([
       loadAnalyticsDays(r.from, addDays(r.to, 1)), loadTopAnalyticsProperties(15), loadHotVisitors(20), loadRecentSessions(40),
       pr ? loadAnalyticsDays(pr.from, addDays(pr.to, 1)) : Promise.resolve({ ok: true, data: [] }),
+      // Counted from the visitors themselves, which works only up to now (a profile keeps its last visit)
+      r.to === dayOf(Date.now()) ? countVisitorsSince(cairoDayStart(r.from)) : Promise.resolve({ data: null }),
     ]);
     const failed = [d, p, v, s].find((r2) => !r2.ok);
-    setState({ loading: false, error: failed ? failed.reason : null, days: d.data, prevDays: pd.ok ? pd.data : [], props: p.data, visitors: v.data, sessions: s.data });
+    setState({ loading: false, error: failed ? failed.reason : null, days: d.data, prevDays: pd.ok ? pd.data : [], props: p.data, visitors: v.data, sessions: s.data, people: people.data });
     setNow(Date.now());
   }, []);
 
@@ -70,12 +73,25 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
     const p = propertyById.get(String(id));
     return (p && (isAr ? p.title_ar || p.title_en : p.title_en || p.title_ar)) || id;
   };
-  const leadById = useMemo(() => new Map(leads.map((l) => [String(l.id), l])), [leads]);
+  // A visitor's client: by the visitor id kept on the client, or by the client's own id
+  const leadOf = useMemo(() => {
+    const byVisitor = new Map(leads.filter((l) => l.analyticsVisitorId && !l.isArchived).map((l) => [l.analyticsVisitorId, l]));
+    const byId = new Map(leads.map((l) => [String(l.id), l]));
+    return (v) => byVisitor.get(v.id) || (v.leadId && byId.get(String(v.leadId))) || null;
+  }, [leads]);
+  const [finding, setFinding] = useState({ id: '', missing: [] });
+  // Not among the clients on screen (an older one, or joined to another file): looked up when asked for
+  const openVisitor = async (v) => {
+    setFinding((f) => ({ ...f, id: v.id }));
+    const res = await findVisitorLead(v.id);
+    setFinding((f) => ({ id: '', missing: res.data ? f.missing : [...f.missing, v.id] }));
+    if (res.data) onOpenLead?.(res.data);
+  };
 
   const { totals, byDay } = useMemo(() => sumDays(state.days), [state.days]);
-  const { totals: prevTotals } = useMemo(() => sumDays(state.prevDays), [state.prevDays]);
-  const k = kpis(totals);
-  const kPrev = kpis(prevTotals);
+  const { totals: prevTotals, byDay: prevByDay } = useMemo(() => sumDays(state.prevDays), [state.prevDays]);
+  const k = kpis(totals, state.people ?? uniqueVisitors(byDay, range.from, range.to));
+  const kPrev = kpis(prevTotals, prevRange ? uniqueVisitors(prevByDay, prevRange.from, prevRange.to) : null);
   const hasBaseline = !state.loading && !state.error && state.prevDays.length > 0;
   const delta = (metric) => (hasBaseline ? periodDelta(k[metric], kPrev[metric]) : undefined);
   const steps = funnel(totals);
@@ -99,13 +115,16 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
   const n = (v) => Number(v || 0).toLocaleString('en-US');
   const noData = isAr ? 'لسه مفيش بيانات' : 'No data yet';
 
-  // Real conversations: leads the CRM created from the WhatsApp number itself (the webhook, not the tap)
-  const whatsappRealLeads = useMemo(() => leads.filter((l) => {
+  // New clients whose first message came to the WhatsApp number itself (the webhook, not the tap)
+  const whatsappClients = useMemo(() => leads.filter((l) => {
     if (!WHATSAPP_LEAD_SOURCES.includes(l.source)) return false;
     const ms = leadCreatedMs(l);
     const d = ms && dayOf(ms);
     return d && d >= range.from && d <= range.to;
   }).length, [leads, range.from, range.to]);
+  // The screen holds the newest clients only: when the oldest of them is newer than the range, there may be more
+  const oldestLead = useMemo(() => Math.min(...leads.map((l) => leadCreatedMs(l) || Infinity)), [leads]);
+  const whatsappAtLeast = leads.length >= 150 && dayOf(oldestLead) > range.from;
 
   const errorText = {
     denied: isAr ? 'التحليلات متاحة للمدير العام ومديري المبيعات بس.' : 'Analytics are available to admins and sales managers only.',
@@ -141,16 +160,25 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
       {errorText && <div style={{ ...card, color: 'var(--crm-danger)', background: 'var(--crm-danger-soft)' }}>{errorText}</div>}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
-        <Kpi isAr={isAr} delta={delta('visitors')} label={isAr ? 'الزوار' : 'Visitors'} value={n(k.visitors)} sub={isAr ? `${n(k.newVisitors)} جديد` : `${n(k.newVisitors)} new`} />
+        <Kpi isAr={isAr} delta={k.visitorsExact && kPrev.visitorsExact ? delta('visitors') : undefined}
+          label={k.visitorsExact ? (isAr ? 'الزوار' : 'Visitors') : (isAr ? 'زوار كل يوم مجموعين' : "Each day's visitors, added up")} value={n(k.visitors)}
+          sub={k.visitorsExact
+            ? (isAr ? `أشخاص مختلفين • ${n(k.newVisitors)} جديد` : `different people • ${n(k.newVisitors)} new`)
+            : (isAr ? 'الشخص بيتعد مرة في كل يوم دخل فيه' : 'one person counts once per day')} />
         <Kpi isAr={isAr} delta={delta('sessions')} label={isAr ? 'الزيارات' : 'Visits'} value={n(k.sessions)} sub={isAr ? `${n(k.pageViews)} صفحة` : `${n(k.pageViews)} pages`} />
         <Kpi isAr={isAr} label={isAr ? 'مشاهدات العقارات' : 'Listing views'} value={n(k.propertyViews)} sub={isAr ? `متوسط القراءة ${formatSeconds(k.avgReadSeconds, isAr)}` : `avg read ${formatSeconds(k.avgReadSeconds, isAr)}`} />
         <Kpi isAr={isAr} tone="positive" delta={delta('contacts')} label={isAr ? 'ضغطات التواصل' : 'Contact taps'}
           value={n(k.contacts)}
           sub={isAr
-            ? `واتساب ${n(k.whatsapp)} • اتصال ${n(k.calls)} • ${n(whatsappRealLeads)} رد فعلي عبر واتساب`
-            : `WhatsApp ${n(k.whatsapp)} • Calls ${n(k.calls)} • ${n(whatsappRealLeads)} real WhatsApp replies`} />
+            ? `واتساب ${n(k.whatsapp)} • اتصال ${n(k.calls)} • ${whatsappAtLeast ? `${n(whatsappClients)}+` : n(whatsappClients)} عميل جديد كتب لنا على واتساب`
+            : `WhatsApp ${n(k.whatsapp)} • Calls ${n(k.calls)} • ${whatsappAtLeast ? `${n(whatsappClients)}+` : n(whatsappClients)} new clients wrote on WhatsApp`} />
         <Kpi isAr={isAr} tone="positive" delta={delta('leads')} label={isAr ? 'طلبات مسجلة' : 'Requests'} value={n(k.leads)}
-          sub={isAr ? `${k.conversionRate}% من الزيارات • ${k.conversionRatePerVisitor}% من الزوار` : `${k.conversionRate}% of visits • ${k.conversionRatePerVisitor}% of visitors`} />
+          sub={[
+            isAr ? `${k.conversionRate}% من الزيارات` : `${k.conversionRate}% of visits`,
+            k.conversionRatePerVisitor !== null && (isAr ? `${k.conversionRatePerVisitor}% من الزوار` : `${k.conversionRatePerVisitor}% of visitors`),
+            k.repeatLeads > 0 && (isAr ? `${n(k.repeatLeads)} طلب مكرر لوحدهم` : `${n(k.repeatLeads)} repeats apart`),
+            k.accounts > 0 && (isAr ? `${n(k.accounts)} فتحوا حساب` : `${n(k.accounts)} opened an account`)
+          ].filter(Boolean).join(' • ')} />
         <Kpi isAr={isAr} label={isAr ? 'صفحات لكل زيارة' : 'Pages per visit'} value={k.pagesPerVisit.toLocaleString('en-US')} sub={isAr ? `بدأوا نموذج ${n(k.formStarts)}` : `${n(k.formStarts)} forms started`} />
       </div>
 
@@ -204,7 +232,7 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
           ]} empty={isAr ? 'لسه محدش فتح الحاسبة' : 'No one has opened it yet'} />
         </Section>
         <Section title={isAr ? 'مصادر الزيارات' : 'Traffic sources'}>
-          <BarList rows={topEntries(totals.sources, 8).map(([id, v]) => ({ key: id, label: sourceLabel(id, isAr), value: v }))} empty={noData} />
+          <BarList rows={sourceRows(totals).map(([id, v]) => ({ key: id, label: sourceLabel(id, isAr), value: v }))} empty={noData} />
           {topEntries(totals.campaigns, 5).length > 0 && (
             <>
               <h4 style={{ margin: '14px 0 8px', fontSize: 'var(--crm-text-sm)', color: 'var(--crm-muted)' }}>{isAr ? 'الحملات (utm_campaign)' : 'Campaigns'}</h4>
@@ -255,16 +283,17 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
       <Section
         title={isAr ? 'أكتر الزوار جدية' : 'Highest-intent visitors'}
         hint={isAr
-          ? 'ترتيب حسب نقاط الجدية (مشاهدة، قراءة، حاسبة، مقارنة، تواصل، طلب). اللي سجّل طلب بيظهر جنبه زرار يفتح ملفه. اللي رفضوا التتبع بيتعدّوا في الأرقام بس من غير ملف.'
-          : 'Ranked by intent score. Visitors who submitted a request link to their lead. Visitors who declined tracking are only counted.'}
+          ? 'ترتيب حسب نقاط الجدية (مشاهدة، قراءة، حاسبة، مقارنة، تواصل، طلب). اللي سجّل طلب بيظهر جنبه زرار يفتح ملفه.'
+          : 'Ranked by intent score. Visitors who submitted a request link to their client file.'}
       >
         {state.visitors.length === 0 ? (
-          <p style={{ margin: 0, color: 'var(--crm-faint)', fontSize: 'var(--crm-text-sm)' }}>{isAr ? 'لسه مفيش زوار وافقوا على التتبع.' : 'No consenting visitors yet.'}</p>
+          <p style={{ margin: 0, color: 'var(--crm-faint)', fontSize: 'var(--crm-text-sm)' }}>{isAr ? 'لسه مفيش زوار متسجلين.' : 'No visitors recorded yet.'}</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {state.visitors.map((v) => {
               const it = visitorInterests(v);
-              const lead = v.leadId ? leadById.get(String(v.leadId)) : null;
+              const lead = leadOf(v);
+              const asked = Boolean(v.leadId || v.leads || v.hasAccount);
               const seen = recordTimeLabel({ timestamp: v.lastSeenAt?.toMillis?.() }, isAr, now);
               const wants = [
                 ...it.types.slice(0, 1).map(([id]) => typeName(id)),
@@ -292,9 +321,13 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => onOpenLead(lead)}>
                       {isAr ? `افتح ${lead.name || 'العميل'}` : `Open ${lead.name || 'lead'}`}
                     </button>
+                  ) : asked && onOpenLead && !finding.missing.includes(v.id) ? (
+                    <button type="button" className="btn btn-sm btn-outline" onClick={() => openVisitor(v)} disabled={finding.id === v.id}>
+                      {finding.id === v.id ? (isAr ? 'بندوّر…' : 'Looking…') : (isAr ? 'افتح ملفه' : 'Open the client')}
+                    </button>
                   ) : (
-                    <span style={{ fontSize: 'var(--crm-text-xs)', color: v.leadId ? 'var(--crm-positive)' : 'var(--crm-faint)' }}>
-                      {v.leadId ? (isAr ? 'سجّل طلب' : 'Submitted a request') : (isAr ? 'لسه ماسجلش' : 'Not a lead yet')}
+                    <span role="status" style={{ fontSize: 'var(--crm-text-xs)', color: asked ? 'var(--crm-positive)' : 'var(--crm-faint)' }}>
+                      {asked ? (isAr ? 'سجّل، وملفه مش موجود دلوقتي' : 'Submitted; no file found') : (isAr ? 'لسه ماسجلش' : 'Not a client yet')}
                     </span>
                   )}
                 </div>
@@ -306,8 +339,8 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
 
       <p style={{ margin: 0, fontSize: 'var(--crm-text-xs)', color: 'var(--crm-faint)', lineHeight: 1.7 }}>
         {isAr
-          ? `${k.anonymousShare}% من النشاط من زوار رفضوا التتبع (بيتعدّوا في الإجماليات بس). مفيش أسماء ولا أرقام بتتسجل في التحليلات، والسجلات التفصيلية بتتمسح لوحدها بعد 180 يوم.`
-          : `${k.anonymousShare}% of activity is from visitors who declined tracking (totals only). No names or phone numbers are stored; detailed logs expire after 180 days.`}
+          ? 'الموقع بيدّي كل متصفح رقم عشوائي وبيسجل تصفحه من غير ما يسأل الزائر، وده مكتوب في صفحة الخصوصية. مفيش أسماء ولا أرقام تليفون في التحليلات، والسجلات التفصيلية بتتمسح لوحدها بعد 180 يوم.'
+          : 'The site gives each browser a random id and records its browsing without asking first, as the privacy page says. No names or phone numbers are stored; detailed logs expire after 180 days.'}
       </p>
     </div>
   );
