@@ -10,9 +10,9 @@ const { crmFiles } = await import('../../scripts/vite-crm-offline.mjs');
 
 const DAY = 86_400_000;
 const NOW = Date.now();
-const signIn = async (at = NOW) => {
+const signIn = async (at = NOW, claims = { role: 'super_admin', admin: true }) => {
   await s.rememberPassword({ uid: 'u1', email: 'Boss@x.com', password: 'secret-1' }, 1000);
-  s.rememberClaims('u1', { role: 'super_admin', admin: true, email: 'boss@x.com' }, at);
+  s.rememberClaims('u1', { ...claims, email: 'boss@x.com' }, at);
 };
 beforeEach(() => { store.clear(); j.clearJournal(); });
 
@@ -25,13 +25,24 @@ test('the remembered password opens the device; a wrong one or another account d
 });
 
 test('without the server, access ends after the allowed days, and a clock set back does not extend it', async () => {
-  await signIn();
+  await signIn(NOW, { role: 'sales_agent', staff: true });
   const late = NOW + (s.OFFLINE_DAYS + 1) * DAY;
   assert.equal((await s.checkPasswordOffline('boss@x.com', 'secret-1', late)).reason, 'expired');
   assert.equal(s.offlineClaims('u1', late), null);
   assert.equal(s.offlineClaims('u1', NOW - 2 * DAY), null);
-  assert.equal(s.offlineClaims('u1', NOW).role, 'super_admin');
+  assert.equal(s.offlineClaims('u1', NOW).role, 'sales_agent');
   assert.equal(s.offlineClaims('u2', NOW), null);
+});
+
+test('the general manager has no limit; a sales manager does', async () => {
+  const late = NOW + 400 * DAY;
+  await signIn();
+  assert.equal((await s.checkPasswordOffline('boss@x.com', 'secret-1', late)).ok, true);
+  assert.equal((await s.checkPasswordOffline('boss@x.com', 'nope', late)).reason, 'wrong');
+  assert.equal(s.offlineClaims('u1', late).role, 'super_admin');
+  store.clear();
+  await signIn(NOW, { role: 'sales_manager', staff: true });
+  assert.equal((await s.checkPasswordOffline('boss@x.com', 'secret-1', late)).reason, 'expired');
 });
 
 test('signing out forgets the member and asks for the saved data to be erased once', async () => {

@@ -3,6 +3,7 @@
 //    • After an online sign-in: who they are, their role, and a one-way check of the password (PBKDF2, random salt),
 //      so the lock screen can open again with no connection. The password itself is never stored.
 //    • Good for OFFLINE_DAYS since the server last confirmed the account; then it needs the internet once.
+//      The general manager's own device has no such limit (the owner's decision, December 2026).
 //    • Locking keeps the Firebase session and the saved data; signing out erases them (markWipe → firebase.js).
 //  This is a screen lock: the browser keeps the clients' copy unencrypted, as with any site's offline data.
 //  No Firebase imports: the login screen and the lead form use it before the SDK loads. tests/unit/offline-session.test.mjs
@@ -63,7 +64,9 @@ export function rememberClaims(uid, claims, confirmedAt) {
   if (JSON.stringify(next) !== JSON.stringify(known)) writeDevice(next);
 }
 
-const fresh = (d, now) => Boolean(d?.confirmedAt) && now - d.confirmedAt <= OFFLINE_DAYS * DAY && d.confirmedAt - now <= DAY;
+const isGeneralManager = (claims) => claims?.admin === true || ['admin', 'super_admin'].includes(claims?.role);
+const fresh = (d, now) => Boolean(d?.confirmedAt) && (isGeneralManager(d.claims) || inTime(d, now));
+const inTime = (d, now) => now - d.confirmedAt <= OFFLINE_DAYS * DAY && d.confirmedAt - now <= DAY;
 
 /** The remembered role while the server can't be asked, or null (never signed in here, or too long ago) */
 export function offlineClaims(uid, now = Date.now()) {
