@@ -36,6 +36,20 @@ const sorted = (counts, labelOf) => Object.entries(counts).sort((a, b) => b[1] -
 /** The clients now lost whose latest loss fell in the range (from stage history or lostAt) */
 export const lostIn = (leads = [], range) => leads.filter((l) => l && !l.isArchived && l.status === 'lost' && inRange(outcomeMs(l, 'lost'), range));
 
+/** The lost clients behind a number of the report: all, close, reason, stage, seller, sellerClose, source (key says which) */
+export function lostLeads(leads = [], range, id = 'all', key = '') {
+  const test = {
+    all: () => true,
+    close: (l) => reachedAny(l, CLOSE_STAGES),
+    reason: (l) => (l.lostReason || 'other') === key,
+    stage: (l) => stageBeforeLoss(l) === key,
+    seller: (l) => (l.ownerUid || l.ownerName || '—') === key,
+    sellerClose: (l) => (l.ownerUid || l.ownerName || '—') === key && reachedAny(l, CLOSE_STAGES),
+    source: (l) => leadSourceKey(l) === key
+  }[id];
+  return test ? lostIn(leads, range).filter(test) : [];
+}
+
 /**
  * { total, prevTotal, change, valueLost, close, reasons, stages, sellers, sources, top }.
  * `close`: lost after a viewing or later; `top`: the biggest losses (commission), up to ten.

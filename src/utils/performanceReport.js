@@ -5,7 +5,7 @@
 //  stage was reached, and a client who never recorded one counts by the stage he is in.
 // =============================================================
 import { PIPELINE, STAGE_NAMES, STAGE_LIMIT_HOURS } from './stages.js';
-import { leadCreatedMs, toMs, waitingMs, leadSourceKey, LEAD_SOURCES, lostReasonCounts } from './crmLeadViews.js';
+import { leadCreatedMs, toMs, waitingMs, leadSourceKey, LEAD_SOURCES, LOST_REASONS, lostReasonCounts } from './crmLeadViews.js';
 import { reachedAny, msToReach, avgDays, outcomeMs } from './stageHistory.js';
 import { replyState, replyTally, isJudged, isLateReply, median, pct, MIN_RATE_SAMPLE } from './replyStats.js';
 import { bucketAt, cairoClock, overdueTasks } from './taskDue.js';
@@ -56,6 +56,11 @@ const enteredIn = (l, stages, range) => inRange(enteredAt(l, stages), range);
 // Closed / lost: only while he still is, on the day it (last) happened
 const isWon = (l) => l.status === 'closed';
 const endedIn = (l, outcome, range) => inRange(outcomeMs(l, outcome), range);
+// The row of sellerPerformance a client is counted under; '—' when nobody holds him
+const ownerKey = (l) => l.ownerUid || l.ownerName || l.claimedBy || '—';
+// A logged «لم يرد» is a try, so «محدش كلّمهم» would be wrong about that client
+const isIdle = (l, now) => waitingMs(l, now) > 24 * 3600_000 && outcomesOf(l).length === 0;
+const arrivalWeekday = (l) => { const d = dayOf(leadCreatedMs(l)); return d ? new Date(`${d}T12:00:00Z`).getUTCDay() : -1; };
 
 /**
  * The headline numbers of one range.
@@ -159,7 +164,7 @@ export function cohortReports(leads = [], range, now = Date.now()) {
   const sources = new Map();
   for (const l of list) {
     const id = leadSourceKey(l);
-    const r = sources.get(id) || { id, label: LEAD_SOURCES.find((s) => s.id === id)?.ar || id, leads: 0, list: [], due: 0, visits: 0, closed: 0 };
+    const r = sources.get(id) || { id, label: LEAD_SOURCES.find((s) => s.id === id)?.ar || id, label_en: LEAD_SOURCES.find((s) => s.id === id)?.en || id, leads: 0, list: [], due: 0, visits: 0, closed: 0 };
     r.leads += 1;
     r.list.push(l);
     if (now - leadCreatedMs(l) >= VIEWING_DUE_MS) r.due += 1;
@@ -179,8 +184,7 @@ export function cohortReports(leads = [], range, now = Date.now()) {
  */
 export function sellerPerformance(leads = [], tasks = [], range, now = Date.now()) {
   const rows = new Map();
-  const get = (uid, name) => {
-    const key = uid || name || '—';
+  const get = (uid, name, key = uid || name || '—') => {
     if (!rows.has(key)) rows.set(key, { key, uid: uid || '', name: name || '', leads: 0, list: [], visits: 0, won: 0, viewings: 0, closed: 0, commission: 0, tasksDone: 0, tasksOpen: 0, tasksOverdue: 0 });
     const r = rows.get(key);
     if (name && !r.name) r.name = name;
@@ -191,7 +195,7 @@ export function sellerPerformance(leads = [], tasks = [], range, now = Date.now(
     const closed = endedIn(l, 'closed', range);
     const viewed = enteredIn(l, VISITED, range);
     if (!arrived && !closed && !viewed) continue;
-    const r = get(l.ownerUid, l.ownerName || l.claimedBy);
+    const r = get(l.ownerUid, l.ownerName || l.claimedBy, ownerKey(l));
     if (closed) { r.closed += 1; r.commission += leadCommission(l).gross; }
     if (viewed) r.viewings += 1;
     if (!arrived) continue;
@@ -217,79 +221,137 @@ export function sellerPerformance(leads = [], tasks = [], range, now = Date.now(
 }
 
 const WEEKDAYS = ['الأحد', 'الاتنين', 'التلات', 'الأربع', 'الخميس', 'الجمعة', 'السبت'];
+const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /**
- * A handful of plain findings for the manager, most urgent first: [{ tone: 'warn'|'good'|'info', text, live? }].
+ * A handful of plain findings for the manager, most urgent first:
+ * [{ tone: 'warn'|'good'|'info', text, live?, level, id, value, ar, en, list, seller? }].
+ * `text` is the whole sentence (the weekly message). The screens show the big `value` with the short sentence (`ar` / `en`)
+ * and open `list` ({ id, key } for metricLeads / metricTasks). `level`: 'urgent' | 'important' | 'info' | 'good'.
  * `live` ones are how things stand this minute (who is waiting, what is late), whatever the chosen period.
  * Each needs enough clients behind it to mean something; nothing is said about a handful of leads.
  */
-export function insights({ metrics, prev, funnel, sources = [], sellers = [], leads = [], tasks = [], range, now = Date.now(), stageLabels = STAGE_LABELS } = {}) {
+export function insights({ metrics, prev, funnel, sources = [], sellers = [], leads = [], tasks = [], range, now = Date.now(), stageLabels = STAGE_LABELS, limit = 8 } = {}) {
   const out = [];
-  const warn = (text) => out.push({ tone: 'warn', text });
-  const good = (text) => out.push({ tone: 'good', text });
-  const info = (text) => out.push({ tone: 'info', text });
+  const add = (tone, level, text, more) => out.push({ tone, level, text, ...more });
   const all = live(leads);
 
-  const standing = (text) => out.push({ tone: 'warn', text, live: true });
-  // A logged «لم يرد» is a try, so «محدش كلّمهم» would be wrong about that client
-  const tried = (l) => outcomesOf(l).length > 0;
-  const idle = all.filter((l) => waitingMs(l, now) > 24 * 3600_000 && !tried(l)).length;
-  if (idle >= 1) standing(`${idle} عميل جديد عدّى عليهم أكتر من ٢٤ ساعة ولسه محدش كلّمهم.`);
+  const idle = all.filter((l) => isIdle(l, now)).length;
+  if (idle >= 1) {
+    add('warn', 'urgent', `${idle} عميل جديد عدّى عليهم أكتر من 24 ساعة ولسه محدش كلّمهم.`, {
+      live: true, id: 'idle', value: `${idle}`, list: { id: 'idle' },
+      ar: 'عميل جديد مستني من أكتر من 24 ساعة ومحدش كلّمه', en: 'new clients waiting over 24 hours with no call'
+    });
+  }
   const late = overdueTasks(tasks, now).length;
-  if (late >= 1) standing(`${late} مهمة متأخرة عن ميعادها.`);
+  if (late >= 1) {
+    add('warn', 'urgent', `${late} مهمة متأخرة عن ميعادها.`, {
+      live: true, id: 'lateTasks', value: `${late}`, list: { id: 'lateTasks' }, ar: 'مهمة متأخرة عن ميعادها', en: 'tasks past their time'
+    });
+  }
 
   if (metrics) {
     const of = `${metrics.inTimePct}% (${metrics.inTime} من ${metrics.judged})`;
-    if (metrics.judged >= MIN_RATE_SAMPLE && metrics.inTimePct < 60) warn(`الرد في الميعاد ${of} بس — العملاء بيستنّوا أكتر من اللازم.`);
-    else if (metrics.judged >= MIN_RATE_SAMPLE && metrics.inTimePct >= 85) good(`الرد في الميعاد ${of} — فريقك سريع.`);
+    const said = { id: 'inTime', value: `${metrics.inTimePct}%`, ar: `الرد في الميعاد (${metrics.inTime} من ${metrics.judged})`, en: `replied in time (${metrics.inTime} of ${metrics.judged})` };
+    if (metrics.judged >= MIN_RATE_SAMPLE && metrics.inTimePct < 60) add('warn', 'important', `الرد في الميعاد ${of} بس — العملاء بيستنّوا أكتر من اللازم.`, { ...said, list: { id: 'late' } });
+    else if (metrics.judged >= MIN_RATE_SAMPLE && metrics.inTimePct >= 85) add('good', 'good', `الرد في الميعاد ${of} — فريقك سريع.`, { ...said, list: { id: 'judged' } });
   }
   if (metrics && prev) {
-    if (prev.newLeads >= 5 && metrics.newLeads <= prev.newLeads * 0.7) warn(`العملاء الجدد قلّوا ${Math.round((1 - metrics.newLeads / prev.newLeads) * 100)}% عن الفترة المقارنة.`);
-    if (prev.newLeads >= 5 && metrics.newLeads >= prev.newLeads * 1.3) good(`العملاء الجدد زادوا ${Math.round((metrics.newLeads / prev.newLeads - 1) * 100)}% عن الفترة المقارنة.`);
-    if (prev.closed >= 2 && metrics.closed < prev.closed) info(`الصفقات المقفولة نزلت من ${prev.closed} لـ ${metrics.closed}.`);
+    if (prev.newLeads >= 5 && metrics.newLeads <= prev.newLeads * 0.7) {
+      const d = Math.round((1 - metrics.newLeads / prev.newLeads) * 100);
+      add('warn', 'important', `العملاء الجدد قلّوا ${d}% عن الفترة المقارنة.`, { id: 'fewerNew', value: `-${d}%`, list: { id: 'newLeads' }, ar: `العملاء الجدد: ${metrics.newLeads}، وكانوا ${prev.newLeads}`, en: `new clients: ${metrics.newLeads}, was ${prev.newLeads}` });
+    }
+    if (prev.newLeads >= 5 && metrics.newLeads >= prev.newLeads * 1.3) {
+      const d = Math.round((metrics.newLeads / prev.newLeads - 1) * 100);
+      add('good', 'good', `العملاء الجدد زادوا ${d}% عن الفترة المقارنة.`, { id: 'moreNew', value: `+${d}%`, list: { id: 'newLeads' }, ar: `العملاء الجدد: ${metrics.newLeads}، وكانوا ${prev.newLeads}`, en: `new clients: ${metrics.newLeads}, was ${prev.newLeads}` });
+    }
+    if (prev.closed >= 2 && metrics.closed < prev.closed) {
+      add('info', 'info', `الصفقات المقفولة نزلت من ${prev.closed} لـ ${metrics.closed}.`, { id: 'fewerClosed', value: `${metrics.closed}`, list: { id: 'closed' }, ar: `صفقة اتقفلت، وكانوا ${prev.closed}`, en: `deals closed, was ${prev.closed}` });
+    }
   }
   for (const s of sources) {
-    if (s.due >= 5 && s.visits === 0) warn(`«${s.label}» جابوا ${s.leads} عميل ومحدش وصل لمعاينة — راجع جودتهم أو سرعة الرد عليهم.`);
+    if (s.due >= 5 && s.visits === 0) {
+      add('warn', 'important', `«${s.label}» جابوا ${s.leads} عميل ومحدش وصل لمعاينة — راجع جودتهم أو سرعة الرد عليهم.`, { id: `noVisit-${s.id}`, value: `${s.leads}`, list: { id: 'source', key: s.id }, ar: `عميل من «${s.label}» ومحدش وصل لمعاينة`, en: `clients from “${s.label_en}”, none reached a viewing` });
+    }
   }
   const best = sources.filter((s) => s.leads >= 5).sort((a, b) => b.visitPct - a.visitPct)[0];
-  if (best && best.visitPct >= 25) good(`أفضل مصدر: «${best.label}» — ${best.visitPct}% من عملائه وصلوا لمعاينة.`);
+  if (best && best.visitPct >= 25) add('good', 'good', `أفضل مصدر: «${best.label}» — ${best.visitPct}% من عملائه وصلوا لمعاينة.`, { id: 'bestSource', value: `${best.visitPct}%`, list: { id: 'sourceVisits', key: best.id }, ar: `أفضل مصدر «${best.label}»: وصلوا لمعاينة`, en: `best source “${best.label_en}”: reached a viewing` });
   for (const s of sellers) {
-    if (s.judged >= MIN_RATE_SAMPLE && s.inTimePct < 50 && s.name) warn(`${s.name} بيرد في الميعاد ${s.inTimePct}% بس (${s.inTime} من ${s.judged} عميل).`);
+    if (s.judged >= MIN_RATE_SAMPLE && s.inTimePct < 50 && s.name) {
+      add('warn', 'important', `${s.name} بيرد في الميعاد ${s.inTimePct}% بس (${s.inTime} من ${s.judged} عميل).`, { seller: true, id: `slow-${s.key}`, value: `${s.inTimePct}%`, list: { id: 'sellerLate', key: s.key }, ar: `رد ${s.name} في الميعاد`, en: `${s.name}: replied in time` });
+    }
   }
   if (funnel?.rows) {
     const drop = funnel.rows.slice(1).filter((r, i) => funnel.rows[i].reached >= 5).sort((a, b) => a.ofPrevious - b.ofPrevious)[0];
-    if (drop && drop.ofPrevious < 50) info(`أكبر تسرّب عند «${(stageLabels[drop.id] || STAGE_LABELS[drop.id]).ar}»: ${drop.ofPrevious}% بس من اللي قبلها وصلوا.`);
+    if (drop && drop.ofPrevious < 50) {
+      const label = stageLabels[drop.id] || STAGE_LABELS[drop.id];
+      add('info', 'info', `أكبر تسرّب عند «${label.ar}»: ${drop.ofPrevious}% بس من اللي قبلها وصلوا.`, { id: 'drop', value: `${drop.ofPrevious}%`, list: { id: 'dropped', key: drop.id }, ar: `بس كمّلوا لـ«${label.ar}»: أكبر تسرّب`, en: `went on to “${label.en}”: the biggest drop` });
+    }
     if (funnel.topLostReason && funnel.lost >= 5 && funnel.topLostReason.count / funnel.lost >= 0.4) {
-      info(`أكتر سبب خسارة: ${funnel.topLostReason.count} من ${funnel.lost} (${Math.round((funnel.topLostReason.count / funnel.lost) * 100)}%).`);
+      const { id, count } = funnel.topLostReason;
+      const reason = LOST_REASONS.find((r) => r.id === id);
+      add('info', 'info', `أكتر سبب خسارة: ${count} من ${funnel.lost} (${Math.round((count / funnel.lost) * 100)}%).`, { id: 'lostReason', value: `${count}`, list: { id: 'lostReason', key: id }, ar: `من ${funnel.lost} اتخسروا لنفس السبب: ${reason?.ar || id}`, en: `of ${funnel.lost} lost for the same reason: ${reason?.en || id}` });
     }
   }
   if (range) {
     const byDay = new Array(7).fill(0);
-    for (const l of all.filter((x) => createdIn(x, range))) {
-      const d = dayOf(leadCreatedMs(l));
-      if (d) byDay[new Date(`${d}T12:00:00Z`).getUTCDay()] += 1;
-    }
+    for (const l of all.filter((x) => createdIn(x, range))) if (arrivalWeekday(l) >= 0) byDay[arrivalWeekday(l)] += 1;
     const total = byDay.reduce((a, b) => a + b, 0);
     const top = byDay.indexOf(Math.max(...byDay));
-    if (total >= 14 && byDay[top] / total >= 0.25) info(`أكتر يوم بييجي فيه عملاء: ${WEEKDAYS[top]} (${byDay[top]} من ${total}).`);
+    if (total >= 14 && byDay[top] / total >= 0.25) add('info', 'info', `أكتر يوم بييجي فيه عملاء: ${WEEKDAYS[top]} (${byDay[top]} من ${total}).`, { id: 'weekday', value: `${byDay[top]}`, list: { id: 'weekday', key: top }, ar: `من ${total} وصلوا يوم ${WEEKDAYS[top]}: أكتر يوم`, en: `of ${total} arrived on ${WEEKDAYS_EN[top]}, the busiest day` });
   }
   const rank = { warn: 0, good: 1, info: 2 };
-  return out.sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, 8);
+  return out.sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, limit);
 }
 
-/** The clients behind one headline number of periodMetrics, so a manager can open the list behind it */
-export function metricLeads(leads = [], range, id, now = Date.now()) {
+/**
+ * The clients behind one number of the reports, so a manager can open the list behind it. `key` says which stage, source,
+ * seller, reason or weekday. Each case is the same condition the number was counted with, so the list has as many clients.
+ */
+export function metricLeads(leads = [], range, id, now = Date.now(), key = '') {
   const all = live(leads);
-  const arrived = (test) => all.filter((l) => createdIn(l, range) && test(replyState(l, now)));
+  const fresh = () => all.filter((l) => createdIn(l, range));
+  const arrived = (test) => fresh().filter((l) => test(replyState(l, now)));
+  const mine = (list) => list.filter((l) => ownerKey(l) === key);
+  const stage = ORDER.indexOf(key);
   switch (id) {
-    case 'newLeads': return all.filter((l) => createdIn(l, range));
+    case 'newLeads': return fresh();
     case 'replied': return arrived((r) => r.ms >= 0);
     case 'late': return arrived((r) => isLateReply(r.state));
     case 'judged': return arrived((r) => isJudged(r.state));
-    case 'converted': return all.filter((l) => createdIn(l, range) && isWon(l));
+    case 'converted': return fresh().filter(isWon);
     case 'viewings': return all.filter((l) => enteredIn(l, VISITED, range));
     case 'closed': return all.filter((l) => endedIn(l, 'closed', range));
     case 'lost': return all.filter((l) => endedIn(l, 'lost', range));
+    case 'idle': return all.filter((l) => isIdle(l, now));
+    case 'stage': return stage < 0 ? [] : reachedStage(fresh(), stage);
+    case 'dropped': {
+      if (stage < 1) return [];
+      const on = new Set(reachedStage(fresh(), stage));
+      return reachedStage(fresh(), stage - 1).filter((l) => !on.has(l));
+    }
+    case 'source': return fresh().filter((l) => leadSourceKey(l) === key);
+    case 'sourceVisits': return fresh().filter((l) => leadSourceKey(l) === key && reachedAny(l, VISITED));
+    case 'lostReason': return fresh().filter((l) => l.status === 'lost' && (l.lostReason || 'other') === key);
+    case 'lostOfPeriod': return fresh().filter((l) => l.status === 'lost');
+    case 'weekday': return fresh().filter((l) => arrivalWeekday(l) === key);
+    case 'seller': return mine(fresh());
+    case 'sellerLate': return mine(arrived((r) => isLateReply(r.state)));
+    case 'teamLate': return arrived((r) => isLateReply(r.state)).filter((l) => ownerKey(l) !== '—');
+    case 'teamClosed': return all.filter((l) => endedIn(l, 'closed', range) && ownerKey(l) !== '—');
+    case 'sellerVisits': return mine(fresh()).filter((l) => reachedAny(l, VISITED));
+    case 'sellerClosed': return mine(all.filter((l) => endedIn(l, 'closed', range)));
+    default: return [];
+  }
+}
+
+/** The tasks behind a number, like metricLeads: 'lateTasks' and 'tasksDone', or one person's with 'sellerLateTasks' */
+export function metricTasks(tasks = [], range, id, now = Date.now(), key = '') {
+  switch (id) {
+    case 'lateTasks': return overdueTasks(tasks, now);
+    case 'teamLateTasks': return overdueTasks(tasks, now).filter((t) => t.assigneeUid);
+    case 'sellerLateTasks': return overdueTasks(tasks, now).filter((t) => t.assigneeUid && t.assigneeUid === key);
+    case 'tasksDone': return tasks.filter((t) => t?.status === 'done' && inRange(toMs(t.doneAt), range));
     default: return [];
   }
 }

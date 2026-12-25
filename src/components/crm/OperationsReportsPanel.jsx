@@ -135,7 +135,7 @@ export default function OperationsReportsPanel({ part = 'portfolio', properties 
               <li className="is-info"><span>{`${portfolio.byStatus.sold - portfolio.soldWithDate} عقار من اللي اتباعوا ملهمش تاريخ بيع (اتباعوا قبل ما نبدأ نسجّله)، فمش داخلين في «اتباعت في الفترة».`}</span></li>
             )}
             <li className={portfolio.stale ? 'is-warn' : 'is-good'}><span>{portfolio.stale
-              ? `${portfolio.stale} عقار منشور محدّثش من أكتر من ٦٠ يوم — راجع سعره وإتاحته.`
+              ? `${portfolio.stale} عقار منشور محدّثش من أكتر من 60 يوم — راجع سعره وإتاحته.`
               : 'مفيش عقار منشور قديم من غير تحديث.'}</span></li>
           </ul>
         </div>
@@ -175,7 +175,7 @@ export default function OperationsReportsPanel({ part = 'portfolio', properties 
             </tbody>
           </table>
         </div>
-        <p className="pr-note">{L('الأرقام من آخر ٣٠ طلب لكل خدمة.', 'Based on the latest 30 requests of each.')}</p>
+        <p className="pr-note">{L('الأرقام من آخر 30 طلب لكل خدمة.', 'Based on the latest 30 requests of each.')}</p>
       </div>
     </section>
   );

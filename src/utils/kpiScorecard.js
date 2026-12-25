@@ -4,11 +4,12 @@
 //  viewing, win rate), flow (late in stage, untouched), capacity (load, unassigned) and marketing cost.
 //  Built on the other reports so the numbers match them. Pure: tests/unit/kpi-scorecard.test.mjs
 // =============================================================
+import { metricLeads } from './performanceReport.js';
 import { leadCreatedMs } from './crmLeadViews.js';
 import { replyTally, shareText, MIN_RATE_SAMPLE } from './replyStats.js';
 import { resolveRange, inRange } from './reportPeriods.js';
 import { reachedAny, outcomeMs } from './stageHistory.js';
-import { flowReport } from './flowReport.js';
+import { flowReport, flowLeads } from './flowReport.js';
 import { orgReport } from './orgReport.js';
 import { marketingMonthly } from './marketingMonthly.js';
 import { SELLER_CONVERSION_DEFAULTS } from './kpiTargets.js';
@@ -62,14 +63,24 @@ export function kpiScorecard(leads = [], { allLeads = null, members = [], access
   const recent = leads.filter((l) => l && !l.isArchived && inRange(leadCreatedMs(l), range));
 
   const reply = replyTally(recent, now); // utils/replyStats: the same definition as every other report
-  const qualified = recent.filter((l) => reachedAny(l, ['contacted', 'site_visit', 'negotiating', 'closing', 'closed'])).length;
-  const visited = recent.filter((l) => reachedAny(l, ['site_visit', 'negotiating', 'closing', 'closed'])).length;
+  const qualifiedLeads = recent.filter((l) => reachedAny(l, ['contacted', 'site_visit', 'negotiating', 'closing', 'closed']));
+  const visitedLeads = recent.filter((l) => reachedAny(l, ['site_visit', 'negotiating', 'closing', 'closed']));
+  const qualified = qualifiedLeads.length;
+  const visited = visitedLeads.length;
   const decided = leads.filter((l) => l && !l.isArchived && ['closed', 'lost'].includes(l.status) && outcomeMs(l, l.status) >= now - 90 * DAY);
-  const won = decided.filter((l) => l.status === 'closed').length;
+  const wonLeads = decided.filter((l) => l.status === 'closed');
+  const won = wonLeads.length;
 
   const flow = flowReport(leads, { now });
   const org = members.length ? orgReport(companyLeads, members, access, capacity, { now }) : null;
   const month = marketingMonthly(companyLeads, spend, { months: 1, now }).rows[0];
+
+  // The clients each card opens. The reply rate opens those answered late or still waiting; the load and the ad cost are
+  // company-wide figures with no list of their own
+  const behind = {
+    replyOnTime: metricLeads(leads, range, 'late', now), qualifiedPct: qualifiedLeads, visitPct: visitedLeads, winRate: wonLeads,
+    latePct: flowLeads(leads, 'late', { now }), idlePct: flowLeads(leads, 'idle', { now }), unassigned: flowLeads(leads, 'open', { owner: '—', now })
+  };
 
   const raw = [
     { id: 'replyOnTime', group: 'speed', value: reply.judged ? reply.inTimePct : null, sample: reply.judged, unit: '%', note: `${shareText(reply.inTime, reply.judged)} اترد عليهم في الوقت` },
@@ -83,7 +94,7 @@ export function kpiScorecard(leads = [], { allLeads = null, members = [], access
     { id: 'costPerQualified', group: 'marketing', value: month && month.spend && month.adQualified ? month.costPerQualified : null, unit: 'ج', note: month && month.spend ? `صرف الشهر ${month.spend.toLocaleString('en-US')} ج · ${month.adQualified} مؤهل من الإعلانات` : 'صرف الشهر مش متسجّل' },
   ];
   // Too few clients behind a percentage: the number shows, without a verdict
-  const items = raw.map((k) => ({ ...k, target: targets[k.id] || null, colour: k.sample < MIN_RATE_SAMPLE ? 'none' : colourOf(k.value, targets[k.id]) }));
+  const items = raw.map((k) => ({ ...k, leads: behind[k.id] || null, target: targets[k.id] || null, colour: k.sample < MIN_RATE_SAMPLE ? 'none' : colourOf(k.value, targets[k.id]) }));
   const counts = items.reduce((c, k) => ({ ...c, [k.colour]: (c[k.colour] || 0) + 1 }), { good: 0, ok: 0, bad: 0, none: 0 });
   return { items, counts };
 }

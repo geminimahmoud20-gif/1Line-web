@@ -1,25 +1,12 @@
 /* «الملخص التنفيذي»: the reports hub's first tab, on the dashboard's tokens */
-.xs { display: grid; gap: var(--ui-s-4); font-family: var(--ui-font); }
-.xs-side { display: grid; gap: var(--ui-s-4); padding-block-start: var(--ui-s-4); border-top: 1px solid var(--ui-line); }
-.xs-side:first-of-type { padding-block-start: 0; border-top: none; }
-.pr-side__title { display: flex; align-items: center; gap: var(--ui-s-2); margin: 0; font-size: var(--ui-fs-6); }
+.xs { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-s-4); font-family: var(--ui-font); }
 .xs-card { padding: var(--ui-s-4); background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); box-shadow: var(--ui-sh-1); min-width: 0; }
 .xs-h { margin: 0 0 var(--ui-s-3); font: var(--ui-fw-bold) var(--ui-fs-4) / var(--ui-lh-tight) var(--ui-font); color: var(--ui-text); }
 .xs-h small { font-weight: var(--ui-fw-regular); font-size: var(--ui-fs-2); color: var(--ui-text-3); }
 .xs-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--ui-s-4); }
+/* The reply-speed card is left out when nobody can be judged */
+.xs-grid > :only-child { grid-column: 1 / -1; }
 @media (max-width: 900px) { .xs-grid { grid-template-columns: minmax(0, 1fr); } }
-.xs-seg {
-  display: inline-flex; flex-wrap: wrap; gap: var(--ui-s-1); justify-self: start;
-  padding: var(--ui-s-1); border-radius: var(--ui-r-lg);
-  background: var(--ui-surface-2); border: 1px solid var(--ui-line);
-}
-.xs-seg button {
-  min-height: 34px; padding: 0 var(--ui-s-3); border: 0; border-radius: var(--ui-r-md);
-  background: transparent; color: var(--ui-text-2); font: inherit; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold); cursor: pointer;
-}
-.xs-seg button:hover { background: var(--ui-surface); color: var(--ui-text); }
-.xs-seg button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); box-shadow: var(--ui-sh-1); }
-
 .xs-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
 .xs-findings li { display: flex; align-items: flex-start; gap: var(--ui-s-2); padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-surface-2); font-size: var(--ui-fs-3); line-height: 1.6; color: var(--ui-text); }
 .xs-findings li svg { flex-shrink: 0; margin-top: 4px; }
@@ -30,7 +17,9 @@
 .xs-findings li.is-info svg { color: var(--ui-info); }
 
 .xs-funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
-.xs-funnel li { display: grid; grid-template-columns: minmax(90px, 9rem) minmax(0, 1fr) auto; align-items: center; gap: var(--ui-s-2); padding: var(--ui-s-1) var(--ui-s-2); border-radius: var(--ui-r-sm); }
+.xs-funnel li { border-radius: var(--ui-r-md); }
+.xs-funnel button { width: 100%; min-height: var(--ui-touch); border: 0; background: none; font-family: inherit; text-align: start; cursor: pointer; display: grid; grid-template-columns: minmax(90px, 9rem) minmax(0, 1fr) auto; align-items: center; gap: var(--ui-s-2); padding: var(--ui-s-1) var(--ui-s-2); border-radius: var(--ui-r-sm); }
+.xs-funnel button:hover { background: var(--ui-surface-hover); }
 .xs-funnel li.is-drop { background: var(--ui-danger-tint); }
 .xs-funnel__label { font-size: var(--ui-fs-2); color: var(--ui-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .xs-funnel__bar { block-size: 10px; border-radius: var(--ui-r-full); background: var(--ui-surface-2); overflow: hidden; }
@@ -38,11 +27,13 @@
 .xs-funnel li.is-drop .xs-funnel__bar i { background: var(--ui-danger); }
 .xs-funnel__num { font-size: var(--ui-fs-3); color: var(--ui-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xs-funnel__num small { font-weight: var(--ui-fw-regular); color: var(--ui-text-3); font-size: var(--ui-fs-1); }
-.xs-drop { display: flex; align-items: flex-start; gap: var(--ui-s-2); margin: var(--ui-s-3) 0 0; font-size: var(--ui-fs-2); line-height: 1.6; color: var(--ui-danger); }
-.xs-drop svg { flex-shrink: 0; margin-top: 4px; }
+.xs-drop { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); margin: var(--ui-s-3) 0 0; font-size: var(--ui-fs-2); line-height: 1.6; color: var(--ui-danger); }
+.xs-drop > svg { flex-shrink: 0; }
+.xs-drop > span { flex: 1 1 12rem; }
 
 .xs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-1); }
 .xs-list button { inline-size: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-2); min-block-size: var(--ui-touch); padding: var(--ui-s-2) var(--ui-s-3); text-align: start; cursor: pointer; background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); color: var(--ui-text-3); font-family: var(--ui-font); }
+.xs-list button:disabled { cursor: default; }
 .xs-list button:hover { background: var(--ui-surface-hover); }
 .xs-list button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .xs-list span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -50,37 +41,15 @@
 .xs-list small { font-size: var(--ui-fs-1); color: var(--ui-text-2); }
 
 /* Team report */
-.tm-table .tm-avg { background: var(--ui-surface-2); font-weight: var(--ui-fw-semibold); }
-.tm-table tr.is-flagged th { color: var(--ui-danger); }
-.tm-table td.is-good { color: var(--ui-success); font-weight: var(--ui-fw-semibold); }
-.tm-table td small { color: var(--ui-text-3); }
 .tm-flag { display: inline-block; margin: 2px; padding: 1px var(--ui-s-2); border-radius: var(--ui-r-full); background: var(--ui-danger-tint); color: var(--ui-danger); font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); white-space: nowrap; }
 .tm-ok { color: var(--ui-success); font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); }
 .xs-note { margin: var(--ui-s-3) 0 0; font-size: var(--ui-fs-2); color: var(--ui-text-2); line-height: 1.6; }
 .xs-card .pr-panel { padding: 0; border: 0; box-shadow: none; background: transparent; }
 
-/* Saved views */
-.rv { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); }
-.rv__label { font-size: var(--ui-fs-2); color: var(--ui-text-3); }
-.rv__chip { display: inline-flex; align-items: center; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-full); background: var(--ui-surface); overflow: hidden; }
-.rv__chip button { min-height: 32px; padding: 0 var(--ui-s-3); border: 0; background: none; color: var(--ui-text-2); font: inherit; font-size: var(--ui-fs-2); cursor: pointer; }
-.rv__chip button + button { padding: 0 var(--ui-s-2); color: var(--ui-text-3); border-inline-start: 1px solid var(--ui-line); }
-.rv__chip button:hover { background: var(--ui-surface-hover); color: var(--ui-text); }
-.rv__chip button:focus-visible, .rv__add:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
-.rv__add { min-height: 32px; padding: 0 var(--ui-s-3); border: 1px dashed var(--ui-line-strong); border-radius: var(--ui-r-full); background: none; color: var(--ui-info); font: inherit; font-size: var(--ui-fs-2); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
-.rv__form { display: inline-flex; gap: var(--ui-s-1); }
-.rv__form input { min-height: 32px; padding: 0 var(--ui-s-2); border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text); font: inherit; font-size: var(--ui-fs-2); }
 /* The sales tab's funnel carries more per step (vs previous, days, the comparison): numbers under the bar */
-.xs-funnel--detail li { grid-template-columns: minmax(90px, 9rem) minmax(0, 1fr); row-gap: 2px; }
+.xs-funnel--detail button { grid-template-columns: minmax(90px, 9rem) minmax(0, 1fr); row-gap: 2px; }
 .xs-funnel--detail .xs-funnel__num { grid-column: 2; white-space: normal; }
 
-/* ── Merged Dashboard Polish (Nexora + Finora + TeamHub + Skyhoora) ── */
-.xs-grid--even {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-@media (max-width: 900px) {
-  .xs-grid--even { grid-template-columns: minmax(0, 1fr); }
-}
 
 .xs-card {
   transition: box-shadow var(--ui-dur-2) var(--ui-ease-out), border-color var(--ui-dur-2) var(--ui-ease-out);
@@ -88,11 +57,4 @@
 .xs-card:hover {
   box-shadow: var(--ui-sh-2);
 }
-
-/* Stage-progressive funnel colors */
-.xs-funnel li:nth-child(1):not(.is-drop) .xs-funnel__bar i { background: var(--ui-info); }
-.xs-funnel li:nth-child(2):not(.is-drop) .xs-funnel__bar i { background: var(--ui-primary); }
-.xs-funnel li:nth-child(3):not(.is-drop) .xs-funnel__bar i { background: var(--ui-accent); }
-.xs-funnel li:nth-child(4):not(.is-drop) .xs-funnel__bar i { background: var(--ui-warning); }
-.xs-funnel li:nth-child(5):not(.is-drop) .xs-funnel__bar i { background: var(--ui-success); }
 

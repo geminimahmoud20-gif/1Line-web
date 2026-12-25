@@ -48,6 +48,7 @@
 | المكوّن | الاستخدام |
 |---|---|
 | `PageHeader` | رأس كل شاشة: عنوان، ووصف بسطر واحد، والإجراءات، والفلاتر. على الموبايل الوصف بيستخبى والأزرار بتتسحب جنب بعض |
+| `InfoTip` | علامة «i» جنب الرقم: بتفتح شرح بسطر واحد. جوّه `KpiTile` عن طريق `info` |
 | `Button` | `variant`: primary / secondary / ghost / danger · `size`: sm / md / lg · `loading` · `icon` |
 | `IconButton` | زرار أيقونة بس، والـ `label` إجباري |
 | `Input` / `Select` / `Textarea` / `Field` | label إجباري، وفيهم `hint` و`error` و`required` |

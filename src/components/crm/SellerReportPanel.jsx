@@ -66,7 +66,7 @@ export default function SellerReportPanel({ leads = [], lang = 'ar', externalRan
           ))}
         </ul>
       )}
-      <p className="sr-note">{L('المهلة المطلوبة للرد: ١٥ دقيقة لعملاء الإعلانات، وساعتين للباقي. اللي لسه مستني بعد المهلة بيتحسب متأخر.', 'Reply target: 15 minutes for ad clients, 2 hours for the rest. Anyone still waiting past it counts as late.')}</p>
+      <p className="sr-note">{L('المهلة المطلوبة للرد: 15 دقيقة لعملاء الإعلانات، وساعتين للباقي. اللي لسه مستني بعد المهلة بيتحسب متأخر.', 'Reply target: 15 minutes for ad clients, 2 hours for the rest. Anyone still waiting past it counts as late.')}</p>
     </section>
   );
 }

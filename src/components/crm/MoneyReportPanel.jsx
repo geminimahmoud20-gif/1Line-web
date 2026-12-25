@@ -69,7 +69,7 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
           {ads.hasSpend ? (
             <span className={`pr-card__delta is-${profitUp ? 'up' : 'down'}`}>
               {profitUp ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />}
-              {ads.returnPerEgp ? `${ads.returnPerEgp} ${L('ج.م رجعت لكل ١ ج.م', 'EGP back per 1 EGP')}` : L('لسه مفيش صفقة مقفولة', 'No deal closed yet')}
+              {ads.returnPerEgp ? `${ads.returnPerEgp} ${L('ج.م رجعت لكل 1 ج.م', 'EGP back per 1 EGP')}` : L('لسه مفيش صفقة مقفولة', 'No deal closed yet')}
             </span>
           ) : <span className="pr-card__delta">&nbsp;</span>}
         </div>
@@ -116,7 +116,7 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
       <div className="pr-block">
         <h3>{L('أكتر خطوة بتخسّرك عملاء', 'The step that loses the most clients')}</h3>
         {!funnel.weakest ? (
-          <EmptyState title={L('لسه مفيش عملاء كفاية', 'Not enough clients yet')} description={L('الحكم بيظهر لما يبقى عندك ١٠ عملاء على الأقل عدّوا الخطوة اللي قبلها.', 'It appears once at least 10 clients have passed the step before.')} />
+          <EmptyState title={L('لسه مفيش عملاء كفاية', 'Not enough clients yet')} description={L('الحكم بيظهر لما يبقى عندك 10 عملاء على الأقل عدّوا الخطوة اللي قبلها.', 'It appears once at least 10 clients have passed the step before.')} />
         ) : (
           <p>
             {L('من', 'From')} «{stage(funnel.weakest.from)}» {L('لـ', 'to')} «{stage(funnel.weakest.to)}»: <b>{funnel.weakest.rate}%</b> {L('بس بيكملوا', 'only carry on')} ({num(funnel.weakest.lost)} {L('من', 'of')} {num(funnel.weakest.of)} {L('وقفوا', 'stopped')}).{' '}
@@ -136,7 +136,7 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
                 {campaigns.best.map((c) => (
                   <li key={c.key}>
                     <span className="pr-team__name">{campaignLabel(c.campaign)}</span>
-                    <Badge tone="success">{c.returnPerEgp} {L('ج.م لكل ١ ج.م', 'EGP per 1 EGP')}</Badge>
+                    <Badge tone="success">{c.returnPerEgp} {L('ج.م لكل 1 ج.م', 'EGP per 1 EGP')}</Badge>
                     <span>{egp(c.spend, isAr)}</span>
                   </li>
                 ))}

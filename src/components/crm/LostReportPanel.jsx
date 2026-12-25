@@ -1,87 +1,68 @@
 import { useMemo } from 'react';
-import { TrendingUp, TrendingDown, Users, Building } from 'lucide-react';
-import { lostReport } from '../../utils/lostReport';
-import { STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
-import { isSellerLead } from '../../utils/crmLeadViews';
-import { Badge, EmptyState } from '../ui';
+import { useReportList } from '../../hooks/useReportList';
+import { moneyParts } from '../../utils/reportMetrics';
+import { lostReport, lostLeads } from '../../utils/lostReport';
+import { REPORT_SIDES } from '../../utils/reportSides';
+import { Badge, BarList, EmptyState, KpiRow, KpiTile } from '../ui';
+import SideReports from './SideReports';
+import ReportListDrawer from './ReportListDrawer';
 import './performance-report.css';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
 
-// Always two reports — why a buyer walks away and why an owner pulls a listing are different questions
-// (same split as PerformanceReportPanel / ExecutiveSummaryPanel).
-const SIDES = [
-  { id: 'buyer', ar: 'عملاء الشراء', en: 'Buyer clients', icon: Users, filter: (l) => !isSellerLead(l), labels: STAGE_LABELS },
-  { id: 'seller', ar: 'عروض البيع (الملاك)', en: 'Sell offers (owners)', icon: Building, filter: (l) => isSellerLead(l), labels: STAGE_LABELS_SELLER }
-];
-
-function Bars({ rows, total, label }) {
-  return (
-    <ul className="pr-funnel">
-      {rows.map((r) => (
-        <li key={r.id}>
-          <div className="pr-funnel__top"><span>{label ? label(r) : r.label}</span><b>{num(r.count)} <small>({total ? Math.round((r.count / total) * 100) : 0}%)</small></b></div>
-          <div className="pr-bar" aria-hidden="true"><i style={{ width: `${total ? Math.max(2, Math.round((r.count / total) * 100)) : 0}%` }} /></div>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** «ضياع العملاء»: who we lost in the period, why, where in the pipeline, and which ones deserve a second try (managers) */
-export default function LostReportPanel({ leads = [], range, prevRange = null, lang = 'ar', onOpenLead }) {
+export default function LostReportPanel({ leads = [], range, prevRange = null, side, onSide, lang = 'ar', onOpenLead }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
 
+  const drawer = useReportList();
   const bySide = useMemo(
-    () => SIDES.map((side) => ({ side, data: lostReport(leads.filter(side.filter), { range, prevRange }) })),
+    () => Object.fromEntries(REPORT_SIDES.map((s) => [s.id, lostReport(leads.filter(s.filter), { range, prevRange })])),
     [leads, range, prevRange]
   );
 
   return (
     <section className="pr-panel">
-      {bySide.map(({ side, data: r }) => {
-        const stageName = (id) => (side.labels[id] ? (isAr ? side.labels[id].ar : side.labels[id].en) : id);
-        const trend = r.change === null ? null : r.change > 0 ? 'is-bad' : r.change < 0 ? 'is-good' : '';
-        const Icon = side.icon;
+      <SideReports side={side} onSide={onSide} isAr={isAr}>{(s) => {
+        const r = bySide[s.id];
+        const stageName = (id) => (s.labels[id] ? (isAr ? s.labels[id].ar : s.labels[id].en) : id);
+        const money = moneyParts(r.valueLost, isAr);
+        const open = (title, id, key) => drawer.show(title, lostLeads(leads.filter(s.filter), range, id, key));
+        const bars = (rows, id, label) => (
+          <BarList
+            items={rows.map((x) => ({ id: x.id, label: x.label, value: x.count, note: `${Math.round((x.count / r.total) * 100)}%` }))}
+            max={r.total} ariaLabel={label} onSelect={(it) => open(it.label, id, it.id)}
+          />
+        );
+        const cell = (p, n, id) => (n > 0 ? <button type="button" className="pr-cell" onClick={() => open(`${p.label}: ${id === 'seller' ? L('ضاعوا', 'lost') : L('ضاعوا بعد معاينة', 'lost after a viewing')}`, id, p.id)}>{num(n)}</button> : num(n));
         return (
-          <div key={side.id} className="pr-side">
-            <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {L(side.ar, side.en)}</h2>
+          <>
             {r.undated > 0 && <p className="pr-note">{L(`${num(r.undated)} عميل مخسور تاريخ خسارته مش متسجّل، فمش محسوب في أي فترة.`, `${num(r.undated)} lost clients have no recorded date, so they count in no period.`)}</p>}
             {r.total === 0 ? (
               <EmptyState title={L('ماضيعناش عملاء في الفترة دي', 'No clients lost in this period')} description={prevRange && r.prevTotal ? L(`الفترة المقارنة كان فيها ${r.prevTotal}.`, `The comparison had ${r.prevTotal}.`) : undefined} />
             ) : (
               <>
-                <div className="pr-cards">
-                  <div className="pr-card">
-                    <span className="pr-card__label">{L('عملاء ضاعوا', 'Clients lost')}</span>
-                    <strong className="pr-card__value">{num(r.total)}</strong>
-                    {prevRange ? (
-                      <span className={`pr-card__delta ${trend || ''}`}>
-                        {r.change > 0 && <TrendingUp size={14} aria-hidden="true" />}{r.change < 0 && <TrendingDown size={14} aria-hidden="true" />}
-                        {r.change === null ? (r.total > 0 ? L('جديد', 'new') : '—') : `${r.change > 0 ? '+' : ''}${r.change}%`}<small>{L('كان', 'was')} {num(r.prevTotal)}</small>
-                      </span>
-                    ) : <span className="pr-card__delta">&#8203;</span>}
-                  </div>
-                  <div className="pr-card"><span className="pr-card__label">{L('عمولة ضاعت', 'Commission lost')}</span><strong className="pr-card__value">{num(r.valueLost)} {L('ج', 'EGP')}</strong><span className="pr-card__delta">&#8203;</span></div>
-                  <div className="pr-card"><span className="pr-card__label">{L('ضاعوا بعد معاينة أو أكتر', 'Lost after a viewing')}</span><strong className="pr-card__value">{num(r.close)}</strong><span className="pr-card__delta">{L('كانوا قريبين: يستاهلوا محاولة تانية', 'Close: worth a second try')}</span></div>
-                  <div className="pr-card"><span className="pr-card__label">{L('اتخسروا بعد', 'Lost after')}</span><strong className="pr-card__value">{num(r.daysToLose)} {L('يوم', 'days')}</strong><span className="pr-card__delta">{L('من وصولهم (متوسط)', 'on average')}</span></div>
-                </div>
+                <KpiRow label={L('أرقام الخسارة', 'Loss figures')}>
+                  <KpiTile label={L('عملاء ضاعوا', 'Clients lost')} value={r.total} tone="danger" invertDelta delta={r.change ?? undefined} deltaLabel="%" hint={prevRange ? L(`كان ${num(r.prevTotal)}`, `was ${num(r.prevTotal)}`) : undefined} onClick={() => open(L('عملاء ضاعوا', 'Clients lost'), 'all')} />
+                  <KpiTile label={L('عمولة ضاعت', 'Commission lost')} value={money.value} unit={money.unit} digits={money.digits} tone="accent" hint={money.exact ? undefined : num(r.valueLost)} onClick={() => open(L('عمولة ضاعت', 'Commission lost'), 'all')} />
+                  <KpiTile label={L('ضاعوا بعد معاينة أو أكتر', 'Lost after a viewing')} value={r.close} tone={r.close ? 'warning' : 'neutral'} hint={L('كانوا قريبين: يستاهلوا محاولة تانية', 'Close: worth a second try')} onClick={() => open(L('ضاعوا بعد معاينة أو أكتر', 'Lost after a viewing'), 'close')} />
+                  <KpiTile label={L('اتخسروا بعد', 'Lost after')} value={r.daysToLose} unit={L('يوم', 'days')} tone="neutral" hint={L('من وصولهم (متوسط)', 'on average')} onClick={() => open(L('عملاء ضاعوا', 'Clients lost'), 'all')} />
+                </KpiRow>
 
-                <div className="pr-block"><h3>{L('ليه ضاعوا؟', 'Why?')}</h3><Bars rows={r.reasons} total={r.total} /></div>
-                <div className="pr-block"><h3>{L('كانوا في أنهي مرحلة؟', 'At which stage?')}</h3><Bars rows={r.stages} total={r.total} label={(x) => stageName(x.id)} /></div>
+                <div className="pr-block"><h3>{L('ليه ضاعوا؟', 'Why?')}</h3>{bars(r.reasons, 'reason', L('أسباب الخسارة', 'Loss reasons'))}</div>
+                <div className="pr-block"><h3>{L('كانوا في أنهي مرحلة؟', 'At which stage?')}</h3>{bars(r.stages.map((x) => ({ ...x, label: stageName(x.id) })), 'stage', L('المرحلة قبل الخسارة', 'Stage before the loss'))}</div>
 
                 <div className="pr-block">
                   <h3>{L('ومين كان معاهم؟', 'With whom?')}</h3>
                   <div className="pr-table-wrap">
                     <table className="pr-table">
                       <thead><tr><th>{L('البياع', 'Seller')}</th><th>{L('ضاعوا', 'Lost')}</th><th>{L('بعد معاينة', 'After viewing')}</th><th>{L('عمولة ضاعت', 'Commission lost')}</th></tr></thead>
-                      <tbody>{r.sellers.map((s) => <tr key={s.id}><th scope="row">{s.label}</th><td>{num(s.count)}</td><td>{num(s.close)}</td><td>{num(s.commission)}</td></tr>)}</tbody>
+                      <tbody>{r.sellers.map((p) => <tr key={p.id}><th scope="row">{p.label}</th><td>{cell(p, p.count, 'seller')}</td><td>{cell(p, p.close, 'sellerClose')}</td><td>{num(p.commission)}</td></tr>)}</tbody>
                     </table>
                   </div>
                 </div>
 
-                <div className="pr-block"><h3>{L('وجايين منين؟', 'From which source?')}</h3><Bars rows={r.sources} total={r.total} /></div>
+                <div className="pr-block"><h3>{L('وجايين منين؟', 'From which source?')}</h3>{bars(r.sources, 'source', L('مصادر اللي ضاعوا', 'Sources of the lost'))}</div>
 
                 {r.top.length > 0 && (
                   <div className="pr-block">
@@ -110,9 +91,10 @@ export default function LostReportPanel({ leads = [], range, prevRange = null, l
                 )}
               </>
             )}
-          </div>
+          </>
         );
-      })}
+      }}</SideReports>
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </section>
   );
 }

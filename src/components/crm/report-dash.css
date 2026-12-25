@@ -71,6 +71,13 @@
 .rd-alert__go:hover, .dc-insight__btn:hover { background: var(--tone-tint); }
 .rd-alert__go:focus-visible, .dc-insight__btn:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 
+/* On a phone the button goes under the text, which then has the card's width */
+@media (max-width: 639px) {
+  .dc-insight { flex-wrap: wrap; }
+  .dc-insight .rd-alert__body { flex: 1 1 calc(100% - 64px); }
+  .dc-insight__btn { flex: 1 1 100%; justify-content: center; min-height: var(--ui-touch); }
+}
+
 /* Clean 2D layered Pipeline Map (no 3D perspective blur) */
 .dpm { position: relative; padding: var(--ui-s-2) 0; }
 .dpm-board { position: relative; display: grid; gap: 40px; }
@@ -219,7 +226,10 @@ button.rd-row:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .rd-score__item { display: flex; align-items: center; gap: var(--ui-s-3); padding: var(--ui-s-3) var(--ui-s-4); border-radius: var(--ui-r-lg); background: var(--tone-tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 18%, transparent); }
 .rd-score__item strong { display: block; font-size: var(--ui-fs-7); line-height: 1; color: var(--tone); }
 .rd-score__item span { font-size: var(--ui-fs-2); color: var(--ui-text-2); }
-@media (max-width: 600px) { .rd-score { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .rd-score { gap: var(--ui-s-2); }
+  .rd-score__item { flex-direction: column; align-items: flex-start; gap: var(--ui-s-2); padding: var(--ui-s-3); }
+}
 .rd-kpi__group { font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); color: var(--ui-text-3); }
 
 /* Conversion-target editor (buyer vs. owner, on the KPI screen) */

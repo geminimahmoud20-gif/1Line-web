@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Users, Building, Target, ShieldAlert, Megaphone, Trophy, Calculator,
-  ChevronLeft, ChevronRight, Banknote, LayoutDashboard, Plus, X, Bookmark,
-  Printer, Hourglass, Network, Gauge, Compass, RefreshCw, Link2, AlertTriangle, Check
+  ChevronLeft, ChevronRight, Banknote, LayoutDashboard, X, Bookmark, MoreHorizontal,
+  Printer, Hourglass, Network, Gauge, Compass, RefreshCw, Link2, AlertTriangle, Check, FileSpreadsheet, FileText
 } from 'lucide-react';
 import { resolveRange, comparisonRange, isRolling, rangeText } from '../../utils/reportPeriods';
 import { loadViews, saveView, removeView } from '../../utils/reportViews';
 import { collectReport, row } from '../../utils/reportExport';
+import { exportRows } from '../../utils/transfer/exportTable';
+import { auditDataExport } from '../../utils/contactAudit';
 import { getAreas } from '../../utils/areasData';
 import PerformanceReportPanel from './PerformanceReportPanel';
 import ExecutiveSummaryPanel from './ExecutiveSummaryPanel';
@@ -27,30 +29,33 @@ import DecisionCenterPanel from './DecisionCenterPanel';
 import MoneyReportPanel from './MoneyReportPanel';
 import FlowReportPanel from './FlowReportPanel';
 import ReportControls from './ReportControls';
+import ReportTabs from './ReportTabs';
+import ReportFold from './ReportFold';
 import SectionBoundary from '../common/SectionBoundary';
-import ExportMenu from './ExportMenu';
-import { PageHeader, Button, Badge } from '../ui';
+import { PageHeader, Button, IconButton, Input, Modal, Badge, KpiRow, Skeleton } from '../ui';
 import './performance-report.css';
 import './executive-summary.css';
 
 // Ordered from executive overview -> decisions -> revenue & team -> marketing & stock -> ops & targets
 const BASE_TABS = [
   { id: 'summary', icon: LayoutDashboard, ar: 'الملخص', en: 'Summary', q_ar: 'الشغل ماشي إزاي؟', q_en: 'How is the business doing?' },
-  { id: 'sales', icon: Banknote, ar: 'المبيعات والفلوس', en: 'Sales & money', q_ar: 'بنبيع قد إيه وبنكسب كام؟', q_en: 'How much are we selling and earning?' },
-  { id: 'team', icon: Users, ar: 'الفريق والبياعين', en: 'Team & sellers', q_ar: 'مين محتاج دعم ومين متأخر؟', q_en: 'Who needs support or is replying late?' },
-  { id: 'marketing', icon: Megaphone, ar: 'التسويق والحملات', en: 'Marketing & ads', q_ar: 'أنهي مصدر وحملة تستاهل فلوسها؟', q_en: 'Which channel and campaign pays off?' },
-  { id: 'stock', icon: Building, ar: 'العقارات والطلب', en: 'Stock & demand', q_ar: 'عندنا اللي العملاء عايزينه؟', q_en: 'Do we have what buyers want?' },
-  { id: 'flow', icon: Hourglass, ar: 'تدفق الشغل', en: 'Workflow', q_ar: 'فين الشغل واقف؟', q_en: 'Where is work getting stuck?' },
-  { id: 'org', icon: Network, ar: 'الهيكل والسعة', en: 'Structure & capacity', q_ar: 'مين شايل إيه؟', q_en: 'Who owns what and at what load?' },
+  { id: 'sales', icon: Banknote, short_ar: 'المبيعات', short_en: 'Sales', ar: 'المبيعات والفلوس', en: 'Sales & money', q_ar: 'بنبيع قد إيه وبنكسب كام؟', q_en: 'How much are we selling and earning?' },
+  { id: 'team', icon: Users, short_ar: 'الفريق', short_en: 'Team', ar: 'الفريق والبياعين', en: 'Team & sellers', q_ar: 'مين محتاج دعم ومين متأخر؟', q_en: 'Who needs support or is replying late?' },
+  { id: 'marketing', icon: Megaphone, short_ar: 'التسويق', short_en: 'Marketing', ar: 'التسويق والحملات', en: 'Marketing & ads', q_ar: 'أنهي مصدر وحملة تستاهل فلوسها؟', q_en: 'Which channel and campaign pays off?' },
+  { id: 'stock', icon: Building, short_ar: 'العقارات', short_en: 'Stock', ar: 'العقارات والطلب', en: 'Stock & demand', q_ar: 'عندنا اللي العملاء عايزينه؟', q_en: 'Do we have what buyers want?' },
+  { id: 'flow', icon: Hourglass, short_ar: 'التدفق', short_en: 'Workflow', ar: 'تدفق الشغل', en: 'Workflow', q_ar: 'فين الشغل واقف؟', q_en: 'Where is work getting stuck?' },
+  { id: 'org', icon: Network, short_ar: 'الهيكل', short_en: 'Structure', ar: 'الهيكل والسعة', en: 'Structure & capacity', q_ar: 'مين شايل إيه؟', q_en: 'Who owns what and at what load?' },
   { id: 'kpi', icon: Gauge, ar: 'المؤشرات', en: 'KPIs', q_ar: 'إحنا قريبين من معايير الأداء؟', q_en: 'Are we hitting our benchmarks?' },
   { id: 'goals', icon: Target, ar: 'الأهداف', en: 'Goals', q_ar: 'هنوصل لهدف الشهر؟', q_en: 'Will we hit this month\'s target?' },
-  { id: 'risk', icon: ShieldAlert, ar: 'الخسارة والمخاطر', en: 'Losses & risk', q_ar: 'بنخسر عملاء ليه؟', q_en: 'Why are we losing leads?' }
+  { id: 'risk', icon: ShieldAlert, short_ar: 'الخسارة', short_en: 'Losses', ar: 'الخسارة والمخاطر', en: 'Losses & risk', q_ar: 'بنخسر عملاء ليه؟', q_en: 'Why are we losing leads?' }
 ];
 
 // Founder-only: placed right after Summary as the executive command center
 const DECISIONS_TAB = {
   id: 'decisions',
   icon: Compass,
+  short_ar: 'القرار',
+  short_en: 'Decide',
   ar: 'مركز القرار',
   en: 'Decisions',
   q_ar: 'إيه أهم قرار محتاج آخده دلوقتي؟',
@@ -74,16 +79,28 @@ function readInitialParams(allowedIds) {
     const preset = sp.get('rpreset') || '30';
     const mode = sp.get('rmode') || 'previous';
     const custom = { from: sp.get('rfrom') || '', to: sp.get('rto') || '' };
-    return { tab, preset, mode, custom };
+    const side = sp.get('rside') === 'seller' ? 'seller' : 'buyer';
+    return { tab, preset, mode, custom, side };
   } catch {
-    return { tab: 'summary', preset: '30', mode: 'previous', custom: { from: '', to: '' } };
+    return { tab: 'summary', preset: '30', mode: 'previous', custom: { from: '', to: '' }, side: 'buyer' };
   }
+}
+
+/** The shape of a report while the first clients arrive: same tiles, same places, so nothing jumps */
+function ReportSkeleton({ label }) {
+  return (
+    <div className="xs" role="status" aria-label={label}>
+      <KpiRow>{[1, 2, 3, 4].map((i) => <div key={i} className="ui-kpi pr-skeleton"><Skeleton width="55%" height={14} /><Skeleton width="40%" height={28} /><Skeleton width="65%" height={12} /></div>)}</KpiRow>
+      <div className="xs-card pr-skeleton"><Skeleton width="40%" height={20} /><Skeleton lines={5} height={16} /></div>
+    </div>
+  );
 }
 
 /** «مركز التقارير»: one place and one date range / comparison for every report (managers) */
 export default function ReportsHub({
   leads = [],
   coverage = null,
+  onRefresh = null,
   properties = [],
   demands = [],
   intake = [],
@@ -115,6 +132,7 @@ export default function ReportsHub({
   const [preset, setPreset] = useState(initial.preset);
   const [custom, setCustom] = useState(initial.custom);
   const [mode, setMode] = useState(initial.mode);
+  const [side, setSide] = useState(initial.side); // buyers or owners, kept from tab to tab
 
   const range = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
   const prevRange = useMemo(() => comparisonRange(range, mode, { now, rolling: isRolling(preset) }), [range, mode, now, preset]);
@@ -123,7 +141,7 @@ export default function ReportsHub({
   const Go = isAr ? ChevronLeft : ChevronRight;
   const bodyRef = useRef(null);
 
-  // Keep `now` fresh when the user returns to the tab after > 60s
+  // Keep `now` fresh: every minute while the page is open, and at once when the user returns to it
   useEffect(() => {
     const refreshIfStale = () => {
       if (document.visibilityState === 'visible') {
@@ -132,7 +150,9 @@ export default function ReportsHub({
     };
     document.addEventListener('visibilitychange', refreshIfStale);
     window.addEventListener('focus', refreshIfStale);
+    const clock = setInterval(refreshIfStale, 61_000);
     return () => {
+      clearInterval(clock);
       document.removeEventListener('visibilitychange', refreshIfStale);
       window.removeEventListener('focus', refreshIfStale);
     };
@@ -143,6 +163,8 @@ export default function ReportsHub({
     try {
       const url = new URL(window.location.href);
       url.searchParams.set('rtab', tab);
+      if (side === 'seller') url.searchParams.set('rside', side);
+      else url.searchParams.delete('rside');
       if (!NO_RANGE.has(tab)) {
         url.searchParams.set('rpreset', preset);
         url.searchParams.set('rmode', mode);
@@ -158,7 +180,7 @@ export default function ReportsHub({
       }
       window.history.replaceState(null, '', url.toString());
     } catch { /* ignore in non-browser environments */ }
-  }, [tab, preset, mode, custom]);
+  }, [tab, preset, mode, custom, side]);
 
   const isPartialCoverage = Boolean(coverage && (!coverage.complete || coverage.failed));
 
@@ -224,172 +246,120 @@ export default function ReportsHub({
     }
   };
 
-  const updatedTime = new Date(now).toLocaleTimeString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', {
-    hour: '2-digit',
-    minute: '2-digit'
-  });
+  // Clients arrive by themselves when the live list holds everyone; otherwise «تحديث» reads what changed and says how it went
+  const [refreshing, setRefreshing] = useState(false);
+  const firstLoad = Boolean(coverage?.loading) && leads.length === 0; // zeros would read as real numbers
+  const busy = refreshing || Boolean(coverage?.loading);
+  const refresh = async () => {
+    setRefreshing(true);
+    const res = await onRefresh();
+    setRefreshing(false);
+    setNow(Date.now());
+    triggerToast?.(res?.ok ? L('البيانات اتحدّثت', 'Data is up to date') : L('التحديث ما نجحش، والأرقام من آخر مرة', 'Refresh failed; numbers are from the last read'), res?.ok ? 'success' : 'error');
+  };
+  const updatedTime = new Date(coverage?.at || now).toLocaleTimeString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+  const status = busy ? L('بيحمّل البيانات…', 'Loading data…') : onRefresh ? L(`آخر تحديث ${updatedTime}`, `Updated ${updatedTime}`) : L(`بيتحدّث لوحده · ${updatedTime}`, `Updates by itself · ${updatedTime}`);
+
+  const [menu, setMenu] = useState(false);
+  const fromMenu = (action) => { setMenu(false); action(); };
+  const exportAs = async (format) => {
+    try {
+      const rows = exportRowsNow();
+      await exportRows(rows, { format, baseName: `1Line_Report_${tab}`, sheetName: 'Report' });
+      auditDataExport(`1Line_Report_${tab}`, format, rows.length);
+      triggerToast?.(L('اتصدّر التقرير', 'Exported'), 'success');
+    } catch (e) {
+      console.error('Export failed', e);
+      triggerToast?.(L('التصدير ما نجحش', 'Export failed'), 'error');
+    }
+  };
+  // Printed as a whole: the closed parts open for the print and close again after it
+  useEffect(() => {
+    let opened = [];
+    const before = () => { opened = [...(bodyRef.current?.querySelectorAll('details:not([open])') || [])]; opened.forEach((d) => { d.open = true; }); };
+    const after = () => { opened.forEach((d) => { d.open = false; }); opened = []; };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => { window.removeEventListener('beforeprint', before); window.removeEventListener('afterprint', after); };
+  }, []);
 
   const scrollToSection = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   };
 
   return (
     <section className="pr-panel pr-hub" dir={isAr ? 'rtl' : 'ltr'}>
       <PageHeader
-        title={L('مركز التقارير', 'Reports Center')}
-        description={L(
-          `${current.q_ar} — اضغط على أي رقم تشوف العملاء اللي وراه.`,
-          `${current.q_en} — Tap any number to inspect the underlying clients.`
-        )}
+        compact
+        title={L('التقارير', 'Reports')}
+        description={L(current.q_ar, current.q_en)}
+        meta={<span role="status">{status}{coverage?.complete && !coverage.failed ? L(` · كل العملاء (${coverage.count.toLocaleString('en-US')})`, ` · all ${coverage.count.toLocaleString('en-US')} clients`) : ''}</span>}
         actions={(
-          <div className="pr-hub__actions">
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<RefreshCw size={15} aria-hidden="true" />}
-              onClick={() => {
-                setNow(Date.now());
-                triggerToast?.(L('تم تحديث التوقيت', 'Timestamp refreshed'), 'info');
-              }}
-              title={L('تحديث التوقيت والبيانات', 'Refresh timestamp')}
-            >
-              {L('تحديث', 'Refresh')}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Link2 size={15} aria-hidden="true" />}
-              onClick={copyShareLink}
-              title={L('نسخ رابط هذا التقرير', 'Copy link to this report')}
-            >
-              {L('نسخ الرابط', 'Copy link')}
-            </Button>
-            {canExport && (
-              <>
-                <ExportMenu
-                  getRows={exportRowsNow}
-                  baseName={`1Line_Report_${tab}`}
-                  sheetName="Report"
-                  label={L('تصدير', 'Export')}
-                  onDone={(f, ok) => triggerToast?.(ok ? L('اتصدّر التقرير', 'Exported') : L('التصدير ما نجحش', 'Export failed'), ok ? 'success' : 'error')}
-                />
-                <Button variant="secondary" size="sm" icon={<Printer size={15} aria-hidden="true" />} onClick={() => window.print()}>
-                  {L('طباعة / PDF', 'Print / PDF')}
-                </Button>
-              </>
-            )}
-          </div>
+          <>
+            {onRefresh && <Button variant="secondary" size="sm" loading={busy} icon={<RefreshCw size={16} aria-hidden="true" />} onClick={refresh}>{L('تحديث', 'Refresh')}</Button>}
+            <IconButton variant="secondary" label={L('خيارات التقرير', 'Report options')} icon={<MoreHorizontal size={20} />} aria-haspopup="dialog" onClick={() => setMenu(true)} />
+          </>
         )}
       />
 
-      <div className="pr-tabs-wrap">
-        <div className="pr-tabs" role="tablist" aria-label={L('أقسام التقارير', 'Report sections')}>
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const isDecisions = t.id === 'decisions';
-            return (
-              <button
-                key={t.id}
-                id={`pr-tab-${t.id}`}
-                aria-controls={`pr-panel-${t.id}`}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                className={`${tab === t.id ? 'is-on' : ''} ${isDecisions ? 'pr-tabs__featured' : ''}`.trim()}
-                onClick={() => changeTab(t.id)}
-              >
-                <Icon size={16} aria-hidden="true" />
-                <span>{isAr ? t.ar : t.en}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <ReportTabs tabs={TABS} value={tab} onChange={changeTab} isAr={isAr} />
 
-      <div className="pr-status-bar">
-        {coverage && (
-          isPartialCoverage ? (
-            <div className="pr-coverage-alert ui-tone-warning" role="status">
-              <AlertTriangle size={16} aria-hidden="true" />
-              <span>
-                {coverage.loading
-                  ? L('جاري تحميل كل العملاء… الأرقام الحالية مبدئية.', 'Loading all leads… numbers are preliminary.')
-                  : L(
-                    `تنبيه: التقرير محسوب من ${coverage.count.toLocaleString('en-US')} عميل فقط وليس كل قاعدة البيانات، قد تكون الأرقام أقل من الحقيقة.`,
-                    `Partial data: computed from ${coverage.count.toLocaleString('en-US')} leads only; figures may be lower than actual.`
-                  )}
-              </span>
-            </div>
-          ) : (
-            <p className="pr-coverage" role="status">
-              {L(`مغطّي كل العملاء (${coverage.count.toLocaleString('en-US')})`, `Covers all ${coverage.count.toLocaleString('en-US')} leads`)}
-            </p>
-          )
-        )}
-        <span className="pr-updated">
-          {L(`آخر تحديث: ${updatedTime}`, `Updated: ${updatedTime}`)}
-        </span>
-      </div>
-
-      {!NO_RANGE.has(tab) && <ReportControls ctl={ctl} range={range} prevRange={prevRange} now={now} isAr={isAr} />}
-
-      {(views.length > 0 || naming) ? (
-        <div className="rv" role="group" aria-label={L('العروض المحفوظة', 'Saved views')}>
-          <span className="rv__label" title={L('محفوظة على هذا الجهاز فقط', 'Saved on this device only')}>
-            <Bookmark size={14} aria-hidden="true" /> {L('عروضي:', 'My views:')}
-          </span>
-          {views.map((v) => (
-            <span key={v.id} className="rv__chip">
-              <button type="button" onClick={() => applyView(v)}>{v.name}</button>
-              {confirmRemoveId === v.id ? (
-                <button
-                  type="button"
-                  className="rv__confirm"
-                  aria-label={L(`تأكيد مسح «${v.name}»`, `Confirm remove ${v.name}`)}
-                  onClick={() => { setViews(removeView(v.id)); setConfirmRemoveId(null); }}
-                >
-                  <Check size={12} aria-hidden="true" /> {L('تأكيد؟', 'Sure?')}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  aria-label={L(`امسح «${v.name}»`, `Remove ${v.name}`)}
-                  onClick={() => setConfirmRemoveId(v.id)}
-                >
-                  <X size={12} aria-hidden="true" />
-                </button>
+      {isPartialCoverage && (
+        <div className="pr-coverage-alert ui-tone-warning" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <span>
+            {coverage.loading
+              ? L('جاري تحميل كل العملاء… الأرقام الحالية مبدئية.', 'Loading all clients… numbers are preliminary.')
+              : L(
+                `الأرقام دي من ${coverage.count.toLocaleString('en-US')} عميل بس، مش كل العملاء، فممكن تكون أقل من الحقيقة.`,
+                `Partial data: computed from ${coverage.count.toLocaleString('en-US')} clients only; figures may be lower than actual.`
               )}
-            </span>
-          ))}
-          {naming ? (
-            <form className="rv__form" onSubmit={addView}>
-              <input
-                autoFocus
-                value={name}
-                maxLength={40}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={L('اسم العرض: أداء الشهر', 'View name')}
-                aria-label={L('اسم العرض', 'View name')}
-              />
-              <button type="submit" className="rv__add">{L('احفظ', 'Save')}</button>
-              <button type="button" className="rv__add" onClick={() => { setNaming(false); setName(''); }}>{L('إلغاء', 'Cancel')}</button>
-            </form>
-          ) : (
-            <button type="button" className="rv__add" onClick={() => setNaming(true)}>
-              <Plus size={14} aria-hidden="true" /> {L('احفظ العرض ده', 'Save this view')}
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="rv rv--compact">
-          <button type="button" className="rv__add" onClick={() => setNaming(true)} title={L('احفظ التاب والفترة على هذا الجهاز', 'Save tab & dates on this device')}>
-            <Bookmark size={14} aria-hidden="true" /> {L('احفظ العرض ده', 'Save this view')}
-          </button>
+          </span>
+          {!coverage.loading && onRefresh && <Button size="sm" variant="secondary" loading={busy} onClick={refresh}>{L('حاول تاني', 'Try again')}</Button>}
         </div>
       )}
 
+      {!NO_RANGE.has(tab) && <ReportControls ctl={ctl} range={range} prevRange={prevRange} now={now} isAr={isAr} />}
+
+      <Modal open={menu} onClose={() => { setMenu(false); setConfirmRemoveId(null); }} title={L('خيارات التقرير', 'Report options')} size="sm" closeLabel={L('إغلاق', 'Close')}>
+        <ul className="pr-menu">
+          <li><button type="button" onClick={() => fromMenu(copyShareLink)}><Link2 size={20} aria-hidden="true" /><span><b>{L('نسخ الرابط', 'Copy link')}</b><small>{L('بنفس التقرير والفترة', 'Same report and period')}</small></span></button></li>
+          <li><button type="button" onClick={() => fromMenu(() => setNaming(true))}><Bookmark size={20} aria-hidden="true" /><span><b>{L('احفظ العرض ده', 'Save this view')}</b><small>{L('على هذا الجهاز بس', 'On this device only')}</small></span></button></li>
+          {canExport && (
+            <>
+              <li><button type="button" onClick={() => fromMenu(() => exportAs('excel'))}><FileSpreadsheet size={20} aria-hidden="true" /><span><b>{L('تصدير Excel', 'Export to Excel')}</b></span></button></li>
+              <li><button type="button" onClick={() => fromMenu(() => exportAs('csv'))}><FileText size={20} aria-hidden="true" /><span><b>{L('تصدير CSV', 'Export to CSV')}</b></span></button></li>
+              {/* After the sheet has slid away, so it is not on the paper */}
+              <li><button type="button" onClick={() => fromMenu(() => setTimeout(() => window.print(), 400))}><Printer size={20} aria-hidden="true" /><span><b>{L('طباعة أو PDF', 'Print or PDF')}</b></span></button></li>
+            </>
+          )}
+        </ul>
+        {views.length > 0 && (
+          <>
+            <h3 className="xs-h">{L('عروضي المحفوظة', 'My saved views')}</h3>
+            <ul className="pr-menu pr-menu--views">
+              {views.map((v) => (
+                <li key={v.id}>
+                  <button type="button" onClick={() => fromMenu(() => applyView(v))}><span><b>{v.name}</b></span></button>
+                  {confirmRemoveId === v.id
+                    ? <Button size="sm" variant="danger" icon={<Check size={16} aria-hidden="true" />} onClick={() => { setViews(removeView(v.id)); setConfirmRemoveId(null); }}>{L('امسح', 'Remove')}</Button>
+                    : <IconButton label={L(`امسح «${v.name}»`, `Remove ${v.name}`)} icon={<X size={16} />} onClick={() => setConfirmRemoveId(v.id)} />}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </Modal>
+      <Modal open={naming} onClose={() => { setNaming(false); setName(''); }} title={L('احفظ العرض ده', 'Save this view')} size="sm" closeLabel={L('إغلاق', 'Close')}>
+        <form className="pr-dates" onSubmit={addView}>
+          <Input data-autofocus label={L('اسم العرض', 'View name')} value={name} maxLength={40} required placeholder={L('أداء الشهر', 'This month')} onChange={(e) => setName(e.target.value)} />
+          <Button type="submit" block>{L('احفظ', 'Save')}</Button>
+        </form>
+      </Modal>
+
       <div ref={bodyRef} id={`pr-panel-${tab}`} role="tabpanel" aria-labelledby={`pr-tab-${tab}`} className="pr-hub__body">
-        <SectionBoundary name={`report:${tab}`} resetKey={tab} isAr={isAr}>
+        {firstLoad ? <ReportSkeleton label={L('بيحمّل التقرير', 'Loading the report')} /> : <SectionBoundary name={`report:${tab}`} resetKey={tab} isAr={isAr}>
           {tab === 'decisions' && (
             <DecisionCenterPanel
               leads={leads}
@@ -410,6 +380,8 @@ export default function ReportsHub({
               range={range}
               prevRange={prevRange}
               now={now}
+              side={side}
+              onSide={setSide}
               lang={lang}
               onOpenLead={onOpenLead}
               triggerToast={triggerToast}
@@ -417,7 +389,7 @@ export default function ReportsHub({
           )}
           {tab === 'sales' && (
             <>
-              <PerformanceReportPanel leads={leads} lang={lang} range={range} prevRange={prevRange} now={now} canExport={canExport} hide={['team', 'sources']} />
+              <PerformanceReportPanel leads={leads} lang={lang} range={range} prevRange={prevRange} now={now} side={side} onSide={setSide} onOpenLead={onOpenLead} />
               <section className="xs-card" aria-labelledby="hub-money">
                 <div className="pr-sec-head">
                   <h2 id="hub-money" className="xs-h">{L('الفلوس: الإعلانات والعمولات والمتوقع', 'Money: ads, commission and forecast')}</h2>
@@ -429,7 +401,7 @@ export default function ReportsHub({
           )}
           {tab === 'team' && (
             <>
-              <TeamReportPanel leads={leads} range={range} prevRange={prevRange} now={now} lang={lang} />
+              <TeamReportPanel leads={leads} range={range} prevRange={prevRange} now={now} side={side} onSide={setSide} lang={lang} onOpenLead={onOpenLead} />
               <section className="xs-card" aria-label={L('أداء البياعين التفصيلي', 'Seller performance details')}>
                 <SellerReportPanel leads={leads} lang={lang} externalRange={range} />
               </section>
@@ -440,17 +412,12 @@ export default function ReportsHub({
               <section className="xs-card" aria-labelledby="hub-mk-monthly">
                 <div className="pr-sec-head">
                   <h2 id="hub-mk-monthly" className="xs-h">{L('الأداء الشهري والتكلفة', 'Monthly performance & spend')}</h2>
-                  <Badge tone="info">{L('آخر ٦ شهور', 'Last 6 months')}</Badge>
+                  <Badge tone="info">{L('آخر 6 شهور', 'Last 6 months')}</Badge>
                 </div>
                 <MarketingMonthlyPanel leads={leads} lang={lang} canManage={canManage} triggerToast={triggerToast} />
               </section>
               <MarketingReportPanel leads={leads} range={range} now={now} lang={lang} onOpenTab={onOpenTab} />
-              <details className="xs-card pr-collapse">
-                <summary className="pr-collapse__sum">
-                  <span>{L('تقرير الحملات التفصيلي (UTM و Meta Ads)', 'Detailed campaign report (UTM & Meta Ads)')}</span>
-                  <Badge tone="accent">{L('حسب الفترة المختارة', 'Follows selected period')}</Badge>
-                </summary>
-                <div className="pr-collapse__body">
+              <ReportFold title={L('تقرير الحملات التفصيلي (UTM و Meta Ads)', 'Detailed campaign report (UTM & Meta Ads)')} badge={<Badge tone="accent">{L('حسب الفترة المختارة', 'Follows selected period')}</Badge>}>
                   <CampaignReportPanel
                     leads={leads}
                     properties={properties}
@@ -459,8 +426,7 @@ export default function ReportsHub({
                     triggerToast={triggerToast}
                     externalRange={range}
                   />
-                </div>
-              </details>
+              </ReportFold>
             </>
           )}
           {tab === 'stock' && (
@@ -507,12 +473,12 @@ export default function ReportsHub({
               </div>
             </>
           )}
-          {tab === 'flow' && <FlowReportPanel leads={leads} lang={lang} onOpenLead={onOpenLead} />}
+          {tab === 'flow' && <FlowReportPanel side={side} onSide={setSide} leads={leads} lang={lang} onOpenLead={onOpenLead} />}
           {tab === 'org' && <OrgCapacityPanel leads={leads} members={members} me={me} lang={lang} canManage={canManage} triggerToast={triggerToast} />}
-          {tab === 'kpi' && <KpiScorecardPanel leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
-          {tab === 'goals' && <GoalsPanel leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
-          {tab === 'risk' && <LostReportPanel leads={leads} range={range} prevRange={prevRange} lang={lang} onOpenLead={onOpenLead} />}
-        </SectionBoundary>
+          {tab === 'kpi' && <KpiScorecardPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
+          {tab === 'goals' && <GoalsPanel side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
+          {tab === 'risk' && <LostReportPanel side={side} onSide={setSide} leads={leads} range={range} prevRange={prevRange} lang={lang} onOpenLead={onOpenLead} />}
+        </SectionBoundary>}
       </div>
 
       {onOpenTab && (

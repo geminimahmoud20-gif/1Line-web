@@ -1,7 +1,7 @@
 /* «تقارير الأداء» */
-.crm-layout .pr-panel { display: grid; gap: var(--ui-s-4); font-family: var(--ui-font); }
-.pr-side { display: grid; gap: var(--ui-s-3); padding-block-start: var(--ui-s-3); border-top: 1px solid var(--ui-line); }
-.pr-side:first-of-type { padding-block-start: 0; border-top: none; }
+.crm-layout .pr-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-s-4); font-family: var(--ui-font); }
+.pr-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-s-4); }
+.pr-side[hidden] { display: none; }
 .pr-side__title { display: flex; align-items: center; gap: var(--ui-s-2); margin: 0; font-size: var(--ui-fs-6); }
 .pr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-3); }
 .pr-head h2 { display: flex; align-items: center; gap: var(--ui-s-2); margin: 0; font-size: var(--ui-fs-6); }
@@ -33,28 +33,6 @@
 .pr-team__name { flex: 1 1 100%; font-weight: var(--ui-fw-semibold); }
 .pr-team .is-bad { color: var(--ui-danger); }
 
-.pr-export { min-height: 40px; padding: 0 var(--ui-s-3); display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text-2); font: inherit; font-weight: var(--ui-fw-semibold); cursor: pointer; }
-.pr-controls { display: grid; gap: var(--ui-s-3); padding: var(--ui-s-3); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); }
-.pr-chips { display: flex; gap: var(--ui-s-2); overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
-/* When the presets don't all fit, fade only the physical edge that currently hides a chip — never
-   the edge the row already starts flush against, in RTL or LTR (see ReportControls.jsx). */
-.pr-chips.fade-left.fade-right {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
-}
-.pr-chips.fade-left:not(.fade-right) {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 20px, #000 100%);
-}
-.pr-chips.fade-right:not(.fade-left) {
-  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
-  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
-}
-.pr-chips button { flex: none; min-height: 40px; padding: 0 var(--ui-s-3); border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-full); background: var(--ui-surface); color: var(--ui-text-2); font: inherit; cursor: pointer; white-space: nowrap; }
-.pr-chips button.is-on { background: var(--ui-primary); border-color: var(--ui-primary); color: var(--ui-on-primary, var(--ui-surface)); }
-.pr-custom { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s-2); }
-.pr-custom label, .pr-compare { display: grid; gap: 4px; color: var(--ui-text-3); font-size: var(--ui-fs-2); }
-.pr-custom input, .pr-compare select { min-height: 42px; padding: 0 var(--ui-s-3); border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text); font: inherit; min-width: 0; }
 .pr-range { margin: 0; color: var(--ui-text-2); font-size: var(--ui-fs-3); }
 .pr-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
 .pr-findings li { display: flex; align-items: flex-start; gap: var(--ui-s-2); padding: var(--ui-s-3); border-radius: var(--ui-r-lg); border: 1px solid var(--ui-line); background: var(--ui-surface); line-height: 1.6; }
@@ -79,13 +57,6 @@
 .pr-dot--won { background: var(--ui-success); }
 .pr-funnel__prev { margin-inline-start: 4px; }
 .pr-table td.is-bad { color: var(--ui-danger); font-weight: var(--ui-fw-semibold); }
-.pr-hub { gap: var(--ui-s-4); }
-.pr-toolbar { display: flex; justify-content: flex-end; }
-/* Wraps rather than scrolling off-screen: with 10+ sections a horizontal scrollbar hid some of
-   them with no hint they existed (scrollbar-width: none below made it worse — no visible cue at all) */
-.pr-tabs { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); border-bottom: 1px solid var(--ui-line); }
-.pr-tabs button { flex: none; min-height: 44px; padding: 0 var(--ui-s-3); display: inline-flex; align-items: center; gap: 6px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ui-text-2); font: inherit; font-weight: var(--ui-fw-semibold); cursor: pointer; white-space: nowrap; }
-.pr-tabs button.is-on { color: var(--ui-primary-text, var(--ui-primary)); border-bottom-color: var(--ui-primary); }
 .pr-links { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
 .pr-links button { width: 100%; min-height: 56px; padding: var(--ui-s-2) var(--ui-s-3); display: flex; align-items: center; gap: var(--ui-s-3); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); color: var(--ui-text); font: inherit; text-align: start; cursor: pointer; }
 .pr-links button span { flex: 1; display: grid; min-width: 0; }
@@ -98,14 +69,8 @@
 .pr-pill { padding: 1px var(--ui-s-2); border-radius: var(--ui-r-full); background: var(--ui-surface-2); color: var(--ui-text-2); font-size: var(--ui-fs-1); }
 .pr-pill.is-warn { background: var(--ui-danger-tint); color: var(--ui-danger); font-weight: var(--ui-fw-semibold); }
 
-/* Reports hub controls, compact like the dashboard: period chips and the comparison on one line when it fits */
-.pr-hub .pr-controls { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
-.pr-hub .pr-controls > .pr-custom, .pr-hub .pr-controls > .pr-range { grid-column: 1 / -1; }
-.pr-hub .pr-compare { grid-auto-flow: column; align-items: center; gap: var(--ui-s-2); }
-.pr-hub .pr-compare select { min-height: 36px; }
-@media (max-width: 640px) { .pr-hub .pr-controls { grid-template-columns: minmax(0, 1fr); } }
 .pr-hub__actions { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); }
-.pr-hub__body { display: grid; gap: var(--ui-s-4); }
+.pr-hub__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-s-4); }
 /* Scope the cross-fade (ReportsHub's withTransition) to just the report body, so switching tabs
    fades the content in place instead of snapping — without the tab bar or controls above it
    flashing too. prefers-reduced-motion: the JS guard already skips startViewTransition entirely;
@@ -124,11 +89,18 @@
   body .pr-hub { position: static; width: 100%; }
   body .pr-hub .rd-table-wrap { overflow: visible; }
   body .crm-layout .crm-sidebar, body .crm-layout .crm-topbar,
-  body .pr-hub .pr-tabs, body .pr-hub .pr-tabs-wrap, body .pr-hub .pr-jump-bar, body .pr-hub .rv, body .pr-hub .pr-chips, body .pr-hub .pr-compare, body .pr-hub .pr-custom,
-  body .pr-hub .pr-hub__actions, body .pr-hub .pr-links, body .pr-hub .pr-block:has(.pr-links), body .pr-hub .pr-toolbar, body .pr-hub .ui-spark,
+  body .pr-hub .pr-tabs-wrap, body .pr-hub .pr-jump-bar, body .pr-hub .pr-filter__line, body .pr-hub .pr-seg, body .pr-hub .ui-info, body .pr-hub .pr-more, body .pr-hub .pr-side .ui-btn, body .pr-hub .ui-page-head__actions,
+  body .pr-hub .pr-hub__actions, body .pr-hub .pr-links, body .pr-hub .pr-block:has(.pr-links), body .pr-hub .ui-spark,
   body .pr-hub .dc-filters, body .pr-hub .dc-insight__btn { display: none; }
-  body .pr-hub, body .pr-hub .pr-controls, body .pr-hub .xs-card, body .pr-hub .ui-kpi,
+  body .pr-hub, body .pr-hub .xs-card, body .pr-hub .ui-kpi,
   body .pr-hub .rd-card, body .pr-hub .gl-card, body .pr-hub .pr-card { box-shadow: none; break-inside: avoid; }
+  /* Both sides and every alert go on the paper, whatever is open on the screen */
+  body .pr-hub .pr-side[hidden], body .pr-hub .xs-findings li.pr-alert[hidden] { display: grid; }
+  body .pr-hub .ui-chart__say, body .pr-hub .pr-collapse__arrow { display: none; }
+  body .pr-hub :is(.xs-funnel__bar, .xs-funnel__bar i, .ui-bars__track, .ui-bars__fill, .ui-chart__legend *) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body .pr-hub .pr-side__title { position: static; width: auto; height: auto; clip-path: none; }
+  body .pr-hub .pr-filter { position: static; }
+  body .pr-hub .pr-range__vs { display: inline; }
   body .pr-hub .ui-kpi-row { overflow: visible; flex-wrap: wrap; }
   body .pr-hub .pr-table-wrap { overflow: visible; }
 }
@@ -136,7 +108,7 @@
 /* ===== Reports hub on the dashboard's look (one style for every tab) =====
    The older report panels keep their markup; inside the hub their cards, boxes and findings take
    the same surface, shadow, type scale and colours as KpiTile / the dashboard cards. */
-.pr-hub .pr-cards { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--ui-s-3); }
+.pr-hub .pr-cards { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--ui-s-3); }
 .pr-hub .pr-card {
   gap: var(--ui-s-2); padding: var(--ui-s-4); border-radius: var(--ui-r-lg); box-shadow: var(--ui-sh-1);
   transition: box-shadow var(--ui-dur-2) var(--ui-ease-out);
@@ -157,47 +129,11 @@
 .pr-hub .pr-table thead th { font-size: var(--ui-fs-2); background: var(--ui-surface-2); }
 .pr-hub .pr-table tbody tr:hover { background: var(--ui-surface-hover); }
 .pr-hub .pr-table td.is-bad, .pr-hub .pr-table .is-bad { color: var(--ui-danger); font-weight: var(--ui-fw-semibold); }
-.pr-hub .pr-tabs-wrap { position: relative; }
-.pr-hub .pr-tabs {
-  display: flex; flex-wrap: nowrap; overflow-x: auto; gap: var(--ui-s-1);
-  padding: var(--ui-s-1); border-radius: var(--ui-r-lg);
-  background: var(--ui-surface-2); border: 1px solid var(--ui-line);
-  scrollbar-width: thin; scroll-snap-type: x proximity;
-}
-@media (min-width: 900px) {
-  .pr-hub .pr-tabs { flex-wrap: wrap; overflow-x: visible; }
-}
-.pr-hub .pr-tabs button {
-  flex: none; min-height: 38px; padding: 0 var(--ui-s-3);
-  border-radius: var(--ui-r-md); border: 1px solid transparent;
-  background: transparent; color: var(--ui-text-2);
-  font-size: var(--ui-fs-2); scroll-snap-align: start;
-  transition: background var(--ui-dur-1), color var(--ui-dur-1), border-color var(--ui-dur-1);
-}
-.pr-hub .pr-tabs button:hover { background: var(--ui-surface); color: var(--ui-text); }
-.pr-hub .pr-tabs button.is-on {
-  background: var(--ui-primary); color: var(--ui-on-primary);
-  border-color: var(--ui-primary); box-shadow: var(--ui-sh-1);
-}
-.pr-hub .pr-tabs button.pr-tabs__featured:not(.is-on) {
-  color: var(--ui-accent-text);
-  border-color: color-mix(in srgb, var(--ui-accent) 40%, transparent);
-  background: var(--ui-accent-tint);
-}
-.pr-hub .pr-tabs button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .pr-hub .pr-hub__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); }
 .pr-hub .pr-links button { box-shadow: var(--ui-sh-1); }
 .pr-hub .pr-links button:hover { background: var(--ui-surface-hover); }
-.pr-hub .pr-export { min-height: 36px; }
-.pr-hub .pr-toolbar { display: flex; justify-content: flex-end; }
 .pr-hub .pr-bar { block-size: 8px; border-radius: var(--ui-r-full); background: var(--ui-surface-2); }
 .pr-hub .pr-bar i { border-radius: var(--ui-r-full); background: var(--ui-info); }
-/* The hub's «تصدير» covers every tab, so the sales panel's own CSV button stays out of the hub */
-.pr-hub .pr-toolbar { display: none; }
-
-/* Status bar: coverage + last updated timestamp */
-.pr-status-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-2); }
-.pr-coverage { margin: 0; font-size: var(--ui-fs-1); color: var(--ui-text-3); }
 .pr-coverage-alert {
   display: flex; align-items: center; gap: var(--ui-s-2);
   padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md);
@@ -205,7 +141,6 @@
   color: var(--ui-text); font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold);
 }
 .pr-coverage-alert svg { color: var(--tone); flex-shrink: 0; }
-.pr-updated { font-size: var(--ui-fs-1); color: var(--ui-text-3); font-variant-numeric: tabular-nums; }
 
 /* Section headers with scope badges, collapsible sections, and jump bar */
 .pr-sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-2); margin-bottom: var(--ui-s-2); }
@@ -224,42 +159,120 @@
 }
 .pr-jump-bar button:hover { background: var(--ui-primary-tint); color: var(--ui-primary-text); border-color: var(--ui-primary); }
 .pr-collapse__sum {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-2);
-  cursor: pointer; font-weight: var(--ui-fw-bold); font-size: var(--ui-fs-4); color: var(--ui-text); list-style: none;
+  display: flex; align-items: center; gap: var(--ui-s-2); min-height: var(--ui-touch); margin: calc(var(--ui-s-2) * -1) 0;
+  cursor: pointer; font-weight: var(--ui-fw-bold); font-size: var(--ui-fs-4); color: var(--ui-text); list-style: none; border-radius: var(--ui-r-md);
 }
+.pr-collapse__sum > span:first-child { flex: 1; min-width: 0; }
+.pr-collapse__sum small { margin-inline-start: var(--ui-s-2); font-size: var(--ui-fs-2); font-weight: var(--ui-fw-regular); color: var(--ui-text-3); }
+.pr-collapse__sum:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
+.pr-collapse__arrow { flex: none; color: var(--ui-text-3); transition: transform var(--ui-dur-1) var(--ui-ease-out); }
+.pr-collapse[open] .pr-collapse__arrow { transform: rotate(180deg); }
 .pr-collapse__sum::-webkit-details-marker { display: none; }
-.pr-collapse__body { margin-top: var(--ui-s-3); }
-.rv__confirm { color: var(--ui-danger); font-weight: var(--ui-fw-bold); display: inline-flex; align-items: center; gap: 3px; }
+.pr-collapse__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-s-3); margin-top: var(--ui-s-3); }
 
-/* ── Modern SaaS Report Hub Pill Tabs ── */
-.pr-hub .pr-tabs {
-  padding: 6px;
-  gap: 6px;
-  border-bottom: 0;
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-r-lg);
-  background: var(--ui-surface);
-  box-shadow: var(--ui-sh-1);
+
+/* ===== The hub's frame: tabs, the period line, menus ===== */
+/* The messages button floats over the bottom corner: the page ends below it, so it never sits on the last line */
+.pr-hub { padding-block-end: calc(var(--ui-s-7) * 2); }
+.pr-hub .ui-kpi__value { font-size: var(--ui-fs-7); }
+.pr-hub .xs-h, .pr-hub .pr-block h3 { font-size: var(--ui-fs-5); font-weight: var(--ui-fw-bold); }
+.pr-tabs-wrap { display: flex; gap: var(--ui-s-1); padding: var(--ui-s-1); min-width: 0; border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); }
+.pr-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--ui-s-1); }
+.pr-tabs button, .pr-tabs__more {
+  min-height: var(--ui-control-h); padding: 0 var(--ui-s-3); display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-s-2);
+  border: 0; border-radius: var(--ui-r-md); background: none; color: var(--ui-text-2); font: var(--ui-fw-semibold) var(--ui-fs-2) / var(--ui-lh-tight) var(--ui-font);
+  cursor: pointer; white-space: nowrap; transition: background-color var(--ui-dur-1) var(--ui-ease-out), color var(--ui-dur-1) var(--ui-ease-out);
+}
+.pr-tabs button:hover, .pr-tabs__more:hover { background: var(--ui-surface-2); color: var(--ui-text); }
+.pr-tabs button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); }
+.pr-tabs button:focus-visible, .pr-tabs__more:focus-visible, .pr-filter__btn:focus-visible, .pr-menu button:focus-visible, .pr-cell:focus-visible, .xs-funnel button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
+@media (max-width: 899px) {
+  .pr-tabs { flex: 4; flex-wrap: nowrap; }
+  .pr-tabs button, .pr-tabs__more { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; min-height: 52px; padding: var(--ui-s-1); font-size: var(--ui-fs-1); }
 }
 
-.pr-hub .pr-tabs button {
-  min-height: 36px;
-  padding: 0 var(--ui-s-3);
-  border-bottom: 0;
-  border-radius: var(--ui-r-md);
-  font-size: var(--ui-fs-2);
-  color: var(--ui-text-2);
-  transition: background-color var(--ui-dur-1), color var(--ui-dur-1), box-shadow var(--ui-dur-1);
+/* Period and comparison: one line that stays under the top bar */
+.pr-filter { position: sticky; top: var(--crm-topbar-h, 64px); z-index: var(--ui-z-sticky); display: grid; gap: var(--ui-s-1); padding-block: var(--ui-s-2); background: var(--ui-bg); }
+html:not(.dark-theme):not([data-theme="dark"]) .pr-filter { background: var(--crm-canvas, var(--ui-bg)); } /* the light page is white: crm-density.css */
+.pr-filter__line { display: flex; gap: var(--ui-s-2); min-width: 0; }
+.pr-filter__btn {
+  min-width: 0; min-height: var(--ui-touch); padding: 0 var(--ui-s-3); display: inline-flex; align-items: center; gap: var(--ui-s-2);
+  border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text);
+  font: var(--ui-fw-semibold) var(--ui-fs-3) / var(--ui-lh-tight) var(--ui-font); cursor: pointer; transition: background-color var(--ui-dur-1) var(--ui-ease-out);
+}
+.pr-filter__btn:hover { background: var(--ui-surface-hover); }
+.pr-filter__btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+.pr-filter__btn svg { flex: none; color: var(--ui-text-3); }
+.pr-filter .pr-range { font-size: var(--ui-fs-1); color: var(--ui-text-3); line-height: var(--ui-lh); font-variant-numeric: tabular-nums; }
+@media (max-width: 639px) {
+  .pr-filter__btn { flex: 1 1 0; padding: 0 var(--ui-s-2); font-size: var(--ui-fs-2); }
+  /* What it is compared with is on the button, and in full in its sheet */
+  .pr-range__vs { display: none; }
 }
 
-.pr-hub .pr-tabs button:hover {
-  background: var(--ui-surface-2);
-  color: var(--ui-text);
+/* A list of choices in a sheet: the other tabs, the periods, the report's options */
+.pr-menu { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.pr-menu li { display: flex; align-items: center; gap: var(--ui-s-2); }
+.pr-menu li > button:first-child {
+  flex: 1; min-width: 0; min-height: 48px; padding: var(--ui-s-2) var(--ui-s-3); display: flex; align-items: center; gap: var(--ui-s-3);
+  border: 0; border-radius: var(--ui-r-md); background: none; color: var(--ui-text); font-family: var(--ui-font); text-align: start; cursor: pointer;
+}
+.pr-menu li > button:first-child:hover { background: var(--ui-surface-hover); }
+.pr-menu li > button[aria-current], .pr-menu li > button[aria-pressed='true'] { background: var(--ui-primary-tint); color: var(--ui-primary-text); }
+.pr-menu svg { flex: none; }
+.pr-menu li > button:first-child span { flex: 1; min-width: 0; display: grid; }
+.pr-menu b { font-size: var(--ui-fs-4); font-weight: var(--ui-fw-semibold); }
+.pr-menu small { font-size: var(--ui-fs-2); color: var(--ui-text-3); }
+.pr-dates { display: grid; gap: var(--ui-s-3); }
+
+/* Buyers or owners */
+.pr-seg { justify-self: start; max-width: 100%; }
+.pr-seg .ui-seg__opt { min-height: var(--ui-control-h); }
+.pr-seg .ui-seg__label { display: inline-flex; align-items: center; gap: var(--ui-s-2); }
+.pr-urgent { padding: 0 var(--ui-s-2); border-radius: var(--ui-r-full); background: var(--ui-danger-tint); color: var(--ui-danger); font-size: var(--ui-fs-1); }
+@media (max-width: 639px) { .pr-seg { justify-self: stretch; } .pr-seg .ui-seg__opt { flex: 1 1 auto; } }
+/* The switch above says which side this is; its heading is for screen readers and paper */
+.pr-side__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.pr-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ui-s-2); }
+.pr-card-head .xs-h { flex: 1; min-width: 0; }
+.pr-card-head .ui-info { margin: calc(var(--ui-s-3) * -1); margin-inline-start: 0; }
+.pr-hub .xs-h small { margin-inline-start: var(--ui-s-2); }
+
+/* What needs the manager: the number, how urgent, what it is, and the way in */
+.xs-findings li.pr-alert {
+  display: grid; grid-template-columns: minmax(3.5rem, auto) minmax(0, 1fr) auto; align-items: center; gap: var(--ui-s-2) var(--ui-s-3);
+  padding: var(--ui-s-3); background: var(--ui-surface); border: 1px solid var(--ui-line); border-inline-start: 4px solid var(--tone);
+}
+.xs-findings li.pr-alert[hidden] { display: none; }
+.pr-alert__num { font-size: var(--ui-fs-6); font-weight: var(--ui-fw-bold); line-height: var(--ui-lh-tight); color: var(--tone); font-variant-numeric: tabular-nums; text-align: center; }
+.pr-alert__body { display: grid; justify-items: start; gap: var(--ui-s-1); min-width: 0; }
+.pr-alert .ui-badge svg { margin: 0; color: inherit; }
+.pr-alert__text { font-size: var(--ui-fs-3); }
+.pr-alert__text small { color: var(--ui-text-3); }
+.pr-more { margin-top: var(--ui-s-2); }
+@media (max-width: 639px) {
+  .xs-findings li.pr-alert { grid-template-columns: minmax(3.5rem, auto) minmax(0, 1fr); }
+  .pr-alert__go { grid-column: 1 / -1; }
 }
 
-.pr-hub .pr-tabs button.is-on {
-  background: var(--ui-primary);
-  color: var(--ui-on-primary);
-  box-shadow: var(--ui-sh-1);
+/* A number in a table that opens its list */
+.pr-cell { min-height: 32px; padding: 0 var(--ui-s-1); border: 0; border-radius: var(--ui-r-sm); background: none; color: var(--ui-info); font: inherit; font-weight: var(--ui-fw-semibold); text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pr-cell:disabled { color: inherit; text-decoration: none; cursor: default; }
+.pr-bad, .pr-bad .pr-cell { color: var(--ui-danger); font-weight: var(--ui-fw-semibold); }
+@media (max-width: 639px) {
+  /* One person is one card: the name, then the numbers two by two with their names over them */
+  .pr-people .ui-table--stack tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-s-2) var(--ui-s-3); padding-inline: 0; }
+  .pr-people .ui-table--stack td { flex-direction: column; justify-content: flex-start; gap: 0; }
+  .pr-people .ui-table--stack td:first-child, .pr-people .ui-table--stack td:last-child { grid-column: 1 / -1; }
+  .pr-people .ui-table--stack td:first-child { font-size: var(--ui-fs-4); }
+  .pr-people .ui-table--stack td:first-child::before { content: none; }
+  .pr-cell { min-height: 32px; padding-inline: 0 var(--ui-s-3); }
 }
+.pr-hub .ui-table-wrap { border: 0; border-radius: 0; }
+.pr-hub .ui-table td { font-variant-numeric: tabular-nums; }
 
+.pr-lost-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-2); }
+.pr-list-group + .pr-list-group { margin-top: var(--ui-s-5); }
+.pr-digest { margin: 0; padding: var(--ui-s-3); max-height: 260px; overflow: auto; white-space: pre-wrap; border-radius: var(--ui-r-md); background: var(--ui-surface-2); color: var(--ui-text-2); font: var(--ui-fs-2) / var(--ui-lh) var(--ui-font); }
+.pr-skeleton { display: grid; align-content: start; gap: var(--ui-s-3); }

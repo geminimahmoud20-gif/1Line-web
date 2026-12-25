@@ -85,18 +85,18 @@ export default function PropertyDeepReportsPanel({
       <div className="pdr-tabs">
         <button type="button" onClick={() => setSubTab('dom')} className={`pdr-tab ${subTab === 'dom' ? 'is-active' : ''}`}>
           <Clock size={16} />
-          <span>{L('⏳ أعمار المخزون والركود (DOM)', 'Days on Market')}</span>
+          <span>{L('أعمار المخزون والركود (DOM)', 'Days on Market')}</span>
         </button>
 
         <button type="button" onClick={() => setSubTab('demand')} className={`pdr-tab ${subTab === 'demand' ? 'is-active' : ''}`}>
           <Users size={16} />
-          <span>{L('👥 كثافة طلب المشترين (Demand)', 'Buyer Demand Density')}</span>
+          <span>{L('كثافة طلب المشترين (Demand)', 'Buyer Demand Density')}</span>
         </button>
 
         <button type="button" onClick={() => setSubTab('exclusivity')} className={`pdr-tab ${subTab === 'exclusivity' ? 'is-active' : ''}`}>
           <ShieldCheck size={16} />
           <span>
-            {L('🛡️ متابعة الحصريات والعقود', 'Exclusivity Alerts')}
+            {L('متابعة الحصريات والعقود', 'Exclusivity Alerts')}
             {urgentExclusivityCount > 0 && (
               <span className="pdr-tab-badge">{urgentExclusivityCount}</span>
             )}
@@ -105,7 +105,7 @@ export default function PropertyDeepReportsPanel({
 
         <button type="button" onClick={() => setSubTab('cma')} className={`pdr-tab ${subTab === 'cma' ? 'is-active' : ''}`}>
           <Scale size={16} />
-          <span>{L('📊 التحليل المقارن للمالك (CMA)', 'Comparative Market Analysis')}</span>
+          <span>{L('التحليل المقارن للمالك (CMA)', 'Comparative Market Analysis')}</span>
         </button>
       </div>
 
@@ -169,7 +169,7 @@ export default function PropertyDeepReportsPanel({
                   </div>
                   <div className="pdr-row-side">
                     <Badge tone={d.demandLevel === 'high' ? 'success' : d.demandLevel === 'medium' ? 'accent' : 'muted'}>
-                      👥 {d.readyBuyersCount} {L('مشترين جاهزين', 'Ready buyers')}
+                      {d.readyBuyersCount} {L('مشترين جاهزين', 'Ready buyers')}
                     </Badge>
                     {d.priceGapPct > 5 && (
                       <span className="pdr-row-flag">
@@ -288,7 +288,7 @@ export default function PropertyDeepReportsPanel({
                 <div className="pdr-cma-preview-head">
                   <span className="pdr-cma-label">{L('معاينة رسالة التحليل المقارن (CMA) الموجهة للمالك:', 'CMA WhatsApp Message Preview:')}</span>
                   <Button size="xs" variant="primary" icon={<Share2 size={13} />} onClick={handleCopyOrShareCma}>
-                    {L('إرسال / نسخ التقرير للواتساب 📲', 'Send CMA WhatsApp')}
+                    {L('إرسال / نسخ التقرير للواتساب', 'Send CMA WhatsApp')}
                   </Button>
                 </div>
                 <pre className="pdr-cma-pre">

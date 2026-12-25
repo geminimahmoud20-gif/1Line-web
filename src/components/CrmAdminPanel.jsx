@@ -1161,6 +1161,7 @@ export const CrmAdminPanel = ({
             <ReportsHub
               leads={dashboardLeads}
               coverage={fullStats.coverage}
+              onRefresh={fullStats.refresh}
               properties={properties}
               demands={demands}
               intake={intake}
