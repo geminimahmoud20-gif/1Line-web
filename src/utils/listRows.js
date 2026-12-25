@@ -2,20 +2,18 @@
 //  Rows for the list a report number opens when it counts something other than clients or tasks: listings, requests,
 //  team members, departments. A row: { id, name, sub: [text], href? }. Pure: tests/unit/tab-lists.test.mjs
 // =============================================================
-import { getNormalizedPropertyStatus } from './crmLeadViews.js';
-import { blockedByApproval } from './publishApproval.js';
+import { isListedOnSite } from './crmLeadViews.js';
 
 const amount = (v) => (typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^\d]/g, '')) || 0);
 const price = (v, isAr) => (amount(v) > 0 ? `${amount(v).toLocaleString('en-US')} ${isAr ? 'ج' : 'EGP'}` : '');
 
 /** Listings; one that is on the site links to its page. noteOf(p) adds a word of its own (days on the market…) */
 export const propertyRows = (list = [], { isAr = true, areaNames = {}, noteOf } = {}) => list.map((p) => {
-  const onSite = getNormalizedPropertyStatus(p) === 'published' && !blockedByApproval(p);
   return {
     id: String(p.id),
     name: (isAr ? p.title_ar || p.title_en : p.title_en || p.title_ar) || p.title || String(p.id),
     sub: [noteOf?.(p), areaNames[p.areaKey] || '', price(p.price, isAr)].filter(Boolean),
-    href: onSite ? `/properties/${encodeURIComponent(p.id)}` : ''
+    href: isListedOnSite(p) ? `/properties/${encodeURIComponent(p.id)}` : ''
   };
 });
 
