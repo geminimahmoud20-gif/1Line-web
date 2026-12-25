@@ -3,6 +3,7 @@
 //  (Files starting with "_" in api/ are not deployed as their own routes.)
 // =============================================================
 
+import { handOver, moveTeamLeads } from './_handover-core.js';
 import {
   DEFAULT_ACCESS,
   SUPER_ADMIN,
@@ -80,6 +81,14 @@ export function parseTeamRequest(body, config = null) {
     const uid = String(body.uid || '');
     if (!UID_RE.test(uid)) return null;
     return { action, uid };
+  }
+
+  // Someone who left: `to` is a colleague's uid, or 'team' for their team's queue
+  if (action === 'handover') {
+    const uid = String(body.uid || '');
+    const to = String(body.to || '');
+    if (!UID_RE.test(uid) || uid === to || !(to === 'team' || UID_RE.test(to))) return null;
+    return { action, uid, to };
   }
 
   if (action === 'save_role') {
@@ -202,47 +211,6 @@ export function accessStore(fs) {
   };
 }
 
-/** Reassigns leads and lead_contacts from oldTeamId to targetTeamId */
-async function reassignTeamLeads(fs, oldTeamId, targetTeamId) {
-  if (!fs || !oldTeamId) return 0;
-  const target = targetTeamId || UNASSIGNED_DESK;
-  try {
-    const qBody = {
-      structuredQuery: {
-        from: [{ collectionId: 'leads' }],
-        where: {
-          fieldFilter: {
-            field: { fieldPath: 'assignedTo' },
-            op: 'EQUAL',
-            value: { stringValue: oldTeamId }
-          }
-        },
-        limit: 500
-      }
-    };
-    const res = await fs('POST', ':runQuery', qBody);
-    if (!res.ok) return 0;
-    const items = await res.json();
-    let count = 0;
-    for (const item of items) {
-      const doc = item?.document;
-      if (!doc?.name) continue;
-      const leadId = doc.name.split('/').pop();
-      await fs('PATCH', `leads/${encodeURIComponent(leadId)}?updateMask.fieldPaths=assignedTo`, {
-        fields: { assignedTo: { stringValue: target } }
-      }).catch(() => {});
-      await fs('PATCH', `lead_contacts/${encodeURIComponent(leadId)}?updateMask.fieldPaths=assignedTo`, {
-        fields: { assignedTo: { stringValue: target } }
-      }).catch(() => {});
-      count++;
-    }
-    return count;
-  } catch (err) {
-    console.warn('reassignTeamLeads warning:', err);
-    return 0;
-  }
-}
-
 /**
  * Identity Toolkit (Firebase Auth admin REST).
  */
@@ -363,7 +331,11 @@ export function teamStore(call, registry = null, accessStorage = null, fs = null
       }
     },
     async reassignLeads(oldTeamId, targetTeamId) {
-      return reassignTeamLeads(fs, oldTeamId, targetTeamId);
+      return fs && oldTeamId ? moveTeamLeads(fs, oldTeamId, targetTeamId || UNASSIGNED_DESK) : 0;
+    },
+    /** See api/_handover-core.js */
+    async handOver(options) {
+      return fs ? handOver({ fs, ...options }) : { leads: 0, tasks: 0, left: 0 };
     },
     /** Force a fresh sign-in: revoke refresh tokens (validSince) and tell open CRM tabs */
     async signOutUser(uid) {
@@ -499,10 +471,12 @@ export async function handleTeam({ method, body, callerUid, store }) {
   }
 
   if (req.action === 'delete_team') {
+    // The clients first: if they cannot be moved the team stays, instead of leaving them on a team nobody works
+    const migratedLeads = await store.reassignLeads(req.teamId, req.fallbackTeamId);
     const teams = config.teams.filter((t) => t.id !== req.teamId);
     const updatedConfig = await store.saveAccess({ ...config, teams });
 
-    // 1. Reassign members whose desk was req.teamId
+    // Reassign members whose desk was req.teamId
     const fallbackDesk = req.fallbackTeamId === UNASSIGNED_DESK ? '' : req.fallbackTeamId;
     const members = await store.listMembers();
     for (const m of members) {
@@ -514,9 +488,6 @@ export async function handleTeam({ method, body, callerUid, store }) {
         }
       }
     }
-
-    // 2. Reassign leads in Firestore
-    const migratedLeads = await store.reassignLeads(req.teamId, req.fallbackTeamId);
 
     return {
       status: 200,
@@ -533,6 +504,14 @@ export async function handleTeam({ method, body, callerUid, store }) {
   const members = await store.listMembers();
   const blocked = checkChange(req, callerUid, members);
   if (blocked) return { status: 409, body: { error: blocked } };
+
+  if (req.action === 'handover') {
+    const from = members.find((m) => m.uid === req.uid);
+    const to = req.to === 'team' ? null : members.find((m) => m.uid === req.to && !m.disabled);
+    if (to === undefined) return { status: 400, body: { error: 'bad-request' } };
+    const moved = await store.handOver({ from, to, tasksTo: members.find((m) => m.uid === callerUid) || { uid: callerUid } });
+    return { status: 200, body: { ok: true, moved } };
+  }
 
   if (req.action === 'add') {
     const existing = await store.findByEmail(req.email);

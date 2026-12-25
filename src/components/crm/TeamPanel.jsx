@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { UserPlus, KeyRound, UserX, UserCheck, Trash2, RefreshCw, X, Users, ShieldCheck, Building, LogOut, Pencil } from 'lucide-react';
+import { UserPlus, KeyRound, UserX, UserCheck, Trash2, RefreshCw, X, Users, ShieldCheck, Building, LogOut, Pencil, ArrowLeftRight } from 'lucide-react';
 import { auth } from '../../firebase';
 import { listTeamMembers, teamAction, requestPasswordReset, logAuditEvent } from '../../firebaseService';
 import { DEFAULT_ACCESS } from '../../utils/accessModel';
@@ -138,6 +138,42 @@ function EditMemberModal({ isAr, member, self, busy, onClose, onSubmit }) {
   );
 }
 
+/** Stopping or removing someone: who takes their open clients and tasks */
+function LeaveModal({ isAr, member, action, openCount, colleagues, busy, onClose, onSubmit }) {
+  const [to, setTo] = useState('team');
+  const name = member.name || member.email;
+  const remove = action === 'remove';
+  const title = action === 'handover' ? (isAr ? `نقل عملاء ${name}` : `Move ${name}'s clients`)
+    : remove ? (isAr ? `شيل ${name} من الفريق` : `Remove ${name}`) : (isAr ? `إيقاف حساب ${name}` : `Disable ${name}`);
+  return (
+    <div className="tm-overlay" role="dialog" aria-modal="true" aria-labelledby="tm-leave-title" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <form className="tm-modal" onSubmit={(e) => { e.preventDefault(); if (!busy) onSubmit(to); }}>
+        <div className="tm-modal-head">
+          <h3 id="tm-leave-title">{title}</h3>
+          <button type="button" className="tm-icon-btn" onClick={onClose} aria-label={isAr ? 'إغلاق' : 'Close'} disabled={busy}><X size={18} /></button>
+        </div>
+        {action !== 'handover' && <p className="tm-note">{isAr ? 'هيخرج من لوحة التحكم فورًا، ومش هيقدر يدخل تاني.' : 'They are signed out now and cannot sign in again.'}</p>}
+        <label className="tm-field">
+          <span>{isAr ? 'مين ياخد عملاءه ومهامه المفتوحة؟' : 'Who takes their open clients and tasks?'}</span>
+          <select value={to} onChange={(e) => setTo(e.target.value)} disabled={busy}>
+            <option value="team">{isAr ? 'قايمة الفريق (أي زميل يستلمهم)' : "The team's queue"}</option>
+            {colleagues.map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email}</option>)}
+          </select>
+        </label>
+        <p className="tm-note">
+          {isAr
+            ? `${openCount ? `معاه ${openCount} عميل مفتوح على الأقل. ` : ''}العملاء اللي اتقفلوا أو اتخسروا بيفضلوا باسمه في التقارير.${to === 'team' ? ' مهامه المفتوحة هتيجي لك إنت.' : ''}`
+            : `Won and lost clients keep their name.${to === 'team' ? ' Their open tasks come to you.' : ''}`}
+        </p>
+        <div className="tm-modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>{isAr ? 'إلغاء' : 'Cancel'}</button>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? (isAr ? 'جاري النقل…' : 'Moving…') : action === 'handover' ? (isAr ? 'انقل العملاء' : 'Move clients') : remove ? (isAr ? 'شيله وانقل العملاء' : 'Remove and move') : (isAr ? 'أوقفه وانقل العملاء' : 'Disable and move')}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 export default function TeamPanel({ lang = 'ar', leads = [], triggerToast }) {
   const isAr = lang === 'ar';
   const confirm = useConfirm();
@@ -196,9 +232,7 @@ export default function TeamPanel({ lang = 'ar', leads = [], triggerToast }) {
   };
 
   const act = async (m, action, extra = {}) => {
-    if (action === 'remove' && !await confirm({ message: isAr ? `شيل ${m.name || m.email} من الفريق؟ مش هيقدر يدخل لوحة التحكم تاني.` : `Remove ${m.email} from the team?`, tone: 'danger' })) return;
     if (action === 'signout' && !await confirm({ message: isAr ? `تسجيل خروج ${m.name || m.email} من كل الأجهزة؟ هيطلب منه يدخل الإيميل والباسورد تاني، وصلاحياته هتتحدث.` : `Sign ${m.email} out everywhere? They will sign in again with their current access.`, tone: 'danger' })) return;
-    if (action === 'disable' && !await confirm({ message: isAr ? `إيقاف حساب ${m.name || m.email}؟ هيخرج من لوحة التحكم فورًا.` : `Disable ${m.email}?`, tone: 'danger' })) return;
     setBusyUid(m.uid);
     const res = await teamAction({ action, uid: m.uid, ...extra });
     setBusyUid(null);
@@ -206,12 +240,43 @@ export default function TeamPanel({ lang = 'ar', leads = [], triggerToast }) {
     const done = {
       role: isAr ? 'تم تحديث الدور والفريق — هيطلب منه يسجّل دخول تاني' : 'Role and desk updated — they will sign in again',
       signout: isAr ? 'اتعمل تسجيل خروج — هيدخل بياناته تاني' : 'Signed out — they will sign in again',
-      disable: isAr ? 'الحساب اتوقف' : 'Account disabled',
-      enable: isAr ? 'الحساب اتفعّل' : 'Account enabled',
-      remove: isAr ? 'اتشال من الفريق' : 'Removed from the team'
+      enable: isAr ? 'الحساب اتفعّل' : 'Account enabled'
     }[action];
     toast(done);
     audit(`TEAM_${action.toUpperCase()}`, m.uid, { email: m.email, from: m.role, ...extra });
+    load();
+  };
+
+  // Stop their access first, then move the clients; they leave the list only once every client has moved
+  const [leaving, setLeaving] = useState(null); // { member, action }
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const leave = async (to) => {
+    const { member: m, action } = leaving;
+    setLeaveBusy(true);
+    const stop = (error, stage) => {
+      setLeaveBusy(false);
+      setLeaving(null);
+      const why = error ? errorText(error, isAr) : (isAr ? 'في عملاء ما اتنقلوش' : 'Some clients did not move');
+      toast(stage === 'access' ? why : (isAr ? `${why}. الحساب واقف، وتقدر تكمّل من زرار «نقل عملاءه».` : `${why}. The account is disabled; use “Move clients” to finish.`), 'error');
+      load();
+    };
+    if (action !== 'handover' && !m.disabled) {
+      const off = await teamAction({ action: 'disable', uid: m.uid });
+      if (!off.ok) { stop(off.error, 'access'); return; }
+      audit('TEAM_DISABLE', m.uid, { email: m.email, from: m.role });
+    }
+    const res = await teamAction({ action: 'handover', uid: m.uid, to });
+    if (!res.ok || res.moved?.left) { stop(res.ok ? null : res.error, 'clients'); return; }
+    audit('TEAM_HANDOVER', m.uid, { email: m.email, to, leads: res.moved.leads, tasks: res.moved.tasks });
+    if (action === 'remove') {
+      const gone = await teamAction({ action: 'remove', uid: m.uid });
+      if (!gone.ok) { stop(gone.error, 'access'); return; }
+      audit('TEAM_REMOVE', m.uid, { email: m.email, from: m.role });
+    }
+    setLeaveBusy(false);
+    setLeaving(null);
+    const head = { disable: isAr ? 'الحساب اتوقف. ' : 'Account disabled. ', remove: isAr ? 'اتشال من الفريق. ' : 'Removed. ', handover: '' }[action];
+    toast(isAr ? `${head}اتنقل ${res.moved.leads} عميل و${res.moved.tasks} مهمة` : `${head}${res.moved.leads} clients and ${res.moved.tasks} tasks moved`);
     load();
   };
 
@@ -423,13 +488,16 @@ export default function TeamPanel({ lang = 'ar', leads = [], triggerToast }) {
                                   <LogOut size={16} />
                                 </button>
                               )}
+                              {!self && m.disabled && (
+                                <button type="button" className="tm-icon-btn" onClick={() => setLeaving({ member: m, action: 'handover' })} disabled={busy} title={isAr ? 'نقل عملاءه' : 'Move clients'} aria-label={isAr ? `نقل عملاء ${m.name || m.email}` : `Move clients of ${m.email}`}><ArrowLeftRight size={16} /></button>
+                              )}
                               {!self && (m.disabled ? (
                                 <button type="button" className="tm-icon-btn" onClick={() => act(m, 'enable')} disabled={busy} title={isAr ? 'تفعيل' : 'Enable'}><UserCheck size={16} /></button>
                               ) : (
-                                <button type="button" className="tm-icon-btn" onClick={() => act(m, 'disable')} disabled={busy} title={isAr ? 'إيقاف' : 'Disable'}><UserX size={16} /></button>
+                                <button type="button" className="tm-icon-btn" onClick={() => setLeaving({ member: m, action: 'disable' })} disabled={busy} title={isAr ? 'إيقاف' : 'Disable'}><UserX size={16} /></button>
                               ))}
                               {!self && (
-                                <button type="button" className="tm-icon-btn tm-danger" onClick={() => act(m, 'remove')} disabled={busy} title={isAr ? 'شيل من الفريق' : 'Remove from team'}><Trash2 size={16} /></button>
+                                <button type="button" className="tm-icon-btn tm-danger" onClick={() => setLeaving({ member: m, action: 'remove' })} disabled={busy} title={isAr ? 'شيل من الفريق' : 'Remove from team'}><Trash2 size={16} /></button>
                               )}
                             </div>
                           </td>
@@ -470,6 +538,19 @@ export default function TeamPanel({ lang = 'ar', leads = [], triggerToast }) {
 
       {editing && (
         <EditMemberModal isAr={isAr} member={editing} self={editing.uid === me} busy={editBusy} onClose={() => setEditing(null)} onSubmit={saveProfile} />
+      )}
+
+      {leaving && (
+        <LeaveModal
+          isAr={isAr}
+          member={leaving.member}
+          action={leaving.action}
+          openCount={leads.filter((l) => l.ownerUid === leaving.member.uid && !l.isArchived && !['closed', 'lost'].includes(l.status)).length}
+          colleagues={(members || []).filter((x) => x.uid !== leaving.member.uid && !x.disabled)}
+          busy={leaveBusy}
+          onClose={() => setLeaving(null)}
+          onSubmit={leave}
+        />
       )}
 
       {adding && (

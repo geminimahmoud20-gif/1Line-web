@@ -66,7 +66,8 @@ export function firestoreCaller(sa) {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
   const projectId = sa?.project_id || FIREBASE_PROJECT_ID;
   const base = `${host ? `http://${host}` : 'https://firestore.googleapis.com'}/v1/projects/${projectId}/databases/(default)/documents`;
-  return async (method, path, body) => fetch(`${base}/${path}`, {
+  // «:runQuery» and «:commit» follow the address directly, with no slash
+  return async (method, path, body) => fetch(`${base}${path.startsWith(':') ? '' : '/'}${path}`, {
     method,
     headers: { authorization: `Bearer ${host ? 'owner' : await accessToken(sa)}`, 'content-type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined
