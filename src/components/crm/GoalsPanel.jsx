@@ -1,8 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Target, Pencil, Check, Users, Building } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
-import { GOAL_KEYS, SIDES, STATUS_LABEL, goalProgress, myGoalRows } from '../../utils/goals';
+import { GOAL_KEYS, SIDES, STATUS_LABEL, goalProgress, goalLeads, myGoalRows } from '../../utils/goals';
+import { useReportList } from '../../hooks/useReportList';
 import { EmptyState } from '../ui';
+import ReportListDrawer from './ReportListDrawer';
+import ReportNumber from './ReportNumber';
 import SideReports from './SideReports';
 import './goals-panel.css';
 import './performance-report.css';
@@ -11,15 +14,15 @@ const num = (n) => Number(n || 0).toLocaleString('en-US');
 const keyName = (id, isAr) => { const k = GOAL_KEYS.find((g) => g.id === id); return isAr ? k.ar : k.en; };
 const sideIcon = (id) => (id === 'seller' ? Building : Users);
 
-/** One goal: the bar, a marker where the month's pace says it should be, and where it is heading */
-function GoalBar({ row, isAr }) {
+/** One goal: the bar, a marker where the month's pace says it should be, and where it is heading. onOpen(key, name) opens the clients behind it */
+function GoalBar({ row, isAr, onOpen }) {
   const L = (ar, en) => (isAr ? ar : en);
   const label = STATUS_LABEL[row.status];
   return (
     <li className={`gl-row is-${row.status}`}>
       <div className="gl-row__top">
         <span>{keyName(row.key, isAr)}</span>
-        <b>{num(row.actual)} <small>/ {num(row.target)}</small></b>
+        <b><ReportNumber n={row.actual} label={keyName(row.key, isAr)} onOpen={onOpen && (() => onOpen(row.key, keyName(row.key, isAr)))} /> <small>/ {num(row.target)}</small></b>
       </div>
       <div className="gl-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, row.pct)} aria-label={keyName(row.key, isAr)}>
         <i style={{ width: `${Math.min(100, row.pct)}%` }} />
@@ -156,9 +159,10 @@ function Editor({ goals, people, isAr, onSave, onCancel, saving }) {
 }
 
 /** «الأهداف»: this month's team and per-person goals against the pace, split buyer/seller; managers edit them */
-export default function GoalsPanel({ side: openSide, onSide, leads = [], members = [], me, canManage = false, lang = 'ar', triggerToast }) {
+export default function GoalsPanel({ side: openSide, onSide, leads = [], members = [], me, canManage = false, lang = 'ar', onOpenLead, triggerToast }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
+  const drawer = useReportList();
   const { goals, ready, save } = useGoals();
   const [now] = useState(() => Date.now());
   const [editing, setEditing] = useState(false);
@@ -197,24 +201,27 @@ export default function GoalsPanel({ side: openSide, onSide, leads = [], members
 
       {!editing && hasGoals && <SideReports side={openSide} onSide={onSide} isAr={isAr}>{(s) => {
         const { team, people: sidePeople } = progress[s.id];
+        const opener = (who, uid) => (key, name) => drawer.show(`${who}: ${name}`, goalLeads(leads, s.id, key, { uid, now }));
+        const nameOf = (p) => p.name || people.find((x) => x.uid === p.uid)?.name || p.uid.slice(0, 6);
         if (!team.length && !sidePeople.length) return <EmptyState title={L('لسه مفيش أهداف للقسم ده', 'No goals for this side yet')} />;
         return (
           <>
             {team.length > 0 && (
               <div className="gl-card">
                 <h4>{L('الفريق كله', 'Whole team')}</h4>
-                <ul className="gl-list">{team.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
+                <ul className="gl-list">{team.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} onOpen={opener(L('الفريق كله', 'Whole team'))} />)}</ul>
               </div>
             )}
             {sidePeople.filter((p) => p.rows.length).map((p) => (
               <div key={p.uid} className="gl-card">
-                <h4>{p.name || people.find((x) => x.uid === p.uid)?.name || p.uid.slice(0, 6)}</h4>
-                <ul className="gl-list">{p.rows.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
+                <h4>{nameOf(p)}</h4>
+                <ul className="gl-list">{p.rows.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} onOpen={opener(nameOf(p), p.uid)} />)}</ul>
               </div>
             ))}
           </>
         );
       }}</SideReports>}
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </section>
   );
 }

@@ -16,8 +16,14 @@ import {
   calculateExclusivityAlerts,
   generateCmaReport
 } from '../../utils/propertyDeepReports';
+import { countText } from '../../utils/sideReport';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
 import { getNormalizedPropertyStatus } from '../../utils/crmLeadViews';
+import { useReportList } from '../../hooks/useReportList';
+import { propertyRows } from '../../utils/listRows';
+import { areaNameOf } from '../../utils/areaLookup';
+import { getAreas } from '../../utils/areasData';
+import ReportListDrawer from './ReportListDrawer';
 import { loadExclusiveMap } from '../../services/propertyPrivate';
 import { Badge, Button, KpiRow, KpiTile } from '../ui';
 import './property-deep-reports.css';
@@ -27,6 +33,7 @@ export default function PropertyDeepReportsPanel({
   leads = [],
   lang = 'ar',
   seesPhones = false,
+  onOpenLead,
   triggerToast
 }) {
   const isAr = lang === 'ar';
@@ -48,6 +55,15 @@ export default function PropertyDeepReportsPanel({
 
   // 1. Calculations
   const domReport = useMemo(() => calculateDaysOnMarket(properties), [properties]);
+  const drawer = useReportList();
+  // The listings behind an age bracket, oldest first, each with its days on the market
+  const openAges = (title, ...brackets) => {
+    const days = new Map(domReport.items.filter((d) => !brackets.length || brackets.includes(d.bracket)).map((d) => [d.id, d.dom]));
+    const list = properties.filter((p) => p && days.has(String(p.id))).sort((a, b) => days.get(String(b.id)) - days.get(String(a.id)));
+    const areas = getAreas();
+    const areaNames = Object.fromEntries(list.map((p) => [p.areaKey, areaNameOf(p.areaKey, areas, isAr) || '']));
+    drawer.showRows(title, propertyRows(list, { isAr, areaNames, noteOf: (p) => L(`معروض من ${days.get(String(p.id))} يوم`, `Listed ${days.get(String(p.id))}d ago`) }));
+  };
   const demandDensity = useMemo(() => calculateBuyerDemandDensity(properties, leads), [properties, leads]);
   const mergedForExclusivity = useMemo(() => (
     exclusiveMap
@@ -115,13 +131,13 @@ export default function PropertyDeepReportsPanel({
           {/* Summary KPIs */}
           <KpiRow label={L('ملخص أعمار المخزون', 'Days-on-market summary')}>
             <KpiTile label={L('متوسط فترة العرض الإجمالية', 'Overall avg DOM')} value={domReport.avgDom}
-              unit={L('يوم', 'days')} tone="info" icon={<Clock size={16} />} />
+              unit={L('يوم', 'days')} tone="info" icon={<Clock size={16} />} onClick={() => openAges(L('كل المخزون المعروض', 'All live listings'))} />
             <KpiTile label={L('مخزون نشط جديد (< 30 يوم)', 'Fresh (< 30d)')} value={domReport.brackets.freshCount}
-              tone="success" icon={<CheckCircle2 size={16} />} />
+              tone="success" icon={<CheckCircle2 size={16} />} onClick={() => openAges(L('أقل من 30 يوم', 'Under 30 days'), 'fresh')} />
             <KpiTile label={L('ناضج وبطيء (30-90 يوم)', 'Mature (30-90d)')} value={domReport.brackets.matureCount + domReport.brackets.slowCount}
-              tone="warning" icon={<Hourglass size={16} />} />
+              tone="warning" icon={<Hourglass size={16} />} onClick={() => openAges(L('من 30 لـ 90 يوم', '30 to 90 days'), 'mature', 'slow')} />
             <KpiTile label={L('مخزون راكد (> 90 يوم)', 'Stale (> 90d)')} value={domReport.brackets.staleCount}
-              tone="danger" icon={<AlertTriangle size={16} />} />
+              tone="danger" icon={<AlertTriangle size={16} />} onClick={() => openAges(L('أكتر من 90 يوم', 'Over 90 days'), 'stale')} />
           </KpiRow>
 
           {/* Stale List Warning */}
@@ -168,9 +184,9 @@ export default function PropertyDeepReportsPanel({
                     </span>
                   </div>
                   <div className="pdr-row-side">
-                    <Badge tone={d.demandLevel === 'high' ? 'success' : d.demandLevel === 'medium' ? 'accent' : 'muted'}>
-                      {d.readyBuyersCount} {L('مشترين جاهزين', 'Ready buyers')}
-                    </Badge>
+                    {d.readyBuyersCount > 0
+                      ? <Button size="sm" variant="secondary" onClick={() => drawer.show(d.title, d.buyers)}>{countText(d.readyBuyersCount, isAr)} {L('مناسبين', d.readyBuyersCount === 1 ? 'fits' : 'fit')}</Button>
+                      : <Badge tone="neutral">{L('مفيش مشتري مناسب', 'No matching buyer')}</Badge>}
                     {d.priceGapPct > 5 && (
                       <span className="pdr-row-flag">
                         + {d.priceGapPct}% {L('أعلى من ميزانية المشترين', 'above buyers')}
@@ -197,7 +213,7 @@ export default function PropertyDeepReportsPanel({
               </p>
             </div>
             {urgentExclusivityCount > 0 && (
-              <Badge tone="danger">⚠️ {urgentExclusivityCount} {L('حصريات منتهية أو تنتهي خلال 15 يوماً', 'expired or expiring in 15d')}</Badge>
+              <Badge tone="danger">{urgentExclusivityCount} {L('حصريات منتهية أو تنتهي خلال 15 يوماً', 'expired or expiring in 15d')}</Badge>
             )}
           </div>
 
@@ -299,6 +315,7 @@ export default function PropertyDeepReportsPanel({
           )}
         </div>
       )}
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </div>
   );
 }

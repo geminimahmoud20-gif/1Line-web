@@ -137,6 +137,7 @@ export function calculateBuyerDemandDensity(properties = [], leads = []) {
       areaKey: propArea,
       type: propType,
       readyBuyersCount: matches.length,
+      buyers: matches,
       avgBuyerBudget,
       priceGapPct,
       demandLevel: matches.length >= 5 ? 'high' : matches.length >= 2 ? 'medium' : 'low'

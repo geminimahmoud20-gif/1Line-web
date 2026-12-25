@@ -42,13 +42,22 @@ export function listBehind(what, { subset = [], tasks = [], range, now = Date.no
     : { leads: metricLeads(subset, r, what.id, now, what.key) };
 }
 
-export const listSize = ({ leads, tasks }) => (leads || tasks || []).length;
+export const listSize = ({ leads, tasks, rows }) => (leads || tasks || rows || []).length;
+
+const NOUNS = {
+  lead: ['عميل', 'عملاء', 'client'],
+  task: ['مهمة', 'مهام', 'task'],
+  listing: ['عقار', 'عقارات', 'listing'],
+  request: ['طلب', 'طلبات', 'request'],
+  person: ['شخص', 'أشخاص', 'person'],
+  area: ['منطقة', 'مناطق', 'area'],
+  dept: ['قسم', 'أقسام', 'department']
+};
 
 /** «1 عميل», «3 عملاء», «12 عميل» */
 export function countText(n, isAr = true, kind = 'lead') {
   const num = Number(n).toLocaleString('en-US');
-  if (!isAr) return `${num} ${kind === 'task' ? 'task' : 'client'}${n === 1 ? '' : 's'}`;
-  const few = n >= 3 && n <= 10;
-  if (kind === 'task') return `${num} ${few ? 'مهام' : 'مهمة'}`;
-  return `${num} ${few ? 'عملاء' : 'عميل'}`;
+  const [one, few, en] = NOUNS[kind] || NOUNS.lead;
+  if (!isAr) return `${num} ${n === 1 ? en : kind === 'person' ? 'people' : `${en}s`}`;
+  return `${num} ${n >= 3 && n <= 10 ? few : one}`;
 }

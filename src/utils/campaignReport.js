@@ -49,22 +49,28 @@ export function campaignReport(leads = [], { by = 'campaign', range = null, days
   }
   for (const row of rows.values()) {
     row.clients = [];
+    // One request per person behind each number: the one that got there, or their latest
+    row.lists = { leads: [], contacted: [], visits: [], closed: [], lost: [] };
     for (const [pk, reqs] of (row.people || new Map()).entries()) {
       row.leads += 1;
-      if (reqs.some((l) => reachedAny(l, CONTACTED))) row.contacted += 1;
+      const contacted = reqs.find((l) => reachedAny(l, CONTACTED));
+      if (contacted) { row.contacted += 1; row.lists.contacted.push(contacted); }
       const visited = reqs.filter((l) => reachedAny(l, VISITED));
-      if (visited.length) { row.visits += 1; row.toVisit.push(Math.min(...visited.map((l) => msToReach(l, VISITED)))); }
-      if (reqs.some((l) => l.status === 'closed')) row.closed += 1;
+      if (visited.length) { row.visits += 1; row.lists.visits.push(visited[0]); row.toVisit.push(Math.min(...visited.map((l) => msToReach(l, VISITED)))); }
+      const closed = reqs.find((l) => l.status === 'closed');
+      if (closed) { row.closed += 1; row.lists.closed.push(closed); }
       // Lost only when every one of their requests is lost (one still open means the person is still being worked)
       const allLost = reqs.every((l) => l.status === 'lost');
       let lostReason = null;
       if (allLost) {
         row.lost += 1;
+        row.lists.lost.push(reqs[reqs.length - 1]);
         lostReason = reqs[reqs.length - 1].lostReason || 'other';
         row.reasons[lostReason] = (row.reasons[lostReason] || 0) + 1;
       }
       // The latest request stands for the person: their current name, phone and stage
       const latest = reqs.reduce((a, b) => (leadCreatedMs(b) >= leadCreatedMs(a) ? b : a));
+      row.lists.leads.push(latest);
       row.clients.push({
         id: latest.id ?? pk,
         name: latest.name || '',
@@ -116,6 +122,9 @@ export function campaignReport(leads = [], { by = 'campaign', range = null, days
 }
 
 /** Totals row for the same rows */
+/** The clients behind a total over several rows ('leads', 'contacted', 'visits', 'closed', 'lost') */
+export const campaignLeads = (rows = [], id) => rows.flatMap((r) => r.lists?.[id] || []);
+
 export function campaignTotals(rows = []) {
   const t = rows.reduce((s, r) => ({ contacts: s.contacts + (r.contacts || 0), leads: s.leads + r.leads, requests: s.requests + (r.requests || 0), contacted: s.contacted + r.contacted, visits: s.visits + r.visits, closed: s.closed + r.closed, spend: s.spend + r.spend, wonCommission: s.wonCommission + (r.wonCommission || 0), expectedCommission: s.expectedCommission + (r.expectedCommission || 0) }), { contacts: 0, leads: 0, requests: 0, contacted: 0, visits: 0, closed: 0, spend: 0, wonCommission: 0, expectedCommission: 0 });
   return { ...t, costPerLead: t.spend && t.leads ? Math.round(t.spend / t.leads) : 0, costPerVisit: t.spend && t.visits ? Math.round(t.spend / t.visits) : 0, returnPerEgp: t.spend && t.wonCommission ? Math.round((t.wonCommission / t.spend) * 100) / 100 : 0 };
@@ -136,6 +145,6 @@ export function typeSummary(rows = []) {
   labels.other = 'أخرى';
   return [...CAMPAIGN_TYPES.map((t) => t.id), 'other']
     .filter((id) => groups.has(id))
-    .map((id) => ({ type: id, label: labels[id], campaigns: groups.get(id).length, ...campaignTotals(groups.get(id)) }))
+    .map((id) => ({ type: id, rows: groups.get(id), label: labels[id], campaigns: groups.get(id).length, ...campaignTotals(groups.get(id)) }))
     .filter((g) => g.leads > 0 || g.spend > 0);
 }

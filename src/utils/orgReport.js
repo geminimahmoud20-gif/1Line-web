@@ -13,6 +13,16 @@ const OPEN = new Set(['new', 'contacted', 'site_visit', 'negotiating', 'closing'
 const IDLE_MS = 48 * 3600000;
 const isOpen = (l) => l && !l.isArchived && OPEN.has(l.status || 'new');
 
+const isIdle = (l, now) => now - (toMs(l.lastActivityAt) || toMs(l.updatedAt) || leadCreatedMs(l) || 0) > IDLE_MS;
+
+/** The open clients behind a load number. owners: uids ('' = nobody holds them); side: 'seller' | 'buyer'; idle: untouched for 48 hours */
+export function orgLeads(leads = [], owners = [], { side = '', idle = false, now = Date.now() } = {}) {
+  const held = new Set(owners);
+  return leads.filter((l) => isOpen(l) && held.has(l.ownerUid || '')
+    && (!side || (side === 'seller') === Boolean(isSellerLead(l)))
+    && (!idle || isIdle(l, now)));
+}
+
 /** What a permission makes someone responsible for, in the order a reader thinks of the job */
 export const DUTIES = [
   { perm: 'ld.manage', ar: 'يوزّع العملاء الجداد على الفريق ويتابع إن محدش متأخر' },
@@ -78,8 +88,7 @@ export function orgReport(leads = [], members = [], access = {}, capacity = {}, 
     const p = load[uid] || (load[uid] = { open: 0, sellers: 0, buyers: 0, idle: 0, newToday: 0 });
     p.open += 1;
     if (isSellerLead(l)) p.sellers += 1; else p.buyers += 1;
-    const touched = toMs(l.lastActivityAt) || toMs(l.updatedAt) || leadCreatedMs(l) || 0;
-    if (now - touched > IDLE_MS) p.idle += 1;
+    if (isIdle(l, now)) p.idle += 1;
   }
 
   const people = members.filter((m) => m && m.uid).map((m) => {
@@ -108,6 +117,7 @@ export function orgReport(leads = [], members = [], access = {}, capacity = {}, 
     return {
       id: id || '—', label: teamName[id] || id || 'من غير فريق',
       managers: inTeam.filter((p) => p.tier === 'manager'), people: inTeam.filter((p) => p.tier === 'sales'),
+      counted: counted.map((p) => p.uid),
       open, capacity: cap, pct: cap ? Math.round((open / cap) * 100) : 0,
     };
   }).sort((a, b) => b.pct - a.pct);

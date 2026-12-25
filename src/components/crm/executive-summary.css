@@ -32,10 +32,11 @@
 .xs-drop > span { flex: 1 1 12rem; }
 
 .xs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-1); }
-.xs-list button { inline-size: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-2); min-block-size: var(--ui-touch); padding: var(--ui-s-2) var(--ui-s-3); text-align: start; cursor: pointer; background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); color: var(--ui-text-3); font-family: var(--ui-font); }
+.xs-list button, .xs-list__row { inline-size: 100%; display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-2); min-block-size: var(--ui-touch); padding: var(--ui-s-2) var(--ui-s-3); text-align: start; cursor: pointer; background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); color: var(--ui-text-3); font-family: var(--ui-font); text-decoration: none; }
+div.xs-list__row { cursor: default; }
 .xs-list button:disabled { cursor: default; }
-.xs-list button:hover { background: var(--ui-surface-hover); }
-.xs-list button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
+.xs-list button:hover, a.xs-list__row:hover { background: var(--ui-surface-hover); }
+.xs-list button:focus-visible, a.xs-list__row:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .xs-list span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .xs-list b { font-size: var(--ui-fs-3); color: var(--ui-text); }
 .xs-list small { font-size: var(--ui-fs-1); color: var(--ui-text-2); }

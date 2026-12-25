@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshCw, Wallet, Users, Target, Handshake, Megaphone } from 'lucide-react';
-import { marketingMonthly } from '../../utils/marketingMonthly';
+import { useReportList } from '../../hooks/useReportList';
+import { marketingMonthly, monthlyLeads } from '../../utils/marketingMonthly';
 import { loadMonthlySpend, saveMonthlySpend, pullMetaMonthly } from '../../firebaseLazy';
+import ReportListDrawer from './ReportListDrawer';
+import ReportNumber from './ReportNumber';
 import { Button, KpiRow, KpiTile, ColumnChart, AreaChart, BarList, Donut, Badge } from '../ui';
 import './report-dash.css';
 
@@ -18,9 +21,11 @@ const monthName = (key, isAr, withYear = true) => {
  * «التسويق بالشهر»: per month, what marketing cost (Facebook pulled from the ad account + every other channel typed
  * in) against the clients who arrived that month and how far they got. Managers pull and edit the spend.
  */
-export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canManage = false, triggerToast, initialSpend = null }) {
+export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canManage = false, onOpenLead, triggerToast, initialSpend = null }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
+  const drawer = useReportList();
+  const [now] = useState(() => Date.now());
   const [spend, setSpend] = useState(initialSpend); // null: not read (yet, or not allowed)
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -32,7 +37,7 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
     return () => { alive = false; };
   }, []);
 
-  const r = useMemo(() => marketingMonthly(leads, spend || {}), [leads, spend]);
+  const r = useMemo(() => marketingMonthly(leads, spend || {}, { now }), [leads, spend, now]);
 
   const save = async (next) => {
     const prev = spend;
@@ -79,14 +84,29 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
   const labels = oldestFirst.map((m) => monthName(m.month, isAr, false));
   const trend = (k) => oldestFirst.map((m) => m[k]);
   const thisMonth = r.rows[0];
+  const behind = (id, opts) => monthlyLeads(leads, id, { ...opts, now });
+  const NAMES = { leads: L('عملاء جداد', 'New clients'), ads: L('من الإعلانات', 'From ads'), qualified: L('مؤهلين', 'Qualified'), visits: L('معاينات', 'Viewings'), deals: L('صفقات', 'Deals'), owners: L('ملاك', 'Owners'), buyers: L('مشترين', 'Buyers') };
+  const six = L('آخر 6 شهور', '6 months');
+  const cell = (row, id) => {
+    const when = row.month ? monthName(row.month, isAr) : six;
+    return <ReportNumber n={row[id]} label={`${NAMES[id]} ${when}`} onOpen={() => drawer.show(`${NAMES[id]} · ${when}`, behind(id, { month: row.month }))} />;
+  };
+  const openAds = (id) => drawer.show(`${NAMES[id]} · ${L('من الإعلانات', 'from ads')}`, behind(id, { ads: true }));
+  const openMonth = (i) => {
+    const month = oldestFirst[i].month;
+    drawer.showGroups(monthName(month, isAr), ['leads', 'qualified', 'visits'].map((id) => ({ title: NAMES[id], leads: behind(id, { month }) })));
+  };
+  const tip = { closeLabel: L('إغلاق', 'Close'), infoLabel: L('إزاي بيتحسب؟', 'How is it counted?') };
 
   return (
     <div className="rd">
       <KpiRow label={L('أرقام التسويق', 'Marketing figures')}>
         <KpiTile label={L('الصرف (آخر 6 شهور)', 'Spend (6 months)')} value={t.spend || null} unit={L('ج', 'EGP')} icon={<Wallet size={18} />} tone="accent" trend={trend('spend')} hint={L(`الشهر ده ${money(thisMonth.spend)}`, `this month ${money(thisMonth.spend)}`)} emptyText={L('مش متسجّل', 'not entered')} />
-        <KpiTile label={L('عملاء من الإعلانات', 'Clients from ads')} value={t.ads} icon={<Users size={18} />} tone="info" trend={trend('ads')} hint={L(`ملاك ${num(t.adOwners)} · مشترين ${num(t.adBuyers)}`, `owners ${t.adOwners} · buyers ${t.adBuyers}`)} />
-        <KpiTile label={L('تكلفة العميل المؤهل', 'Cost per qualified')} value={t.costPerQualified || null} unit={L('ج', 'EGP')} icon={<Target size={18} />} tone="success" trend={trend('costPerQualified')} hint={L(`العميل ${money(t.costPerLead)} · المعاينة ${money(t.costPerVisit)}`, `lead ${money(t.costPerLead)}`)} emptyText="—" />
-        <KpiTile label={L('تكلفة الصفقة', 'Cost per deal')} value={t.costPerDeal || null} unit={L('ج', 'EGP')} icon={<Handshake size={18} />} tone="warning" hint={L(`${num(t.adDeals)} صفقة من الإعلانات`, `${t.adDeals} deals from ads`)} emptyText="—" />
+        <KpiTile label={L('عملاء من الإعلانات', 'Clients from ads')} value={t.ads} icon={<Users size={18} />} tone="info" trend={trend('ads')} hint={L(`ملاك ${num(t.adOwners)} · مشترين ${num(t.adBuyers)}`, `owners ${t.adOwners} · buyers ${t.adBuyers}`)} onClick={() => openAds('ads')} />
+        <KpiTile label={L('تكلفة العميل المؤهل', 'Cost per qualified')} value={t.costPerQualified || null} unit={L('ج', 'EGP')} icon={<Target size={18} />} tone="success" trend={trend('costPerQualified')} hint={L(`العميل ${money(t.costPerLead)} · المعاينة ${money(t.costPerVisit)}`, `lead ${money(t.costPerLead)}`)} emptyText="—"
+          {...tip} info={L('صرف آخر 6 شهور على عدد عملاء الإعلانات اللي اتكلمنا معاهم أو أكتر. بيفتح العملاء المؤهلين دول.', 'Spend of the last 6 months over the ad clients who were at least contacted. Opens those clients.')} onClick={() => openAds('qualified')} />
+        <KpiTile label={L('تكلفة الصفقة', 'Cost per deal')} value={t.costPerDeal || null} unit={L('ج', 'EGP')} icon={<Handshake size={18} />} tone="warning" hint={L(`${num(t.adDeals)} صفقة من الإعلانات`, `${t.adDeals} deals from ads`)} emptyText="—"
+          {...tip} info={L('صرف آخر 6 شهور على صفقات عملاء الإعلانات. بيفتح الصفقات دي.', 'Spend of the last 6 months over the deals from ad clients. Opens those deals.')} onClick={() => openAds('deals')} />
       </KpiRow>
 
       <div className="rd-grid">
@@ -111,11 +131,11 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
             <h3 id="mk-funnel" className="rd-card__title">{L('عملاء الإعلانات وصلوا لحد فين', 'How far ad clients got')}</h3>
             <p className="rd-card__sub">{L('آخر 6 شهور، وكل خطوة بتكلفتها', 'Last 6 months, with the cost of each step')}</p>
           </div>
-          <BarList ariaLabel={L('قمع عملاء الإعلانات', 'Ad clients funnel')} items={[
+          <BarList ariaLabel={L('قمع عملاء الإعلانات', 'Ad clients funnel')} onSelect={(it) => openAds(it.id)} items={[
             { id: 'ads', label: L('عملاء من الإعلانات', 'From ads'), value: t.ads, note: t.costPerLead ? `${num(t.costPerLead)} ج` : '', tone: 'info' },
-            { id: 'q', label: L('مؤهلين', 'Qualified'), value: t.adQualified, note: t.costPerQualified ? `${num(t.costPerQualified)} ج` : '', tone: 'accent' },
-            { id: 'v', label: L('معاينات', 'Viewings'), value: t.adVisits, note: t.costPerVisit ? `${num(t.costPerVisit)} ج` : '', tone: 'success' },
-            { id: 'd', label: L('صفقات', 'Deals'), value: t.adDeals, note: t.costPerDeal ? `${num(t.costPerDeal)} ج` : '', tone: 'warning' },
+            { id: 'qualified', label: L('مؤهلين', 'Qualified'), value: t.adQualified, note: t.costPerQualified ? `${num(t.costPerQualified)} ج` : '', tone: 'accent' },
+            { id: 'visits', label: L('معاينات', 'Viewings'), value: t.adVisits, note: t.costPerVisit ? `${num(t.costPerVisit)} ج` : '', tone: 'success' },
+            { id: 'deals', label: L('صفقات', 'Deals'), value: t.adDeals, note: t.costPerDeal ? `${num(t.costPerDeal)} ج` : '', tone: 'warning' },
           ]} />
           {t.adOwners + t.adBuyers > 0 && (
             <Donut size={112} centerLabel={L('من الإعلانات', 'from ads')} ariaLabel={L('ملاك ومشترين من الإعلانات', 'Owners and buyers from ads')}
@@ -129,7 +149,7 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
           <h3 id="mk-clients" className="rd-card__title"><Megaphone size={18} aria-hidden="true" /> {L('العملاء الجداد بالشهر وجودتهم', 'New clients by month')}</h3>
           <p className="rd-card__sub">{L('كل العملاء (إعلانات وغيرها)، متابَعين لحد النهارده', 'All clients, followed to today')}</p>
         </div>
-        <AreaChart smooth labels={labels} ariaLabel={L('العملاء الجداد والمؤهلين والمعاينات بالشهر', 'New, qualified and viewings by month')} series={[
+        <AreaChart smooth labels={labels} onSelect={openMonth} hint={L('دوس على شهر يفتح عملاءه', 'Press a month to open its clients')} ariaLabel={L('العملاء الجداد والمؤهلين والمعاينات بالشهر', 'New, qualified and viewings by month')} series={[
           { id: 'leads', label: L('عملاء جداد', 'New clients'), values: trend('leads'), tone: 'info' },
           { id: 'q', label: L('مؤهلين', 'Qualified'), values: trend('qualified'), tone: 'accent' },
           { id: 'v', label: L('معاينات', 'Viewings'), values: trend('visits'), tone: 'success' },
@@ -160,19 +180,19 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
                         onBlur={() => commitOther(m.month)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
                     ) : money(m.other)}
                   </td>
-                  <td>{num(m.leads)} <small>({L('ملاك', 'o')} {m.owners} · {L('مشترين', 'b')} {m.buyers})</small></td>
-                  <td>{num(m.ads)}</td>
-                  <td>{num(m.qualified)} <Badge tone={m.qualifiedPct >= 40 ? 'success' : m.qualifiedPct >= 25 ? 'warning' : 'neutral'}>{m.qualifiedPct}%</Badge></td>
-                  <td>{num(m.visits)} <small>({m.visitPct}%)</small></td>
-                  <td>{num(m.deals)}</td>
+                  <td>{cell(m, 'leads')} <small>({L('ملاك', 'o')} {cell(m, 'owners')} · {L('مشترين', 'b')} {cell(m, 'buyers')})</small></td>
+                  <td>{cell(m, 'ads')}</td>
+                  <td>{cell(m, 'qualified')} <Badge tone={m.qualifiedPct >= 40 ? 'success' : m.qualifiedPct >= 25 ? 'warning' : 'neutral'}>{m.qualifiedPct}%</Badge></td>
+                  <td>{cell(m, 'visits')} <small>({m.visitPct}%)</small></td>
+                  <td>{cell(m, 'deals')}</td>
                   <td>{money(m.costPerQualified)}</td>
                   <td>{money(m.costPerDeal)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot><tr>
-              <th scope="row">{L('الإجمالي', 'Total')}</th><td>{money(t.meta)}</td><td>{money(t.other)}</td><td>{num(t.leads)}</td><td>{num(t.ads)}</td>
-              <td>{num(t.qualified)} <small>({t.qualifiedPct}%)</small></td><td>{num(t.visits)}</td><td>{num(t.deals)}</td><td>{money(t.costPerQualified)}</td><td>{money(t.costPerDeal)}</td>
+              <th scope="row">{L('الإجمالي', 'Total')}</th><td>{money(t.meta)}</td><td>{money(t.other)}</td><td>{cell(t, 'leads')}</td><td>{cell(t, 'ads')}</td>
+              <td>{cell(t, 'qualified')} <small>({t.qualifiedPct}%)</small></td><td>{cell(t, 'visits')}</td><td>{cell(t, 'deals')}</td><td>{money(t.costPerQualified)}</td><td>{money(t.costPerDeal)}</td>
             </tr></tfoot>
           </table>
         </div>
@@ -181,6 +201,7 @@ export default function MarketingMonthlyPanel({ leads = [], lang = 'ar', canMana
           {loaded && spend === null && ` ${L('تعذّر تحميل بيانات الصرف (تحقق من الاتصال أو الصلاحية).', 'Could not load spend data (check connection or permissions).')}`}
         </p>
       </section>
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </div>
   );
 }

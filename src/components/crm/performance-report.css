@@ -20,7 +20,7 @@
 .pr-funnel { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-3); }
 .pr-funnel__top { display: flex; justify-content: space-between; gap: var(--ui-s-2); }
 .pr-funnel__top small { color: var(--ui-text-3); font-weight: normal; }
-.pr-bar { height: 8px; border-radius: var(--ui-r-full); background: var(--ui-surface-2); overflow: hidden; }
+.pr-bar { display: block; height: 8px; border-radius: var(--ui-r-full); background: var(--ui-surface-2); overflow: hidden; }
 .pr-bar i { display: block; height: 100%; background: var(--ui-primary); border-radius: inherit; }
 .pr-funnel__meta { color: var(--ui-text-3); font-size: var(--ui-fs-2); min-height: 1em; }
 .pr-note { margin: 0; color: var(--ui-text-2); font-size: var(--ui-fs-3); }
@@ -185,7 +185,7 @@
 }
 .pr-tabs button:hover, .pr-tabs__more:hover { background: var(--ui-surface-2); color: var(--ui-text); }
 .pr-tabs button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); }
-.pr-tabs button:focus-visible, .pr-tabs__more:focus-visible, .pr-filter__btn:focus-visible, .pr-menu button:focus-visible, .pr-cell:focus-visible, .xs-funnel button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
+.pr-tabs button:focus-visible, .pr-tabs__more:focus-visible, .pr-filter__btn:focus-visible, .pr-menu button:focus-visible, .pr-cell:focus-visible, .pr-meter:focus-visible, .pr-card--button:focus-visible, .pr-bar-btn:focus-visible, .xs-funnel button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 @media (max-width: 899px) {
   .pr-tabs { flex: 4; flex-wrap: nowrap; }
   .pr-tabs button, .pr-tabs__more { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; min-height: 52px; padding: var(--ui-s-1); font-size: var(--ui-fs-1); }
@@ -258,6 +258,13 @@ html:not(.dark-theme):not([data-theme="dark"]) .pr-filter { background: var(--cr
 
 /* A number in a table that opens its list */
 .pr-cell { min-height: 32px; padding: 0 var(--ui-s-1); border: 0; border-radius: var(--ui-r-sm); background: none; color: var(--ui-info); font: inherit; font-weight: var(--ui-fw-semibold); text-align: start; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* A load bar that opens its clients */
+.pr-meter { display: block; inline-size: 100%; min-block-size: var(--ui-touch); padding: var(--ui-s-2); border: 0; border-radius: var(--ui-r-md); background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.pr-meter:hover { background: var(--ui-surface-hover); }
+.pr-card--button { font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.pr-card--button:hover { background: var(--ui-surface-hover); }
+.pr-bar-btn { display: block; inline-size: 100%; min-block-size: var(--ui-touch); padding: var(--ui-s-1); border: 0; border-radius: var(--ui-r-sm); background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.pr-bar-btn:hover { background: var(--ui-surface-hover); }
 .pr-cell:disabled { color: inherit; text-decoration: none; cursor: default; }
 .pr-bad, .pr-bad .pr-cell { color: var(--ui-danger); font-weight: var(--ui-fw-semibold); }
 @media (max-width: 639px) {
