@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveLastGood, readLastGood, resetBackupClock, BACKUP_PATH, BACKUP_EVERY_MS } from '../../api/_catalog-backup.js';
-import { fetchPublicCatalog } from '../../src/utils/publicCatalog.js';
+import { saveLastGood, readLastGood, freshFor, resetBackupClock, BACKUP_PATH, BACKUP_EVERY_MS } from '../../api/_catalog-backup.js';
+import { fetchPublicCatalog, mergeCatalog } from '../../src/utils/publicCatalog.js';
 
 const good = { ok: true, at: '2026-11-20T00:00:00Z', properties: [{ id: 'p1' }], projects: [], site: null, developers: [], demands: [] };
 
@@ -64,4 +64,26 @@ test('client: a good (or saved, stale) catalog comes through', async () => {
   const got = await fetchPublicCatalog(async () => resp(200, { ...good, stale: true }));
   assert.deepEqual(got.properties, good.properties);
   assert.deepEqual(got.demands, []);
+});
+
+test('a copy another region saved recently is served instead of reading the database again', () => {
+  const now = Date.parse('2026-12-25T10:00:00Z');
+  const at = (min) => new Date(now - min * 60_000).toISOString();
+  assert.equal(freshFor({ complete: true, at: at(5) }, 900, now), 600);
+  assert.equal(freshFor({ complete: true, at: at(14.5) }, 900, now), 60, 'never a shorter wait than a minute');
+  assert.equal(freshFor({ complete: true, at: at(15) }, 900, now), 0);
+  assert.equal(freshFor({ at: at(1) }, 900, now), 0, 'a copy in the older shape');
+  assert.equal(freshFor({ complete: true, at: 'x' }, 900, now), 0);
+  assert.equal(freshFor(null, 900, now), 0);
+});
+
+test('client: a complete catalog drops what it does not name; an older one only what it marks removed', () => {
+  const prev = [{ id: 'a', price: 1 }, { id: 'hidden-now' }, { id: 'demo', isDemo: true }];
+  const docs = [{ id: 'a', price: 2 }, { id: 'new' }];
+  const ids = (l) => l.map((x) => x.id).sort();
+  assert.deepEqual(ids(mergeCatalog(prev, docs, { pruneDemos: true, complete: true })), ['a', 'new']);
+  assert.deepEqual(ids(mergeCatalog(prev, docs, { pruneDemos: true })), ['a', 'hidden-now', 'new']);
+  assert.deepEqual(ids(mergeCatalog(prev, [...docs, { id: 'hidden-now', deleted: true }], { pruneDemos: true })), ['a', 'new']);
+  assert.equal(mergeCatalog(prev, docs, { complete: true }).find((x) => x.id === 'a').price, 2);
+  assert.equal(mergeCatalog(prev, [{ id: 'a', deleted: true }], { complete: true }).length, 2, 'an answer with nothing on the site never empties the page');
 });

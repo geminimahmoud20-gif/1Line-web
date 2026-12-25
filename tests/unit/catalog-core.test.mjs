@@ -40,7 +40,7 @@ test('the site falls back to the live listener only when the catalog route is mi
   assert.deepEqual(await fetchPublicCatalog(async () => { throw new Error('offline'); }), { failed: true });
   assert.deepEqual(
     await fetchPublicCatalog(reply(200, 'application/json; charset=utf-8', { ok: true, properties: [{ id: 1 }], projects: [] })),
-    { properties: [{ id: 1 }], projects: [], site: null, developers: null, demands: null }
+    { complete: false, properties: [{ id: 1 }], projects: [], site: null, developers: null, demands: null }
   );
   // The published demands ride along (visitors open no listener of their own); older responses have none
   assert.deepEqual(
