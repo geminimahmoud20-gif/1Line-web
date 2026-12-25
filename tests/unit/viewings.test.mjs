@@ -111,3 +111,16 @@ test('an earlier visit\'s report or reminder does not carry over to a new bookin
   merged.siteVisit.completedAt = '2026-12-26T16:00:00.000Z';
   assert.equal(viewingsFrom({ tasks: [task()], leads: [merged], now })[0].status, 'done');
 });
+
+test('a to-do about viewings is not an appointment', () => {
+  const todo = task({ id: 'cad-a-2', title: 'رتّب معاينة', dueAt: '2026-12-26' });
+  assert.deepEqual(viewingsFrom({ tasks: [todo], leads: [lead()], now }), []);
+  assert.deepEqual(viewingsFrom({ tasks: [todo], leads: [], now }), []);
+});
+
+test('a no-show stays a no-show after booking again, and a task left behind does not show', () => {
+  const missed = lead({ siteVisit: { visitDate: '2026-12-24', visitTime: '12:00', status: 'no_show', taskId: 'view-a-1' } });
+  const again = { ...missed, ...bookingPatch(missed, form, me, { now, taskId: 'view-a-2' }) };
+  const tasks = [task({ id: 'view-a-1', status: 'done', dueAt: '2026-12-24T12:00' }), task({ id: 'view-a-2' }), task({ id: 'view-a-0', dueAt: '2026-12-27T12:00' })];
+  assert.deepEqual(viewingsFrom({ tasks, leads: [again], now }).map((v) => [v.key, v.status]), [['view-a-1', 'no_show'], ['view-a-2', 'booked']]);
+});

@@ -29,7 +29,8 @@ const momentOf = (day, time) => (DAY_RE.test(day) ? new Date(`${day}T${TIME_RE.t
 const firstNames = (name) => text(name, 80).split(' ').slice(0, 2).join(' ') || 'العميل';
 
 export const visitTaskId = (leadId, now = Date.now()) => `view-${String(leadId).slice(0, 60)}-${now.toString(36)}`;
-export const isVisitTask = (t) => t?.kind === 'visit' && DAY_RE.test(String(t.dueAt || '').slice(0, 10));
+/** An appointment, not a to-do like «رتّب معاينة»: it has an hour (or it is the client's own booking) */
+export const isVisitTask = (t, lead) => t?.kind === 'visit' && DAY_RE.test(String(t.dueAt || '').slice(0, 10)) && (String(t.dueAt).length > 10 || (Boolean(t.id) && lead?.siteVisit?.taskId === t.id));
 
 /** Why a booking cannot be saved, or '' */
 export function bookingProblem({ day, time, propertyId, place } = {}, now = Date.now()) {
@@ -50,6 +51,8 @@ export function bookingPatch(lead, form, me = {}, { now = Date.now(), taskId = '
   const old = lead.siteVisit || {};
   const moving = ['booked', 'confirmed'].includes(old.status) && Boolean(old.visitDate);
   const p = form.property;
+  // How the last one ended stays with its task: the calendar still shows it as a no-show or cancelled
+  const past = old.taskId && old.taskId !== taskId && ['no_show', 'cancelled'].includes(old.status) ? { past: { ...old.past, [old.taskId]: old.status } } : {};
   const siteVisit = {
     propertyId: String(form.propertyId || ''),
     propertyTitle: text(p?.title_ar || p?.title || '', 120),
@@ -62,6 +65,7 @@ export function bookingPatch(lead, form, me = {}, { now = Date.now(), taskId = '
     scheduledAt: at,
     status: 'booked',
     taskId,
+    ...past,
     // The record is merged into the saved one: what belonged to the last viewing is cleared by name
     confirmSentAt: '', confirmedAt: '', remindedAt: '', endedAt: ''
   };
@@ -112,7 +116,7 @@ export function viewingsFrom({ tasks = [], leads = [], now = Date.now() } = {}) 
   const out = [];
   const taken = new Set(); // «lead|day» already on the calendar
   const own = new Map(); // a booking's own task
-  for (const t of tasks) if (isVisitTask(t) && byId.get(String(t.leadId))?.siteVisit?.taskId === t.id) own.set(String(t.leadId), t);
+  for (const t of tasks) if (isVisitTask(t, byId.get(String(t.leadId))) && byId.get(String(t.leadId))?.siteVisit?.taskId === t.id) own.set(String(t.leadId), t);
   const add = (v) => { taken.add(`${v.leadId}|${v.day}`); out.push({ ...v, at: momentOf(v.day, v.time) }); };
   const fromVisit = (lead, sv) => ({
     lead, leadId: String(lead.id), name: lead.name || '', propertyId: sv.propertyId || '', title: sv.propertyTitle || '', place: sv.meetingLocation || '', withName: sv.agentName || '',
@@ -121,13 +125,14 @@ export function viewingsFrom({ tasks = [], leads = [], now = Date.now() } = {}) 
 
   for (const t of tasks) {
     // Closed by the system with its client: whether the viewing happened is not known
-    if (!isVisitTask(t) || t.doneBy === 'auto') continue;
     const lead = byId.get(String(t.leadId)) || null;
-    if (lead?.isArchived) continue;
+    if (!isVisitTask(t, lead) || t.doneBy === 'auto' || lead?.isArchived) continue;
+    // A booking task left open when someone else booked again: the client's record names the one that counts
+    if (lead && t.status === 'open' && String(t.id).startsWith('view-') && lead.siteVisit?.taskId !== t.id) continue;
     const mine = own.get(String(t.leadId)) === t ? lead.siteVisit : null;
     const day = String(t.dueAt).slice(0, 10);
-    const status = mine && ['done', 'no_show', 'cancelled'].includes(mine.status) ? mine.status
-      : t.status === 'done' || reported(mine) ? 'done' : mine?.status === 'confirmed' ? 'confirmed' : 'booked';
+    const status = lead?.siteVisit?.past?.[t.id] || (mine && ['done', 'no_show', 'cancelled'].includes(mine.status) ? mine.status
+      : t.status === 'done' || reported(mine) ? 'done' : mine?.status === 'confirmed' ? 'confirmed' : 'booked');
     // A second open viewing task for the same client and day (made by the next-step sheet) is the same viewing
     if (!mine && own.get(String(t.leadId))?.dueAt?.slice(0, 10) === day) continue;
     if (!mine && t.leadId && taken.has(`${t.leadId}|${day}`)) continue;
