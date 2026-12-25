@@ -3,22 +3,14 @@
 //  much commission walked away, and which ones were close (lost after a viewing or later) and worth a
 //  second try. Pure: tests/unit/lost-report.test.mjs
 // =============================================================
-import { leadCreatedMs, leadSourceKey, LEAD_SOURCES, LOST_REASONS, toMs } from './crmLeadViews.js';
+import { leadCreatedMs, leadSourceKey, LEAD_SOURCES, LOST_REASONS } from './crmLeadViews.js';
 import { leadCommission } from './commission.js';
 import { ORDER } from './performanceReport.js';
 import { inRange } from './reportPeriods.js';
-import { reachedAny } from './stageHistory.js';
+import { reachedAny, outcomeMs } from './stageHistory.js';
 
 const DAY = 86_400_000;
 const CLOSE_STAGES = ['site_visit', 'negotiating', 'closing'];
-
-/** Timestamp of the most recent loss (reopened then re-lost leads use the latest loss, not the first). */
-function lastLostAt(lead) {
-  const history = Array.isArray(lead?.stageHistory) ? lead.stageHistory : [];
-  const hits = history.filter((e) => e && e.s === 'lost').map((e) => toMs(e.at)).filter(Boolean);
-  if (hits.length) return Math.max(...hits);
-  return toMs(lead?.lostAt) || toMs(lead?.updatedAt) || 0;
-}
 
 /** The stage the client was in just before their most recent loss (new when the history says nothing) */
 export function stageBeforeLoss(lead) {
@@ -42,7 +34,7 @@ const count = (list, keyOf) => {
 const sorted = (counts, labelOf) => Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ id, label: labelOf(id), count: n }));
 
 /** The clients now lost whose latest loss fell in the range (from stage history or lostAt) */
-export const lostIn = (leads = [], range) => leads.filter((l) => l && !l.isArchived && l.status === 'lost' && inRange(lastLostAt(l), range));
+export const lostIn = (leads = [], range) => leads.filter((l) => l && !l.isArchived && l.status === 'lost' && inRange(outcomeMs(l, 'lost'), range));
 
 /**
  * { total, prevTotal, change, valueLost, close, reasons, stages, sellers, sources, top }.
@@ -63,6 +55,7 @@ export function lostReport(leads = [], { range, prevRange = null } = {}) {
   }
   return {
     total: list.length,
+    undated: leads.filter((l) => l && !l.isArchived && l.status === 'lost' && !outcomeMs(l, 'lost')).length,
     prevTotal,
     change: prevTotal > 0 ? Math.round(((list.length - prevTotal) / prevTotal) * 100) : null,
     valueLost: list.reduce((s, l) => s + leadCommission(l).gross, 0),
@@ -70,7 +63,7 @@ export function lostReport(leads = [], { range, prevRange = null } = {}) {
     daysToLose: (() => {
       const valid = list.map((l) => {
         const created = leadCreatedMs(l);
-        const lostAt = lastLostAt(l);
+        const lostAt = outcomeMs(l, 'lost');
         return created > 0 && lostAt > 0 ? Math.max(0, (lostAt - created) / DAY) : null;
       }).filter((v) => v !== null);
       return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0) / valid.length) : 0;

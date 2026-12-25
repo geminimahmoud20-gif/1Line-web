@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Users, Building, Clock, Handshake, AlertTriangle } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { sellerPerformance, teamComparison } from '../../utils/performanceReport';
+import { rateText, shareText, MIN_RATE_SAMPLE } from '../../utils/replyStats';
 import { isSellerLead } from '../../utils/crmLeadViews';
 import { KpiRow, KpiTile, EmptyState } from '../ui';
 import CallsReportPanel from './CallsReportPanel';
@@ -38,14 +39,15 @@ export default function TeamReportPanel({ leads = [], range, prevRange = null, n
       const subset = leads.filter(side.filter);
       const subsetIds = new Set(subset.map((l) => l.id));
       const sideTasks = tasks.filter((t) => t?.leadId && subsetIds.has(t.leadId));
-      return { side, ...teamComparison(sellerPerformance(subset, sideTasks, range, now).filter((s) => s.key !== '—')) };
+      const people = sellerPerformance(subset, sideTasks, range, now);
+      return { side, unowned: people.find((s) => s.key === '—'), ...teamComparison(people.filter((s) => s.key !== '—')) };
     }),
     [leads, tasks, range, now]
   );
 
   return (
     <div className="xs">
-      {bySide.map(({ side, avg, rows }) => {
+      {bySide.map(({ side, avg, rows, unowned }) => {
         const needHelp = rows.filter((r) => r.flags.length > 0);
         const overdue = rows.reduce((a, r) => a + r.tasksOverdue, 0);
         const closed = rows.reduce((a, r) => a + r.closed, 0);
@@ -56,9 +58,9 @@ export default function TeamReportPanel({ leads = [], range, prevRange = null, n
 
             <KpiRow label={L('ملخص الفريق', 'Team summary')}>
               <KpiTile label={L('في الفريق', 'Sellers')} value={rows.length} tone="info" icon={<Users size={16} />} />
-              <KpiTile label={L('الرد في الميعاد (الفريق)', 'Team in-time replies')} value={avg.inTimePct} unit="%" tone={avg.inTimePct >= 80 ? 'success' : avg.inTimePct >= 60 ? 'warning' : 'danger'} hint={L(`وسيط الرد ${mins(avg.medianReplyMs)}`, `median ${mins(avg.medianReplyMs)}`)} icon={<Clock size={16} />} />
-              <KpiTile label={L('صفقات الفريق', 'Team deals')} value={closed} tone="success" hint={L(`${avg.closePct}% من العملاء`, `${avg.closePct}% of clients`)} icon={<Handshake size={16} />} />
-              <KpiTile label={L('محتاجين دعم', 'Need support')} value={needHelp.length} tone={needHelp.length ? 'danger' : 'success'} hint={overdue ? L(`${overdue} مهمة متأخرة في الفريق`, `${overdue} late tasks`) : L('مفيش مهام متأخرة', 'No late tasks')} icon={<AlertTriangle size={16} />} />
+              <KpiTile label={L('الرد في الميعاد (الفريق)', 'Team in-time replies')} value={avg.judged ? avg.inTimePct : null} unit="%" tone={avg.judged < MIN_RATE_SAMPLE ? 'neutral' : avg.inTimePct >= 80 ? 'success' : avg.inTimePct >= 60 ? 'warning' : 'danger'} hint={`${shareText(avg.inTime, avg.judged, isAr)} · ${L('وسيط الرد', 'median')} ${mins(avg.medianReplyMs)}`} icon={<Clock size={16} />} />
+              <KpiTile label={L('صفقات الفريق', 'Team deals')} value={closed} tone="success" hint={L(`${avg.closePct}% من عملاء الفترة اتقفلوا`, `${avg.closePct}% of the period's clients closed`)} icon={<Handshake size={16} />} />
+              <KpiTile label={L('محتاجين دعم', 'Need support')} value={needHelp.length} tone={needHelp.length ? 'danger' : 'success'} hint={overdue ? L(`${overdue} مهمة متأخرة دلوقتي`, `${overdue} late tasks now`) : L('مفيش مهام متأخرة', 'No late tasks')} icon={<AlertTriangle size={16} />} />
             </KpiRow>
 
             <section className="xs-card" aria-labelledby={`tm-table-${side.id}`}>
@@ -68,18 +70,18 @@ export default function TeamReportPanel({ leads = [], range, prevRange = null, n
                   <table className="pr-table tm-table">
                     <thead><tr>
                       <th>{L('البياع', 'Seller')}</th><th>{L('عملاء', 'Clients')}</th><th>{L('في الميعاد', 'In time')}</th><th>{L('وقت الرد', 'Reply time')}</th>
-                      <th>{L('معاينة', 'Viewing')}</th><th>{L('اتقفلت', 'Closed')}</th><th>{L('العمولة', 'Commission')}</th><th>{L('متأخرة', 'Late')}</th><th>{L('محتاج إيه', 'Needs')}</th>
+                      <th>{L('معاينة', 'Viewing')}</th><th>{L('اتقفلت', 'Closed')}</th><th>{L('العمولة', 'Commission')}</th><th>{L('متأخرة دلوقتي', 'Late now')}</th><th>{L('محتاج إيه', 'Needs')}</th>
                     </tr></thead>
                     <tbody>
-                      <tr className="tm-avg"><th scope="row">{L('متوسط الفريق', 'Team average')}</th><td>—</td><td>{avg.inTimePct}%</td><td>{mins(avg.medianReplyMs)}</td><td>—</td><td>{avg.closePct}%</td><td>—</td><td>—</td><td /></tr>
+                      <tr className="tm-avg"><th scope="row">{L('متوسط الفريق', 'Team average')}</th><td>—</td><td>{rateText(avg.inTime, avg.judged, isAr)}</td><td>{mins(avg.medianReplyMs)}</td><td>—</td><td>{avg.closePct}%</td><td>—</td><td>—</td><td /></tr>
                       {rows.map((r) => (
                         <tr key={r.key} className={r.flags.length ? 'is-flagged' : ''}>
                           <th scope="row">{r.name || L('غير معروف', 'Unknown')}</th>
                           <td>{num(r.leads)}</td>
-                          <td className={r.flags.includes('slow_reply') ? 'is-bad' : r.replied && r.inTimePct >= avg.inTimePct ? 'is-good' : ''}>{r.replied ? `${r.inTimePct}%` : '—'}</td>
+                          <td className={r.flags.includes('slow_reply') ? 'is-bad' : r.judged >= MIN_RATE_SAMPLE && r.inTimePct >= avg.inTimePct ? 'is-good' : ''}>{rateText(r.inTime, r.judged, isAr)}</td>
                           <td>{mins(r.medianReplyMs)}</td>
-                          <td>{r.leads ? `${r.visitPct}%` : '—'}</td>
-                          <td className={r.flags.includes('no_close') ? 'is-bad' : ''}>{num(r.closed)}{r.leads ? <small> · {r.closePct}%</small> : null}</td>
+                          <td>{rateText(r.visits, r.leads, isAr)}</td>
+                          <td className={r.flags.includes('no_close') ? 'is-bad' : ''}>{num(r.closed)}{r.leads ? <small> · {L('من عملاء الفترة', 'of period clients')} {r.won}/{r.leads}</small> : null}</td>
                           <td>{num(r.commission)}</td>
                           <td className={r.tasksOverdue ? 'is-bad' : ''}>{num(r.tasksOverdue)}</td>
                           <td>{r.flags.length ? r.flags.map((f) => <span key={f} className="tm-flag">{isAr ? FLAG_TEXT[f].ar : FLAG_TEXT[f].en}</span>) : <span className="tm-ok">{L('تمام', 'OK')}</span>}</td>
@@ -89,6 +91,7 @@ export default function TeamReportPanel({ leads = [], range, prevRange = null, n
                   </table>
                 </div>
               )}
+              {unowned && (unowned.leads > 0 || unowned.closed > 0) && <p className="pr-note">{L(`من غير مسؤول، ومش محسوبين على حد هنا: ${unowned.leads} عميل و${unowned.closed} صفقة.`, `With no owner, counted under nobody here: ${unowned.leads} clients and ${unowned.closed} deals.`)}</p>}
             </section>
           </section>
         );

@@ -50,7 +50,7 @@ export default function ReportControls({ ctl, range, prevRange, now, isAr, showC
           <select value={mode} onChange={(e) => setMode(e.target.value)}>{COMPARES.map((c) => <option key={c.id} value={c.id}>{isAr ? c.ar : c.en}</option>)}</select>
         </label>
       )}
-      <p className="pr-range"><b>{rangeText(range)}</b> ({range.days} {L('يوم', 'days')}){prevRange && <> · {L('مقابل', 'vs')} <b>{rangeText(prevRange)}</b></>}</p>
+      <p className="pr-range"><b>{rangeText(range)}</b> ({range.days} {L('يوم', 'days')}){prevRange && <> · {L('مقابل', 'vs')} <b>{rangeText(prevRange)}</b></>}{prevRange?.until && <> · {L('اليوم لسه ماخلصش، فالمقارنة لحد نفس الساعة', 'Today is not over: compared up to the same time')}</>}</p>
     </div>
   );
 }

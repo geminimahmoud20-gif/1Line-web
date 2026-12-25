@@ -24,12 +24,14 @@ test('reply on time, conversion and win rate from the recent clients', () => {
     { id: 2, createdAt: ago(48), firstContactedAt: ago(40), status: 'site_visit' },                         // 8h: late
     { id: 3, createdAt: ago(5), status: 'new' },                                                            // waiting 5h > 2h: late
     { id: 4, createdAt: ago(0.5), status: 'new' },                                                          // 30 min, not due yet
-    { id: 5, createdAt: ago(24 * 60), status: 'closed', updatedAt: ago(24) },                               // old, but decided recently
-    { id: 6, createdAt: ago(24 * 60), status: 'lost', updatedAt: ago(24) },
+    { id: 5, createdAt: ago(24 * 60), status: 'closed', closedAt: ago(24) },                               // old, but decided recently
+    { id: 6, createdAt: ago(24 * 60), status: 'lost', lostAt: ago(24) },
+    { id: 7, createdAt: ago(24 * 200), status: 'closed', closedAt: ago(24 * 150), updatedAt: ago(1) },       // closed long ago, only edited today
   ];
   const { items } = kpiScorecard(leads, { now: NOW });
   const k = Object.fromEntries(items.map((x) => [x.id, x]));
   assert.equal(k.replyOnTime.value, 33, '1 of 3 judged');
+  assert.equal(k.replyOnTime.colour, 'none', 'three clients are too few for a verdict');
   assert.equal(k.qualifiedPct.value, 50, '2 of the 4 recent');
   assert.equal(k.visitPct.value, 25);
   assert.equal(k.winRate.value, 50);

@@ -17,7 +17,7 @@ test('groups by the person the lead is with, and shows the unassigned ones too',
   assert.equal(rows.find((r) => r.value === 'Unassigned').label, 'غير مسند');
 });
 
-test('reply speed: average minutes and the share answered within the target (15 min for ad clients)', () => {
+test('reply speed: the median and the share answered within the target (15 min for ad clients)', () => {
   const ad = { marketingAttribution: { source: 'facebook', campaign: 'buyers' } };
   const rows = sellerReport([
     lead({ ...ad, ownerUid: 'u1', ownerName: 'أحمد', status: 'contacted', createdAt: at(300), firstContactedAt: at(295) }),
@@ -27,8 +27,8 @@ test('reply speed: average minutes and the share answered within the target (15 
   const r = rows[0];
   assert.equal(r.replied, 3);
   assert.equal(r.inTime, 2); // the ad client answered in 40 minutes is late; the other (2 h target) is in time
-  assert.equal(r.avgReplyMin, 28);
-  assert.equal(r.inTimeRate, 67);
+  assert.equal(r.medianReplyMs, 40 * MIN);
+  assert.equal(r.inTimePct, 67);
 });
 
 test('waiting and late counts, visits including those later lost, closings, overdue follow-ups', () => {

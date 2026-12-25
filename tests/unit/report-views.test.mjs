@@ -24,8 +24,8 @@ test('saved views: add, replace by name, cap, remove, survive bad storage', () =
 
 test('team comparison flags who needs help against the team average', () => {
   const sellers = [
-    { key: 'a', name: 'أ', leads: 10, replied: 10, inTimePct: 90, medianReplyMs: 600000, closed: 3, tasksOverdue: 0, tasksOpen: 1, tasksDone: 4 },
-    { key: 'b', name: 'ب', leads: 10, replied: 10, inTimePct: 40, medianReplyMs: 7200000, closed: 0, tasksOverdue: 4, tasksOpen: 6, tasksDone: 1 }
+    { key: 'a', name: 'أ', leads: 10, judged: 10, inTime: 9, inTimePct: 90, replyMs: [600000], medianReplyMs: 600000, won: 3, closed: 3, tasksOverdue: 0, tasksOpen: 1, tasksDone: 4 },
+    { key: 'b', name: 'ب', leads: 10, judged: 10, inTime: 4, inTimePct: 40, replyMs: [7200000], medianReplyMs: 7200000, won: 0, closed: 0, tasksOverdue: 4, tasksOpen: 6, tasksDone: 1 }
   ];
   const { avg, rows } = teamComparison(sellers);
   assert.equal(avg.inTimePct, 65);

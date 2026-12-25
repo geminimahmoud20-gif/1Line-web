@@ -150,7 +150,7 @@ export function buildDecisionInsights({
 
   // 4) Marketing: a clear spread between the best and worst source (by volume) suggests reallocating spend
   const range30 = resolveRange('30', now);
-  const cohort = cohortReports(leads, range30);
+  const cohort = cohortReports(leads, range30, now);
   const bySpread = cohort.sources.filter((s) => s.leads >= MIN_SOURCE_LEADS);
   if (bySpread.length >= 2) {
     const best = [...bySpread].sort((a, b) => b.visitPct - a.visitPct)[0];

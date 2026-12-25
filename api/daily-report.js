@@ -132,7 +132,7 @@ export function reportStore(sa) {
 
       const [leads, properties, demands, remoteInspections, tradeIns, intents, errors, dailyDocs, propertyStats, notify, areas] = await Promise.all([
         list('leads', ['createdAt', 'timestamp', 'status', 'type', 'source', 'utmSource', 'landingPage', 'notes', 'area', 'details', 'propertyId',
-          'assignedTo', 'firstContactedAt', 'lastContactedAt', 'lastActivityAt', 'updatedAt', 'statusChangedAt', 'nextFollowUpAt', 'followUp',
+          'assignedTo', 'firstContactedAt', 'lastContactedAt', 'lastActivityAt', 'updatedAt', 'stageHistory', 'closedAt', 'lostAt', 'statusUpdatedAt', 'lastStatusUpdate', 'utmCampaign', 'marketingAttribution', 'nextFollowUpAt', 'followUp',
           'isArchived', 'isDeleted', 'lostReason']),
         optional(list('properties', ['title_ar', 'type', 'price', 'size', 'areaKey', 'area', 'status', 'isDeleted', 'isArchived', 'createdAt']), []),
         optional(since('demands', weekStart), []),

@@ -6,6 +6,7 @@
 //  Pure: the route reads Firestore and hands the records in.
 // =============================================================
 import { periodMetrics, compareMetrics, cohortReports, sellerPerformance, insights, biggestDrop, teamComparison, STAGE_LABELS } from '../src/utils/performanceReport.js';
+import { shareText } from '../src/utils/replyStats.js';
 import { comparisonRange, addDays } from '../src/utils/reportPeriods.js';
 import { goalProgress, GOAL_KEYS, SIDES } from '../src/utils/goals.js';
 import { cairoDay, splitMessage } from './_daily-report-core.js';
@@ -38,17 +39,17 @@ export function buildWeeklyReport(data, { now = Date.now(), siteUrl = 'https://w
   const leads = data.leads || [];
   const tasks = data.tasks || [];
   const { range, prev } = weekWindow(now);
-  const cur = periodMetrics(leads, tasks, range);
-  const before = periodMetrics(leads, tasks, prev);
+  const cur = periodMetrics(leads, tasks, range, now);
+  const before = periodMetrics(leads, tasks, prev, now);
   const c = compareMetrics(cur, before);
-  const { funnel, sources } = cohortReports(leads, range);
+  const { funnel, sources } = cohortReports(leads, range, now);
   const sellers = sellerPerformance(leads, tasks, range, now);
   const findings = insights({ metrics: cur, prev: before, funnel, sources, sellers, leads, tasks, range, now });
 
   const lines = [`📊 تقرير الأسبوع (${dayText(range.from)} – ${dayText(range.to)})`, 'مقارنة بالأسبوع اللي قبله', ''];
   lines.push(`عملاء جدد: ${num(cur.newLeads)}${arrow(c.newLeads.change)}`);
   lines.push(`اتردّ عليهم: ${num(cur.replied)}${arrow(c.replied.change)}`);
-  if (cur.replied) lines.push(`الرد في الميعاد: ${cur.inTimePct}%${points(cur.inTimePct, before.inTimePct)} · وقت الرد: ${mins(cur.medianReplyMs)}`);
+  if (cur.judged) lines.push(`الرد في الميعاد: ${cur.inTimePct}% (${shareText(cur.inTime, cur.judged)})${before.judged ? points(cur.inTimePct, before.inTimePct) : ''} · وقت الرد: ${mins(cur.medianReplyMs)}`);
   lines.push(`وصلوا لمعاينة: ${num(cur.viewings)}${arrow(c.viewings.change)}`);
   lines.push(`صفقات اتقفلت: ${num(cur.closed)}${arrow(c.closed.change)} · عمولتها: ${num(cur.commission)} ج`);
   lines.push(`اتخسروا: ${num(cur.lost)}${arrow(c.lost.change)}`);

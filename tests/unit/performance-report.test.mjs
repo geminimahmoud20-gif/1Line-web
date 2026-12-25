@@ -90,12 +90,12 @@ test('sellerPerformance groups by owner, with reply speed, closings and task act
 
 test('insights stay quiet on a handful of leads and speak up on real problems', () => {
   assert.deepEqual(insights({ metrics: { replied: 1, inTimePct: 0, newLeads: 1 }, leads: [], tasks: [], range: week, now: NOW }), []);
-  const metrics = { replied: 10, inTimePct: 40, newLeads: 4, closed: 0 };
+  const metrics = { judged: 10, inTime: 4, inTimePct: 40, newLeads: 4, closed: 0 };
   const prev = { newLeads: 10, closed: 3 };
-  const sources = [{ id: 'ads', label: 'إعلانات', leads: 6, visits: 0, visitPct: 0 }];
-  const sellers = [{ name: 'Ali', replied: 5, inTimePct: 20 }];
+  const sources = [{ id: 'ads', label: 'إعلانات', leads: 6, due: 6, visits: 0, visitPct: 0 }];
+  const sellers = [{ name: 'Ali', judged: 5, inTime: 1, inTimePct: 20 }];
   const text = insights({ metrics, prev, sources, sellers, leads: [lead({ createdAt: iso(5) })], tasks: [], range: week, now: NOW }).map((i) => i.text).join('\n');
-  assert.match(text, /40%/);
+  assert.match(text, /40% \(4 من 10\)/);
   assert.match(text, /قلّوا 60%/);
   assert.match(text, /إعلانات/);
   assert.match(text, /Ali/);

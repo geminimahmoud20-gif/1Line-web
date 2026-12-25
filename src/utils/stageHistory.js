@@ -48,3 +48,15 @@ export function avgDays(msList = []) {
   const v = msList.filter((n) => n > 0);
   return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length / DAY_MS) * 10) / 10 : 0;
 }
+
+/**
+ * When a client who is closed (or lost) NOW became so, in ms: the latest such entry of his history, else the saved
+ * close / loss date or last stage change. 0 when he is not in that state any more (a cancelled deal is not a sale) or
+ * the date was never saved. Never «updatedAt»: editing an old deal would move it into this month.
+ */
+export function outcomeMs(lead, outcome) {
+  if (!lead || lead.status !== outcome) return 0;
+  const hits = (Array.isArray(lead.stageHistory) ? lead.stageHistory : []).filter((e) => e && e.s === outcome).map((e) => toMs(e.at)).filter(Boolean);
+  if (hits.length) return Math.max(...hits);
+  return toMs(outcome === 'closed' ? lead.closedAt : lead.lostAt) || toMs(lead.statusUpdatedAt) || toMs(lead.lastStatusUpdate) || 0;
+}

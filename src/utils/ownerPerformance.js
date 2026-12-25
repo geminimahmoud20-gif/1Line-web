@@ -7,7 +7,8 @@ import { OPEN_STAGES } from './stages.js';
 import { assigneeValue } from './assignees.js';
 import { outcomeById, OUTCOME_OF_CALL } from './stageGate.js';
 import { periodMetrics, compareMetrics } from './performanceReport.js';
-import { toMs, leadCreatedMs, isOverdue, isStale, localDayKey, waitingMs, responseSlaMs } from './crmLeadViews.js';
+import { replyTally } from './replyStats.js';
+import { toMs, isOverdue, isStale, localDayKey, waitingMs, responseSlaMs } from './crmLeadViews.js';
 
 export { OWNER_ALL, OWNER_NONE, matchesOwner } from './crmLeadViews.js';
 import { OWNER_NONE } from './crmLeadViews.js';
@@ -30,7 +31,6 @@ export function ownerStats(leads = [], now = Date.now()) {
   let overdue = 0;
   let stale = 0;
   let lastActivity = 0;
-  const replyMins = [];
 
   for (const l of leads) {
     if (l.isArchived) continue;
@@ -47,13 +47,8 @@ export function ownerStats(leads = [], now = Date.now()) {
     if (isOverdue(l, today)) overdue += 1;
     if (isStale(l, now)) stale += 1;
   }
-  for (const l of leads) {
-    const first = toMs(l.firstContactedAt);
-    const created = leadCreatedMs(l);
-    if (first && created && first >= created) replyMins.push((first - created) / 60000);
-  }
-  replyMins.sort((a, b) => a - b);
-  const median = replyMins.length ? replyMins[Math.floor(replyMins.length / 2)] : null;
+  const reply = replyTally(leads.filter((l) => !l.isArchived), now);
+  const median = reply.replied ? reply.medianReplyMs / 60000 : null;
   const decided = won + lost;
   return {
     total: open + won + lost + inactive,
@@ -103,8 +98,8 @@ export function ownersPeriodTable(leads = [], people = [], tasks = [], range, pr
     const list = leads.filter((l) => matchesOwnerKey(l, o.key));
     const uid = o.key.startsWith('user:') && !o.key.startsWith('user:name:') ? o.key.slice(5) : '';
     const mine = uid ? tasks.filter((t) => t.assigneeUid === uid) : [];
-    const cur = periodMetrics(list, mine, range);
-    const prev = prevRange ? periodMetrics(list, mine, prevRange) : null;
+    const cur = periodMetrics(list, mine, range, now);
+    const prev = prevRange ? periodMetrics(list, mine, prevRange, now) : null;
     return { key: o.key, name: o.name, cur, prev, cmp: compareMetrics(cur, prev) };
   }).filter((r) => r.cur.newLeads || r.cur.replied || r.cur.viewings || r.cur.closed || r.cur.lost || r.cur.tasksDone || (r.prev && (r.prev.newLeads || r.prev.closed)));
 }

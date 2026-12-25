@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { TrendingUp, TrendingDown, Download, AlertTriangle, CheckCircle2, Lightbulb, Users, Building } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
-import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights, STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
+import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights, coverageNotes, looseTasks, STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
 import { dateText, rangeText } from '../../utils/reportPeriods';
+import { rateText } from '../../utils/replyStats';
+import RightNow from './RightNow';
 import { LOST_REASONS, isSellerLead } from '../../utils/crmLeadViews';
 import { EmptyState, AreaChart } from '../ui';
 import { biggestDrop } from '../../utils/performanceReport';
@@ -22,11 +24,11 @@ const mins = (ms) => {
 const METRICS = [
   { id: 'newLeads', ar: 'عملاء جدد', en: 'New clients', fmt: num },
   { id: 'replied', ar: 'اتردّ عليهم', en: 'First replies', fmt: num },
-  { id: 'inTimePct', ar: 'الرد في الميعاد', en: 'Replied in time', fmt: (v) => `${v}%`, points: true },
+  { id: 'inTimePct', ar: 'الرد في الميعاد', en: 'Replied in time', fmt: (v, m, isAr) => rateText(m.inTime, m.judged, isAr), points: true, of: 'judged' },
   { id: 'medianReplyMs', ar: 'وقت الرد (الوسيط)', en: 'Reply time (median)', fmt: mins, lowerBetter: true },
   { id: 'viewings', ar: 'وصلوا لمعاينة', en: 'Reached a viewing', fmt: num },
   { id: 'closed', ar: 'صفقات اتقفلت', en: 'Deals closed', fmt: num },
-  { id: 'conversionPct', ar: 'نسبة التحويل', en: 'Conversion', fmt: (v) => `${v}%`, points: true },
+  { id: 'conversionPct', ar: 'نسبة التحويل', en: 'Conversion', fmt: (v, m, isAr) => rateText(m.converted, m.newLeads, isAr), points: true, of: 'newLeads' },
   { id: 'lost', ar: 'عملاء خسرناهم', en: 'Clients lost', fmt: num, lowerBetter: true },
   { id: 'commission', ar: 'عمولة الصفقات', en: 'Commission won', fmt: (v) => `${num(v)} ج` },
   { id: 'tasksDone', ar: 'مهام خلصت', en: 'Tasks done', fmt: num }
@@ -40,8 +42,9 @@ const SIDES = [
 ];
 
 /** How a number moved against the comparison: the text, and good / bad / flat */
-function delta(m, v, compared, L = (ar) => ar) {
-  if (!compared) return null;
+function delta(m, v, data, L = (ar) => ar) {
+  if (!data.prev) return null;
+  if (m.of && !(data.cur[m.of] && data.prev[m.of])) return null; // a percentage of nobody is not 0%
   const { cur, prev, change } = v;
   if (m.points) {
     const d = cur - prev;
@@ -64,20 +67,23 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
     const build = (subset, labels) => {
       const subsetIds = new Set(subset.map((l) => l.id));
       const sideTasks = tasks.filter((t) => t?.leadId && subsetIds.has(t.leadId));
-      const cur = periodMetrics(subset, sideTasks, range);
-      const prev = prevRange ? periodMetrics(subset, sideTasks, prevRange) : null;
-      const reports = cohortReports(subset, range);
-      const prevReports = prevRange ? cohortReports(subset, prevRange) : null;
+      const cur = periodMetrics(subset, sideTasks, range, now);
+      const prev = prevRange ? periodMetrics(subset, sideTasks, prevRange, now) : null;
+      const reports = cohortReports(subset, range, now);
+      const prevReports = prevRange ? cohortReports(subset, prevRange, now) : null;
       const sellers = sellerPerformance(subset, sideTasks, range, now);
+      const findings = insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks: sideTasks, range, now, stageLabels: labels });
       return {
         cur, prev, compared: compareMetrics(cur, prev), reports, prevReports, sellers,
         trend: dailySeries(subset, range), prevTrend: prevRange ? dailySeries(subset, prevRange) : null,
-        findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks: sideTasks, range, now, stageLabels: labels })
+        liveFindings: findings.filter((f) => f.live),
+        periodFindings: findings.filter((f) => !f.live)
       };
     };
     return SIDES.map((side) => ({ side, data: build(leads.filter(side.filter), side.labels) }));
   }, [leads, tasks, range, prevRange, now]);
 
+  const loose = useMemo(() => looseTasks(tasks, leads, now), [tasks, leads, now]);
   const hasPrev = Boolean(prevRange);
   const reasonLabel = (id) => LOST_REASONS.find((r) => r.id === id)?.ar || id;
   const toneIcon = { warn: AlertTriangle, good: CheckCircle2, info: Lightbulb };
@@ -89,13 +95,13 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
       rows.push([L('المؤشر', 'Metric'), rangeText(range), prevRange ? rangeText(prevRange) : '', L('التغيير', 'Change')]);
       for (const m of METRICS) {
         const v = data.compared[m.id];
-        const d = delta(m, v, hasPrev, L);
-        rows.push([L(m.ar, m.en), m.fmt(v.cur), hasPrev ? m.fmt(v.prev) : '', d?.text || '']);
+        const d = delta(m, v, data, L);
+        rows.push([L(m.ar, m.en), m.fmt(v.cur, data.cur, isAr), hasPrev ? m.fmt(v.prev, data.prev, isAr) : '', d?.text || '']);
       }
-      rows.push([], [L('المصدر', 'Source'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('معاينة %', 'Viewing %'), L('اتقفلت', 'Closed')]);
-      for (const s of data.reports.sources) rows.push([s.label, s.leads, s.replied, mins(s.medianReplyMs), `${s.visitPct}%`, s.closed]);
-      rows.push([], [L('البياع', 'Seller'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('اتقفلت', 'Closed'), L('العمولة', 'Commission'), L('مهام خلصت', 'Tasks done'), L('متأخرة', 'Overdue')]);
-      for (const s of data.sellers) rows.push([s.name || s.uid, s.leads, s.replied, mins(s.medianReplyMs), s.closed, s.commission, s.tasksDone, s.tasksOverdue]);
+      rows.push([], [L('المصدر', 'Source'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('في الميعاد', 'In time'), L('وصلوا لمعاينة', 'Reached a viewing'), L('اتقفلت', 'Closed')]);
+      for (const s of data.reports.sources) rows.push([s.label, s.leads, s.replied, mins(s.medianReplyMs), rateText(s.inTime, s.judged, isAr), rateText(s.visits, s.leads, isAr), s.closed]);
+      rows.push([], [L('البياع', 'Seller'), L('عملاء', 'Clients'), L('اتردّ عليهم', 'Replied'), L('وقت الرد', 'Reply time'), L('في الميعاد', 'In time'), L('اتقفلت', 'Closed'), L('العمولة', 'Commission'), L('مهام خلصت', 'Tasks done'), L('متأخرة دلوقتي', 'Overdue now')]);
+      for (const s of data.sellers) rows.push([s.name || s.uid, s.leads, s.replied, mins(s.medianReplyMs), rateText(s.inTime, s.judged, isAr), s.closed, s.commission, s.tasksDone, s.tasksOverdue]);
       rows.push([]);
     }
     const blob = new Blob([`\uFEFF${rows.map((r) => r.map(csvCell).join(',')).join('\n')}`], { type: 'text/csv;charset=utf-8' });
@@ -114,6 +120,8 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
         </div>
       )}
 
+      <RightNow findings={bySide.map(({ side, data }) => ({ side, list: data.liveFindings }))} loose={loose} isAr={isAr} />
+
       {bySide.map(({ side, data }) => {
         const drop = biggestDrop(data.reports.funnel);
         const { funnel, sources } = data.reports;
@@ -123,9 +131,9 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
           <div key={side.id} className="pr-side">
             <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {L(side.ar, side.en)}</h2>
 
-            {data.findings.length > 0 && (
+            {data.periodFindings.length > 0 && (
               <ul className="pr-findings" aria-label={L('ملاحظات', 'Findings')}>
-                {data.findings.map((f) => {
+                {data.periodFindings.map((f) => {
                   const FIcon = toneIcon[f.tone];
                   return <li key={f.text} className={`is-${f.tone}`}><FIcon size={18} aria-hidden="true" /><span>{f.text}</span></li>;
                 })}
@@ -135,21 +143,23 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
             <div className="pr-cards">
               {METRICS.map((m) => {
                 const v = data.compared[m.id];
-                const d = delta(m, v, hasPrev);
+                const d = delta(m, v, data, L);
                 return (
                   <div key={m.id} className="pr-card">
                     <span className="pr-card__label">{L(m.ar, m.en)}</span>
-                    <strong className="pr-card__value">{m.fmt(v.cur)}</strong>
+                    <strong className="pr-card__value">{m.fmt(v.cur, data.cur, isAr)}</strong>
                     {d ? (
                       <span className={`pr-card__delta is-${d.tone}`}>
                         {d.tone !== 'flat' && (d.up ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />)} {d.text}
-                        <small>{L('كان', 'was')} {m.fmt(v.prev)}</small>
+                        <small>{L('كان', 'was')} {m.fmt(v.prev, data.prev, isAr)}</small>
                       </span>
                     ) : <span className="pr-card__delta">&nbsp;</span>}
                   </div>
                 );
               })}
             </div>
+
+            {coverageNotes(data.cur, isAr).map((t) => <p key={t} className="pr-note">{t}</p>)}
 
             <div className="pr-block">
               <h3>{L('العملاء الجدد يوم بيوم', 'New clients over time')}</h3>
@@ -179,7 +189,7 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
                   ))}
                 </ol>
               )}
-              {funnel.lost > 0 && <p className="pr-note">{L('خسرنا', 'Lost')} {num(funnel.lost)} {L('عميل', 'clients')}{funnel.topLostReason ? ` — ${L('أكتر سبب', 'main reason')}: ${reasonLabel(funnel.topLostReason.id)} (${funnel.topLostReason.count})` : ''}</p>}
+              {funnel.lost > 0 && <p className="pr-note">{L('منهم', 'Of them')} {num(funnel.lost)} {L('اتخسروا لحد دلوقتي', 'are lost by now')}{funnel.topLostReason ? ` — ${L('أكتر سبب', 'main reason')}: ${reasonLabel(funnel.topLostReason.id)} (${funnel.topLostReason.count})` : ''}</p>}
             </div>
 
             {!hide.includes('sources') && <div className="pr-block">
@@ -195,7 +205,7 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
                       {sources.map((s) => (
                         <tr key={s.id}>
                           <th scope="row">{s.label}</th><td>{num(s.leads)}</td>{hasPrev && <td>{num(prevSource(s.id)?.leads || 0)}</td>}<td>{num(s.replied)}</td>
-                          <td>{mins(s.medianReplyMs)}</td><td>{s.replied ? `${s.inTimePct}%` : '—'}</td><td>{s.visitPct}%</td><td>{num(s.closed)}</td>
+                          <td>{mins(s.medianReplyMs)}</td><td>{rateText(s.inTime, s.judged, isAr)}</td><td>{rateText(s.visits, s.leads, isAr)}</td><td>{num(s.closed)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -211,12 +221,12 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
                   <table className="pr-table">
                     <thead><tr>
                       <th>{L('البياع', 'Seller')}</th><th>{L('عملاء', 'Clients')}</th><th>{L('وقت الرد', 'Reply time')}</th><th>{L('في الميعاد', 'In time')}</th>
-                      <th>{L('اتقفلت', 'Closed')}</th><th>{L('العمولة', 'Commission')}</th><th>{L('مهام خلصت', 'Tasks done')}</th><th>{L('متأخرة', 'Overdue')}</th>
+                      <th>{L('اتقفلت', 'Closed')}</th><th>{L('العمولة', 'Commission')}</th><th>{L('مهام خلصت', 'Tasks done')}</th><th>{L('متأخرة دلوقتي', 'Overdue now')}</th>
                     </tr></thead>
                     <tbody>
                       {data.sellers.map((s) => (
                         <tr key={s.key}>
-                          <th scope="row">{s.name || L('غير معروف', 'Unknown')}</th><td>{num(s.leads)}</td><td>{mins(s.medianReplyMs)}</td><td>{s.replied ? `${s.inTimePct}%` : '—'}</td>
+                          <th scope="row">{s.name || L('غير معروف', 'Unknown')}</th><td>{num(s.leads)}</td><td>{mins(s.medianReplyMs)}</td><td>{rateText(s.inTime, s.judged, isAr)}</td>
                           <td>{num(s.closed)}</td><td>{num(s.commission)}</td><td>{num(s.tasksDone)}</td><td className={s.tasksOverdue ? 'is-bad' : ''}>{num(s.tasksOverdue)}</td>
                         </tr>
                       ))}
