@@ -162,6 +162,8 @@ test('rows: a listing links to its page only when it is on the site; every row h
   assert.deepEqual(rows[0].sub, ['x', 'سوهاج', '1,000,000 ج']);
   assert.equal(rows[1].href, '/properties/p1');
   assert.equal(rows[0].href, '', 'waiting for approval');
+  assert.equal(propertyRows([{ id: 'n', status: 'under_negotiation' }])[0].href, '/properties/n', 'still on the site while negotiating');
+  assert.equal(propertyRows([{ id: 'h', status: 'hidden' }])[0].href, '');
   assert.equal(rows[3].href, '', 'sold');
   assert.equal(requestRows([{ id: 1 }])[0].name, 'من غير اسم');
   assert.deepEqual(personRows([{ uid: 'a', name: 'A', roleLabel: 'x', level: 'ok', open: 3, capacity: 10, pct: 30 }], { isAr: false })[0].sub, ['x', '3 of 10 clients (30%)']);
