@@ -84,7 +84,7 @@ function Kit() {
 
       <KpiRow label="أرقام اليوم">
         <KpiTile label="طلبات جديدة" value={38} icon={<Users size={16} />} delta={6} deltaLabel="عن امبارح" trend={[12, 18, 15, 22, 30, 28, 38]} />
-        <KpiTile label="معاينات الأسبوع" value={13} icon={<TrendingUp size={16} />} hint="5 منهم بكرة" />
+        <KpiTile label="معاينات الأسبوع" value={13} icon={<TrendingUp size={16} />} hint="5 منهم بكرة" info="معاينات متحددة من السبت للجمعة." />
         <KpiTile label="قيمة الصفقات المفتوحة" value={15.5} digits={1} unit="مليون ج.م" delta={-2} deltaLabel="عن الأسبوع اللي فات" />
         <KpiTile label="العمولات المستحقة" value={null} hint="لسه مفيش صفقات اتقفلت" />
       </KpiRow>
@@ -96,9 +96,10 @@ function Kit() {
             labels={['1/11', '4/11', '7/11', '10/11', '14/11']}
             series={[{ id: 'a', label: 'عملاء جدد', values: [3, 5, 4, 8, 6, 9, 7], tone: 'info' }, { id: 'b', label: 'صفقات', values: [0, 1, 0, 2, 1, 1, 3], tone: 'success' }]}
             ariaLabel="مثال: عملاء جدد وصفقات"
+            onSelect={() => {}}
           />
           <Donut items={[{ id: 'a', label: 'إعلانات', value: 12, pct: 40 }, { id: 'b', label: 'الموقع', value: 9, pct: 30 }, { id: 'c', label: 'واتساب', value: 9, pct: 30 }]} centerLabel="عميل" ariaLabel="مثال: مصادر العملاء" />
-          <BarList items={[{ id: 'a', label: 'عميل محتمل', value: 30 }, { id: 'b', label: 'مؤهل', value: 18, note: '60%' }, { id: 'c', label: 'إغلاق', value: 4, note: '22%', tone: 'success' }]} ariaLabel="مثال: قمع" />
+          <BarList items={[{ id: 'a', label: 'عميل محتمل', value: 30 }, { id: 'b', label: 'مؤهل', value: 18, note: '60%' }, { id: 'c', label: 'إغلاق', value: 4, note: '22%', tone: 'success' }]} ariaLabel="مثال: قمع" onSelect={() => {}} />
         </div>
       </Card>
 

@@ -1,5 +1,5 @@
 // =============================================================
-//  Date ranges for the reports: a preset («آخر ٧ أيام», «الشهر ده») or a custom from/to, and the range
+//  Date ranges for the reports: a preset («آخر 7 أيام», «الشهر ده») or a custom from/to, and the range
 //  it is compared with (the same length right before, or the same dates a month ago). Days are Egypt's
 //  calendar days as 'YYYY-MM-DD' keys, so a client who arrived at 1 a.m. counts on his own day.
 //  Pure: tests/unit/report-periods.test.mjs
@@ -28,18 +28,18 @@ export function addMonths(key, n) {
 export const PRESETS = [
   { id: 'today', ar: 'النهارده', en: 'Today' },
   { id: 'yesterday', ar: 'إمبارح', en: 'Yesterday' },
-  { id: '7', ar: 'آخر ٧ أيام', en: 'Last 7 days' },
-  { id: '30', ar: 'آخر ٣٠ يوم', en: 'Last 30 days' },
-  { id: '90', ar: 'آخر ٩٠ يوم', en: 'Last 90 days' },
+  { id: '7', ar: 'آخر 7 أيام', en: 'Last 7 days' },
+  { id: '30', ar: 'آخر 30 يوم', en: 'Last 30 days' },
+  { id: '90', ar: 'آخر 90 يوم', en: 'Last 90 days' },
   { id: 'month', ar: 'الشهر ده', en: 'This month' },
   { id: 'lastMonth', ar: 'الشهر اللي فات', en: 'Last month' },
   { id: 'custom', ar: 'تاريخ مخصص', en: 'Custom' }
 ];
 
 export const COMPARES = [
-  { id: 'previous', ar: 'الفترة اللي قبلها', en: 'The period before' },
-  { id: 'lastMonth', ar: 'نفس الفترة الشهر اللي فات', en: 'Same dates last month' },
-  { id: 'none', ar: 'من غير مقارنة', en: 'No comparison' }
+  { id: 'previous', ar: 'الفترة اللي قبلها', en: 'The period before', short_ar: 'مقابل اللي قبلها', short_en: 'vs before' },
+  { id: 'lastMonth', ar: 'نفس الفترة الشهر اللي فات', en: 'Same dates last month', short_ar: 'مقابل الشهر اللي فات', short_en: 'vs last month' },
+  { id: 'none', ar: 'من غير مقارنة', en: 'No comparison', short_ar: 'من غير مقارنة', short_en: 'No comparison' }
 ];
 
 const MAX_DAYS = 366;
@@ -73,7 +73,7 @@ const wholeMonths = ({ from, to }) => {
 
 /**
  * The range to compare with, or null when no comparison is wanted. Whole months are compared with whole months
- * (November with all 31 days of October), except for a rolling preset («آخر ٣٠ يوم») that happens to line up.
+ * (November with all 31 days of October), except for a rolling preset («آخر 30 يوم») that happens to line up.
  * `now`: when the range ends today, today is not over, so the other range stops at the same time of its last day (`until`, ms).
  */
 export function comparisonRange(range, mode = 'previous', { now = 0, rolling = false } = {}) {
@@ -93,7 +93,7 @@ export function comparisonRange(range, mode = 'previous', { now = 0, rolling = f
   return out;
 }
 
-/** The rolling presets («آخر ٧ أيام»), for comparisonRange */
+/** The rolling presets («آخر 7 أيام»), for comparisonRange */
 export const isRolling = (preset) => /^\d+$/.test(String(preset));
 
 /** Does this timestamp (ms) fall on a day of the range (and not after the moment it is cut at)? */
@@ -103,5 +103,5 @@ export function inRange(ms, range) {
 }
 
 /** '14 نوفمبر 2026' style, in Latin digits */
-export const dateText = (key) => new Date(`${key}T12:00:00Z`).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-export const rangeText = (r) => (r.from === r.to ? dateText(r.from) : `${dateText(r.from)} – ${dateText(r.to)}`);
+export const dateText = (key, isAr = true) => new Date(`${key}T12:00:00Z`).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+export const rangeText = (r, isAr = true) => (r.from === r.to ? dateText(r.from, isAr) : `${dateText(r.from, isAr)} – ${dateText(r.to, isAr)}`);

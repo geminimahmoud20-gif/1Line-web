@@ -14,6 +14,7 @@ export { useConfirm } from './confirmContext';
 export { default as Table } from './Table';
 export { EmptyState, ErrorState, Skeleton } from './States';
 export { KpiTile, KpiRow, AnimatedNumber, Sparkline } from './KpiTile';
+export { default as InfoTip } from './InfoTip';
 export { Avatar, Tooltip } from './Avatar';
 export { AreaChart, Donut, BarList } from './Charts';
 export { Meter, RingGauge, StackBar, ColumnChart, IconBadge } from './Viz';

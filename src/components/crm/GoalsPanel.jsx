@@ -3,6 +3,7 @@ import { Target, Pencil, Check, Users, Building } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import { GOAL_KEYS, SIDES, STATUS_LABEL, goalProgress, myGoalRows } from '../../utils/goals';
 import { EmptyState } from '../ui';
+import SideReports from './SideReports';
 import './goals-panel.css';
 import './performance-report.css';
 
@@ -155,7 +156,7 @@ function Editor({ goals, people, isAr, onSave, onCancel, saving }) {
 }
 
 /** «الأهداف»: this month's team and per-person goals against the pace, split buyer/seller; managers edit them */
-export default function GoalsPanel({ leads = [], members = [], me, canManage = false, lang = 'ar', triggerToast }) {
+export default function GoalsPanel({ side: openSide, onSide, leads = [], members = [], me, canManage = false, lang = 'ar', triggerToast }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const { goals, ready, save } = useGoals();
@@ -194,13 +195,11 @@ export default function GoalsPanel({ leads = [], members = [], me, canManage = f
         <EmptyState title={L('لسه مفيش أهداف للشهر', 'No goals set yet')} description={canManage ? L('دوس «حدد الأهداف» وحط هدف للفريق ولكل بياع، لعملاء الشراء وعروض البيع كل واحد لوحده.', 'Press "Set goals".') : L('المدير هيحدد الأهداف.', 'A manager will set them.')} />
       )}
 
-      {!editing && SIDES.map((side) => {
-        const { team, people: sidePeople } = progress[side.id];
-        if (!team.length && !sidePeople.length) return null;
-        const Icon = sideIcon(side.id);
+      {!editing && hasGoals && <SideReports side={openSide} onSide={onSide} isAr={isAr}>{(s) => {
+        const { team, people: sidePeople } = progress[s.id];
+        if (!team.length && !sidePeople.length) return <EmptyState title={L('لسه مفيش أهداف للقسم ده', 'No goals for this side yet')} />;
         return (
-          <section key={side.id} className="pr-side">
-            <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {isAr ? side.ar : side.en}</h2>
+          <>
             {team.length > 0 && (
               <div className="gl-card">
                 <h4>{L('الفريق كله', 'Whole team')}</h4>
@@ -213,9 +212,9 @@ export default function GoalsPanel({ leads = [], members = [], me, canManage = f
                 <ul className="gl-list">{p.rows.map((r) => <GoalBar key={r.key} row={r} isAr={isAr} />)}</ul>
               </div>
             ))}
-          </section>
+          </>
         );
-      })}
+      }}</SideReports>}
     </section>
   );
 }

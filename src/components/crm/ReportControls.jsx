@@ -1,56 +1,77 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { CalendarDays, Check, ChevronDown, GitCompareArrows } from 'lucide-react';
 import { PRESETS, COMPARES, dayOf, rangeText } from '../../utils/reportPeriods';
+import { Button, Input, Modal } from '../ui';
 
-/** Period chips, custom dates and the comparison choice, shared by every report tab. State lives in the hub. */
-export default function ReportControls({ ctl, range, prevRange, now, isAr, showCompare = true }) {
+/**
+ * The period and what it is compared with, on one line that stays at the top while the report scrolls. Each opens its choices
+ * (a bottom sheet on phones). Shared by every report tab; the state lives in the hub.
+ */
+export default function ReportControls({ ctl, range, prevRange, now, isAr }) {
   const L = (ar, en) => (isAr ? ar : en);
-  const { preset, setPreset, setCustom, mode, setMode } = ctl;
-
-  // The chip row scrolls horizontally with no visible scrollbar; when every preset doesn't fit
-  // (narrow phones, or a long list), a faded edge hints there's more to scroll to — but only the
-  // edge that actually hides a chip right now, not both edges just because the row overflows.
-  // `scrollLeft` starts at 0 and grows toward the reading-end side in every evergreen browser,
-  // positive in LTR and negative in RTL, so Math.abs() reads as a 0..max distance either way.
-  const chipsRef = useRef(null);
-  const [fadeLeft, setFadeLeft] = useState(false);
-  const [fadeRight, setFadeRight] = useState(false);
-  useEffect(() => {
-    const el = chipsRef.current;
-    if (!el) return undefined;
-    const check = () => {
-      const max = el.scrollWidth - el.clientWidth;
-      if (max <= 1) { setFadeLeft(false); setFadeRight(false); return; }
-      const pos = Math.min(max, Math.abs(el.scrollLeft));
-      const canScrollToStart = pos > 1;
-      const canScrollToEnd = pos < max - 1;
-      if (isAr) { setFadeRight(canScrollToStart); setFadeLeft(canScrollToEnd); }
-      else { setFadeLeft(canScrollToStart); setFadeRight(canScrollToEnd); }
-    };
-    check();
-    el.addEventListener('scroll', check, { passive: true });
-    window.addEventListener('resize', check);
-    return () => { el.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
-  }, [isAr]);
+  const { preset, setPreset, custom, setCustom, mode, setMode } = ctl;
+  const [open, setOpen] = useState(null); // 'period' | 'compare'
+  const [draft, setDraft] = useState(null); // custom dates being picked: applied together, not one by one
+  const today = dayOf(now);
+  const periodName = PRESETS.find((p) => p.id === preset) || PRESETS[3];
+  const compareName = COMPARES.find((c) => c.id === mode) || COMPARES[0];
+  const close = () => { setOpen(null); setDraft(null); };
+  const pickPeriod = (id) => {
+    if (id === 'custom') { setDraft(preset === 'custom' && custom.from ? custom : { from: range.from, to: range.to }); return; }
+    setPreset(id);
+    close();
+  };
+  const applyDates = (e) => {
+    e.preventDefault();
+    setCustom(draft);
+    setPreset('custom');
+    close();
+  };
+  const sameHour = L('اليوم لسه ماخلصش، فالمقارنة لحد نفس الساعة', 'Today is not over: compared up to the same time');
+  const option = (key, on, name, note, pick) => (
+    <li key={key}>
+      <button type="button" aria-pressed={on} onClick={pick}>
+        <span><b>{name}</b>{note && <small>{note}</small>}</span>
+        {on && <Check size={20} aria-hidden="true" />}
+      </button>
+    </li>
+  );
 
   return (
-    <div className="pr-controls">
-      <div ref={chipsRef} className={`pr-chips${fadeLeft ? ' fade-left' : ''}${fadeRight ? ' fade-right' : ''}`} role="group" aria-label={L('الفترة', 'Period')}>
-        {PRESETS.map((p) => (
-          <button key={p.id} type="button" className={preset === p.id ? 'is-on' : ''} aria-pressed={preset === p.id} onClick={() => setPreset(p.id)}>{isAr ? p.ar : p.en}</button>
-        ))}
+    <div className="pr-filter">
+      <div className="pr-filter__line" role="group" aria-label={L('الفترة والمقارنة', 'Period and comparison')}>
+        <button type="button" className="pr-filter__btn" aria-haspopup="dialog" onClick={() => setOpen('period')}>
+          <CalendarDays size={16} aria-hidden="true" />
+          <span>{preset === 'custom' ? rangeText(range, isAr) : L(periodName.ar, periodName.en)}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
+        <button type="button" className="pr-filter__btn" aria-haspopup="dialog" onClick={() => setOpen('compare')}>
+          <GitCompareArrows size={16} aria-hidden="true" />
+          <span>{L(compareName.short_ar, compareName.short_en)}</span>
+          <ChevronDown size={16} aria-hidden="true" />
+        </button>
       </div>
-      {preset === 'custom' && (
-        <div className="pr-custom">
-          <label><span>{L('من', 'From')}</span><input type="date" value={range.from} max={dayOf(now)} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value, to: c.to || range.to }))} /></label>
-          <label><span>{L('إلى', 'To')}</span><input type="date" value={range.to} max={dayOf(now)} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value, from: c.from || range.from }))} /></label>
-        </div>
-      )}
-      {showCompare && (
-        <label className="pr-compare"><span>{L('قارن بـ', 'Compare with')}</span>
-          <select value={mode} onChange={(e) => setMode(e.target.value)}>{COMPARES.map((c) => <option key={c.id} value={c.id}>{isAr ? c.ar : c.en}</option>)}</select>
-        </label>
-      )}
-      <p className="pr-range"><b>{rangeText(range)}</b> ({range.days} {L('يوم', 'days')}){prevRange && <> · {L('مقابل', 'vs')} <b>{rangeText(prevRange)}</b></>}{prevRange?.until && <> · {L('اليوم لسه ماخلصش، فالمقارنة لحد نفس الساعة', 'Today is not over: compared up to the same time')}</>}</p>
+      <p className="pr-range"><b>{rangeText(range, isAr)}</b> ({range.days} {L('يوم', 'days')}){prevRange && <span className="pr-range__vs"> · {L('مقابل', 'vs')} <b>{rangeText(prevRange, isAr)}</b>{prevRange.until && <> · {sameHour}</>}</span>}</p>
+
+      <Modal open={open === 'period'} onClose={close} title={L('الفترة', 'Period')} size="sm" closeLabel={L('إغلاق', 'Close')}>
+        {draft ? (
+          <form className="pr-dates" onSubmit={applyDates}>
+            <Input type="date" label={L('من', 'From')} value={draft.from} max={today} required onChange={(e) => setDraft((d) => ({ ...d, from: e.target.value }))} />
+            <Input type="date" label={L('إلى', 'To')} value={draft.to} max={today} required onChange={(e) => setDraft((d) => ({ ...d, to: e.target.value }))} />
+            <Button type="submit" block>{L('اعرض الفترة دي', 'Show this period')}</Button>
+            <Button variant="ghost" block onClick={() => setDraft(null)}>{L('رجوع', 'Back')}</Button>
+          </form>
+        ) : (
+          <ul className="pr-menu">
+            {PRESETS.map((p) => option(p.id, preset === p.id, L(p.ar, p.en), preset === p.id ? rangeText(range, isAr) : '', () => pickPeriod(p.id)))}
+          </ul>
+        )}
+      </Modal>
+      <Modal open={open === 'compare'} onClose={close} title={L('قارن بـ', 'Compare with')} size="sm" closeLabel={L('إغلاق', 'Close')}>
+        <ul className="pr-menu">
+          {COMPARES.map((c) => option(c.id, mode === c.id, L(c.ar, c.en), mode === c.id && prevRange ? `${rangeText(prevRange, isAr)}${prevRange.until ? ` · ${sameHour}` : ''}` : '', () => { setMode(c.id); close(); }))}
+        </ul>
+      </Modal>
     </div>
   );
 }

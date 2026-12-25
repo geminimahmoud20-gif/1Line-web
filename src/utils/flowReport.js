@@ -35,6 +35,18 @@ const median = (xs) => {
 };
 const days = (ms) => Math.round((ms / DAY) * 10) / 10;
 const lastTouchMs = (l) => toMs(l.lastActivityAt) || toMs(l.updatedAt) || leadCreatedMs(l) || 0;
+const waitOf = (l, now) => { const entered = stageEnteredMs(l); return entered ? Math.max(0, now - entered) : null; };
+const isLate = (l, now) => { const w = waitOf(l, now); return w !== null && w > STAGE_LIMIT_HOURS[l.status || 'new'] * HOUR; };
+const isUntouched = (l, now) => now - lastTouchMs(l) > IDLE_HOURS * HOUR;
+const holderKey = (l) => l.ownerUid || l.ownerName || l.claimedBy || '—';
+
+/** The open clients behind a number of the report: open, late, idle; one stage and/or one person when given */
+export function flowLeads(leads = [], id = 'open', { stage, owner, now = Date.now() } = {}) {
+  return leads.filter((l) => isOpen(l)
+    && (!stage || (l.status || 'new') === stage)
+    && (!owner || holderKey(l) === owner)
+    && (id === 'open' || (id === 'late' ? isLate(l, now) : isUntouched(l, now))));
+}
 
 /**
  * { stages, owners, bottleneck, totals, stuck }
@@ -54,20 +66,19 @@ export function flowReport(leads = [], { now = Date.now(), top = 12 } = {}) {
     const st = byStage[l.status || 'new'];
     st.count += 1;
     if (isSellerLead(l)) st.sellers += 1; else st.buyers += 1;
-    const entered = stageEnteredMs(l);
-    const waited = entered ? Math.max(0, now - entered) : null;
-    const late = waited !== null && waited > st.limitHours * HOUR;
+    const waited = waitOf(l, now);
+    const late = isLate(l, now);
     if (waited === null) st.unknown += 1; else st.waits.push(waited);
     if (late) {
       st.late += 1;
       stuck.push({ lead: l, stage: st.id, waitedDays: days(waited), overDays: days(waited - st.limitHours * HOUR) });
     }
 
-    const key = l.ownerUid || l.ownerName || l.claimedBy || '';
-    const o = owners[key] || (owners[key] = { id: key || '—', label: l.ownerName || l.claimedBy || '', open: 0, late: 0, idle: 0, lateByStage: {} });
+    const key = holderKey(l);
+    const o = owners[key] || (owners[key] = { id: key, label: l.ownerName || l.claimedBy || '', open: 0, late: 0, idle: 0, lateByStage: {} });
     o.open += 1;
     if (late) { o.late += 1; o.lateByStage[st.id] = (o.lateByStage[st.id] || 0) + 1; }
-    if (now - lastTouchMs(l) > IDLE_HOURS * HOUR) o.idle += 1;
+    if (isUntouched(l, now)) o.idle += 1;
   }
 
   const stageRows = stages.map(({ waits, ...s }) => ({

@@ -8,7 +8,11 @@ import { kpiScorecard, KPI_TARGETS, KPI_TARGETS_SELLER } from '../../utils/kpiSc
 import { MIN_RATE_SAMPLE } from '../../utils/replyStats';
 import { CONVERSION_KEYS, applyKpiOverrides } from '../../utils/kpiTargets';
 import { isSellerLead } from '../../utils/crmLeadViews';
-import { RingGauge, Badge, IconBadge } from '../ui';
+import { RingGauge, Badge, Button, IconBadge } from '../ui';
+import { countText } from '../../utils/sideReport';
+import { useReportList } from '../../hooks/useReportList';
+import SideReports from './SideReports';
+import ReportListDrawer from './ReportListDrawer';
 import './report-dash.css';
 import './performance-report.css';
 
@@ -55,10 +59,11 @@ const SIDES = [
   { id: 'seller', ar: 'عروض البيع (الملاك)', en: 'Sell offers (owners)', icon: Building, filter: (l) => isSellerLead(l), base: KPI_TARGETS_SELLER }
 ];
 
-function KpiCard({ k, group, isAr }) {
+function KpiCard({ k, group, isAr, onOpen }) {
   const m = META[k.id] || { ar: k.id, en: k.id, icon: Gauge };
   const Icon = m.icon;
   const tone = TONE[k.colour];
+  const listTitle = k.id === 'replyOnTime' ? (isAr ? 'اتأخر الرد عليهم أو لسه مستنيين' : 'Replied late or still waiting') : (isAr ? m.ar : m.en || m.ar);
   const word = k.sample < MIN_RATE_SAMPLE ? { ar: 'بيانات قليلة', en: 'Few data' } : WORD[k.colour] || WORD.none;
   return (
     <div className={`rd-card rd-kpi ui-tone-${tone}`} title={isAr ? m.hint : (m.hint_en || m.hint)}>
@@ -72,6 +77,7 @@ function KpiCard({ k, group, isAr }) {
         <span><Badge tone={tone} dot>{isAr ? word.ar : word.en}</Badge></span>
         <span className="rd-kpi__line">{targetText(k, isAr)}</span>
         <span className="rd-kpi__line">{k.note}</span>
+        {k.leads?.length > 0 && <Button size="sm" variant="secondary" className="pr-alert__go" onClick={() => onOpen(listTitle, k.leads)}>{isAr ? 'افتح' : 'Open'} {countText(k.leads.length, isAr)}{k.id === 'replyOnTime' && (isAr ? ' متأخر' : ' late')}</Button>}
       </div>
     </div>
   );
@@ -115,7 +121,7 @@ function TargetEditor({ side, draft, setDraft, isAr }) {
 
 /** «المؤشرات»: each health number against its target, coloured, grouped by what it measures — always
  *  split into buyer clients and owner (seller) offers for the conversion group. */
-export default function KpiScorecardPanel({ leads = [], members = [], initialSpend = {}, me, canManage = false, lang = 'ar', triggerToast }) {
+export default function KpiScorecardPanel({ side, onSide, onOpenLead, leads = [], members = [], initialSpend = {}, me, canManage = false, lang = 'ar', triggerToast }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const { goals } = useGoals();
@@ -130,10 +136,10 @@ export default function KpiScorecardPanel({ leads = [], members = [], initialSpe
     return () => { alive = false; };
   }, []);
 
-  const bySide = useMemo(() => SIDES.map((side) => ({
-    side,
-    r: kpiScorecard(leads.filter(side.filter), { allLeads: leads, members, access: getActiveAccessConfig() || {}, capacity: goals, spend, targets: applyKpiOverrides(side.base, overrides[side.id]) })
-  })), [leads, members, goals, spend, overrides]);
+  const drawer = useReportList();
+  const bySide = useMemo(() => Object.fromEntries(SIDES.map((s) => [
+    s.id, kpiScorecard(leads.filter(s.filter), { allLeads: leads, members, access: getActiveAccessConfig() || {}, capacity: goals, spend, targets: applyKpiOverrides(s.base, overrides[s.id]) })
+  ])), [leads, members, goals, spend, overrides]);
 
   const startEdit = () => {
     setDraft({
@@ -158,7 +164,7 @@ export default function KpiScorecardPanel({ leads = [], members = [], initialSpe
           ) : (
             <div className="rd-kpi-edit">
               <div className="rd-kpi-edit__sides">
-                {SIDES.map((side) => <TargetEditor key={side.id} side={side} draft={draft} setDraft={setDraft} isAr={isAr} />)}
+                {SIDES.map((s) => <TargetEditor key={s.id} side={s} draft={draft} setDraft={setDraft} isAr={isAr} />)}
               </div>
               <div className="rd-kpi-edit__actions">
                 <button type="button" className="ui-btn ui-btn--primary ui-btn--sm" onClick={onSave} disabled={saving || !ready}><Check size={14} aria-hidden="true" /> {saving ? L('بيحفظ…', 'Saving…') : L('حفظ', 'Save')}</button>
@@ -169,19 +175,22 @@ export default function KpiScorecardPanel({ leads = [], members = [], initialSpe
         </div>
       )}
 
-      {bySide.map(({ side, r }) => (
-        <section key={side.id} className="pr-side" aria-labelledby={`kpi-side-${side.id}`}>
-          <h2 id={`kpi-side-${side.id}`} className="pr-side__title"><side.icon size={18} aria-hidden="true" /> {L(side.ar, side.en)}</h2>
+      <SideReports side={side} onSide={onSide} isAr={isAr}>{(s) => {
+        const r = bySide[s.id];
+        return (
+        <>
           <div className="rd-score" role="group" aria-label={L('ملخص المؤشرات', 'KPI summary')}>
             <div className="rd-score__item ui-tone-success"><IconBadge icon={<CircleCheck size={22} />} tone="success" /><div><strong>{r.counts.good}</strong><span>{L('في الهدف', 'On target')}</span></div></div>
             <div className="rd-score__item ui-tone-warning"><IconBadge icon={<CircleAlert size={22} />} tone="warning" /><div><strong>{r.counts.ok}</strong><span>{L('قريبين', 'Close')}</span></div></div>
             <div className="rd-score__item ui-tone-danger"><IconBadge icon={<TriangleAlert size={22} />} tone="danger" /><div><strong>{r.counts.bad}</strong><span>{L('بعيدين', 'Off target')}</span></div></div>
           </div>
           <div className="rd-grid rd-grid--3">
-            {GROUPS.flatMap((g) => r.items.filter((k) => k.group === g.id).map((k) => <KpiCard key={k.id} k={k} group={isAr ? g.ar : g.en} isAr={isAr} />))}
+            {GROUPS.flatMap((g) => r.items.filter((k) => k.group === g.id).map((k) => <KpiCard onOpen={drawer.show} key={k.id} k={k} group={isAr ? g.ar : g.en} isAr={isAr} />))}
           </div>
-        </section>
-      ))}
+        </>
+        );
+      }}</SideReports>
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
 
       <p className="rd-note">{L(
         'التحويل والرد محسوبين على العملاء اللي وصلوا آخر 30 يوم، والكسب على الصفقات اللي اتحسمت آخر 90 يوم. حمل الفريق وتكلفة العميل المؤهل محسوبين على مستوى الشركة ككل. أهداف التحويل الثلاثة (تأهيل، معاينة، كسب) منفصلة لكل قسم ومتعدّلة من فوق.',

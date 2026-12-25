@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadAllLeadsForStats, loadLeadChangesSince } from '../firebaseLazy';
 import { STATS_TICK_MS, CHANGE_OVERLAP_MS, newestChangeMs, mergeLeadChanges, nextStatsRead } from '../utils/leadStatsSync';
 
@@ -6,27 +6,33 @@ import { STATS_TICK_MS, CHANGE_OVERLAP_MS, newestChangeMs, mergeLeadChanges, nex
  * Dashboard totals over EVERY lead the account may read, not just the newest ones loaded live.
  * Only fetches when the live list is a partial window (`hasMore`); the loaded leads stay the
  * fresher copy for the ones both lists hold. After the first full read, refreshes read only
- * the leads that changed (see utils/leadStatsSync). Returns { leads, coverage }.
+ * the leads that changed (see utils/leadStatsSync). Returns { leads, coverage, refresh }.
+ * refresh() reads again now and resolves to { ok }. Null when the live list already holds everyone: it updates by itself.
  */
 export default function useFullLeadStats(liveLeads, { enabled, hasMore }) {
-  const [state, setState] = useState({ leads: null, truncated: false, loading: false, failed: false });
+  const [state, setState] = useState({ leads: null, truncated: false, loading: false, failed: false, at: 0 });
   const [tick, setTick] = useState(0);
   // Survives tab switches: coming back to the dashboard continues from what was read
-  const sync = useRef({ leads: null, scoped: false, fullAt: 0, truncated: false });
+  const sync = useRef({ leads: null, scoped: false, fullAt: 0, truncated: false, at: 0 });
+  const asked = useRef([]); // refresh() calls waiting for the next read
 
   useEffect(() => {
-    if (!enabled || !hasMore) return undefined;
+    const answer = (ok) => { asked.current.splice(0).forEach((done) => done({ ok })); };
+    if (!enabled || !hasMore) { answer(true); return undefined; }
     let cancelled = false;
     const s = sync.current;
-    const step = nextStatsRead({ hasData: Boolean(s.leads), scoped: s.scoped, fullAt: s.fullAt, now: Date.now() });
+    const due = nextStatsRead({ hasData: Boolean(s.leads), scoped: s.scoped, fullAt: s.fullAt, now: Date.now() });
+    const step = due === 'wait' && asked.current.length ? 'full' : due;
     const publish = (failed = false) => {
-      if (!cancelled) setState({ leads: s.leads, truncated: s.truncated, loading: false, failed });
+      if (cancelled) return;
+      setState({ leads: s.leads, truncated: s.truncated, loading: false, failed, at: s.at });
+      answer(!failed);
     };
     const full = () => {
       setState((prev) => ({ ...prev, loading: true }));
       return loadAllLeadsForStats().then((res) => {
         if (res.ok || res.leads.length) {
-          Object.assign(s, { leads: res.leads, scoped: Boolean(res.scoped), fullAt: Date.now(), truncated: res.truncated });
+          Object.assign(s, { leads: res.leads, scoped: Boolean(res.scoped), fullAt: Date.now(), truncated: res.truncated, at: Date.now() });
         }
         publish(!res.ok);
       });
@@ -37,6 +43,7 @@ export default function useFullLeadStats(liveLeads, { enabled, hasMore }) {
         if (cancelled) return;
         if (!res.ok || res.truncated) { full(); return; }
         s.leads = mergeLeadChanges(s.leads, res.leads);
+        s.at = Date.now();
         publish();
       });
     } else publish();
@@ -44,13 +51,19 @@ export default function useFullLeadStats(liveLeads, { enabled, hasMore }) {
     return () => { cancelled = true; clearTimeout(t); };
   }, [enabled, hasMore, tick]);
 
-  return useMemo(() => {
+  const refresh = useCallback(() => new Promise((done) => {
+    asked.current.push(done);
+    setTick((n) => n + 1);
+  }), []);
+
+  const stats = useMemo(() => {
     if (!hasMore || !state.leads) {
       return { leads: liveLeads, coverage: { complete: !hasMore, loading: Boolean(hasMore && state.loading), failed: state.failed, count: liveLeads.length } };
     }
     const byId = new Map(state.leads.map((l) => [String(l.id), l]));
     liveLeads.forEach((l) => byId.set(String(l.id), { ...byId.get(String(l.id)), ...l }));
     const all = [...byId.values()];
-    return { leads: all, coverage: { complete: !state.truncated, loading: state.loading, failed: state.failed, count: all.length } };
+    return { leads: all, coverage: { complete: !state.truncated, loading: state.loading, failed: state.failed, count: all.length, at: state.at } };
   }, [liveLeads, hasMore, state]);
+  return { ...stats, refresh: hasMore ? refresh : null };
 }

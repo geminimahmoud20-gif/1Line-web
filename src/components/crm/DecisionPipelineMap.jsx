@@ -112,7 +112,7 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
       <div className="dpm-board" ref={boardRef}>
         <div className="dpm-tier dpm-tier--inputs">
           <div className="dpm-tier__head">
-            <span className="dpm-tier__tag">{isAr ? '١. المدخلات' : '1. Inputs'}</span>
+            <span className="dpm-tier__tag">{isAr ? '1. المدخلات' : '1. Inputs'}</span>
             <p className="dpm-tier__label">{isAr ? 'تسلسل العمل من المخزون لحد ما الوحدة تتسوّق بالكامل' : 'Sequence from inventory to full unit marketing'}</p>
           </div>
           <div className="dpm-row dpm-row--sequence">
@@ -128,7 +128,7 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
 
         <div className="dpm-tier dpm-tier--fuel">
           <div className="dpm-tier__head">
-            <span className="dpm-tier__tag">{isAr ? '٢. التغذية' : '2. Fuel'}</span>
+            <span className="dpm-tier__tag">{isAr ? '2. التغذية' : '2. Fuel'}</span>
             <p className="dpm-tier__label">{isAr ? 'مين بيموّل ومين بينفّذ' : 'Who funds it, who executes it'}</p>
           </div>
           <div className="dpm-row dpm-row--fuel">
@@ -139,7 +139,7 @@ export default function DecisionPipelineMap({ insights = [], deptRows = [], lang
 
         <div className="dpm-tier dpm-tier--output">
           <div className="dpm-tier__head">
-            <span className="dpm-tier__tag">{isAr ? '٣. النتيجة' : '3. Output'}</span>
+            <span className="dpm-tier__tag">{isAr ? '3. النتيجة' : '3. Output'}</span>
             <p className="dpm-tier__label">{isAr ? 'تحويل الفرص لصفقات' : 'Converting opportunities into deals'}</p>
           </div>
           <div className="dpm-row dpm-row--output">

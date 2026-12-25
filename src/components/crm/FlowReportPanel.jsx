@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
-import { Users, AlarmClock, Hourglass, Filter, UserX, Inbox, UserCheck, CalendarCheck, Handshake, Briefcase, Building } from 'lucide-react';
-import { flowReport, IDLE_HOURS } from '../../utils/flowReport';
-import { STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
-import { isSellerLead } from '../../utils/crmLeadViews';
+import { Users, AlarmClock, Hourglass, Filter, UserX, Inbox, UserCheck, CalendarCheck, Handshake, Briefcase } from 'lucide-react';
+import { flowReport, flowLeads, IDLE_HOURS } from '../../utils/flowReport';
+import { REPORT_SIDES } from '../../utils/reportSides';
+import SideReports from './SideReports';
+import ReportListDrawer from './ReportListDrawer';
+import { useReportList } from '../../hooks/useReportList';
 import { EmptyState, KpiRow, KpiTile, StackBar, Donut, Avatar, Badge, Meter, IconBadge } from '../ui';
 import './report-dash.css';
 import './performance-report.css';
@@ -12,47 +14,34 @@ const limitText = (h) => (h < 48 ? `${h} ساعة` : `${Math.round(h / 24)} أي
 const STAGE_ICON = { new: Inbox, contacted: UserCheck, site_visit: CalendarCheck, negotiating: Handshake, closing: Briefcase };
 const STAGE_TONE = { new: 'info', contacted: 'accent', site_visit: 'success', negotiating: 'warning', closing: 'primary' };
 
-// Always two reports — where a buyer gets stuck and where an owner's listing gets stuck are different
-// bottlenecks (same split as PerformanceReportPanel).
-const SIDES = [
-  { id: 'buyer', ar: 'عملاء الشراء', en: 'Buyer clients', icon: Users, filter: (l) => !isSellerLead(l), labels: STAGE_LABELS },
-  { id: 'seller', ar: 'عروض البيع (الملاك)', en: 'Sell offers (owners)', icon: Building, filter: (l) => isSellerLead(l), labels: STAGE_LABELS_SELLER }
-];
-
 /** «تدفق الشغل»: where open clients wait now, who holds the late ones, and which stage is the bottleneck */
-export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead }) {
+export default function FlowReportPanel({ leads = [], side, onSide, lang = 'ar', onOpenLead }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
 
+  const drawer = useReportList();
   const bySide = useMemo(
-    () => SIDES.map((side) => ({ side, data: flowReport(leads.filter(side.filter)) })),
+    () => Object.fromEntries(REPORT_SIDES.map((s) => [s.id, flowReport(leads.filter(s.filter))])),
     [leads]
   );
 
   return (
     <div className="rd">
-      {bySide.map(({ side, data: r }) => {
-        const stageName = (id) => (side.labels[id] ? (isAr ? side.labels[id].ar : side.labels[id].en) : id);
-        const Icon = side.icon;
-        if (!r.totals.open) {
-          return (
-            <section key={side.id} className="pr-side">
-              <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {L(side.ar, side.en)}</h2>
-              <EmptyState title={L('مفيش عملاء مفتوحين دلوقتي', 'No open clients')} />
-            </section>
-          );
-        }
+      <SideReports side={side} onSide={onSide} isAr={isAr}>{(own) => {
+        const r = bySide[own.id];
+        const stageName = (id) => (own.labels[id] ? (isAr ? own.labels[id].ar : own.labels[id].en) : id);
+        if (!r.totals.open) return <EmptyState title={L('مفيش عملاء مفتوحين دلوقتي', 'No open clients')} />;
+        const open = (title, id, by) => drawer.show(title, flowLeads(leads.filter(own.filter), id, by));
         const unknown = r.stages.reduce((n, s) => n + s.unknown, 0);
         const b = r.bottleneck;
         return (
-          <section key={side.id} className="pr-side">
-            <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {L(side.ar, side.en)}</h2>
+          <>
 
             <KpiRow label={L('أرقام تدفق الشغل', 'Workflow figures')}>
-              <KpiTile label={L('عملاء مفتوحين', 'Open clients')} value={r.totals.open} icon={<Users size={18} />} tone="info" hint={L('من جديد لحد الإغلاق', 'new to closing')} />
-              <KpiTile label={L('متأخرين عن وقت مرحلتهم', 'Past stage limit')} value={r.totals.late} icon={<AlarmClock size={18} />} tone={r.totals.latePct >= 30 ? 'danger' : r.totals.latePct >= 15 ? 'warning' : 'success'} hint={L(`${r.totals.latePct}% من المفتوحين`, `${r.totals.latePct}% of open`)} />
-              <KpiTile label={L(`من غير لمسة ${IDLE_HOURS} ساعة`, `Idle ${IDLE_HOURS}h+`)} value={r.totals.idle} icon={<Hourglass size={18} />} tone="warning" hint={L('محدش كلّمهم ولا سجّل حاجة', 'no call or note')} />
-              <KpiTile label={L('من غير مسؤول', 'Unclaimed')} value={r.owners.find((o) => o.id === '—')?.open || 0} icon={<UserX size={18} />} tone="accent" hint={L('مستنيين حد يستلمهم', 'waiting for an owner')} />
+              <KpiTile label={L('عملاء مفتوحين', 'Open clients')} value={r.totals.open} icon={<Users size={18} />} tone="info" hint={L('من جديد لحد الإغلاق', 'new to closing')} onClick={() => open(L('عملاء مفتوحين', 'Open clients'), 'open')} />
+              <KpiTile label={L('متأخرين عن وقت مرحلتهم', 'Past stage limit')} value={r.totals.late} icon={<AlarmClock size={18} />} tone={r.totals.latePct >= 30 ? 'danger' : r.totals.latePct >= 15 ? 'warning' : 'success'} hint={L(`${r.totals.latePct}% من المفتوحين`, `${r.totals.latePct}% of open`)} onClick={() => open(L('متأخرين عن وقت مرحلتهم', 'Past stage limit'), 'late')} />
+              <KpiTile label={L(`من غير لمسة ${IDLE_HOURS} ساعة`, `Idle ${IDLE_HOURS}h+`)} value={r.totals.idle} icon={<Hourglass size={18} />} tone="warning" hint={L('محدش كلّمهم ولا سجّل حاجة', 'no call or note')} onClick={() => open(L(`من غير لمسة ${IDLE_HOURS} ساعة`, `Idle ${IDLE_HOURS}h+`), 'idle')} />
+              <KpiTile label={L('من غير مسؤول', 'Unclaimed')} value={r.owners.find((o) => o.id === '—')?.open || 0} icon={<UserX size={18} />} tone="accent" hint={L('مستنيين حد يستلمهم', 'waiting for an owner')} onClick={() => open(L('من غير مسؤول', 'Unclaimed'), 'open', { owner: '—' })} />
             </KpiRow>
 
             <div className={`rd-alert ui-tone-${b ? 'danger' : 'success'}`} role="status">
@@ -64,10 +53,10 @@ export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead })
             </div>
 
             <div className="rd-grid">
-              <section className="rd-card" aria-labelledby={`fl-stages-${side.id}`}>
+              <section className="rd-card" aria-labelledby={`fl-stages-${own.id}`}>
                 <div className="rd-card__head">
                   <div>
-                    <h3 id={`fl-stages-${side.id}`} className="rd-card__title">{L('المراحل', 'Stages')}</h3>
+                    <h3 id={`fl-stages-${own.id}`} className="rd-card__title">{L('المراحل', 'Stages')}</h3>
                     <p className="rd-card__sub">{L('كل مرحلة: فيها كام، وكام عدّى الوقت المسموح', 'How many, and how many are late')}</p>
                   </div>
                   <div className="rd-legend">
@@ -87,7 +76,7 @@ export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead })
                           {b?.id === s.id && <Badge tone="danger" dot>{L('الاختناق', 'Bottleneck')}</Badge>}
                         </span>
                         <span className="rd-stage__meta">
-                          <span><b>{num(s.count)}</b> {L('عميل', 'clients')}</span>
+                          <span><button type="button" className="pr-cell" disabled={!s.count} onClick={() => open(stageName(s.id), 'open', { stage: s.id })}>{num(s.count)}</button> {L('عميل', 'clients')}</span>
                           <span>{L('المسموح', 'limit')} <b>{limitText(s.limitHours)}</b></span>
                         </span>
                       </div>
@@ -97,7 +86,7 @@ export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead })
                         { id: 'unknown', value: s.unknown, tone: 'neutral', label: L('مش معروف', 'Unknown') },
                       ]} />
                       <span className="rd-stage__meta">
-                        <span>{L('متأخرين', 'late')} <b>{num(s.late)}</b> ({s.latePct}%)</span>
+                        <span>{L('متأخرين', 'late')} <button type="button" className="pr-cell" disabled={!s.late} onClick={() => open(`${stageName(s.id)}: ${L('متأخرين', 'late')}`, 'late', { stage: s.id })}>{num(s.late)}</button> ({s.latePct}%)</span>
                         <span>{L('الوسيط', 'median')} <b>{s.medianDays}</b> {L('يوم', 'd')}</span>
                         <span>{L('أطول انتظار', 'longest')} <b>{s.oldestDays}</b> {L('يوم', 'd')}</span>
                       </span>
@@ -107,9 +96,9 @@ export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead })
                 {unknown > 0 && <p className="rd-note">{L(`${num(unknown)} عميل اتنقلوا قبل ما النظام يسجّل تاريخ المراحل، فمدتهم مش معروفة ومش محسوبين في المتأخرين.`, 'Some clients moved before stage dates were kept.')}</p>}
               </section>
 
-              <section className="rd-card" aria-labelledby={`fl-share-${side.id}`}>
+              <section className="rd-card" aria-labelledby={`fl-share-${own.id}`}>
                 <div>
-                  <h3 id={`fl-share-${side.id}`} className="rd-card__title">{L('المفتوحين في أنهي مرحلة', 'Open clients by stage')}</h3>
+                  <h3 id={`fl-share-${own.id}`} className="rd-card__title">{L('المفتوحين في أنهي مرحلة', 'Open clients by stage')}</h3>
                   <p className="rd-card__sub">{L(`الوقت المسموح من دليل الشركة`, 'Limits from the playbook')}</p>
                 </div>
                 <Donut centerLabel={L('عميل مفتوح', 'open')} ariaLabel={L('العملاء المفتوحين حسب المرحلة', 'Open clients by stage')}
@@ -118,9 +107,9 @@ export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead })
             </div>
 
             <div className="rd-grid rd-grid--even">
-              <section className="rd-card" aria-labelledby={`fl-owners-${side.id}`}>
+              <section className="rd-card" aria-labelledby={`fl-owners-${own.id}`}>
                 <div>
-                  <h3 id={`fl-owners-${side.id}`} className="rd-card__title">{L('عند مين؟', 'With whom?')}</h3>
+                  <h3 id={`fl-owners-${own.id}`} className="rd-card__title">{L('عند مين؟', 'With whom?')}</h3>
                   <p className="rd-card__sub">{L('نسبة المتأخرين من عملاء كل مسؤول', 'Share of late clients per owner')}</p>
                 </div>
                 <ul className="rd-list">
@@ -137,16 +126,16 @@ export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead })
                           </span>
                           <Meter value={o.late} max={o.open || 1} tone={latePct >= 30 ? 'danger' : latePct >= 15 ? 'warning' : 'success'} size="sm" />
                         </div>
-                        <div className="rd-row__side"><strong>{num(o.late)}/{num(o.open)}</strong><small>{L('متأخر', 'late')}</small></div>
+                        <div className="rd-row__side"><button type="button" className="pr-cell" disabled={!o.late} onClick={() => open(`${o.label || L('من غير مسؤول', 'Unclaimed')}: ${L('متأخرين', 'late')}`, 'late', { owner: o.id })}>{num(o.late)}/{num(o.open)}</button><small>{L('متأخر', 'late')}</small></div>
                       </li>
                     );
                   })}
                 </ul>
               </section>
 
-              <section className="rd-card" aria-labelledby={`fl-stuck-${side.id}`}>
+              <section className="rd-card" aria-labelledby={`fl-stuck-${own.id}`}>
                 <div>
-                  <h3 id={`fl-stuck-${side.id}`} className="rd-card__title">{L('أكتر عملاء واقفين', 'Most stuck clients')}</h3>
+                  <h3 id={`fl-stuck-${own.id}`} className="rd-card__title">{L('أكتر عملاء واقفين', 'Most stuck clients')}</h3>
                   <p className="rd-card__sub">{L('دوس على العميل يفتح ملفه', 'Open a client to act')}</p>
                 </div>
                 {r.stuck.length === 0 ? <EmptyState title={L('مفيش عملاء متأخرين', 'Nobody is late')} /> : (
@@ -167,9 +156,10 @@ export default function FlowReportPanel({ leads = [], lang = 'ar', onOpenLead })
                 )}
               </section>
             </div>
-          </section>
+          </>
         );
-      })}
+      }}</SideReports>
+      <ReportListDrawer list={drawer.list} leads={leads} onClose={drawer.close} onOpenLead={onOpenLead} isAr={isAr} />
     </div>
   );
 }
