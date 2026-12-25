@@ -21,21 +21,30 @@ const fromValue = (v) => {
 };
 export const plain = (doc) => Object.fromEntries(Object.entries(doc?.fields || {}).map(([k, v]) => [k, fromValue(v)]));
 
-/** Writes the merge; returns the open lead's id, or null when there is nothing to merge into (or a write failed) */
+const MERGE_TRIES = 3;
+
+/**
+ * Writes the merge; returns the open lead's id, or null when there is nothing to merge into (or a write failed).
+ * The open lead may be changing right now (it is being assigned): then it is read again and tried again.
+ */
 export async function mergeIntoOpen({ fs, id, lead, doc }) {
   try {
-    const earlier = await findEarlier({ fs, plain, lead, id });
-    const primary = pickPrimary(earlier, lead);
-    if (!primary) return null;
     const nowIso = new Date().toISOString();
-    const fields = mergeFields(primary, lead, id, nowIso);
     const patch = (docId, f, updateTime) => fs('PATCH', `leads/${encodeURIComponent(docId)}?${Object.keys(f).map((k) => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.updateTime=${encodeURIComponent(updateTime)}`, {
       fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFirestore(v)]))
     });
     // The open client first: if that fails nothing has changed. Then this record; if that fails the client has the
     // entry and the CRM's duplicate view still shows the leftover.
-    const a = await patch(primary.id, fields.primary, primary.updateTime);
-    if (!a.ok) return null;
+    let primary;
+    let fields;
+    for (let i = 1; ; i += 1) {
+      primary = pickPrimary(await findEarlier({ fs, plain, lead, id }), lead, id);
+      if (!primary) return null;
+      fields = mergeFields(primary, lead, id, nowIso);
+      const a = await patch(primary.id, fields.primary, primary.updateTime);
+      if (a.ok) break;
+      if (i === MERGE_TRIES || ![400, 409, 412].includes(a.status)) return null;
+    }
     const b = await patch(id, fields.incoming, doc.updateTime);
     if (!b.ok) console.error('assign: merged record not archived', b.status);
     const log = await fs('POST', 'audit_logs', {

@@ -3,9 +3,13 @@
 //  (the same hook @vercel/functions waitUntil uses); anywhere else the caller waits for it to finish.
 //  Never throws: the answer to the visitor does not depend on this work.
 // =============================================================
+const platform = () => globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+
+/** True where the platform can keep working after the answer */
+export const canRunInBackground = () => typeof platform()?.waitUntil === 'function';
+
 export async function inBackground(work, name = 'background') {
   const guarded = Promise.resolve().then(work).catch((e) => console.error(`${name} failed:`, e?.message || e));
-  const context = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
-  if (typeof context?.waitUntil === 'function') { context.waitUntil(guarded); return; }
+  if (canRunInBackground()) { platform().waitUntil(guarded); return; }
   await guarded;
 }

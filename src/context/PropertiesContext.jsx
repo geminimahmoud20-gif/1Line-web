@@ -587,6 +587,8 @@ export function PropertiesProvider({ children }) {
     const buildNextLeads = (prev) => {
       let finalLead;
       let archivedOther = null;
+      // Only a team member's list holds the CRM's clients
+      const teamList = prev.some(isCloudLead);
       // A known phone with another OPEN request folds into it automatically (utils/dedupePlan.js:
       // foldIncomingLead) — the same safe merge staff already trigger by hand («دمج كل المكرر»),
       // just applied the moment the duplicate appears, instead of waiting for someone to notice.
@@ -644,15 +646,21 @@ export function PropertiesProvider({ children }) {
         ...restStandardized,
         status: effectiveStatus,
         budget: effectiveBudget,
-        ...(previous ? { returningClient: true, previousLeadId: String(previous.id), previousRequest: String(previous.type || '') } : {})
+        ...(previous && teamList ? { returningClient: true, previousLeadId: String(previous.id), previousRequest: String(previous.type || '') } : {})
       };
 
       // 🤖 Automated Lead Routing & Round-Robin Load Balance
       // A visitor's page knows nobody's load, so it does not rotate: the server picks (api/lead.js, api/assign.js)
-      const rotation = { rotate: prev.some(isCloudLead) };
+      const rotation = { rotate: teamList };
       const newLead = routeLeadAutomatically(rawNewLead, prev, null, rotation);
 
       const fold = foldIncomingLead(previous, newLead, nowIso);
+      if (fold && !teamList) {
+        // A visitor: only this device's own list folds. The request itself is sent as it is and the server joins it to
+        // the client's open file; the folded copy would arrive as the earlier request over again.
+        const mine = fold.archivedOtherId ? [fold.lead, ...prev.filter((l) => l.id !== fold.archivedOtherId)] : prev.map((l) => (l.id === fold.lead.id ? fold.lead : l));
+        return { updated: mine, finalLead: newLead, archivedOther: null };
+      }
       if (fold) {
         // A fresh file won't need routing beyond what it inherited; only route if it's still
         // Unassigned after the merge (e.g. neither side had an owner yet)

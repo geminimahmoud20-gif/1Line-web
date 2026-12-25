@@ -3,11 +3,10 @@
 //  (utils/leadRoutingEngine), with the teams set in the CRM. The desk a browser names is not used.
 //  `fs` is a Firestore REST caller; tests/unit/lead-intake.test.mjs runs it against a fake database.
 // =============================================================
-import { accessStore } from './_team-core.js';
 import { plain } from './_merge-run.js';
 import { routeLeadAutomatically } from '../src/utils/leadRoutingEngine.js';
 import { DEFAULT_SOHAG_AREAS, mergeStoredAreas } from '../src/utils/areasData.js';
-import { UNASSIGNED_DESK } from '../src/utils/accessModel.js';
+import { UNASSIGNED_DESK, normalizeAccess } from '../src/utils/accessModel.js';
 
 const ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -19,6 +18,14 @@ async function areasFor(fs, areaId) {
     const stored = r.ok ? plain(await r.json()).areas : null;
     return Array.isArray(stored) ? mergeStoredAreas(stored) : DEFAULT_SOHAG_AREAS;
   } catch { return DEFAULT_SOHAG_AREAS; }
+}
+
+/** The teams set in the CRM. Never set (404) is the starting teams; a failed read throws: a guess could name a team that no longer exists */
+async function teamsConfig(fs) {
+  const r = await fs('GET', 'settings/access');
+  if (r.status === 404) return normalizeAccess(null);
+  if (!r.ok) throw new Error(`access ${r.status}`);
+  return normalizeAccess((await r.json())?.fields?.json?.stringValue);
 }
 
 /** Who a listing's own requests go to: a team id, `user:<uid>`, or '' (property_private is staff-only, so only the server can look) */
@@ -39,7 +46,7 @@ export async function routeVisitorLead({ fs, lead }) {
   const bare = { ...lead, assignedTo: UNASSIGNED_DESK };
   try {
     const [config, areas, agent] = await Promise.all([
-      accessStore(fs).get(),
+      teamsConfig(fs),
       areasFor(fs, lead.area || lead.details?.area),
       agentOfUnit(fs, lead.propertyId || lead.details?.propertyId)
     ]);

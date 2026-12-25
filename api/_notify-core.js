@@ -107,7 +107,7 @@ export function buildMessage(kind, id, rec, siteUrl, extra = {}) {
   const budget = clean(d.budget || rec.budget || d.expectedPrice || rec.expectedPrice, 40);
   if (budget) lines.push(`الميزانية: ${budget}`);
   if (kind === 'leads') {
-    lines.push(`الفريق: ${clean(rec.assignedTo || 'Unassigned', 40)}`);
+    if (rec.assignedTo || !extra.openId) lines.push(`الفريق: ${clean(rec.assignedTo || 'Unassigned', 40)}`);
     if (rec.ownerName) lines.push(`المسؤول: ${clean(rec.ownerName, 40)}`);
   }
   const source = clean(rec.source, 40);

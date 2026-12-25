@@ -14,7 +14,7 @@ const post = (body, { origin = 'https://www.1lineestate.com', raw } = {}) => POS
 
 test('the health check says whether the route and Turnstile are configured', async () => {
   const data = await GET().json();
-  assert.deepEqual(data, { ok: true, turnstile: false });
+  assert.deepEqual(data, { ok: true, turnstile: false, background: false });
 });
 
 test('a post from another site, or with no Origin, is refused', async () => {

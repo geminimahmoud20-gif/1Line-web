@@ -20,6 +20,7 @@ import { createRateLimiter, clientIp } from './_rate-limit.js';
 import { cadenceTasks } from '../src/utils/followUpCadence.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
+const WRITE_TRIES = 3;
 const limitIp = createRateLimiter({ max: 40, windowMs: 10 * 60 * 1000 });
 const limitAll = createRateLimiter({ max: 600, windowMs: 60 * 60 * 1000 });
 
@@ -69,7 +70,8 @@ const sameSite = (request) => {
 };
 
 /**
- * Gives one fresh client to a salesperson: { assigned: true, tasks } or { assigned: false, reason }.
+ * Gives one fresh client to a salesperson: { assigned: true, tasks } or { assigned: false, reason }, with the client's
+ * team and owner as they stand ({ team, owner }) once the record was read.
  * Called by the route below and by api/lead.js right after it saves a request.
  * merged: the caller already looked for an open request of the same client. unitAgent: who the listing names.
  */
@@ -98,9 +100,10 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
   const res = await fs('GET', `leads/${encodeURIComponent(id)}`);
   if (res.status === 404) return { assigned: false, reason: 'not-saved-yet' };
   if (!res.ok) throw new Error(`read ${res.status}`);
-  const doc = await res.json();
-  const lead = plain(doc);
-  if (!eligible(lead)) return { assigned: false, reason: 'not-eligible' };
+  let doc = await res.json();
+  let lead = plain(doc);
+  const now = () => ({ team: lead.assignedTo || '', owner: lead.ownerName || '' });
+  if (!eligible(lead)) return { assigned: false, reason: 'not-eligible', ...now() };
 
   // The same person filling a second form while their first request is still open: the new request goes into
   // that client's timeline and this record is archived (never deleted). Any failure falls through to a normal lead.
@@ -108,12 +111,12 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
     const into = await mergeIntoOpen({ fs, id, lead: await withContact({ fs, plain, id, lead }), doc });
     if (into) return { assigned: false, merged: true, into };
   }
-  if (!assignOn) return { assigned: false, reason: 'off' };
+  if (!assignOn) return { assigned: false, reason: 'off', ...now() };
 
   const store = teamStore(auth, staffRegistry(fs), accessStore(fs), fs);
   const [members, config] = await Promise.all([store.listMembers(), store.getAccess()]);
   const sellers = sellersOf(members);
-  if (!sellers.length) return { assigned: false, reason: 'no-sellers' };
+  if (!sellers.length) return { assigned: false, reason: 'no-sellers', ...now() };
 
   // Each person's load (open clients, the untouched ones counting extra). A COUNT query bills one read per
   // thousand entries, so this is about two reads a person instead of reading their clients one by one.
@@ -177,7 +180,7 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
   // A listing that names its own salesperson sends its requests to them
   const named = unitAgent.startsWith('user:') ? sellers.find((m) => m.uid === unitAgent.slice(5)) : null;
   const seller = returning?.seller || named || chooseSeller(lead, sellers, counts, config?.teams || []);
-  if (!seller) return { assigned: false, reason: 'no-match' };
+  if (!seller) return { assigned: false, reason: 'no-match', ...now() };
 
   const fields = {
     ...ownerFields(seller, lead),
@@ -185,10 +188,19 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
   };
   const mask = Object.keys(fields).map((f) => `updateMask.fieldPaths=${f}`).join('&');
   // Only if nobody changed the lead since it was read (another assignment, a staff edit)
-  const write = await fs('PATCH', `leads/${encodeURIComponent(id)}?${mask}&currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}`, {
-    fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)]))
-  });
-  if (write.status === 400 || write.status === 409 || write.status === 412) return { assigned: false, reason: 'taken' };
+  // A second form of the same client may have joined this one meanwhile: read again, and if it still has no owner try again.
+  let write;
+  for (let i = 1; ; i += 1) {
+    write = await fs('PATCH', `leads/${encodeURIComponent(id)}?${mask}&currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}`, {
+      fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)]))
+    });
+    if (![400, 409, 412].includes(write.status)) break;
+    const again = i < WRITE_TRIES ? await fs('GET', `leads/${encodeURIComponent(id)}`) : null;
+    if (!again?.ok) return { assigned: false, reason: 'taken', ...now() };
+    doc = await again.json();
+    lead = plain(doc);
+    if (!eligible(lead)) return { assigned: false, reason: 'taken', ...now() };
+  }
   if (!write.ok) throw new Error(`write ${write.status}`);
   // The audit log: written here with the service account, as «النظام» (no staff member did it)
   const nowIso = new Date().toISOString();
@@ -228,7 +240,7 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
       console.error('assign: follow-up tasks failed:', e?.message || e);
     }
   }
-  return { assigned: true, tasks };
+  return { assigned: true, tasks, team: fields.assignedTo, owner: fields.ownerName };
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -245,7 +257,8 @@ export async function POST(request) {
   if (!ID_RE.test(id)) return json(400, { error: 'bad-request' });
 
   try {
-    const out = await assignLead({ sa, id });
+    // Who has the client is the team's business, not the visitor's
+    const { team: _team, owner: _owner, ...out } = await assignLead({ sa, id });
     return json(out.reason === 'not-saved-yet' ? 404 : 200, out);
   } catch (err) {
     console.error('assign failed:', err?.message || err);

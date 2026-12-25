@@ -144,15 +144,20 @@ async function isSuperAdmin(request) {
 
 /**
  * The team's alert for a request api/lead.js just saved: { status, body } as handleNotify, or null when no channel is
- * set up. openId: the client's open file when the request joined it. The per-address limit was already checked there.
+ * set up. The request is passed in, not read back: the alert must go out even when the database refuses reads (the
+ * free daily quota). For the same reason a refused claim does not hold it: nobody else alerts this request.
+ * openId: the client's open file when the request joined it. The per-address limit was already checked there.
  */
-export async function alertLead(id, { openId = '' } = {}) {
+export async function alertLead(id, { data, contact = {}, createdAtMs = Date.now(), openId = '' }) {
   const sa = serviceAccount();
   const senders = makeSenders(process.env);
   if (!sa?.private_key || !sa.client_email || !sa.project_id || !senders.length) return null;
   const db = firestore(sa);
   return handleNotify({ kind: 'leads', id }, {
-    ...db,
+    readRecord: async () => ({ data, createdAtMs }),
+    readContact: async () => contact,
+    claimOnce: (kind, recId) => db.claimOnce(kind, recId).catch(() => true),
+    releaseClaim: db.releaseClaim,
     recordStatus: (entry) => db.recordStatus(entry, senders.length),
     limitOverall,
     sendAll: (text) => sendAll(senders, text),

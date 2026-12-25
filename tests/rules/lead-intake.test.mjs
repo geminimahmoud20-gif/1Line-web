@@ -13,6 +13,7 @@ const AUTH = 'http://127.0.0.1:9099';
 const owner = { authorization: 'Bearer owner', 'content-type': 'application/json' };
 const realFetch = globalThis.fetch;
 let alerts = [];
+let readsRefused = false;
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ client_email: 'x@y.z', project_id: PROJECT, private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
@@ -25,6 +26,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.hostname === '127.0.0.1') return realFetch(url, init);
   if (u.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'tok', expires_in: 3600 });
   if (u.hostname === 'api.callmebot.com') { alerts.push(u.searchParams.get('text')); return new Response('Message queued'); }
+  // The free daily quota: reads refused, writes still accepted
+  if (readsRefused && u.hostname === 'firestore.googleapis.com' && (init.method === 'GET' || /:run/.test(u.pathname))) return Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 });
   const to = { 'firestore.googleapis.com': 'http://127.0.0.1:8080', 'identitytoolkit.googleapis.com': `${AUTH}/identitytoolkit.googleapis.com` }[u.hostname];
   if (!to) throw new Error(`unexpected host ${u.hostname}`);
   // The emulator reads currentDocument.updateTime in a query string as 0: the same guarded write, sent as a commit
@@ -47,6 +50,7 @@ const put = async (path, data) => {
 };
 const read = async (path) => { const r = await realFetch(`${DOCS}/${path}`, { headers: owner }); return r.ok ? plain(await r.json()) : null; };
 const list = async (c) => ((await (await realFetch(`${DOCS}/${c}?pageSize=100`, { headers: owner })).json()).documents || []).map(plain);
+const listIds = async (c) => ((await (await realFetch(`${DOCS}/${c}?pageSize=200`, { headers: owner })).json()).documents || []).map((d) => ({ id: d.name.split('/').pop(), ...plain(d) }));
 const addSeller = async (email, name, desk) => {
   const u = await (await realFetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=t`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'pass-1234', displayName: name, returnSecureToken: true }) })).json();
   await realFetch(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROJECT}/accounts:update`, { method: 'POST', headers: owner, body: JSON.stringify({ localId: u.localId, customAttributes: JSON.stringify({ role: 'sales_agent', staff: true, perms: ['ld.edit', 'ld.phone'], desk }) }) });
@@ -72,7 +76,7 @@ before(async () => {
   east = await addSeller('east@intake.test', 'سارة', 'Sales Team A');
   west = await addSeller('west@intake.test', 'كريم', 'Sales Team B');
 });
-beforeEach(() => { alerts = []; });
+beforeEach(() => { alerts = []; readsRefused = false; });
 after(() => { globalThis.fetch = realFetch; setTimeout(() => process.exit(0), 100); });
 
 test('a booked viewing is saved, owned, followed up and alerted in one call', async () => {
@@ -114,9 +118,9 @@ test('a listing with its own salesperson sends them its requests', async () => {
 
 test('a client with an open file: the request joins it and the team hears about it; an account alone does not', async () => {
   const p = phone();
-  await put('leads/open-1', { name: 'منى السيد', status: 'negotiating', type: 'buyer', assignedTo: 'Sales Team A', ownerUid: east, createdAt: '2026-12-01T10:00:00.000Z', activityLogs: [] });
+  await put('leads/open-1', { ownerName: 'سارة', name: 'منى السيد', status: 'negotiating', type: 'buyer', assignedTo: 'Sales Team A', ownerUid: east, createdAt: '2026-12-01T10:00:00.000Z', activityLogs: [] });
   await put('lead_contacts/open-1', { phone: p, whatsapp: p, assignedTo: 'Sales Team A' });
-  const r = await send({ ...HOT_REQUESTS[0], phone: p });
+  const r = await send({ ...HOT_REQUESTS[0], phone: p, area: 'new_sohag' });
   assert.equal(r.duplicate, true);
   assert.equal(r.id, 'open-1');
   const open = await read('leads/open-1');
@@ -125,7 +129,35 @@ test('a client with an open file: the request joins it and the team hears about 
   assert.equal(alerts.length, 1);
   assert.match(alerts[0], /عميل موجود عندنا/);
   assert.match(alerts[0], /lead=open-1/);
+  assert.match(alerts[0], /الفريق: Sales Team A/, 'the open file\'s team, not the new area\'s');
+  assert.match(alerts[0], /المسؤول: سارة/);
   alerts = [];
   await send({ type: 'account', phone: p });
   assert.equal(alerts.length, 0);
+});
+
+test('a booking and the account made right after it, sent together: one card, one owner, one alert', async () => {
+  for (let round = 0; round < 6; round += 1) {
+    alerts = [];
+    const p = phone();
+    const sent = await Promise.all([send({ ...HOT_REQUESTS[0], phone: p }), send({ type: 'account', phone: p })]);
+    assert.deepEqual(sent.map((s) => s.status), [200, 200]);
+    const ids = (await listIds('lead_contacts')).filter((c) => c.phone === p).map((c) => c.id);
+    const cards = await Promise.all(ids.map((id) => read(`leads/${id}`)));
+    const open = cards.filter((l) => !l.isArchived);
+    assert.equal(cards.length, 2);
+    assert.equal(open.length, 1, 'one open card');
+    assert.ok(open[0].ownerUid, 'it has an owner');
+    assert.equal(open[0].type, 'viewing_request');
+    assert.equal(alerts.filter((a) => /طلب معاينة/.test(a)).length, 1, 'the booking is alerted once');
+  }
+});
+
+test('when the database refuses reads, the request is saved to the shared queue and the team is still alerted', async () => {
+  readsRefused = true;
+  const r = await send({ ...HOT_REQUESTS[0], area: 'new_sohag' });
+  assert.equal(r.status, 200);
+  assert.equal(alerts.length, 1);
+  assert.match(alerts[0], /طلب معاينة/);
+  assert.equal((await read(`leads/${r.id}`)).assignedTo, 'Unassigned');
 });

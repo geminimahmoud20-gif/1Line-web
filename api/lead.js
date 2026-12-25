@@ -19,12 +19,14 @@ import { mergeIntoOpen } from './_merge-run.js';
 import { createRateLimiter, clientIp } from './_rate-limit.js';
 import { sanitizePublicLead, verifyTurnstile } from './_lead-core.js';
 import { routeVisitorLead } from './_route-core.js';
-import { inBackground } from './_background.js';
+import { inBackground, canRunInBackground } from './_background.js';
 import { assignLead } from './assign.js';
 import { alertLead } from './notify.js';
 import { isAccountLead } from '../src/utils/crmLeadViews.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
+// The team's alert waits at most this long to learn who got the client
+const ASSIGN_WAIT_MS = 6000;
 const limitIp = createRateLimiter({ max: 6, windowMs: 10 * 60 * 1000 });
 const limitPhone = createRateLimiter({ max: 3, windowMs: 10 * 60 * 1000 });
 const limitAll = createRateLimiter({ max: 400, windowMs: 60 * 60 * 1000 });
@@ -75,7 +77,7 @@ const sameSite = (request) => {
 const newId = () => randomBytes(15).toString('base64url').slice(0, 20);
 
 export function GET() {
-  return json(200, { ok: Boolean(serviceAccount()?.private_key), turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY) });
+  return json(200, { ok: Boolean(serviceAccount()?.private_key), turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY), background: canRunInBackground() });
 }
 
 export async function POST(request) {
@@ -137,12 +139,15 @@ export async function POST(request) {
     // client, not two CRM cards (api/_merge-core.js — the rule staff already trigger by hand with
     // «دمج كل المكرر»). Folded in before answering, so the visitor is told they already have a request.
     let duplicateOf = null;
+    let savedAt = new Date().toISOString();
     try {
       const commit = await res.json();
+      // The database's own time, so of two forms sent together exactly one is the earlier
+      savedAt = commit?.writeResults?.[0]?.transformResults?.[0]?.timestampValue || savedAt;
       const setting = await fs('GET', 'settings/automation');
       const mergeOn = setting.ok ? ((await setting.json())?.fields?.mergeRepeat?.booleanValue !== false) : true;
       if (mergeOn) {
-        const mergeLead = { ...lead, phone: clean.contact.phone, whatsapp: clean.contact.whatsapp, createdAt: new Date().toISOString() };
+        const mergeLead = { ...lead, phone: clean.contact.phone, whatsapp: clean.contact.whatsapp, createdAt: savedAt };
         const doc = { updateTime: commit?.writeResults?.[0]?.updateTime };
         duplicateOf = await mergeIntoOpen({ fs, id, lead: mergeLead, doc });
       }
@@ -150,12 +155,28 @@ export async function POST(request) {
       console.error('lead: merge check failed', error?.message);
     }
     await inBackground(async () => {
-      // The team first, so the alert names who has the client; a failure there never holds the alert back
-      if (!duplicateOf) await assignLead({ sa, id, merged: true, unitAgent }).catch((e) => console.error('lead: assign failed', e?.message));
+      // The team first, so the alert names who has the client; the alert does not wait for it if that fails
+      // or takes long. A request that joined an open file nobody owns yet gets that file an owner.
+      // Two forms sent together may each have been saved before the other could be seen: assignLead looks once more.
+      let openId = duplicateOf || '';
+      const work = (async () => {
+        const out = await assignLead({ sa, id: openId || id, merged: Boolean(openId), unitAgent });
+        if (!out.into) return out;
+        openId = out.into;
+        return assignLead({ sa, id: openId, merged: true, unitAgent });
+      })().catch((e) => { console.error('lead: assign failed', e?.message); return null; });
+      let timer;
+      const who = await Promise.race([work, new Promise((r) => { timer = setTimeout(r, ASSIGN_WAIT_MS, null); })]);
+      clearTimeout(timer);
       // An account made right after a form joins that form's file: nothing new to tell the team
-      if (duplicateOf && isAccountLead(lead)) return;
-      const sent = await alertLead(id, { openId: duplicateOf || '' });
-      if (sent && sent.status !== 200) console.error('lead: alert', sent.status);
+      if (!(openId && isAccountLead(lead))) {
+        const sent = await alertLead(id, {
+          data: { ...lead, assignedTo: who?.team || (openId ? '' : desk), ownerName: who?.owner || '' },
+          contact: clean.contact, createdAtMs: Date.parse(savedAt), openId
+        });
+        if (sent && sent.status !== 200) console.error('lead: alert', sent.status);
+      }
+      await work;
     }, 'lead: follow-up');
     return json(200, duplicateOf ? { ok: true, id: duplicateOf, duplicate: true, handled: true } : { ok: true, id, handled: true });
   } catch (error) {
