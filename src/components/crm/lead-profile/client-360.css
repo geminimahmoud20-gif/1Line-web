@@ -1,5 +1,5 @@
 /* The client file: the person on one side, the work on the other. One column until there is room for two. */
-.crm-ld__main { display: flex; flex-direction: column; gap: var(--ui-s-4); min-width: 0; }
+.crm-ld__main { display: flex; flex-direction: column; gap: var(--ui-s-3); min-width: 0; }
 .crm-ld__badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .c360-side { display: flex; flex-direction: column; gap: var(--ui-s-3); min-width: 0; }
 .c360-contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-3); }
@@ -29,7 +29,6 @@
 .c360-facts > div { display: flex; justify-content: space-between; gap: var(--ui-s-3); font-size: var(--ui-fs-2); }
 .c360-facts dt { color: var(--ui-text-3); white-space: nowrap; }
 .c360-facts dd { margin: 0; text-align: end; font-weight: var(--ui-fw-semibold); overflow-wrap: anywhere; unicode-bidi: plaintext; }
-.crm-ld__main .crm-ld__decide { margin-bottom: 0; }
 .c360-listings { list-style: none; margin: 0; padding: 0; }
 .c360-listings li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); padding: var(--ui-s-2) 0; font-size: var(--ui-fs-2); }
 .c360-listings li + li { border-top: 1px solid var(--ui-line); }
@@ -37,13 +36,16 @@
 .c360-listings a { color: var(--ui-info); font-weight: var(--ui-fw-semibold); }
 
 @media (min-width: 1000px) {
-  .ui-drawer--wide .crm-ld { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: var(--ui-s-5); }
-  .ui-drawer--wide .c360-side { position: sticky; top: 0; padding-inline-end: var(--ui-s-4); border-inline-end: 1px solid var(--ui-line); }
+  .ui-drawer--wide .crm-ld { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: var(--ui-s-4); }
+  .ui-drawer--wide .c360-side { position: sticky; top: 0; padding: var(--ui-s-4); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); box-shadow: var(--ui-sh-1); }
   .c360-toggle { display: none; }
   .c360-body[hidden] { display: flex; }
   .c360-actions, .c360-actions a { flex: 1; }
 }
+/* A phone has the call and WhatsApp buttons at the bottom of the screen: here only the number, with the fold beside it */
 @media (max-width: 639px) {
-  .c360-actions { width: 100%; }
-  .c360-actions a { flex: 1; min-height: var(--ui-touch); }
+  .c360-side { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .c360-actions { display: none; }
+  .c360-toggle { background: var(--ui-surface); }
+  .c360-body { flex: 1 0 100%; padding: var(--ui-s-3); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); }
 }

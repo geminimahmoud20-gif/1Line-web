@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { parseMoney } from '../../utils/crmLeadViews';
 import { AlertCircle, ArrowLeft, CheckCircle2, ShieldAlert, X } from 'lucide-react';
 
 export default function StageDeliverableModal({
@@ -10,9 +11,9 @@ export default function StageDeliverableModal({
   onCompleteDeliverable
 }) {
   const [feedback, setFeedback] = useState('');
-  const [offerAmount, setOfferAmount] = useState(() => String(lead?.writtenOffer?.amount || lead?.details?.budget || lead?.budget || lead?.propertyPrice || '').replace(/[^0-9]/g, ''));
+  const [offerAmount, setOfferAmount] = useState(() => String(parseMoney(lead?.writtenOffer?.amount || lead?.details?.budget || lead?.budget || lead?.propertyPrice) || ''));
   const [gate2Checked, setGate2Checked] = useState(Boolean(lead?.gate2Passed));
-  const [executedPrice, setExecutedPrice] = useState(() => String(lead?.executedPrice || lead?.writtenOffer?.amount || lead?.details?.askingPrice || lead?.details?.budget || lead?.budget || lead?.propertyPrice || '').replace(/[^0-9]/g, ''));
+  const [executedPrice, setExecutedPrice] = useState(() => String(parseMoney(lead?.executedPrice || lead?.writtenOffer?.amount || lead?.details?.askingPrice || lead?.details?.budget || lead?.budget || lead?.propertyPrice) || ''));
   const [gate3Checked, setGate3Checked] = useState(Boolean(lead?.gate3Passed));
   const [errorMsg, setErrorMsg] = useState('');
 

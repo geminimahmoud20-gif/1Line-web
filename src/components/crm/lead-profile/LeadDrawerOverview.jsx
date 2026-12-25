@@ -2,12 +2,13 @@ import { Phone, MessageSquare, Calendar, Send, Building, Download, ExternalLink,
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../../utils/calendarHelper';
 import { Button, Badge, Select, Input } from '../../ui';
 import { auditContactUse } from '../../../utils/contactAudit';
-import { isSellerLead, firstContactPatch, sellerMissing, leadBudget, SELLER_DETAIL_LABELS } from '../../../utils/crmLeadViews';
+import { isSellerLead, firstContactPatch, sellerMissing, leadBudget, parseMoney, SELLER_DETAIL_LABELS } from '../../../utils/crmLeadViews';
 import { askingPriceOf } from '../../../utils/leadPipeline';
 import { sharePagesFor, sharePageMessage, completeDetailsMessage } from '../../../utils/sharePages';
 import { SITE_URL } from '../../../config/siteConfig';
 import { useState } from 'react';
 import { answersFacts } from '../../../utils/buyerMatch';
+import { daysLabel } from '../../../utils/pipelineCards';
 import LeadTasks from './LeadTasks';
 import { buildTimeline } from '../../../utils/clientTimeline';
 import { PROPERTY_TYPES } from '../../../data/propertiesData';
@@ -17,6 +18,7 @@ import { OUTCOMES, STAGE_RULES, attemptsOf, outcomesOf, outcomeById, FOLLOW_UP_A
 import { lostReasonsFor } from '../../../utils/crmLeadViews';
 import { useSiteSettings } from '../../../utils/siteSettings';
 import ReviewRequestCard from './ReviewRequestCard';
+import { FINISHING_LEVELS } from '../../../utils/unitHandover';
 import { unitDisplayCode } from '../../../utils/propertyCode';
 
 export default function LeadDrawerOverview({
@@ -37,14 +39,18 @@ export default function LeadDrawerOverview({
   triggerToast,
   agentName = '',
   onOpenClient,
+  convertAction = null,
   activeRole,
   onOpenInspection = () => {}
 }) {
   const details = lead?.details || {};
-  const isSeller = isSellerLead(lead || {}) || lead?.type === 'seller' || lead?.landingPage === '/sell' || Boolean(details.askingPrice) || Boolean(details.propertyType && details.size);
+  // The same rule as the rest of the CRM: a buyer who gave a type and a size is still a buyer
+  const isSeller = isSellerLead(lead || {});
   const scheduledTime = lead?.nextFollowUpAt || details.visitDate;
   const scheduledDate = scheduledTime ? new Date(scheduledTime) : null;
   const hasSchedule = scheduledDate && Number.isFinite(scheduledDate.getTime());
+  // A follow-up date is a viewing only in the viewing stage; without one, the date is the visit the client asked for
+  const isVisit = !lead?.nextFollowUpAt || lead?.status === 'site_visit';
   const viewingProp = properties.find(p => p.id === (lead?.viewingPropertyId || details.propertyId));
   const siteSettings = useSiteSettings();
   const L = (ar, en) => (isAr ? ar : en);
@@ -71,7 +77,7 @@ export default function LeadDrawerOverview({
     const m = Math.max(0, Math.floor((nowMs - ms) / 60000));
     if (m < 60) return L(`من ${Math.max(1, m)} د`, `${Math.max(1, m)}m ago`);
     const h = Math.floor(m / 60);
-    return h < 48 ? L(`من ${h} س`, `${h}h ago`) : L(`من ${Math.floor(h / 24)} يوم`, `${Math.floor(h / 24)}d ago`);
+    return h < 48 ? L(`من ${h} س`, `${h}h ago`) : daysLabel(nowMs - ms, isAr);
   };
   const logFollowUp = (action) => {
     if (!onUpdateLead) return;
@@ -94,7 +100,7 @@ export default function LeadDrawerOverview({
     const cleanNum = Number(String(inlinePriceInput).replace(/[^0-9]/g, ''));
     if (!onUpdateLead || isNaN(cleanNum) || cleanNum <= 0) return;
     const at = new Date().toISOString();
-    const prevPrice = askingPriceOf(lead) || Number(String(lead?.budget || 0).replace(/[^0-9.]/g, ''));
+    const prevPrice = askingPriceOf(lead) || parseMoney(lead?.budget);
     onUpdateLead(lead.id, {
       budget: cleanNum,
       // The deal's value (leadBudget) reads the top-level price first, the file reads the one in details: write both
@@ -163,17 +169,17 @@ export default function LeadDrawerOverview({
     if (!hasSchedule) return;
     const propTitle = viewingProp ? (isAr ? viewingProp.title_ar : viewingProp.title_en) : L('عقار 1Line', '1Line Property');
     downloadIcsFile({
-      title: `معاينة: ${propTitle} (${lead.name})`,
-      description: `معاينة ميدانية مع العميل: ${lead.name}\nالهاتف: ${lead.phone || lead.whatsapp}\nكود العقار: ${viewingProp ? unitDisplayCode(viewingProp) : '—'}\nملاحظات: ${lead.notes || '—'}`,
+      title: isVisit ? `معاينة: ${propTitle} (${lead.name})` : `متابعة العميل: ${lead.name}`,
+      description: `${isVisit ? 'معاينة ميدانية' : 'متابعة'} مع العميل: ${lead.name}\nالهاتف: ${lead.phone || lead.whatsapp}\nكود العقار: ${viewingProp ? unitDisplayCode(viewingProp) : '—'}\nملاحظات: ${lead.notes || '—'}`,
       location: lead.area || 'سوهاج',
       start: scheduledDate,
-      filename: `viewing-${lead.name || 'client'}.ics`
+      filename: `${isVisit ? 'viewing' : 'follow-up'}-${lead.name || 'client'}.ics`
     });
   };
 
   const googleCalUrl = hasSchedule ? getGoogleCalendarUrl({
-    title: `معاينة عقار 1Line: ${lead?.name || ''}`,
-    description: `معاينة مع العميل ${lead?.name || ''} - هاتف: ${lead?.phone || lead?.whatsapp || ''}`,
+    title: `${isVisit ? 'معاينة عقار 1Line' : 'متابعة عميل'}: ${lead?.name || ''}`,
+    description: `${isVisit ? 'معاينة' : 'متابعة'} مع العميل ${lead?.name || ''} - هاتف: ${lead?.phone || lead?.whatsapp || ''}`,
     location: lead?.area || 'سوهاج',
     start: scheduledDate
   }) : '';
@@ -182,8 +188,7 @@ export default function LeadDrawerOverview({
   const quickType = PROPERTY_TYPES.find((t) => t.id === (details.propertyType || lead?.propertyType))?.name_ar;
   const quickArea = !rawArea ? '' : rawArea === 'all' ? L('كل المناطق', 'All areas') : areaNameOf(rawArea, getAreas(), isAr);
   
-  const numBudget = Number(String(lead?.budget || 0).replace(/[^0-9.]/g, ''));
-  const rawAskingPrice = askingPriceOf(lead) || numBudget;
+  const rawAskingPrice = askingPriceOf(lead) || parseMoney(lead?.budget);
   const isSuspiciouslyLowForTotal = isSeller && rawAskingPrice > 0 && rawAskingPrice < 100000;
   
   let formattedPriceDisplay = '';
@@ -199,22 +204,26 @@ export default function LeadDrawerOverview({
   }
 
   const finishVal = details.finishingLabelAr || details.finishing || details.finish;
-  const finishDisplay = finishVal || (details.finishing === 'core' ? L('نصف تشطيب / محارة', 'Semi-finished') : (isAr ? 'غير محدد' : 'Unspecified'));
-  const fullAddress = details.address || details.street || (rawArea ? areaNameOf(rawArea, getAreas(), isAr) : '');
+  const finishDisplay = FINISHING_LEVELS.find((f) => f.id === finishVal)?.[isAr ? 'ar' : 'en'] || finishVal;
+  // The area has its own line: repeating it here hid that the address itself is missing
+  const fullAddress = details.address || details.street;
+  const floorText = String(details.floor || '');
 
-  const sellerFacts = [
+  const sellerAll = [
     [L('نوع العقار', 'Type'), quickType],
     [L('المنطقة', 'Area'), quickArea],
     [L('السعر المطلوب', 'Asking price'), formattedPriceDisplay],
-    [L('المساحة', 'Size'), details.size ? `${details.size} ${L('م²', 'm²')}` : (isAr ? 'غير محددة' : 'Not set')],
-    [L('الغرف', 'Rooms'), details.rooms || (isAr ? 'غير محدد' : '—')],
-    [L('الدور', 'Floor'), details.floor ? (details.floor === 'ground' ? L('أرضي', 'Ground') : (String(details.floor).startsWith('الدور') ? details.floor : `${L('الدور', 'Floor')} ${details.floor}`)) : (isAr ? 'غير محدد' : '—')],
+    [L('المساحة', 'Size'), details.size ? `${details.size} ${L('م²', 'm²')}` : ''],
+    [L('الغرف', 'Rooms'), details.rooms],
+    [L('الدور', 'Floor'), floorText === 'ground' ? L('أرضي', 'Ground') : floorText],
     [L('التشطيب', 'Finishing'), finishDisplay],
     [L('العنوان', 'Address'), fullAddress, true],
     [L('المميزات', 'Features'), Array.isArray(details.featuresAr) ? details.featuresAr.join('، ') : (Array.isArray(details.features) ? details.features.join('، ') : ''), true],
-    // Nothing recorded is «not set»: this used to say the papers were sound
-    [L('المستندات', 'Legal'), details.legalSummaryAr || details.legal || L('غير محددة', 'Not set')]
-  ].filter(([, v]) => Boolean(v));
+    [L('المستندات', 'Legal'), details.legalSummaryAr || details.legal]
+  ];
+  // Nothing recorded is said once, in one quiet line; size, address and photos have the line with the buttons
+  const notRecorded = sellerAll.filter(([k, v]) => !v && ![L('المساحة', 'Size'), L('العنوان', 'Address'), L('المميزات', 'Features')].includes(k)).map(([k]) => k);
+  const sellerFacts = sellerAll.filter(([, v]) => Boolean(v));
   // Newer requests name each photo's spot (street, frontage…) in photoLabels, same order as images
   const sellerPhotos = (Array.isArray(details.images) ? details.images : [])
     .filter((url) => typeof url === 'string' && url)
@@ -243,169 +252,6 @@ export default function LeadDrawerOverview({
 
   return (
     <div className="crm-ld__stack">
-      {/* 0. What he asked for, in short (the whole file is under «العميل») */}
-      <section className="crm-ld__block crm-ld__brief" aria-labelledby="crm-ld-brief">
-        <div className="crm-ld__block-head">
-          <h3 id="crm-ld-brief" className="crm-ld__h">
-            {isSeller ? <Building size={16} aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}
-            {isSeller ? L('العقار المعروض للبيع', 'Property for sale') : L('طلب العميل', 'What he asked for')}
-          </h3>
-          {onOpenClient && <Button variant="ghost" size="sm" onClick={onOpenClient}>{L('كل التفاصيل', 'All details')}</Button>}
-        </div>
-        {briefFacts.length > 0 ? (
-          <dl className="crm-ld__facts">
-            {briefFacts.map(([label, value, wide]) => {
-              const isPrice = label === L('السعر المطلوب', 'Asking price');
-              const isSize = label === L('المساحة', 'Size');
-              return (
-                <div key={label} className={`${isPrice && editingPrice ? 'crm-ld__fact--editing' : ''} ${wide ? 'crm-ld__fact--wide' : ''}`}>
-                  <dt>{label}</dt>
-                  {isPrice && editingPrice ? (
-                    <dd className="crm-ld__inline-edit-box">
-                      <form onSubmit={handleSavePrice} className="crm-ld__inline-form">
-                        <input
-                          type="number"
-                          autoFocus
-                          value={inlinePriceInput}
-                          onChange={(e) => setInlinePriceInput(e.target.value)}
-                          placeholder={L('السعر بالجنيه...', 'Price in EGP...')}
-                          className="crm-ld__inline-input"
-                        />
-                        <div className="crm-ld__inline-btns">
-                          <Button variant="primary" size="xs" type="submit">{L('حفظ', 'Save')}</Button>
-                          <Button variant="ghost" size="xs" type="button" onClick={() => setEditingPrice(false)}>{L('إلغاء', 'Cancel')}</Button>
-                        </div>
-                      </form>
-                    </dd>
-                  ) : isSize && editingSize ? (
-                    <dd className="crm-ld__inline-edit-box">
-                      <form onSubmit={handleSaveSize} className="crm-ld__inline-form">
-                        <input
-                          type="number"
-                          autoFocus
-                          value={inlineSizeInput}
-                          onChange={(e) => setInlineSizeInput(e.target.value)}
-                          placeholder={L('المساحة م²...', 'Size m²...')}
-                          className="crm-ld__inline-input"
-                        />
-                        <div className="crm-ld__inline-btns">
-                          <Button variant="primary" size="xs" type="submit">{L('حفظ', 'Save')}</Button>
-                          <Button variant="ghost" size="xs" type="button" onClick={() => setEditingSize(false)}>{L('إلغاء', 'Cancel')}</Button>
-                        </div>
-                      </form>
-                    </dd>
-                  ) : (
-                    <dd className="crm-ld__fact-val">
-                      <span>{value}</span>
-                      {isSeller && isPrice && onUpdateLead && (
-                        <div className="crm-ld__inline-actions">
-                          <button
-                            type="button"
-                            className="crm-ld__inline-edit-btn"
-                            onClick={() => { setEditingPrice(true); setInlinePriceInput(String(rawAskingPrice || '')); }}
-                            title={L('تعديل السعر مباشرة', 'Edit price')}
-                          >
-                            <Edit3 size={12} aria-hidden="true" />
-                          </button>
-                          {isSuspiciouslyLowForTotal && details.size > 0 && (
-                            <button
-                              type="button"
-                              className="ui-btn ui-btn--secondary ui-btn--xs crm-ld__calc-btn"
-                              onClick={() => {
-                                const calculated = details.size * rawAskingPrice;
-                                setInlinePriceInput(String(calculated));
-                                setEditingPrice(true);
-                              }}
-                              title={L('احتساب السعر الإجمالي بضرب سعر المتر في المساحة', 'Calculate total')}
-                            >
-                              💡 {L(`احتساب الإجمالي (${(details.size * rawAskingPrice).toLocaleString('en-US')} ج.م)`, `Calc total`)}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {isSeller && isSize && onUpdateLead && (
-                        <button
-                          type="button"
-                          className="crm-ld__inline-edit-btn"
-                          onClick={() => { setEditingSize(true); setInlineSizeInput(String(details.size || '')); }}
-                          title={L('تعديل المساحة مباشرة', 'Edit size')}
-                        >
-                          <Edit3 size={12} aria-hidden="true" />
-                        </button>
-                      )}
-                    </dd>
-                  )}
-                </div>
-              );
-            })}
-          </dl>
-        ) : (
-          <p className="crm-ld__hint">{isSeller
-            ? L('العميل ملاّ الاسم والرقم بس، ومفيش تفاصيل عن العقار لسه.', 'Only a name and number came with this request.')
-            : L('العميل سايب الاسم والرقم بس، ومفيش تفاصيل عن طلبه لسه.', 'Only a name and number came with this request.')}</p>
-        )}
-        {isSeller && missing.length > 0 && (
-          <div className="crm-ld__missing">
-            <span className="crm-ld__missing-text">{L(`ناقص: ${missing.join('، ')}`, `Missing: ${missing.join(', ')}`)}</span>
-            <div className="crm-ld__missing-actions">
-              {!details.size && (
-                editingSize ? (
-                  <form onSubmit={handleSaveSize} className="crm-ld__inline-form">
-                    <input
-                      type="number"
-                      autoFocus
-                      value={inlineSizeInput}
-                      onChange={(e) => setInlineSizeInput(e.target.value)}
-                      placeholder={L('المساحة م²...', 'Size m²...')}
-                      className="crm-ld__inline-input"
-                    />
-                    <Button variant="primary" size="xs" type="submit">{L('حفظ', 'Save')}</Button>
-                    <Button variant="ghost" size="xs" type="button" onClick={() => setEditingSize(false)}>{L('إلغاء', 'Cancel')}</Button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    className="ui-btn ui-btn--secondary ui-btn--xs"
-                    onClick={() => { setEditingSize(true); setInlineSizeInput(''); }}
-                  >
-                    📐 {L('تسجيل المساحة', 'Add size')}
-                  </button>
-                )
-              )}
-              {egWhatsapp && (
-                <a
-                  href={`https://wa.me/${egWhatsapp}?text=${encodeURIComponent(completeMessage)}`}
-                  onClick={sendCompletion}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ui-btn ui-btn--secondary ui-btn--xs"
-                >
-                  <Send size={14} aria-hidden="true" />{L('رابط تكملة البيانات', 'Send form link')}
-                </a>
-              )}
-            </div>
-          </div>
-        )}
-        {sellerPhotos.length > 0 && (
-          <div className="crm-ld__photos-preview">
-            <span className="crm-ld__photos-label">
-              📸 {isAr ? `صور العقار المرفوعة (${sellerPhotos.length})` : `Uploaded photos (${sellerPhotos.length})`}:
-            </span>
-            <ul className="crm-ld__photos">
-              {sellerPhotos.map((photo, pIdx) => (
-                <li key={photo.url || pIdx}>
-                  <a href={photo.url} target="_blank" rel="noopener noreferrer">
-                    <img src={photo.url} alt={photo.label || 'صورة العقار'} loading="lazy" />
-                    {photo.label && <span>{photo.label}</span>}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {words && <p className="cf-words"><small>{L('كتب بنفسه', 'In his words')}</small>{words}</p>}
-      </section>
-
       {lead?.status === 'closed' && <ReviewRequestCard lead={lead} egWhatsapp={egWhatsapp} googleUrl={siteSettings.reviews?.googleUrl || ''} isAr={isAr} onUpdateLead={onUpdateLead} />}
 
       {/* 1. What to do next, and what just happened */}
@@ -414,7 +260,7 @@ export default function LeadDrawerOverview({
       <section className="crm-ld__block" aria-labelledby="crm-ld-call">
         <h3 id="crm-ld-call" className="crm-ld__h"><Phone size={16} aria-hidden="true" />{L('حصل إيه؟', 'What happened?')}</h3>
         <p className="crm-ld__hint">
-          {L('سجّل نتيجة التواصل أو حدّد الخطوة القادمة لتحديث مسار العميل بسلاسة.', 'Log the activity outcome or next step to update stage smoothly.')}
+          {L('دوسة واحدة تسجّل النتيجة.', 'One tap logs the result.')}
           {attempts > 0 && ` ${L(`آخر ${attempts} محاولة بلا رد.`, `${attempts} tries without an answer.`)}`}
         </p>
         <div className="crm-ld__row">
@@ -425,6 +271,7 @@ export default function LeadDrawerOverview({
                 key={o.id}
                 variant="secondary"
                 size="sm"
+                className={`crm-ld__out is-${o.kind}`}
                 onClick={() => (o.kind === 'negative' ? (setPendingNeg(o.id), setNegReason('')) : handleLogCall(o.id))}
               >
                 {label}
@@ -508,7 +355,7 @@ export default function LeadDrawerOverview({
       {hasSchedule && (
         <section className="crm-ld__block crm-ld__block--info" aria-labelledby="crm-ld-visit">
           <div className="crm-ld__block-head">
-            <h3 id="crm-ld-visit" className="crm-ld__h"><Calendar size={16} aria-hidden="true" />{L('موعد المعاينة', 'Viewing')}</h3>
+            <h3 id="crm-ld-visit" className="crm-ld__h"><Calendar size={16} aria-hidden="true" />{isVisit ? L('موعد المعاينة', 'Viewing') : L('ميعاد المتابعة', 'Follow-up')}</h3>
             <strong className="crm-ld__when">
               {scheduledDate.toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
             </strong>
@@ -526,7 +373,174 @@ export default function LeadDrawerOverview({
         </section>
       )}
 
-      {/* 📋 Field Inspection & Valuation Block — a seller's property is inspected and valued, never a buyer's own file */}
+      {/* 2. What he asked for, in short (the whole file is under «العميل») */}
+      <section className="crm-ld__block crm-ld__brief" aria-labelledby="crm-ld-brief">
+        <div className="crm-ld__block-head">
+          <h3 id="crm-ld-brief" className="crm-ld__h">
+            {isSeller ? <Building size={16} aria-hidden="true" /> : <Search size={16} aria-hidden="true" />}
+            {isSeller ? L('العقار المعروض للبيع', 'Property for sale') : L('طلب العميل', 'What he asked for')}
+          </h3>
+          <div className="crm-ld__row">
+            {convertAction}
+            {onOpenClient && <Button variant="ghost" size="sm" onClick={onOpenClient}>{L('كل التفاصيل', 'All details')}</Button>}
+          </div>
+        </div>
+        {briefFacts.length > 0 ? (
+          <dl className="crm-ld__facts">
+            {briefFacts.map(([label, value, wide]) => {
+              const isPrice = label === L('السعر المطلوب', 'Asking price');
+              const isSize = label === L('المساحة', 'Size');
+              return (
+                <div key={label} className={`${isPrice && editingPrice ? 'crm-ld__fact--editing' : ''} ${wide ? 'crm-ld__fact--wide' : ''}`}>
+                  <dt>{label}</dt>
+                  {isPrice && editingPrice ? (
+                    <dd className="crm-ld__inline-edit-box">
+                      <form onSubmit={handleSavePrice} className="crm-ld__inline-form">
+                        <input
+                          type="number"
+                          autoFocus
+                          value={inlinePriceInput}
+                          onChange={(e) => setInlinePriceInput(e.target.value)}
+                          placeholder={L('السعر بالجنيه...', 'Price in EGP...')}
+                          className="crm-ld__inline-input"
+                        />
+                        <div className="crm-ld__inline-btns">
+                          <Button variant="primary" size="sm" type="submit">{L('حفظ', 'Save')}</Button>
+                          <Button variant="ghost" size="sm" type="button" onClick={() => setEditingPrice(false)}>{L('إلغاء', 'Cancel')}</Button>
+                        </div>
+                      </form>
+                    </dd>
+                  ) : isSize && editingSize ? (
+                    <dd className="crm-ld__inline-edit-box">
+                      <form onSubmit={handleSaveSize} className="crm-ld__inline-form">
+                        <input
+                          type="number"
+                          autoFocus
+                          value={inlineSizeInput}
+                          onChange={(e) => setInlineSizeInput(e.target.value)}
+                          placeholder={L('المساحة م²...', 'Size m²...')}
+                          className="crm-ld__inline-input"
+                        />
+                        <div className="crm-ld__inline-btns">
+                          <Button variant="primary" size="sm" type="submit">{L('حفظ', 'Save')}</Button>
+                          <Button variant="ghost" size="sm" type="button" onClick={() => setEditingSize(false)}>{L('إلغاء', 'Cancel')}</Button>
+                        </div>
+                      </form>
+                    </dd>
+                  ) : (
+                    <dd className="crm-ld__fact-val">
+                      <span>{value}</span>
+                      {isSeller && isPrice && onUpdateLead && (
+                        <div className="crm-ld__inline-actions">
+                          <button
+                            type="button"
+                            className="crm-ld__inline-edit-btn"
+                            onClick={() => { setEditingPrice(true); setInlinePriceInput(String(rawAskingPrice || '')); }}
+                            title={L('تعديل السعر مباشرة', 'Edit price')}
+                          >
+                            <Edit3 size={12} aria-hidden="true" />
+                          </button>
+                          {isSuspiciouslyLowForTotal && details.size > 0 && (
+                            <button
+                              type="button"
+                              className="ui-btn ui-btn--secondary ui-btn--sm crm-ld__calc-btn"
+                              onClick={() => {
+                                const calculated = details.size * rawAskingPrice;
+                                setInlinePriceInput(String(calculated));
+                                setEditingPrice(true);
+                              }}
+                              title={L('احتساب السعر الإجمالي بضرب سعر المتر في المساحة', 'Calculate total')}
+                            >
+                              {L(`احتساب الإجمالي (${(details.size * rawAskingPrice).toLocaleString('en-US')} ج.م)`, `Calc total`)}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {isSeller && isSize && onUpdateLead && (
+                        <button
+                          type="button"
+                          className="crm-ld__inline-edit-btn"
+                          onClick={() => { setEditingSize(true); setInlineSizeInput(String(details.size || '')); }}
+                          title={L('تعديل المساحة مباشرة', 'Edit size')}
+                        >
+                          <Edit3 size={12} aria-hidden="true" />
+                        </button>
+                      )}
+                    </dd>
+                  )}
+                </div>
+              );
+            })}
+          </dl>
+        ) : (
+          <p className="crm-ld__hint">{isSeller
+            ? L('العميل ملاّ الاسم والرقم بس، ومفيش تفاصيل عن العقار لسه.', 'Only a name and number came with this request.')
+            : L('العميل سايب الاسم والرقم بس، ومفيش تفاصيل عن طلبه لسه.', 'Only a name and number came with this request.')}</p>
+        )}
+        {isSeller && notRecorded.length > 0 && <p className="crm-ld__hint">{L(`لسه مش مسجّل: ${notRecorded.join('، ')}`, `Not recorded: ${notRecorded.join(', ')}`)}</p>}
+        {isSeller && missing.length > 0 && (
+          <div className="crm-ld__missing">
+            <span className="crm-ld__missing-text">{L(`ناقص: ${missing.join('، ')}`, `Missing: ${missing.join(', ')}`)}</span>
+            <div className="crm-ld__missing-actions">
+              {!details.size && (
+                editingSize ? (
+                  <form onSubmit={handleSaveSize} className="crm-ld__inline-form">
+                    <input
+                      type="number"
+                      autoFocus
+                      value={inlineSizeInput}
+                      onChange={(e) => setInlineSizeInput(e.target.value)}
+                      placeholder={L('المساحة م²...', 'Size m²...')}
+                      className="crm-ld__inline-input"
+                    />
+                    <Button variant="primary" size="sm" type="submit">{L('حفظ', 'Save')}</Button>
+                    <Button variant="ghost" size="sm" type="button" onClick={() => setEditingSize(false)}>{L('إلغاء', 'Cancel')}</Button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--secondary ui-btn--sm"
+                    onClick={() => { setEditingSize(true); setInlineSizeInput(''); }}
+                  >
+                    {L('تسجيل المساحة', 'Add size')}
+                  </button>
+                )
+              )}
+              {egWhatsapp && (
+                <a
+                  href={`https://wa.me/${egWhatsapp}?text=${encodeURIComponent(completeMessage)}`}
+                  onClick={sendCompletion}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                >
+                  <Send size={14} aria-hidden="true" />{L('رابط تكملة البيانات', 'Send form link')}
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+        {sellerPhotos.length > 0 && (
+          <div className="crm-ld__photos-preview">
+            <span className="crm-ld__photos-label">
+              {isAr ? `صور العقار المرفوعة (${sellerPhotos.length})` : `Uploaded photos (${sellerPhotos.length})`}
+            </span>
+            <ul className="crm-ld__photos">
+              {sellerPhotos.map((photo, pIdx) => (
+                <li key={photo.url || pIdx}>
+                  <a href={photo.url} target="_blank" rel="noopener noreferrer">
+                    <img src={photo.url} alt={photo.label || 'صورة العقار'} loading="lazy" />
+                    {photo.label && <span>{photo.label}</span>}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {words && <p className="cf-words"><small>{L('كتب بنفسه', 'In his words')}</small>{words}</p>}
+      </section>
+
+      {/* Field Inspection & Valuation Block — a seller's property is inspected and valued, never a buyer's own file */}
       {isSeller && (
       <section className="crm-ld__block crm-ld__block--info crm-ld__block--accent" aria-labelledby="crm-ld-inspection">
         <div className="crm-ld__block-head">
@@ -535,7 +549,7 @@ export default function LeadDrawerOverview({
             {L('الفحص الميداني والتثمين', 'Field Inspection & Valuation')}
           </h3>
           {lead.siteVisitReport ? (
-            <Badge tone="accent">{L('تقرير معتمد ✅', 'Report Approved')}</Badge>
+            <Badge tone="accent">{L('تقرير معتمد', 'Report Approved')}</Badge>
           ) : (
             <Badge tone="muted">{L('بانتظار المعاينة', 'Pending Viewing')}</Badge>
           )}
@@ -553,7 +567,7 @@ export default function LeadDrawerOverview({
             )}
             <div className="crm-ld__row crm-ld__row--spaced">
               <Button variant="secondary" size="sm" icon={<FileText size={14} />} onClick={onOpenInspection}>
-                {L('عرض وتعديل تقرير الفحص 📋', 'View / Edit Inspection Report')}
+                {L('عرض وتعديل تقرير الفحص', 'View / Edit Inspection Report')}
               </Button>
             </div>
           </div>
@@ -564,7 +578,7 @@ export default function LeadDrawerOverview({
             </p>
             <div className="crm-ld__row">
               <Button variant="primary" size="sm" icon={<FileText size={14} />} onClick={onOpenInspection}>
-                {L('فتح استمارة الفحص الميداني والتثمين 📋', 'Open Field Inspection Form')}
+                {L('فتح استمارة الفحص الميداني والتثمين', 'Open Field Inspection Form')}
               </Button>
             </div>
           </div>

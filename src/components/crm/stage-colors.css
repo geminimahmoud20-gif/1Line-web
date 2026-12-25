@@ -1,0 +1,9 @@
+/* A stage has one colour everywhere: the clients list and the client file read the same map */
+.clt-row, .crm-ld { --stage: var(--ui-info); --stage-tint: var(--ui-info-tint); }
+.clt-row[data-stage='contacted'], .crm-ld[data-stage='contacted'] { --stage: var(--ui-violet); --stage-tint: var(--ui-violet-tint); }
+.clt-row[data-stage='site_visit'], .crm-ld[data-stage='site_visit'] { --stage: var(--ui-teal); --stage-tint: var(--ui-teal-tint); }
+.clt-row[data-stage='negotiating'], .crm-ld[data-stage='negotiating'] { --stage: var(--ui-warning); --stage-tint: var(--ui-warning-tint); }
+.clt-row[data-stage='closing'], .crm-ld[data-stage='closing'] { --stage: var(--ui-rose); --stage-tint: var(--ui-rose-tint); }
+.clt-row[data-stage='closed'], .crm-ld[data-stage='closed'] { --stage: var(--ui-success); --stage-tint: var(--ui-success-tint); }
+.clt-row[data-stage='lost'], .crm-ld[data-stage='lost'] { --stage: var(--ui-danger); --stage-tint: var(--ui-danger-tint); }
+.clt-row[data-stage='inactive'], .crm-ld[data-stage='inactive'] { --stage: var(--ui-text-3); --stage-tint: var(--ui-surface-2); }

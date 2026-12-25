@@ -5,7 +5,7 @@
 //  the dashboard, reports and commission keep counting them; only the names, the rules for moving
 //  on (stateMachineEngine) and the «matches» tab (units for a buyer, buyers for an owner) differ.
 // =============================================================
-import { isSellerLead } from './crmLeadViews.js';
+import { isSellerLead, parseMoney } from './crmLeadViews.js';
 import { findMatchingClientsForProperty } from './matchingEngine.js';
 
 export const BUYER_STAGES = [
@@ -86,9 +86,8 @@ export const stagesFor = (lead) => (pipelineKind(lead) === 'seller' ? SELLER_STA
 
 /** The price the owner asks, as a number (0 when none is recorded yet) */
 export function askingPriceOf(lead = {}) {
-  const raw = lead.details?.askingPrice ?? lead.askingPrice ?? lead.details?.expectedPrice ?? lead.expectedPrice ?? 0;
-  const n = typeof raw === 'number' ? raw : Number(String(raw).replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) && n > 0 ? n : 0;
+  // parseMoney, not the bare digits: «3.5 مليون» is 3,500,000, not 3.5
+  return parseMoney(lead.details?.askingPrice ?? lead.askingPrice ?? lead.details?.expectedPrice ?? lead.expectedPrice ?? 0);
 }
 
 /** The owner's unit described as a listing, to look for buyers who fit it */

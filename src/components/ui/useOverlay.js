@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 let locks = 0;
+// Open overlays, oldest first: only the one on top answers the keyboard, so Esc on a sheet leaves the file under it open
+const stack = [];
 
 // Shared behaviour for modals and drawers: Esc closes, Tab stays inside, the page behind does not
 // scroll, and focus goes back to whatever opened the overlay when it closes.
@@ -13,6 +15,8 @@ export function useOverlay(open, onClose) {
   useEffect(() => {
     if (!open) return undefined;
     const opener = document.activeElement;
+    const me = {};
+    stack.push(me);
     locks += 1;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -23,7 +27,8 @@ export function useOverlay(open, onClose) {
       target.focus({ preventScroll: true });
     });
     const onKey = (e) => {
-      if (e.key === 'Escape') { e.stopPropagation(); closeRef.current?.(); return; }
+      if (stack.at(-1) !== me) return;
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); closeRef.current?.(); return; }
       if (e.key !== 'Tab' || !panelRef.current) return;
       const nodes = [...panelRef.current.querySelectorAll(FOCUSABLE)];
       if (!nodes.length) { e.preventDefault(); return; }
@@ -36,6 +41,7 @@ export function useOverlay(open, onClose) {
     return () => {
       cancelAnimationFrame(focusFirst);
       document.removeEventListener('keydown', onKey, true);
+      stack.splice(stack.indexOf(me), 1);
       locks -= 1;
       if (locks === 0) document.body.style.overflow = prevOverflow;
       if (opener && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
