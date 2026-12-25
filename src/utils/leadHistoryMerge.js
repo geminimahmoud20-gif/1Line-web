@@ -19,6 +19,9 @@ export function addedEntries(saved, next) {
   return added.length ? added : null;
 }
 
+/** A client's log newest first, ready for `[line, ...logsOf(lead)].slice(0, 100)`: stored lines may sit in any order */
+export const logsOf = (lead) => (Array.isArray(lead?.activityLogs) ? newestFirst({ activityLogs: lead.activityLogs }).activityLogs : []);
+
 const time = (e) => Date.parse(e?.timestamp || '');
 /** The log newest first and the stages oldest first, as every screen expects them */
 export function newestFirst(lead) {

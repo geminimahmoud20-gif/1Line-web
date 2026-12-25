@@ -52,3 +52,19 @@ test("a note written on an older copy goes above the colleague's", () => {
   assert.equal(planLeadSave({ next: { notes: 'سطري\nقديم' }, base, saved }).fields.notes, 'سطري\nسطر الزميل\nقديم');
   assert.deepEqual(planLeadSave({ next: { notes: 'نص تاني خالص' }, base, saved }).conflict.fields, ['notes']);
 });
+
+test('server jobs that add a line keep the newest ones, wherever they sit in the stored list', async () => {
+  const { logsOf } = await import('../../src/utils/leadHistoryMerge.js');
+  const { reassignFields } = await import('../../api/_assign-core.js');
+  const at = (n) => ({ timestamp: new Date(Date.UTC(2026, 0, n)).toISOString(), action: `سطر ${n}` });
+  const stored = [...Array.from({ length: 119 }, (_, i) => at(119 - i)), at(120)]; // the newest one appended last
+  assert.equal(logsOf({ activityLogs: stored })[0].action, 'سطر 120');
+  const { activityLogs } = reassignFields({ uid: 'u2', name: 'كريم', desk: 'Sales Team B' }, { id: 'x', ownerUid: 'u1', activityLogs: stored }, '2026-06-01T00:00:00Z');
+  assert.equal(activityLogs.length, 100);
+  assert.equal(activityLogs[1].action, 'سطر 120');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  for (const dir of ['api', 'scripts']) {
+    const url = new URL(`../../${dir}/`, import.meta.url);
+    for (const f of readdirSync(url).filter((x) => /\.m?js$/.test(x))) assert.doesNotMatch(readFileSync(new URL(f, url), 'utf8'), /\.\.\.\(Array\.isArray\([\w.]+activityLogs/, f);
+  }
+});

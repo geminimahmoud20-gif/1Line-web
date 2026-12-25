@@ -3,6 +3,7 @@
 //  a person who is gone. Won and lost clients keep the name they were closed under (reports, commission).
 //  Used by api/_team-core.js; `fs` is a Firestore REST caller. tests/rules/handover.test.mjs runs it on the emulator.
 // =============================================================
+import { logsOf } from '../src/utils/leadHistoryMerge.js';
 import { toFirestore } from './_merge-core.js';
 import { plain } from './_merge-run.js';
 import { ownerFields } from './_assign-core.js';
@@ -28,7 +29,7 @@ export function handoverFields(lead, from, to, nowIso = new Date().toISOString()
     lastActivityAt: nowIso,
     updatedAt: nowIso,
     version: (Number(lead.version) || 0) + 1,
-    activityLogs: [{ timestamp: nowIso, action: line, kind: 'assign', agent: 'النظام' }, ...(Array.isArray(lead.activityLogs) ? lead.activityLogs : [])].slice(0, 100)
+    activityLogs: [{ timestamp: nowIso, action: line, kind: 'assign', agent: 'النظام' }, ...logsOf(lead)].slice(0, 100)
   };
 }
 

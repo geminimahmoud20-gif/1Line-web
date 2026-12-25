@@ -239,13 +239,14 @@ export const CrmAdminPanel = ({
       // Not in the loaded window: fetch it. The answer opens the file even if the live list changed meanwhile
       if (!lead && id) lead = (await fetchLeadById(id).catch(() => null))?.lead;
       if (!lead) return;
-      keepLead?.(lead);
       setQuickDrawerLead(lead);
       if (adminTab !== 'leads' && adminTab !== 'inbox') setAdminTab('leads');
     };
     window.addEventListener('oneline_open_lead', handleOpenFromEvent);
     return () => window.removeEventListener('oneline_open_lead', handleOpenFromEvent);
-  }, [leads, adminTab, setAdminTab, keepLead]);
+  }, [leads, adminTab, setAdminTab]);
+  // Whoever opened it (a report, the accounts list, a task): an older client joins the list, so edits start from a real copy
+  useEffect(() => { if (quickDrawerLead?.id) keepLead?.(quickDrawerLead); }, [quickDrawerLead, keepLead]);
   // A client asked for before this screen was open (a team mention): open it once the list is here
   useEffect(() => {
     const t = setTimeout(() => {
