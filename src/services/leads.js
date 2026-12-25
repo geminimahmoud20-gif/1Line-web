@@ -1,7 +1,7 @@
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 import { DESK_BY_ROLE, UNASSIGNED_DESK } from '../utils/rbacRules.js';
 import { enqueuePendingLead, readPendingLeads, writePendingLeads } from '../utils/leadQueue.js';
-import { arrayUnion, collection, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
+import { arrayUnion, collection, getCountFromServer, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
 import { writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
@@ -763,6 +763,28 @@ export const loadAllLeadsForStats = async (max = 20000) => {
   } catch (error) {
     console.warn('Firebase loadAllLeadsForStats error:', error?.code || error);
     return { ok: false, leads: out, truncated: true, scoped: Boolean(desk) };
+  }
+};
+
+/**
+ * How many clients this account may read, counted by the server (one read per thousand counted, no documents sent).
+ * `desk` = a salesperson's queue. Equality filters only, so no composite index is needed.
+ * { ok, all, archived, sides: { lost | closed | inactive: { all, archived } } }
+ */
+export const countLeads = async (desk = '') => {
+  if (!isFirebaseConfigured() || !db || !auth?.currentUser || offlineNow()) return { ok: false };
+  const scope = desk ? [where('assignedTo', 'in', [desk, UNASSIGNED_DESK])] : [];
+  const n = async (...filters) => (await getCountFromServer(query(collection(db, 'leads'), ...scope, ...filters))).data().count;
+  const archivedOnly = where('isArchived', '==', true);
+  try {
+    const [all, archived, ...rows] = await Promise.all([
+      n(), n(archivedOnly),
+      ...['lost', 'closed', 'inactive'].map(async (s) => [s, { all: await n(where('status', '==', s)), archived: await n(where('status', '==', s), archivedOnly) }])
+    ]);
+    return { ok: true, all, archived, sides: Object.fromEntries(rows) };
+  } catch (error) {
+    console.warn('countLeads:', error?.code || error);
+    return { ok: false };
   }
 };
 

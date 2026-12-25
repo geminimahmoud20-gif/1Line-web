@@ -1,3 +1,4 @@
+import { useLeadCounts } from '../../hooks/useLeadCounts';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { Inbox, LayoutGrid, Users, Target, Building, Zap, Sparkles, Calculator, Activity, ShieldCheck, ChevronDown, Search, X, Moon, Sun, LogOut, MapPin, Database, Award, Cpu, PanelLeftClose, PanelLeftOpen, Trophy, Flame, Megaphone, Globe2, Repeat2, Bug, UserCog, Palette, Bell, ListChecks, MessagesSquare, BarChart3, CalendarCheck, Briefcase, Building2 } from 'lucide-react';
 import LogoEmblem from '../LogoEmblem';
@@ -82,7 +83,9 @@ export default function CrmSidebar({
 
   // The clients the leads list shows by default (archived test/duplicate records and lost deals
   // sit under their own filters), so the badge matches the list instead of counting every record
-  const openLeadsCount = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost').length, [leads]);
+  const leadTotals = useLeadCounts();
+  const loadedOpen = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost').length, [leads]);
+  const openLeadsCount = leadTotals ? leadTotals.open : loadedOpen;
 
   // Keep system group open if active tab is related
   const [sidebarTab, setSidebarTab] = useState(activeTab);

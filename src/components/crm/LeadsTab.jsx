@@ -1,3 +1,4 @@
+import { useLeadCounts } from '../../hooks/useLeadCounts';
 import { ALL_STATUSES, STAGE_NAMES } from '../../utils/stages';
 import { Trash2, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown, Upload, Columns3, Rows3 } from 'lucide-react';
 import DeskOptions from './DeskOptions';
@@ -389,6 +390,9 @@ export default function LeadsTab({
 
   // Only the newest clients are loaded: a count of them is «at least»
   const shown = (n) => (leadsHasMore && n > 0 ? `${n}+` : n);
+  // These five are counted by the server over every client, so they match the menu
+  const totals = useLeadCounts();
+  const real = (server, loaded) => (leadsHasMore && totals ? totals[server] : shown(loaded));
 
   const sectionSwitch = seesAccounts ? (
     <SegmentedControl
@@ -483,7 +487,7 @@ export default function LeadsTab({
       )}
       <PageHeader
         title={isAr ? 'العملاء' : 'Clients'}
-        description={isAr ? `ظاهر ${filteredLeads.length} من ${counts.all} عميل${leadsHasMore ? '+ (آخر العملاء المحمّلين)' : ''}` : `${filteredLeads.length} of ${counts.all} clients${leadsHasMore ? ' (newest loaded)' : ''}`}
+        description={isAr ? `ظاهر ${filteredLeads.length} من ${real('open', counts.all)} عميل${leadsHasMore ? ` · محمّل أحدث ${leads.length}` : ''}` : `${filteredLeads.length} of ${real('open', counts.all)} clients${leadsHasMore ? ` · newest ${leads.length} loaded` : ''}`}
         actions={(
           <>
             {sectionSwitch}
@@ -661,7 +665,7 @@ export default function LeadsTab({
         </div>
       </div>
       <div className="crm-leads__views" role="group" aria-label={isAr ? 'عرض العملاء' : 'Client views'}>
-        <Chip pressed={leadFilter === 'all'} count={shown(counts.all)} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
+        <Chip pressed={leadFilter === 'all'} count={real('open', counts.all)} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
         <Chip pressed={leadFilter === 'buyer'} count={shown(counts.buyers)} onClick={() => setLeadFilter('buyer')}>{isAr ? 'شراء' : 'Buyers'}</Chip>
         <Chip pressed={leadFilter === 'viewing_request'} count={shown(counts.viewings)} onClick={() => { setLeadFilter('viewing_request'); setLeadSort?.('visit_date'); }}>
           {isAr ? 'طلبات معاينة' : 'Viewings'}
@@ -684,10 +688,10 @@ export default function LeadsTab({
             { value: 'account', label: isAr ? `حسابات جديدة (${counts.accounts})` : `Accounts (${counts.accounts})` },
             ...(counts.stale > 0 ? [{ value: 'stale', label: isAr ? `راكدين (${counts.stale})` : `Stale (${counts.stale})` }] : []),
             ...(counts.dupes > 0 ? [{ value: 'dupes', label: isAr ? `مكررين بالرقم (${counts.dupes})` : `Duplicates (${counts.dupes})` }] : []),
-            { value: 'archived', label: isAr ? `مؤرشفين (${counts.archived})` : `Archived (${counts.archived})` },
-            { value: 'won', label: isAr ? `صفقات ناجحة (${counts.won})` : `Won (${counts.won})` },
-            { value: 'inactive', label: isAr ? `غير متفاعل (${counts.inactive})` : `Unresponsive (${counts.inactive})` },
-            { value: 'lost', label: isAr ? `خسارة (${counts.lost})` : `Lost (${counts.lost})` }
+            { value: 'archived', label: isAr ? `مؤرشفين (${real('archived', counts.archived)})` : `Archived (${real('archived', counts.archived)})` },
+            { value: 'won', label: isAr ? `صفقات ناجحة (${real('won', counts.won)})` : `Won (${real('won', counts.won)})` },
+            { value: 'inactive', label: isAr ? `غير متفاعل (${real('inactive', counts.inactive)})` : `Unresponsive (${real('inactive', counts.inactive)})` },
+            { value: 'lost', label: isAr ? `خسارة (${real('lost', counts.lost)})` : `Lost (${real('lost', counts.lost)})` }
           ]}
         />
       </div>
