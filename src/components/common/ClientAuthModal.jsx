@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, ShieldCheck, Heart, Scale, MessageSquare, CheckCircle2, ArrowLeft, ArrowRight, Copy, Check, Sparkles, User, ExternalLink } from 'lucide-react';
+import { X, ShieldCheck, MessageSquare, CheckCircle2, ArrowLeft, ArrowRight, Copy, Check, Phone, Sparkles, User, ExternalLink } from 'lucide-react';
 import { useClientAuth } from '../../context/ClientAuthContext';
 import PhoneInputField from '../PhoneInputField';
 import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
@@ -7,6 +7,8 @@ import { readAccounts } from '../../utils/clientAccounts';
 import '../../styles/client-auth-modes.css';
 import { nameProblem, phoneProblem } from '../../utils/contactValidation';
 import { prepareWhatsAppUrl } from '../../utils/contactIntent';
+import { gateText, isContactGate } from '../../utils/authGateText';
+import { track } from '../../utils/analytics';
 import './ClientAuthModal.app.css';
 
 export default function ClientAuthModal({ lang = 'ar' }) {
@@ -14,7 +16,8 @@ export default function ClientAuthModal({ lang = 'ar' }) {
   const { 
     clientAuthModalOpen, 
     setClientAuthModalOpen, 
-    authReasonMessage,
+    closeClientAuth,
+    authGate,
     activateClientDirectly,
     signInClient,
     verificationSession
@@ -71,8 +74,11 @@ export default function ClientAuthModal({ lang = 'ar' }) {
 
   if (!clientAuthModalOpen) return null;
 
+  const text = gateText(authGate.kind, authGate.subject, isAr);
+  const contact = isContactGate(authGate.kind);
+
   const handleClose = () => {
-    setClientAuthModalOpen(false);
+    closeClientAuth();
     setErrorMsg('');
     setPhoneError('');
     setStep('input');
@@ -86,7 +92,6 @@ export default function ClientAuthModal({ lang = 'ar' }) {
     if (errorMsg) setErrorMsg('');
   };
 
-  // Direct 1-Click Activation upon clicking "تفعيل"
   const handleDirectActivate = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -105,7 +110,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
     // 3. Strict Phone Format Check according to selected country
     const countryObj = SUPPORTED_COUNTRIES.find(c => c.code === country) || SUPPORTED_COUNTRIES[0];
     if (!cleanPhone) {
-      setPhoneError(isAr ? 'رقم الواتساب مطلوب للمصادقة والتفعيل' : 'WhatsApp number is required');
+      setPhoneError(isAr ? 'اكتب رقم الواتساب' : 'WhatsApp number is required');
       return;
     }
 
@@ -121,7 +126,22 @@ export default function ClientAuthModal({ lang = 'ar' }) {
     // Open the tab now, in this click — activation below awaits a real write, and a tab opened
     // only after that finishes is no longer treated as a user gesture, so it gets popup-blocked.
     // Navigating this already-open tab's location once the message is ready isn't a new popup.
-    const waTab = window.open('', '_blank');
+    const waTab = authGate.kind === 'call' ? null : window.open('', '_blank');
+
+    if (contact) {
+      // What they asked for opens right after (the listing page's own message, with the code in it): nothing else to read here
+      try {
+        await activateClientDirectly({ name: cleanName, whatsapp: cleanPhone, country }, { silentToast: true, tab: waTab });
+        track('contact_gate', { kind: authGate.kind, step: 'done' });
+        closeClientAuth();
+      } catch (err) {
+        if (waTab && !waTab.closed) waTab.close();
+        setErrorMsg(err.message || (isAr ? 'حصلت مشكلة، جرّب تاني' : 'Something went wrong, please try again'));
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     try {
       // 1-Click direct activation: saves account, merges favorites, registers CRM lead immediately
@@ -145,7 +165,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
       }
     } catch (err) {
       if (waTab && !waTab.closed) waTab.close();
-      setErrorMsg(err.message || (isAr ? 'حدث خطأ أثناء تفعيل الحساب' : 'Activation error'));
+      setErrorMsg(err.message || (isAr ? 'حصلت مشكلة، جرّب تاني' : 'Something went wrong, please try again'));
     } finally {
       setLoading(false);
     }
@@ -162,16 +182,19 @@ export default function ClientAuthModal({ lang = 'ar' }) {
     setErrorMsg('');
     setPhoneError('');
     setLoading(true);
+    const waTab = authGate.kind === 'whatsapp' ? window.open('', '_blank') : null; // in this click, as above
     let res;
     try {
-      res = await signInClient({ whatsapp: formData.whatsapp, country });
+      res = await signInClient({ whatsapp: formData.whatsapp, country, tab: waTab });
     } finally {
       setLoading(false);
     }
     if (res.ok) {
       setStep('input');
+      if (contact) track('contact_gate', { kind: authGate.kind, step: 'done' });
       return;
     }
+    if (waTab && !waTab.closed) waTab.close();
     if (res.reason === 'invalid') {
       const countryObj = SUPPORTED_COUNTRIES.find((c) => c.code === country) || SUPPORTED_COUNTRIES[0];
       setPhoneError(isAr ? `اكتب رقم واتساب صحيح (${countryObj.placeholder})` : `Enter a valid WhatsApp number (${countryObj.placeholder})`);
@@ -205,7 +228,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
   };
 
   return (
-    <div className="modal-backdrop-luxury client-auth-backdrop" onClick={handleClose} role="dialog" aria-modal="true">
+    <div className="modal-backdrop-luxury client-auth-backdrop" onClick={handleClose} role="dialog" aria-modal="true" aria-labelledby="client-auth-title">
       <div className="client-auth-modal-card" onClick={(e) => e.stopPropagation()}>
         {/* Modal Close Button */}
         <button 
@@ -221,40 +244,22 @@ export default function ClientAuthModal({ lang = 'ar' }) {
         <div className="client-auth-header">
           <div className="client-auth-badge-pill">
             <ShieldCheck size={14} className="text-emerald" />
-            <span>{isAr ? 'حساب عميل 1Line' : '1Line Client Account'}</span>
+            <span>{text.badge}</span>
           </div>
-          <h2 className="client-auth-title">
+          <h2 id="client-auth-title" className="client-auth-title">
             {step === 'input' && mode === 'signin'
               ? (isAr ? 'أهلاً بيك تاني' : 'Welcome back')
               : step === 'input'
-              ? (isAr ? 'تفعيل حسابك لحفظ ومقارنة العقارات' : 'Activate Your Account to Save & Compare')
-              : (isAr ? 'تم تفعيل الحساب مباشرة' : 'Account Activated Directly')}
+              ? text.title
+              : (isAr ? 'حسابك اتفتح' : 'Your account is open')}
           </h2>
           <p className="client-auth-subtitle">
             {step === 'input' && mode === 'signin'
               ? (isAr ? 'اكتب رقم الواتساب اللي سجّلت بيه، وحسابك يرجع على طول.' : 'Enter the WhatsApp number you registered with to get your account back.')
               : step === 'input'
-              ? (authReasonMessage || (isAr 
-                  ? 'احفظ عقاراتك في مفضلتك وقارن بين المشروعات بسوهاج وتلقّ إشعارات الأسعار الحصرية.'
-                  : 'Save favorite properties, run smart comparisons, and get exclusive market price alerts.'))
-              : (isAr
-                  ? 'تم تفعيل حسابك على هذا الجهاز. أهلاً بك في منصة 1Line العقارية.'
-                  : 'Your account is active on this device. Welcome to 1Line Real Estate.')}
+              ? text.body
+              : (isAr ? 'أهلاً بيك في 1Line. حسابك شغال على الجهاز ده.' : 'Welcome to 1Line. Your account works on this device.')}
           </p>
-
-          {/* Stepper Pill */}
-          {!(step === 'input' && mode === 'signin') && <div className="client-auth-stepper">
-            <div className={`stepper-pill ${step === 'input' ? 'active' : 'completed'}`}>
-              <Sparkles size={14} className="text-gold" />
-              <span>{isAr ? 'تفعيل فوري بنقرة واحدة' : 'Instant 1-Click Activation'}</span>
-            </div>
-            {step === 'activated' && (
-              <div className="stepper-pill completed">
-                <CheckCircle2 size={14} className="text-emerald" />
-                <span>{isAr ? 'تم تفعيل الحساب مباشرة' : 'Directly Activated'}</span>
-              </div>
-            )}
-          </div>}
         </div>
 
         {/* Error Notification */}
@@ -267,10 +272,10 @@ export default function ClientAuthModal({ lang = 'ar' }) {
         {step === 'input' && (
           <div className="client-auth-modes" role="tablist" aria-label={isAr ? 'نوع الدخول' : 'Sign-in type'}>
             <button type="button" role="tab" aria-selected={mode === 'new'} className={mode === 'new' ? 'is-active' : ''} onClick={() => switchMode('new')}>
-              {isAr ? 'حساب جديد' : 'New account'}
+              {contact ? (isAr ? 'أول مرة أكلمكم' : 'First time') : (isAr ? 'حساب جديد' : 'New account')}
             </button>
             <button type="button" role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'is-active' : ''} onClick={() => switchMode('signin')}>
-              {isAr ? 'عندي حساب' : 'I have an account'}
+              {contact ? (isAr ? 'سجّلت قبل كده' : 'I registered before') : (isAr ? 'عندي حساب' : 'I have an account')}
             </button>
           </div>
         )}
@@ -302,26 +307,26 @@ export default function ClientAuthModal({ lang = 'ar' }) {
             </div>
             <button type="submit" disabled={loading} className="btn-client-auth-primary">
               <User size={18} />
-              <span>{loading ? (isAr ? 'جاري البحث عن حسابك...' : 'Looking up your account...') : (isAr ? 'دخول' : 'Sign in')}</span>
+              <span>{loading ? (isAr ? 'جاري البحث عن حسابك...' : 'Looking up your account...') : contact ? text.button : (isAr ? 'دخول' : 'Sign in')}</span>
               {isAr ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </button>
           </form>
         )}
 
-        {/* Body - Input Form: Name, Email, WhatsApp & 1-Click Activation */}
+        {/* First time: a name and a WhatsApp number */}
         {step === 'input' && mode === 'new' && (
           <form onSubmit={handleDirectActivate} className="client-auth-form">
             <div className="auth-input-group">
               <label htmlFor="client-name">
                 <User size={14} className="text-muted" />
-                <span>{isAr ? 'الاسم بالكامل *' : 'Full Name *'}</span>
+                <span>{isAr ? 'الاسم *' : 'Name *'}</span>
               </label>
               <input
                 id="client-name"
                 name="name"
                 type="text"
                 required
-                placeholder={isAr ? 'مثال: المهندس أحمد الشريف' : 'e.g. Ahmed El-Sherif'}
+                placeholder={isAr ? 'مثال: أحمد الشريف' : 'e.g. Ahmed El-Sherif'}
                 value={formData.name}
                 onChange={handleInputChange}
                 className="auth-text-input"
@@ -332,7 +337,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
             {/* PhoneInputField with Country Selector */}
             <div className="auth-input-group">
               <PhoneInputField
-                label={isAr ? 'رقم الواتساب للتفعيل المباشر' : 'WhatsApp Number for Instant Activation'}
+                label={isAr ? 'رقم الواتساب' : 'WhatsApp number'}
                 value={formData.whatsapp}
                 onChange={(val) => {
                   setFormData((prev) => ({ ...prev, whatsapp: val }));
@@ -349,24 +354,8 @@ export default function ClientAuthModal({ lang = 'ar' }) {
                 required
               />
               <span className="input-hint">
-                {isAr ? 'بنقرة واحدة سيتم فتح واتساب وتفعيل حسابك تلقائياً دون خطوات معقدة' : 'One click activates your account and launches WhatsApp automatically'}
+                {text.hint}
               </span>
-            </div>
-
-            {/* Perks Preview */}
-            <div className="auth-perks-grid">
-              <div className="perk-item">
-                <Heart size={14} className="text-rose" />
-                <span>{isAr ? 'حفظ المفضلة، وترجعلك بـ«عندي حساب» على نفس الجهاز' : 'Saved favourites, back with "I have an account" on this device'}</span>
-              </div>
-              <div className="perk-item">
-                <Scale size={14} className="text-amber" />
-                <span>{isAr ? 'مقارنة حتى 4 عقارات وتصدير تقرير استثماري' : 'Smart 4-Way Comparison Report'}</span>
-              </div>
-              <div className="perk-item">
-                <Sparkles size={14} className="text-emerald" />
-                <span>{isAr ? 'أولوية الحجز ومعاينات VIP مباشرة' : 'Priority VIP Tours & Direct Support'}</span>
-              </div>
             </div>
 
             <button 
@@ -374,12 +363,9 @@ export default function ClientAuthModal({ lang = 'ar' }) {
               disabled={loading}
               className="btn-client-auth-primary btn-direct-activate"
             >
-              <Sparkles size={18} />
-              <span>
-                {loading 
-                  ? (isAr ? 'جاري تفعيل الحساب...' : 'Activating Account...') 
-                  : (isAr ? 'تفعيل الحساب وإرسال الرسالة إلى واتساب مباشرة ✨' : 'Activate Account & Open WhatsApp Direct ✨')}
-              </span>
+              {authGate.kind === 'whatsapp' && <MessageSquare size={18} aria-hidden="true" />}
+              {authGate.kind === 'call' && <Phone size={18} aria-hidden="true" />}
+              <span>{loading ? text.busy : text.button}</span>
               {isAr ? <ArrowLeft size={16} /> : <ArrowRight size={16} />}
             </button>
           </form>
@@ -434,11 +420,11 @@ export default function ClientAuthModal({ lang = 'ar' }) {
               </div>
               <div className="direct-banner-content">
                 <h3 className="direct-banner-title">
-                  {isAr ? 'تم تفعيل الحساب مباشرة 🎉' : 'Account Activated Directly! 🎉'}
+                  {isAr ? 'فاضل تأكيد رقمك' : 'One thing left: confirm your number'}
                 </h3>
                 <p className="direct-banner-desc">
                   {isAr 
-                    ? 'حسابك اتفعّل والمفضلة والمقارنات شغالة. ابعت رسالة الواتساب بالكود عشان فريقنا يأكد رقمك ويتواصل معاك.'
+                    ? 'المفضلة والمقارنات شغالة. ابعت رسالة الواتساب اللي فيها الكود علشان نأكد رقمك.'
                     : 'Your account is active. Send the WhatsApp message with your code so our team can confirm your number.'}
                 </p>
               </div>
@@ -451,7 +437,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
                 className="btn-client-auth-primary confirm-ready-btn"
               >
                 <Sparkles size={18} />
-                <span>{isAr ? 'تم تفعيل الحساب — استمرار للموقع ✨' : 'Account Activated — Continue ✨'}</span>
+                <span>{isAr ? 'كمّل تصفح' : 'Keep browsing'}</span>
               </button>
 
               {whatsappUrl && (
@@ -462,7 +448,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
                   className="btn-reopen-wa"
                 >
                   <MessageSquare size={16} />
-                  <span>{isAr ? 'إعادة فتح محادثة واتساب 💬' : 'Reopen WhatsApp 💬'}</span>
+                  <span>{isAr ? 'افتح واتساب تاني' : 'Reopen WhatsApp'}</span>
                   <ExternalLink size={13} style={{ opacity: 0.7 }} />
                 </a>
               )}

@@ -133,3 +133,9 @@ test('opening an account and a second request are not counted as requests; the p
   const arabic = sanitizeBatch(consented([{ t: 'session_start', m: {} }], { ctx: { source: 'FB', campaign: 'عرض الشتاء' } }), NOW);
   assert.deepEqual([arabic.ctx.source, arabic.ctx.campaign], ['facebook', 'عرض الشتاء']);
 });
+
+test('the name-and-number screen is counted when shown and when finished', () => {
+  const [daily] = buildWrites(sanitizeBatch(consented([{ t: 'contact_gate', m: { kind: 'whatsapp', step: 'shown' } }, { t: 'contact_gate', m: { kind: 'x', step: 'done' } }]), NOW), { docRoot: ROOT, now: NOW });
+  assert.equal(incOf(daily, 'gates.whatsapp.shown'), 1);
+  assert.equal(incOf(daily, 'gates.whatsapp.done'), 0);
+});
