@@ -157,13 +157,15 @@ export function leadCampaign(l = {}) {
 /** Extract requested visit / appointment date from lead object */
 export function getLeadVisitDate(l = {}) {
   const d = l.details || {};
-  return l.visitDate || l.date || d.visitDate || l.siteVisit?.visitDate || null;
+  // The booked day comes before the day they asked for
+  return l.siteVisit?.visitDate || l.visitDate || l.date || d.visitDate || null;
 }
 
 /** Extract requested visit / appointment time slot from lead object */
 export function getLeadVisitSlot(l = {}) {
   const d = l.details || {};
-  return l.visitSlot || l.slot || d.visitSlot || l.siteVisit?.visitTime || null;
+  if (l.siteVisit?.visitDate) return l.siteVisit.visitTime || null;
+  return l.visitSlot || l.slot || d.visitSlot || null;
 }
 
 export function isViewingLead(l = {}) {

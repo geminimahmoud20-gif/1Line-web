@@ -6,7 +6,6 @@ import { matchBuyersToProperties, formatWhatsAppPhone, generateWhatsAppMessage, 
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { countPhrase } from '../../utils/arabicCount';
 import './smart-matching.css';
-import { outcomeEntry, outcomePatchFor } from '../../utils/stageGate';
 import PhoneText from './PhoneText';
 import { shortMoney } from '../../utils/pipelineCards';
 import { BUYER_COMMISSION_PCT } from '../../utils/commissionRates';
@@ -410,27 +409,16 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
         </ul>
       )}
 
-      <SiteVisitModal
+      {visitFor && <SiteVisitModal
         isOpen={Boolean(visitFor)}
         onClose={() => setVisitFor(null)}
         lead={visitFor}
+        leads={leads}
         properties={properties}
+        onUpdateLead={onUpdateLead}
         lang={lang}
         triggerToast={triggerToast}
-        onScheduleVisit={(leadId, visitDetails) => {
-          const target = leads.find((l) => l.id === leadId);
-          if (!target || !onUpdateLead) return;
-          const nowIso = new Date().toISOString();
-          const entry = outcomeEntry({ outcomeId: 'viewing_booked', note: `${visitDetails.visitDate} ${visitDetails.visitTime}`, date: nowIso });
-          onUpdateLead(leadId, {
-            siteVisit: visitDetails,
-            followUp: `معاينة مجدولة يوم ${visitDetails.visitDate} الساعة ${visitDetails.visitTime}`,
-            ...outcomePatchFor(target, entry),
-            lastActivityAt: nowIso
-          }, target.version);
-          triggerToast?.(isAr ? 'تم حجز المعاينة وتحديث حالة العميل' : 'Viewing booked and client updated', 'success');
-        }}
-      />
+      />}
     </div>
   );
 }

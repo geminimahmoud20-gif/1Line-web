@@ -83,6 +83,14 @@ export default function CrmCommandPalette({
       action: () => onAction?.('switch_tab', 'kanban')
     },
     {
+      id: 'act_viewings',
+      title_ar: 'المعاينات',
+      title_en: 'Viewings calendar',
+      category: 'actions',
+      shortcut: 'V',
+      action: () => onAction?.('switch_tab', 'viewings')
+    },
+    {
       id: 'act_matching',
       title_ar: 'المطابقات الذكية التلقائية',
       title_en: 'Open Smart AI Matching',

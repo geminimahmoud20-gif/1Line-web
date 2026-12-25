@@ -72,7 +72,7 @@ import { setActorName } from '../utils/actorName';
 import './CrmPage.app.css';
 
 // Sections a link can open directly: /crm?tab=… (desktop-app shortcuts, WhatsApp alerts, tapped notifications)
-const URL_TABS = ['inbox', 'dashboard', 'leads', 'kanban', 'matching', 'properties', 'demands', 'projects', 'expat', 'trade_ins', 'chat', 'tasks'];
+const URL_TABS = ['inbox', 'dashboard', 'leads', 'kanban', 'matching', 'properties', 'demands', 'projects', 'expat', 'trade_ins', 'chat', 'tasks', 'viewings'];
 
 export default function CrmPage({
   lang = 'ar',
@@ -144,7 +144,7 @@ export default function CrmPage({
       if (triggerToast) triggerToast(lang === 'ar' ? 'صلاحياتك الحالية لا تسمح بهذا الإجراء' : 'Your role does not allow this action', 'error');
       return;
     }
-    const ADMIN_PANEL_TABS = ['inbox', 'dashboard', 'leads', 'kanban', 'matching', 'agents', 'financials', 'retargeting', 'campaigns', 'performance', 'tasks', 'chat', 'analytics'];
+    const ADMIN_PANEL_TABS = ['inbox', 'dashboard', 'leads', 'kanban', 'matching', 'agents', 'financials', 'retargeting', 'campaigns', 'performance', 'tasks', 'viewings', 'chat', 'analytics'];
     const tab = { add_lead: 'leads', add_property: 'properties', add_demand: 'demands', add_project: 'projects' }[type]
       || (ADMIN_PANEL_TABS.includes(activeTab) ? activeTab : 'dashboard');
     setActiveTab(tab);

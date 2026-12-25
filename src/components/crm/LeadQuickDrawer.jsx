@@ -12,6 +12,7 @@ import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import FieldInspectionModal from './FieldInspectionModal';
 import StageDeliverableModal from './StageDeliverableModal';
+import SiteVisitModal from './SiteVisitModal';
 import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } from '../../services/stateMachineEngine';
 import { addTask } from '../../firebaseLazy';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
@@ -96,9 +97,7 @@ export default function LeadQuickDrawer({
 }) {
   const platform = usePlatformAccounts(seesAccounts && Boolean(lead));
   const [newNote, setNewNote] = useState('');
-  const [selectedViewingPropId, setSelectedViewingPropId] = useState('');
-  const [viewingDateTime, setViewingDateTime] = useState('');
-  const [showViewingForm, setShowViewingForm] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
   const [lostOpen, setLostOpen] = useState(false);
   const [inspectionOpen, setInspectionOpen] = useState(false);
   const [localTab, setLocalTab] = useState('work'); // 'work' | 'client' | 'team' | 'history' | 'matching' | 'broker'
@@ -126,7 +125,7 @@ export default function LeadQuickDrawer({
   const [nextStepConfig, setNextStepConfig] = useState(null);
 
   // Dirty State (Unsaved Changes) Protection
-  const hasUnsavedChanges = Boolean(newNote.trim() || (showViewingForm && (viewingDateTime || selectedViewingPropId)));
+  const hasUnsavedChanges = Boolean(newNote.trim());
 
   const safeClose = useCallback(async () => {
     if (hasUnsavedChanges) {
@@ -209,9 +208,7 @@ export default function LeadQuickDrawer({
     setNowMs(Date.now());
     setInlineBlocker(null);
     setNewNote('');
-    setShowViewingForm(false);
-    setViewingDateTime('');
-    setSelectedViewingPropId('');
+    setBookingOpen(false);
     setLostOpen(false);
   }, [leadIdKey]);
   if (!lead) return null;
@@ -457,6 +454,8 @@ export default function LeadQuickDrawer({
   // its reason, «لم يرد» counts the attempts, and only a qualifying one (interested, viewing booked) moves a brand-new client to «مؤهل».
   const handleLogCall = (outcomeId, extra = {}) => {
     if (!onUpdateLead) return;
+    // A viewing that was set has a day, an hour and a place: the booking form logs the result with them
+    if (outcomeId === 'viewing_set') { setBookingOpen(true); return; }
     const me = { uid: currentUser?.uid, name: userDisplayName(currentUser) };
     const entry = outcomeEntry(outcomeId, me, extra);
     if (!entry) {
@@ -550,46 +549,6 @@ export default function LeadQuickDrawer({
   };
 
   // Schedule Viewing Action
-  const handleScheduleViewing = async (e) => {
-    e.preventDefault();
-    if (!selectedViewingPropId || !viewingDateTime || !onUpdateLead) {
-      triggerToast?.(isAr ? 'يرجى اختيار العقار وموعد المعاينة' : 'Please select property & date', 'error');
-      return;
-    }
-    const validation = validateStageTransition(lead, 'site_visit', {
-      userRole: activeRole,
-      isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin'
-    });
-    if (!validation.allowed) {
-      setInlineBlocker({
-        targetStatus: 'site_visit',
-        deliverableKey: validation.deliverableKey,
-        missingDeliverable: validation.missingDeliverable
-      });
-      triggerToast?.(validation.missingDeliverable, 'error');
-      return;
-    }
-    const matchedProp = properties.find(p => p.id === selectedViewingPropId);
-    const dateFormatted = new Date(viewingDateTime).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US');
-    const viewingEntry = `[معاينة مجدولة ${dateFormatted}]: عقار ${matchedProp?.id} — ${matchedProp?.title_ar || matchedProp?.title_en}`;
-    const updatedNotes = lead.notes ? `${viewingEntry}\n${lead.notes}` : viewingEntry;
-    const nowIso = new Date().toISOString();
-
-    const ok = await onUpdateLead(lead.id, {
-      status: 'site_visit',
-      statusUpdatedAt: nowIso,
-      nextFollowUpAt: new Date(viewingDateTime).toISOString(),
-      notes: updatedNotes,
-      viewingPropertyId: selectedViewingPropId,
-      lastActivityAt: nowIso
-    }, lead.version);
-
-    if (ok === false) return;
-    setShowViewingForm(false);
-    triggerToast?.(isAr ? 'تمت جدولة المعاينة بنجاح وتحديث موعد المتابعة' : 'Viewing scheduled successfully', 'success');
-    trackEvent('crm_viewing_scheduled', { leadId: lead.id, propertyId: selectedViewingPropId });
-  };
-
   const rawLeadArea = lead.area || lead.details?.area;
   const leadArea = (!rawLeadArea || rawLeadArea === 'undefined' || rawLeadArea === 'null') ? 'سوهاج' : rawLeadArea;
   // Live list; an id no longer in it shows as «منطقة محذوفة», not a code
@@ -948,15 +907,9 @@ export default function LeadQuickDrawer({
               egWhatsapp={hasRealPhone ? egWhatsapp : ''}
               handleLogCall={handleLogCall}
               agentName={userDisplayName(currentUser)}
-              handleScheduleViewing={handleScheduleViewing}
+              onBookViewing={() => setBookingOpen(true)}
               isAr={isAr}
               properties={properties}
-              selectedViewingPropId={selectedViewingPropId}
-              setSelectedViewingPropId={setSelectedViewingPropId}
-              setShowViewingForm={setShowViewingForm}
-              setViewingDateTime={setViewingDateTime}
-              showViewingForm={showViewingForm}
-              viewingDateTime={viewingDateTime}
               whatsappTemplates={whatsappTemplates}
               onUpdateLead={onUpdateLead}
               triggerToast={triggerToast}
@@ -1081,6 +1034,7 @@ export default function LeadQuickDrawer({
           onConfirm={(fields) => { setLostOpen(false); handleUpdateStatus('lost', fields); }}
         />
       )}
+      {bookingOpen && <SiteVisitModal isOpen onClose={() => setBookingOpen(false)} lead={lead} leads={allLeads} properties={properties} onUpdateLead={onUpdateLead} activeRole={activeRole} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} />}
       {inspectionOpen && (
         <FieldInspectionModal
           isOpen={inspectionOpen}

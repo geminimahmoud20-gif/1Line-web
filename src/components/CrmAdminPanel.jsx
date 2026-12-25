@@ -33,6 +33,7 @@ import { getAreas } from '../utils/areasData';
 import TeamChatPanel from './crm/TeamChatPanel';
 import { takePendingLead } from '../utils/openLead';
 import TasksPanel from './crm/TasksPanel';
+import ViewingsPanel from './crm/ViewingsPanel';
 import SellerReportPanel from './crm/SellerReportPanel';
 import PaymentScheduleBuilder from './crm/PaymentScheduleBuilder';
 import RetargetingHub from './crm/RetargetingHub';
@@ -1199,6 +1200,20 @@ export const CrmAdminPanel = ({
           onOpenLead={(l) => setQuickDrawerLead(l)}
           onUpdateLead={onUpdateLead}
           onWhatsApp={onWhatsAppClick}
+        />
+      )}
+
+      {/* The viewings calendar */}
+      {adminTab === 'viewings' && (
+        <ViewingsPanel
+          leads={leads}
+          properties={properties}
+          lang={lang}
+          activeRole={activeRole}
+          canEdit={canEditLeads}
+          onUpdateLead={onUpdateLead}
+          onOpenLead={(l) => setQuickDrawerLead(l)}
+          triggerToast={triggerToast}
         />
       )}
 
