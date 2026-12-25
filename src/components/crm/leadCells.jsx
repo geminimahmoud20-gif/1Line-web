@@ -8,7 +8,7 @@ import { VIEWING_SLOTS } from '../../config/siteConfig';
 import { requestKind } from '../../utils/clientFile';
 import { campaignLabel, formatFollowUp } from '../../utils/crmLabels';
 import {
-  LEAD_SOURCES, LOST_REASONS, awaitingReplyMs, escalationLevel, getLeadVisitDate, getLeadVisitSlot, isDueToday, isOverdue, leadCampaign, leadCreatedMs,
+  LEAD_SOURCES, LOST_REASONS, awaitingReplyMs, escalationLevel, isReplyLate, getLeadVisitDate, getLeadVisitSlot, isDueToday, isOverdue, leadCampaign, leadCreatedMs,
   leadSourceKey, localDayKey, responseSlaMs, waitingMs
 } from '../../utils/crmLeadViews';
 import { getLiveLeadDesks } from '../../utils/rbacRules';
@@ -49,9 +49,9 @@ export function WaitBadge({ lead, now, isAr }) {
   const ad = responseSlaMs(lead) < 3600000;
   return (
     <Badge
-      tone={escalated || waited > responseSlaMs(lead) ? 'danger' : 'warning'}
+      tone={escalated || isReplyLate(lead, now) ? 'danger' : 'warning'}
       icon={icon}
-      title={isAr ? `${escalated ? 'متصعّد للمدير. ' : ''}وقت من غير أول رد${ad ? '. عميل إعلان: المطلوب خلال ١٥ دقيقة' : ''}` : `${escalated ? 'Escalated. ' : ''}Time without a first reply`}
+      title={isAr ? `${escalated ? 'متصعّد للمدير. ' : ''}وقت من غير أول رد${ad ? '. عميل إعلان: المطلوب خلال ١٥ دقيقة من مواعيد العمل' : ''}` : `${escalated ? 'Escalated. ' : ''}Time without a first reply`}
     >
       {isAr ? `بدون رد ${waitText(waited, true)}` : `No reply ${waitText(waited, false)}`}
     </Badge>

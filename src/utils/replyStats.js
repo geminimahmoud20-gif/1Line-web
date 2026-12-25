@@ -2,9 +2,11 @@
 //  «الرد في الميعاد» in one place, so every report, the dashboard and the WhatsApp reports say the same number.
 //  Looked at per client who arrived: did he get his first reply within the promise (15 minutes for an ad client,
 //  2 hours for the rest, crmLeadViews responseSlaMs)? A client still waiting past the promise counts as late: leaving
-//  him out made a team that ignored most of its clients look perfect. Pure: tests/unit/reply-stats.test.mjs
+//  him out made a team that ignored most of its clients look perfect. Only office hours count (utils/officeTime):
+//  a reply to someone who wrote at night, before the office opens, took no time. Pure: tests/unit/reply-stats.test.mjs
 // =============================================================
-import { leadCreatedMs, toMs, waitingMs, responseSlaMs } from './crmLeadViews.js';
+import { leadCreatedMs, toMs, isReplyLate, responseSlaMs } from './crmLeadViews.js';
+import { officeElapsedMs } from './officeTime.js';
 
 /** Fewer clients than this behind a percentage and it says nothing (the screens mark it «بيانات قليلة») */
 export const MIN_RATE_SAMPLE = 5;
@@ -19,8 +21,11 @@ export const median = (nums) => {
   return v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2);
 };
 
+// At least 1: a reply before the office opened is the fastest there is, and 0 would read as «no replies»
+const replyMsOf = (from, to) => Math.max(1, officeElapsedMs(from, to));
+
 /**
- * { state, ms }: 'in_time' or 'late' (replied, `ms` after he arrived), 'waiting_late' (nobody yet, past the promise),
+ * { state, ms }: 'in_time' or 'late' (replied, after `ms` of office time), 'waiting_late' (nobody yet, past the promise),
  * 'not_due' (nobody yet, still within it) or 'unknown' (someone dealt with him but when is not recorded, or the
  * recorded time is before he was added). Unknown ones are left out of the percentage rather than guessed.
  */
@@ -30,15 +35,18 @@ export function replyState(lead, now = Date.now()) {
   const limit = responseSlaMs(lead);
   const first = toMs(lead.firstContactedAt);
   if (first) {
-    const ms = first - created;
-    if (ms < 0) return { state: 'unknown', ms: -1 };
+    if (first < created) return { state: 'unknown', ms: -1 };
+    const ms = replyMsOf(created, first);
     return { state: ms <= limit ? 'in_time' : 'late', ms };
   }
   // Older client with only the LAST contact saved: the first was no later than that, so early is certain and late is not
   const last = toMs(lead.lastContactedAt);
-  if (last) return last >= created && last - created <= limit ? { state: 'in_time', ms: last - created } : { state: 'unknown', ms: -1 };
+  if (last) {
+    const ms = replyMsOf(created, last);
+    return last >= created && ms <= limit ? { state: 'in_time', ms } : { state: 'unknown', ms: -1 };
+  }
   if (lead.isArchived || (lead.status && lead.status !== 'new')) return { state: 'unknown', ms: -1 };
-  return { state: waitingMs(lead, now) > limit ? 'waiting_late' : 'not_due', ms: -1 };
+  return { state: isReplyLate(lead, now) ? 'waiting_late' : 'not_due', ms: -1 };
 }
 
 export const isJudged = (state) => state === 'in_time' || state === 'late' || state === 'waiting_late';

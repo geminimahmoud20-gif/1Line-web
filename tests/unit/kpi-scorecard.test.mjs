@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { kpiScorecard, colourOf, KPI_TARGETS } from '../../src/utils/kpiScorecard.js';
 
-const NOW = Date.parse('2026-11-22T12:00:00Z');
+const NOW = Date.parse('2026-11-19T14:30:00Z'); // Thursday 4:30 pm in Cairo, inside office hours
 const ago = (h) => new Date(NOW - h * 3600000).toISOString();
 
 test('colours: higher-is-better and lower-is-better, and no target or no value says nothing', () => {

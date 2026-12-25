@@ -19,7 +19,7 @@ import { validateStageTransition, handoffToCrmTask } from '../../services/stateM
 import { addTask } from '../../firebaseLazy';
 import { useTasks } from '../../hooks/useTasks';
 import { nextTaskFor, generatePlaybookTasksForStage } from '../../utils/tasks';
-import { needsDetails, LEAD_SOURCES, LEAD_SORTS, awaitingReplyMs, waitingMs, responseSlaMs, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, isViewingLead, isSellerLead, isAccountLead, leadShowsAccount, isBuyingClient } from '../../utils/crmLeadViews';
+import { needsDetails, LEAD_SOURCES, LEAD_SORTS, awaitingReplyMs, waitingMs, isReplyLate, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, isViewingLead, isSellerLead, isAccountLead, leadShowsAccount, isBuyingClient } from '../../utils/crmLeadViews';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useAuth } from '../../context/AuthContext';
 import { useProperties } from '../../context/PropertiesContext';
@@ -268,7 +268,7 @@ export default function LeadsTab({
       hot: open.filter((l) => l.temperature === 'hot' && l.status !== 'closed').length,
       awaiting: open.filter((l) => waitingMs(l, now) > 0).length,
       replied: leads.filter((l) => awaitingReplyMs(l, now) > 0).length,
-      late: open.filter((l) => waitingMs(l, now) > responseSlaMs(l)).length,
+      late: open.filter((l) => isReplyLate(l, now)).length,
       dupes: open.filter((l) => duplicateIds.has(l.id)).length,
       overdue: open.filter((l) => isOverdue(l, localDayKey(now))).length,
       // What the «متابعة النهارده» chip lists: a follow-up due today or already late (filterLeads 'due')

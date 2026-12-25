@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sellerReport } from '../../src/utils/sellerReport.js';
 
-const NOW = Date.parse('2026-11-13T12:00:00Z');
+const NOW = Date.parse('2026-11-12T17:00:00Z'); // Thursday 7 pm in Cairo, inside office hours
 const MIN = 60000;
 const at = (minAgo) => new Date(NOW - minAgo * MIN).toISOString();
 const lead = (o) => ({ status: 'new', createdAt: at(600), ...o });

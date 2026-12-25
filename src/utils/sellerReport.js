@@ -3,7 +3,7 @@
 //  clients reach a visit and close, and what is waiting on them right now. Pure,
 //  tests/unit/seller-report.test.mjs runs it.
 // =============================================================
-import { leadCreatedMs, waitingMs, responseSlaMs, isOverdue, localDayKey } from './crmLeadViews.js';
+import { leadCreatedMs, waitingMs, isReplyLate, isOverdue, localDayKey } from './crmLeadViews.js';
 import { assigneeValue, isPersonValue } from './assignees.js';
 import { reachedAny, outcomeMs } from './stageHistory.js';
 import { replyTally } from './replyStats.js';
@@ -49,7 +49,7 @@ export function sellerReport(leads = [], { range = null, days = 0, now = Date.no
     if (reachedAny(l, VISITED)) row.visits += 1;
     if (waitingMs(l, now) > 0) {
       row.waiting += 1;
-      if (waitingMs(l, now) > responseSlaMs(l)) row.late += 1;
+      if (isReplyLate(l, now)) row.late += 1;
     }
     if (isOpen(l) && isOverdue(l, localDayKey(now))) row.overdue += 1;
   }

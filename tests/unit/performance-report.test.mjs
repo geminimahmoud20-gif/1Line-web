@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { enteredAt, periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights } from '../../src/utils/performanceReport.js';
 import { campaignReport } from '../../src/utils/campaignReport.js';
 
-const NOW = Date.parse('2026-11-14T10:00:00Z');
+const NOW = Date.parse('2026-11-14T12:00:00Z'); // 2 pm in Cairo, inside office hours
 const DAY = 86_400_000;
 const iso = (daysAgo, extraMs = 0) => new Date(NOW - daysAgo * DAY + extraMs).toISOString();
 let n = 0;

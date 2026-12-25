@@ -58,7 +58,7 @@ test('request counts without tanween', () => {
 });
 
 test('SLA counts open unclaimed requests and reports the oldest', () => {
-  const now = 100 * DAY;
+  const now = Date.parse('2026-11-19T15:00:00Z'); // Thursday 5 pm in Cairo
   const leads = [
     { id: 1, status: 'new', createdAt: now - 21 * DAY, type: 'seller' },
     { id: 2, status: 'new', createdAt: now - 20 * MIN, type: 'buyer' },

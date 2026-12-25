@@ -7,8 +7,9 @@ import { OPEN_STAGES } from './stages.js';
 import { assigneeValue } from './assignees.js';
 import { outcomeById, OUTCOME_OF_CALL } from './stageGate.js';
 import { periodMetrics, compareMetrics } from './performanceReport.js';
+import { durationText } from './reportMetrics.js';
 import { replyTally } from './replyStats.js';
-import { toMs, isOverdue, isStale, localDayKey, waitingMs, responseSlaMs } from './crmLeadViews.js';
+import { toMs, isOverdue, isStale, localDayKey, isReplyLate } from './crmLeadViews.js';
 
 export { OWNER_ALL, OWNER_NONE, matchesOwner } from './crmLeadViews.js';
 import { OWNER_NONE } from './crmLeadViews.js';
@@ -43,7 +44,7 @@ export function ownerStats(leads = [], now = Date.now()) {
     open += 1;
     if (st in stages) stages[st] += 1;
     if (!l.firstContactedAt && !l.lastContactedAt && st === 'new') unanswered += 1;
-    if (waitingMs(l, now) > responseSlaMs(l)) late += 1;
+    if (isReplyLate(l, now)) late += 1;
     if (isOverdue(l, today)) overdue += 1;
     if (isStale(l, now)) stale += 1;
   }
@@ -83,9 +84,7 @@ export function ownersTable(leads = [], people = [], now = Date.now()) {
 /** «٣ ساعات» / «٤٥ دقيقة» / «يومين» for a number of minutes */
 export function formatMins(mins, isAr = true) {
   if (mins == null) return '—';
-  if (mins < 60) return isAr ? `${Math.max(1, Math.round(mins))} د` : `${Math.max(1, Math.round(mins))} min`;
-  if (mins < 60 * 24) return isAr ? `${Math.round(mins / 60)} س` : `${Math.round(mins / 60)} h`;
-  return isAr ? `${Math.round(mins / 1440)} يوم` : `${Math.round(mins / 1440)} d`;
+  return durationText(Math.max(1, mins * 60000), isAr);
 }
 
 /**
