@@ -48,8 +48,40 @@ export const CONTACT = {
 /** The same office hours as numbers (Cairo time), for "open now" and the search-engine card */
 export const OFFICE_HOURS = { open: 13, close: 21, closedDays: ['Fri'] };
 
-/** Days the office is closed besides the weekly one: ['2027-01-07', …]. The reply deadline does not run on them */
-export const OFFICE_HOLIDAYS = [];
+/**
+ * Egypt's official holidays: the office is closed, so the reply deadline does not run on them (utils/officeTime).
+ * The day that counts is the one the cabinet gives, often a Thursday instead of the day itself.
+ * Days marked «expected» have no decree yet, and the Eids also wait for the moon: correct them here once announced
+ * (past reports follow by themselves), and add the next year before it starts.
+ */
+export const OFFICE_HOLIDAYS = [
+  // 2026, as given
+  '2026-01-07', // Christmas
+  '2026-01-29', // 25 January
+  '2026-03-19', '2026-03-20', '2026-03-21', '2026-03-22', '2026-03-23', // Eid al-Fitr
+  '2026-04-13', // Sham el-Nessim
+  '2026-04-25', // Sinai Liberation Day
+  '2026-05-07', // Labour Day
+  '2026-05-26', '2026-05-27', '2026-05-28', '2026-05-29', '2026-05-30', '2026-05-31', // Arafat and Eid al-Adha
+  '2026-06-18', // Islamic New Year
+  '2026-07-02', // 30 June
+  '2026-07-23', // 23 July
+  '2026-08-27', // the Prophet's birthday
+  '2026-10-08', // 6 October
+  // 2027
+  '2027-01-07', // Christmas
+  '2027-01-25', // 25 January: expected, may move to Thursday the 28th
+  '2027-03-09', '2027-03-10', '2027-03-11', // Eid al-Fitr: expected
+  '2027-04-25', // Sinai Liberation Day: expected
+  '2027-05-01', // Labour Day: expected
+  '2027-05-03', // Sham el-Nessim
+  '2027-05-15', '2027-05-16', '2027-05-17', '2027-05-18', '2027-05-19', // Arafat and Eid al-Adha: expected
+  '2027-06-06', // Islamic New Year: expected
+  '2027-06-30', // 30 June: expected, may move to Thursday 1 July
+  '2027-07-23', // 23 July, a Friday
+  '2027-08-15', // the Prophet's birthday: expected
+  '2027-10-06', // 6 October: expected, may move to Thursday the 7th
+];
 
 /** Viewing time slots offered to visitors, inside the office hours */
 export const VIEWING_SLOTS = {
