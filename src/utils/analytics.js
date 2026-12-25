@@ -3,9 +3,9 @@
 //
 //  • Events are queued and sent in batches (every 30 seconds, and with sendBeacon when
 //    the tab is hidden or closed) — no request per click.
-//  • With analytics consent (ConsentBanner) the batch carries a random visitor id + session id,
-//    so the CRM can see one visitor's interests over time and link them to their request.
-//    Without consent nothing identifying is sent: the events only feed anonymous daily totals.
+//  • The batch carries a random visitor id + session id, so the CRM can see one visitor's interests over
+//    time and link them to their request (the privacy page says so; the site does not ask first).
+//    A browser that keeps no storage sends neither: its events only feed anonymous daily totals.
 //  • Never sends names, phones, e-mails or free text; staff pages (/crm) are never tracked.
 // =============================================================
 
@@ -13,14 +13,16 @@ const ENDPOINT = '/api/track';
 import { trackGa4PageView, trackGa4ContactClick, trackGa4FormStart, trackGa4LeadSubmitted } from './ga4.js';
 import { sendMetaEvent } from './metaPixel.js';
 import { isInternalBrowser, setInternalBrowser } from './internalBrowser.js';
+import { sourceKey, campaignKey } from './visitSource.js';
 export { isInternalBrowser, setInternalBrowser };
 const VID_KEY = 'oneline_vid';
 const FIRST_SEEN_KEY = 'oneline_vid_first';
 const SESSIONS_KEY = 'oneline_vid_sessions';
 const DAY_KEY = 'oneline_vid_day';
+// One visit across every tab: { id, last, src, stages } (contactIntent.js reads src)
 const SESSION_KEY = 'oneline_an_session';
-const STAGES_KEY = 'oneline_an_stages';
-const SOURCE_KEY = 'oneline_an_source';
+const LAST_REQUEST_KEY = 'oneline_an_request';
+const REPEAT_MS = 30 * 86_400_000;
 const SESSION_IDLE_MS = 30 * 60 * 1000;
 // Each flush costs about 5 Firestore writes on the server, and the free plan allows 20,000 a day:
 // batching every 30 s (and on leaving the page) keeps a visit to a handful of flushes.
@@ -46,25 +48,28 @@ const SOURCE_HOSTS = [
   ['tiktok', /tiktok\./], ['youtube', /youtube\.|youtu\.be/], ['whatsapp', /whatsapp\.|wa\.me/],
   ['linkedin', /linkedin\./], ['twitter', /twitter\.|x\.com|t\.co/], ['bing', /bing\./],
 ];
-function visitSource() {
-  const stored = safe(() => JSON.parse(sessionStorage.getItem(SOURCE_KEY) || 'null'), null);
-  if (stored) return stored;
+/** What this page's own address and referrer say. `tagged`: it came from somewhere, not typed or a link inside the site */
+function readSource() {
   const params = new URLSearchParams(window.location.search);
   let referrerHost = '';
   safe(() => { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; });
-  const internal = referrerHost && referrerHost === window.location.hostname;
-  const utm = asKey((params.get('utm_source') || '').toLowerCase());
-  const fromHost = !internal && referrerHost ? (SOURCE_HOSTS.find(([, re]) => re.test(referrerHost))?.[0] || 'referral') : '';
-  const source = {
-    source: utm || (params.get('gclid') ? 'google' : '') || (params.get('fbclid') ? 'facebook' : '') || fromHost || 'direct',
-    medium: asKey((params.get('utm_medium') || (params.get('gclid') ? 'cpc' : '')).toLowerCase()),
-    campaign: asKey(params.get('utm_campaign')),
-    referrer: !internal && referrerHost ? referrerHost.slice(0, 80) : undefined,
-    landing: window.location.pathname.slice(0, 120),
+  const outside = referrerHost && referrerHost !== window.location.hostname ? referrerHost : '';
+  const fromHost = outside ? (SOURCE_HOSTS.find(([, re]) => re.test(outside))?.[0] || 'referral') : '';
+  const named = sourceKey(params.get('utm_source')) || (params.get('gclid') ? 'google' : '') || (params.get('fbclid') ? 'facebook' : '') || fromHost;
+  const campaign = campaignKey(params.get('utm_campaign')) || undefined;
+  return {
+    tagged: Boolean(named || campaign),
+    src: {
+      source: named || 'direct',
+      medium: asKey((params.get('utm_medium') || (params.get('gclid') ? 'cpc' : '')).toLowerCase()),
+      campaign,
+      referrer: outside ? outside.slice(0, 80) : undefined,
+      landing: window.location.pathname.slice(0, 120),
+    },
   };
-  safe(() => sessionStorage.setItem(SOURCE_KEY, JSON.stringify(source)));
-  return source;
 }
+const readSession = () => safe(() => JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'), null);
+const visitSource = () => readSession()?.src || readSource().src;
 
 const deviceClass = () => {
   const w = Math.min(window.screen?.width || window.innerWidth, window.innerWidth || 9999);
@@ -74,7 +79,7 @@ const deviceClass = () => {
 // ── Visitor / session state ──────────────────────────────────────────────────
 let queue = [];
 let timer = null;
-let pendingFlags = { newVisitor: false, dayFirst: false };
+let pendingFlags = { newVisitor: false, dayFirst: false, dayGap: undefined };
 let pageProperty = null;
 const beforeFlush = new Set();
 
@@ -89,7 +94,9 @@ function visitor() {
       pendingFlags.newVisitor = true;
     }
     const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
-    if (localStorage.getItem(DAY_KEY) !== today) {
+    const before = localStorage.getItem(DAY_KEY);
+    if (before !== today) {
+      pendingFlags.dayGap = Math.max(1, Math.round((Date.parse(today) - Date.parse(before)) / 86_400_000)) || undefined;
       localStorage.setItem(DAY_KEY, today);
       pendingFlags.dayFirst = true;
     }
@@ -97,35 +104,37 @@ function visitor() {
   }, null);
 }
 
-/** Current session id; starts a new one (and queues session_start) after 30 idle minutes. */
+/**
+ * Current session id; starts a new one (and queues session_start) after 30 idle minutes, or when this page was opened
+ * from another ad or site than the visit going on. A second tab is the same visit.
+ */
+let landingChecked = false;
 function session() {
   return safe(() => {
     const now = Date.now();
-    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
-    if (s && now - s.last < SESSION_IDLE_MS) {
+    const s = readSession();
+    const landing = landingChecked ? null : readSource();
+    landingChecked = true;
+    const elsewhere = Boolean(landing?.tagged && (landing.src.source !== s?.src?.source || landing.src.campaign !== s?.src?.campaign));
+    if (s && now - s.last < SESSION_IDLE_MS && !elsewhere) {
       s.last = now;
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(s));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s));
       return s.id;
     }
     const id = `s_${randomId()}`;
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ id, last: now }));
-    sessionStorage.removeItem(STAGES_KEY);
-    let returning = false;
-    if (hasAnalyticsConsent()) {
-      const count = Number(localStorage.getItem(SESSIONS_KEY) || 0);
-      returning = count > 0;
-      localStorage.setItem(SESSIONS_KEY, String(count + 1));
-    }
-    queue.push({ t: 'session_start', ts: now, m: { returning } });
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ id, last: now, src: (landing || readSource()).src, stages: [] }));
+    const count = Number(localStorage.getItem(SESSIONS_KEY) || 0);
+    localStorage.setItem(SESSIONS_KEY, String(count + 1));
+    queue.push({ t: 'session_start', ts: now, m: { returning: count > 0 } });
     return id;
   }, 's_unavailable0');
 }
 
 function markStage(stage) {
-  const stages = safe(() => JSON.parse(sessionStorage.getItem(STAGES_KEY) || '[]'), []);
+  const s = readSession();
+  const stages = s?.stages || [];
   if (stages.includes(stage)) return;
-  stages.push(stage);
-  safe(() => sessionStorage.setItem(STAGES_KEY, JSON.stringify(stages)));
+  if (s) safe(() => localStorage.setItem(SESSION_KEY, JSON.stringify({ ...s, stages: [...stages, stage] })));
   queue.push({ t: 'stage', ts: Date.now(), m: { s: stage } });
 }
 
@@ -149,10 +158,11 @@ function send(useBeacon) {
     firstSeen: v?.firstSeen,
     newVisitor: Boolean(v && pendingFlags.newVisitor),
     dayFirst: Boolean(v && pendingFlags.dayFirst),
+    dayGap: v ? pendingFlags.dayGap : undefined,
     ctx: { device: deviceClass(), lang: document.documentElement.lang === 'en' ? 'en' : 'ar', ...src, ...(isInternalBrowser() ? { internal: true } : {}) },
     events,
   });
-  pendingFlags = { newVisitor: false, dayFirst: false };
+  pendingFlags = { newVisitor: false, dayFirst: false, dayGap: undefined };
   safe(() => {
     // text/plain keeps it a "simple" request (no CORS preflight)
     const blob = new Blob([body], { type: 'text/plain' });
@@ -178,8 +188,15 @@ export function track(type, meta = {}) {
   if (pageProperty && !m.propertyId && ['gallery_open', 'virtual_tour', 'brochure_request', 'contact_click', 'calculator_used', 'reservation_requested'].includes(type)) {
     m.propertyId = pageProperty.propertyId;
   }
+  // A second request within a month is the same client in the CRM
+  if (type === 'lead_submitted' && !m.account) {
+    safe(() => {
+      if (Date.now() - Number(localStorage.getItem(LAST_REQUEST_KEY) || 0) < REPEAT_MS) m.repeat = true;
+      localStorage.setItem(LAST_REQUEST_KEY, String(Date.now()));
+    });
+  }
   queue.push({ t: type, ts: Date.now(), m });
-  if (STAGE_OF[type]) markStage(STAGE_OF[type]);
+  if (STAGE_OF[type] && !m.account) markStage(STAGE_OF[type]);
   if (queue.length >= FLUSH_SIZE) flushAnalytics();
   else if (!timer) timer = setTimeout(() => { timer = null; flushAnalytics(); }, FLUSH_DELAY_MS);
 

@@ -42,7 +42,7 @@ const pageContext = () => {
   // Where the visit came from: analytics' first-touch value when it ran, else this page's own link
   // (utm_source / fbclid / gclid / referrer). A source is not personal data, so no consent needed.
   let source = '';
-  try { source = JSON.parse(sessionStorage.getItem('oneline_an_source') || 'null')?.source || ''; } catch { /* none */ }
+  try { source = JSON.parse(localStorage.getItem('oneline_an_session') || 'null')?.src?.source || ''; } catch { /* none */ }
   if (!source) {
     const q = new URLSearchParams(window.location.search);
     let ref = '';

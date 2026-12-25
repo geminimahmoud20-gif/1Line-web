@@ -119,3 +119,17 @@ test('the team’s own browsers are counted apart and touch nothing else', () =>
   assert.equal(pub.ctx.internal, false);
   assert.ok(buildWrites(pub, { docRoot: 'projects/p/databases/(default)/documents', now: Date.now() }).length > 1);
 });
+
+test('opening an account and a second request are not counted as requests; the previous day travels with the visitor', () => {
+  const daily = (events, extra) => buildWrites(sanitizeBatch(consented(events, extra), NOW), { docRoot: ROOT, now: NOW })[0];
+  const account = daily([{ t: 'lead_submitted', m: { form: 'x', account: true } }], { dayFirst: true, dayGap: 3 });
+  assert.equal(incOf(account, 'leads'), 0);
+  assert.equal(incOf(account, 'accounts'), 1);
+  assert.equal(incOf(account, 'visitorGaps.`3`'), 1);
+  const again = daily([{ t: 'lead_submitted', m: { form: 'x', repeat: true } }], { dayFirst: true, newVisitor: true });
+  assert.equal(incOf(again, 'repeatLeads'), 1);
+  assert.equal(incOf(again, 'leads'), 0);
+  assert.equal(incOf(again, 'visitorGaps.n'), 1);
+  const arabic = sanitizeBatch(consented([{ t: 'session_start', m: {} }], { ctx: { source: 'FB', campaign: 'عرض الشتاء' } }), NOW);
+  assert.deepEqual([arabic.ctx.source, arabic.ctx.campaign], ['facebook', 'عرض الشتاء']);
+});

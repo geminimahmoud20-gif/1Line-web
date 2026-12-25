@@ -83,8 +83,7 @@ function forwardToServer(eventType, m = {}) {
     case 'compare_shared_whatsapp':
     case 'compare_downloaded_pdf':
     case 'favorites_shared_whatsapp': return track('share', { kind: eventType, count: m.count });
-    case 'compare_booked_group_tour':
-    case 'compare_booked_dual_tour': return track('contact_click', { channel: 'whatsapp', placement: 'compare_tour' });
+    // compare_booked_* open WhatsApp with window.open, which analytics.js counts by itself
     case 'reservation_requested': return track('reservation_requested', { propertyId: m.propertyId });
     default: return undefined;
   }

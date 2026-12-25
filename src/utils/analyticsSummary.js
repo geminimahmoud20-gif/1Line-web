@@ -1,4 +1,6 @@
 // Turns the Firestore analytics documents (api/_track-core.js) into dashboard numbers. Pure.
+import { joinSources } from './visitSource.js';
+import { addDays, dayOf, eachDay } from './reportPeriods.js';
 
 export const PRICE_BANDS = [
   { id: 'lt1m', ar: 'أقل من مليون', en: '< 1M' },
@@ -61,12 +63,40 @@ export const topEntries = (map = {}, n = 6) => Object.entries(map || {})
 
 const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
 
-/** Headline numbers for the period. */
-export function kpis(t = {}) {
+/**
+ * How many different people came between two days, or null when the days were not all recorded with visitorGaps (older
+ * ones). A visitor counts on a day only when their previous day on the site was before `from`.
+ */
+export function uniqueVisitors(byDay = {}, from, to) {
+  let people = 0;
+  for (const [i, day] of eachDay(from, to).entries()) {
+    const d = byDay[day];
+    if (!d?.visitors) continue;
+    const gaps = Object.entries(d.visitorGaps || {});
+    if (gaps.reduce((s, [, n]) => s + n, 0) < d.visitors) return null;
+    for (const [gap, n] of gaps) if (gap === 'n' || Number(gap) > i) people += n;
+  }
+  return people;
+}
+
+/** The moment (ms) a Cairo calendar day starts */
+export function cairoDayStart(day) {
+  const utc = Date.parse(`${day}T00:00:00Z`);
+  const starts = [2, 3].map((h) => utc - h * 3600_000);
+  return starts.find((ms) => dayOf(ms) === day && dayOf(ms - 1) === addDays(day, -1)) ?? starts[0];
+}
+
+/** Traffic by source, one row per source however it was spelled */
+export const sourceRows = (t = {}, n = 8) => topEntries(joinSources(t.sources), n);
+
+/** Headline numbers for the period. `people`: how many different visitors, when it is known */
+export function kpis(t = {}, people = null) {
   const sessions = t.sessions || 0;
   const contacts = (t.contacts?.whatsapp || 0) + (t.contacts?.phone || 0);
   return {
-    visitors: t.visitors || 0,
+    // Different people when known; else each day's visitors added up, where one person counts once a day
+    visitors: people ?? (t.visitors || 0),
+    visitorsExact: people !== null,
     newVisitors: t.newVisitors || 0,
     sessions,
     pageViews: t.pageViews || 0,
@@ -75,7 +105,10 @@ export function kpis(t = {}) {
     contacts,
     whatsapp: t.contacts?.whatsapp || 0,
     calls: t.contacts?.phone || 0,
+    // One per client: a second request from the same browser within a month, and opening an account, are apart
     leads: t.leads || 0,
+    repeatLeads: t.repeatLeads || 0,
+    accounts: t.accounts || 0,
     calculatorOpens: t.calculatorOpens || 0,
     calculatorUses: t.calculatorUses || 0,
     // How many who opened the calculator actually finished adjusting it
@@ -83,7 +116,7 @@ export function kpis(t = {}) {
     formStarts: t.formStarts || 0,
     pagesPerVisit: sessions ? Math.round((t.pageViews || 0) / sessions * 10) / 10 : 0,
     conversionRate: pct(t.leads || 0, sessions),
-    conversionRatePerVisitor: pct(t.leads || 0, t.visitors || 0),
+    conversionRatePerVisitor: people === null ? null : pct(t.leads || 0, people),
     contactRate: pct(contacts, sessions),
     // Share of traffic sent without analytics consent (counted, but not tied to a visitor)
     anonymousShare: pct(t.anonymousBatches || 0, t.batches || 0),

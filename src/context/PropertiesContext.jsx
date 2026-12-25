@@ -48,6 +48,7 @@ import { statusStamp } from '../utils/propertyStatus';
 import { enqueuePendingLead, pendingLeadCount } from '../utils/leadQueue';
 import { isLocked, isOfflineReady } from '../utils/offlineSession';
 import { track, propertyFacts, analyticsVisitorId } from '../utils/analytics';
+import { requestDocId } from '../utils/requestId';
 import { fetchPublicCatalog, mergeCatalog, PUBLIC_CATALOG_REFRESH_MS, PUBLIC_CATALOG_RETRY_MS } from '../utils/publicCatalog';
 import { applySiteSettings, SITE_SETTINGS_KEY } from '../utils/siteSettings';
 import { applyDevelopers } from '../utils/developers';
@@ -62,7 +63,7 @@ import { useUIModal } from './UIModalContext';
 import { conflictText } from '../utils/leadSave';
 import { tidyListing } from '../utils/listingSpelling';
 import { findPotentialDuplicateListing, listingDiffPatch } from '../utils/listingDedupe';
-import { isListedOnSite } from '../utils/crmLeadViews';
+import { isAccountLead, isListedOnSite } from '../utils/crmLeadViews';
 import { listingCreatedLeadPatch, initialStatusFor } from '../utils/leadPipeline';
 import { loadAssignedAgentMap } from '../services/propertyPrivate';
 
@@ -668,7 +669,12 @@ export function PropertiesProvider({ children }) {
 
     const { updated: nextLeads, finalLead, archivedOther } = buildNextLeads(leadsRef.current);
     // The site's own figure: a client the team typed in did not come from a form
-    if (finalLead && !actorUid) track('lead_submitted', { form: String(sourceLabel || finalLead.source || 'website').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) || 'website', leadId: finalLead.id });
+    if (finalLead && !actorUid) {
+      const form = String(sourceLabel || finalLead.source || 'website').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) || 'website';
+      const sent = (id) => track('lead_submitted', { form, leadId: id || finalLead.id, ...(isAccountLead(finalLead) ? { account: true } : {}) });
+      // The id the server files it under (api/lead.js), so the visitor's record points at the real client
+      requestDocId(finalLead).then(sent, () => sent(''));
+    }
     leadsRef.current = nextLeads;
     setLeads(nextLeads);
     persistLeads(nextLeads);

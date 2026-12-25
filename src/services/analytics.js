@@ -1,5 +1,6 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, getDoc, getDocs, query, where, orderBy, limit, documentId } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, query, where, orderBy, limit, documentId, Timestamp } from 'firebase/firestore';
+import { fetchLeadById } from './leads.js';
 
 // Visitor analytics written by /api/track (see api/_track-core.js). Readable with ld.manage.
 
@@ -28,6 +29,20 @@ export const loadTopAnalyticsProperties = (max = 15) => guard(async () => plain(
 export const loadHotVisitors = (max = 20) => guard(async () => plain(await getDocs(
   query(collection(db, 'analytics_visitors'), orderBy('intent', 'desc'), limit(max))
 )), []);
+
+/** How many different visitors were on the site since `sinceMs` (one read per thousand) */
+export const countVisitorsSince = (sinceMs) => guard(async () => (await getCountFromServer(
+  query(collection(db, 'analytics_visitors'), where('lastSeenAt', '>=', Timestamp.fromMillis(sinceMs)))
+)).data().count, null);
+
+/** The client a visitor became: found by the visitor id kept on the client, and followed to the file it was joined to */
+export const findVisitorLead = (visitorId) => guard(async () => {
+  const snap = await getDocs(query(collection(db, 'leads'), where('analyticsVisitorId', '==', String(visitorId)), limit(10)));
+  const rows = plain(snap).filter((l) => !l.isDeleted);
+  const open = rows.find((l) => !l.isArchived) || rows[0];
+  const id = open?.isArchived && open.mergedInto ? open.mergedInto : open?.id;
+  return id ? (await fetchLeadById(id)).lead || null : null;
+}, null);
 
 export const loadRecentSessions = (max = 30) => guard(async () => plain(await getDocs(
   query(collection(db, 'analytics_sessions'), orderBy('lastSeenAt', 'desc'), limit(max))
