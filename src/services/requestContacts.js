@@ -4,6 +4,8 @@ import { collection, doc, query, where, limit, onSnapshot, deleteField } from 'f
 import { setDoc, writeBatch } from './offlineWrites.js';
 
 import { getUserClaims } from './auth.js';
+import { isRefused, serverIsDown, submitPublicRequest } from './publicLead.js';
+import { sentByVisitor } from './visitorSession.js';
 
 // ── Request contacts (demands, remote inspections, trade-ins) ───────────────────
 // The client's phone/whatsapp/email go to request_contacts/{kind}__{id}, readable only by lead
@@ -40,6 +42,22 @@ export const contactAccess = async () => {
     return { isManager: false };
   }
 };
+
+/**
+ * A visitor's request through the server. → { id } when saved, null when the page must save it itself (staff, plain
+ * http, or the server route is down). Throws when it was refused or could not be reached.
+ */
+export const sendVisitorRequest = async (kind, id, record) => {
+  if (typeof window === 'undefined' || window.location.protocol !== 'https:' || !(await sentByVisitor())) return null;
+  for (let attempt = 0; ; attempt += 1) {
+    const sent = await submitPublicRequest(kind, id, record);
+    if (sent.status === 'saved') return { id: sent.id };
+    if (serverIsDown(sent.reason)) return null;
+    if (attempt === RESEND_MS.length || isRefused(sent.reason)) throw new Error(sent.reason);
+    await new Promise((r) => { setTimeout(r, RESEND_MS[attempt]); });
+  }
+};
+const RESEND_MS = [5000, 30_000]; // the same id each time, so it is saved once
 
 /** Create a request and its contact doc together; returns the id used. */
 export const createRequestWithContact = async (kind, id, record) => {

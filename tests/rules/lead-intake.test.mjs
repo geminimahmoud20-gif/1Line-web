@@ -161,3 +161,44 @@ test('when the database refuses reads, the request is saved to the shared queue 
   assert.match(alerts[0], /طلب معاينة/);
   assert.equal((await read(`leads/${r.id}`)).assignedTo, 'Unassigned');
 });
+
+test('a request sent again after a lost answer stays one client, and is alerted once', async () => {
+  const p = phone();
+  const id = 'lead-1766650000001';
+  const first = await send({ phone: p, id });
+  const again = await send({ phone: p, id });
+  assert.equal(again.status, 200);
+  assert.equal(again.id, first.id);
+  assert.equal((await listIds('leads')).filter((l) => l.id === first.id).length, 1);
+  assert.equal(alerts.length, 1);
+  assert.notEqual((await send({ id })).id, first.id, 'someone else in the same moment');
+});
+
+test('a buyer request, a video viewing and a swap are saved with the phone apart', async () => {
+  const request = async (kind, id, record) => {
+    const res = await POST(new Request('https://www.1lineestate.com/api/lead', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://www.1lineestate.com', 'x-forwarded-for': `203.0.113.${(n += 1)}` },
+      body: JSON.stringify({ kind, id, record })
+    }));
+    return { status: res.status, ...(await res.json()) };
+  };
+  const who = { name: 'منى السيد', phone: phone() };
+  for (const [kind, extra] of [
+    ['demands', { text_ar: 'شقة', budget: 2000000, status: 'published' }],
+    ['remote_inspections', { country: 'السعودية', coverage: ['inside'] }],
+    ['trade_ins', { offerType: 'apartment', offerGovernorate: 'sohag', wantType: 'villa', diffMode: 'even' }]
+  ]) {
+    const id = `visitor-${kind.replace('_', '-')}`;
+    const r = await request(kind, id, { ...who, ...extra });
+    assert.deepEqual([r.status, r.id], [200, id], kind);
+    const saved = await read(`${kind}/${id}`);
+    assert.equal(saved.status, kind === 'demands' ? 'pending' : 'new');
+    assert.ok(saved.createdAt);
+    assert.equal(saved.phone, undefined);
+    assert.equal((await read(`request_contacts/${kind}__${id}`)).phone, who.phone);
+    assert.equal((await request(kind, id, { ...who, ...extra, name: 'حد تاني' })).status, 200);
+    assert.equal((await read(`${kind}/${id}`)).name, who.name, 'the first copy is not overwritten');
+  }
+  assert.equal((await request('properties', 'x-12345678', who)).status, 400);
+});

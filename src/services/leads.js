@@ -5,8 +5,11 @@ import { arrayUnion, collection, getCountFromServer, getDocs, getDocsFromServer,
 import { writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
-import { notifyStaff, requestAutoAssign, isStaffClaims } from './staffNotify.js';
-import { submitPublicLead } from './publicLead.js';
+import { notifyStaff, requestAutoAssign } from './staffNotify.js';
+import { isRefused, serverIsDown, submitPublicLead } from './publicLead.js';
+import { sentByVisitor } from './visitorSession.js';
+import { requestDocId } from '../utils/requestId.js';
+import { reportError } from '../utils/errorReporter.js';
 import { asVisitorLead } from '../utils/visitorLead.js';
 import { phoneVariants } from '../utils/phoneVariants.js';
 import { CONTACT_FIELDS, withoutContactFields } from '../utils/leadContactFields.js';
@@ -55,12 +58,12 @@ const createdMillis = (lead) => {
 // lead id, so updateLeadField/deleteLead (which use lead.id) reach it, and a retried write lands
 // on the same doc instead of a duplicate.
 const writeLead = async (rawLead, extra = {}) => {
-  // A visitor's request goes through /api/lead first (Turnstile + limits + one commit on the server);
-  // staff, a page without server functions, or any failure there fall back to the direct write below.
-  // A client signed in to their own account is a visitor too.
-  const isVisitor = !auth?.currentUser || await getUserClaims(auth.currentUser).then((c) => !isStaffClaims(c), () => false);
+  // A visitor's request goes through /api/lead (Turnstile + limits + one commit on the server). Staff, and a page
+  // whose server functions are down, write directly below. A client signed in to their own account is a visitor too.
+  const isVisitor = await sentByVisitor();
+  let docId = '';
   if (isVisitor && typeof window !== 'undefined' && window.location.protocol === 'https:') {
-    const fields = Object.fromEntries(Object.entries({ ...rawLead, ...extra }).filter(([k, v]) => v !== undefined && !CLIENT_ONLY_FIELDS.includes(k)));
+    const fields = Object.fromEntries(Object.entries({ ...rawLead, ...extra }).filter(([k, v]) => v !== undefined && (k === 'id' || !CLIENT_ONLY_FIELDS.includes(k))));
     const sent = await submitPublicLead(fields);
     if (sent.status === 'saved') {
       // A server that does not do it itself yet (a page newer than the function): ask as before
@@ -76,6 +79,9 @@ const writeLead = async (rawLead, extra = {}) => {
       if (extra.syncedFromOfflineQueue) throw new Error('slow-down-repeat');
       return { ...rawLead, id: rawLead?.id || '', duplicate: true };
     }
+    // Refused, limited or no answer: it waits on this device and goes to the server again (saveLead, syncPendingLeads)
+    if (!serverIsDown(sent.reason)) throw Object.assign(new Error(sent.reason), { code: isRefused(sent.reason) ? 'invalid-argument' : sent.reason });
+    docId = await requestDocId(rawLead).catch(() => '');
   }
   const { lead, contact } = splitLeadFields(rawLead);
   const asSent = { ...lead, ...extra, createdAt: serverTimestamp() };
@@ -89,7 +95,8 @@ const writeLead = async (rawLead, extra = {}) => {
     return { ...rawLead, id };
   };
   const first = isVisitor ? asVisitorLead(asSent) : asSent;
-  const appId = rawLead?.id;
+  // The id the server would give it, so a copy it did manage to save is not doubled
+  const appId = docId || rawLead?.id;
   if (appId !== undefined && appId !== null && appId !== '') {
     try {
       return await write(String(appId), first);
@@ -97,7 +104,7 @@ const writeLead = async (rawLead, extra = {}) => {
       // A visitor re-submitting (merged into an existing lead id) is an update, and a client signed in to
       // their account may not choose a stage: both are reserved for staff. Store it as a fresh inquiry at
       // the first stage instead of dropping it.
-      if (error?.code !== 'permission-denied') throw error;
+      if (error?.code !== 'permission-denied' || docId) throw error;
       return write(doc(collection(db, 'leads')).id, asVisitorLead(asSent));
     }
   }
@@ -144,6 +151,10 @@ export const syncPendingLeads = async () => {
   return synced;
 };
 
+// While the page stays open a request that did not go through is tried again: soon, then after the server's limit window
+const RETRY_AFTER_MS = [20_000, 2 * 60_000, 11 * 60_000];
+const retrySoon = () => { if (typeof window !== 'undefined') RETRY_AFTER_MS.forEach((ms) => setTimeout(syncPendingLeads, ms)); };
+
 // Retry on every page load: a visitor may have closed the tab while offline.
 // Reconnects are handled by PropertiesContext, which also tells the visitor.
 if (typeof window !== 'undefined') {
@@ -159,7 +170,8 @@ export const saveLead = async (lead) => {
       return await writeLead(lead);
     } catch (error) {
       console.error('Firebase saveLead error, enqueuing for background retry:', error);
-      enqueuePendingLead(lead);
+      if (error?.code === 'invalid-argument') reportError('error', { message: `A request was refused: ${error.message}`, source: 'saveLead' });
+      if (enqueuePendingLead(lead)) retrySoon();
       return lead;
     }
   }
