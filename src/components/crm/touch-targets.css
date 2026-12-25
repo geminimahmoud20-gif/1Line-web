@@ -1,0 +1,15 @@
+/* Phones and tablets: the CRM's small buttons get a size a finger can hit. Loaded last, so it wins over each screen's own
+   desktop size; names on cards stay as they are, because the whole card opens the client. */
+@media (pointer: coarse) {
+  #root .clt .clt-copy,
+  #root .lc-phone .clt-copy { justify-content: center; align-items: center; min-width: 40px; min-height: 40px; margin-block: -8px; }
+  #root .lc .clt-next.is-empty { min-height: 40px; margin-block: -6px; }
+  #root .kb-col-bar__btn { width: 36px; min-width: 36px; height: 36px; }
+  #root .kb-seg__btn,
+  #root .ui-seg__opt,
+  #root .tk-filter-pill,
+  #root .crm-workspace-pill { min-height: 40px; }
+  #root .crm-sidebar-collapse-btn,
+  #root .crm-sidebar-logout-btn { width: 40px; min-width: 40px; height: 40px; }
+  .toast-close-btn { min-width: 40px; min-height: 40px; margin-block: -10px; }
+}
