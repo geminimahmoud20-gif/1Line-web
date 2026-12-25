@@ -17,8 +17,8 @@ import {
 } from '../../src/utils/executiveDigest.js';
 
 test('generatePlaybookTasksForStage creates automated task sets for pipeline stages', () => {
-  const lead = { id: 'lead-100', name: 'مهندس أحمد كمال', assignedToUid: 'user-agent-1', assignedTo: 'كريم' };
-  const actor = { uid: 'user-admin', name: 'المدير العام' };
+  const lead = { id: 'lead-100', name: 'مهندس أحمد كمال', ownerUid: 'user-agent-1', ownerName: 'كريم' };
+  const actor = { uid: 'user-admin', name: 'المدير العام', role: 'super_admin' };
 
   // 1. Site Visit Stage
   const visitTasks = generatePlaybookTasksForStage(lead, 'site_visit', actor);
@@ -32,6 +32,13 @@ test('generatePlaybookTasksForStage creates automated task sets for pipeline sta
   const negTasks = generatePlaybookTasksForStage(lead, 'negotiating', actor);
   assert.equal(negTasks.length, 2);
   assert.ok(negTasks[0].title.includes('إعداد مذكرة عرض الشراء'));
+
+  // A salesperson may give tasks only to themselves; with nobody signed in there is no task to save
+  assert.equal(generatePlaybookTasksForStage(lead, 'site_visit', { uid: 'me', perms: ['ld.edit'] })[0].assigneeUid, 'me');
+  assert.deepEqual(generatePlaybookTasksForStage(lead, 'site_visit', null), []);
+  // The hour is the device's own, as every task's hour is read
+  const now = new Date(2026, 11, 25, 0, 30).getTime();
+  assert.match(generatePlaybookTasksForStage(lead, 'site_visit', actor, now)[0].dueAt, /^2026-12-25T0[0-9]:30$/);
 
   // 3. Unknown stage returns empty
   assert.equal(generatePlaybookTasksForStage(lead, 'unknown_stage', actor).length, 0);

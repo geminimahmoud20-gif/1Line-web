@@ -21,6 +21,7 @@ export const STAGE_PROBABILITY = { new: 0.05, contacted: 0.15, site_visit: 0.3, 
 // A won deal is worth the price in the contract (asked for when it closes), whatever the budget or the asking price was
 export const dealValue = (l) => (l?.status === 'closed' ? parseMoney(l?.executedPrice) : 0)
   || parseMoney(l?.dealValue)
+  || (l?.status === 'closed' ? parseMoney(l?.writtenOffer?.amount) : 0) // closed on the offer both sides agreed
   || parseMoney(l?.details?.askingPrice)
   || parseMoney(l?.budget)
   || parseMoney(l?.details?.budget)

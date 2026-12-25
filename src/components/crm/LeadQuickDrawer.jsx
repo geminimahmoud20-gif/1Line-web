@@ -14,7 +14,9 @@ import FieldInspectionModal from './FieldInspectionModal';
 import StageDeliverableModal from './StageDeliverableModal';
 import SiteVisitModal from './SiteVisitModal';
 import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } from '../../services/stateMachineEngine';
-import { addTask } from '../../firebaseLazy';
+import { addTask, updateTask } from '../../firebaseLazy';
+import { useTasks } from '../../hooks/useTasks';
+import { isVisitTask } from '../../utils/viewings';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { auditContactUse } from '../../utils/contactAudit';
 import { leadScore, isSellerLead, isAccountLead, firstContactPatch, leadBudget, isOpenLead } from '../../utils/crmLeadViews';
@@ -23,7 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
 import NextStepSheet from './NextStepSheet';
-import { dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
+import { completion, dayKeyFrom, dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
 import { scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
 import { liveListings } from '../../utils/marketStats';
@@ -122,6 +124,7 @@ export default function LeadQuickDrawer({
   const [deliverableModalOpen, setDeliverableModalOpen] = useState(false);
   const confirm = useConfirm();
   const { currentUser } = useAuth();
+  const { tasks } = useTasks();
   const [nextStepFor, setNextStepFor] = useState('');
   const [nextStepConfig, setNextStepConfig] = useState(null);
 
@@ -323,9 +326,10 @@ export default function LeadQuickDrawer({
   const checkBeforeSave = ({ newStage, lostReason }) => {
     if (!newStage || newStage === lead.status) return '';
     const gate = checkStageChange(lead, { status: newStage, ...(newStage === 'lost' ? { lostReason } : {}) }, { isManager: isManagerRole(activeRole) });
-    if (!gate.ok) return gate.message;
+    // A deal with no value yet: the contract step below is where its price is typed
+    if (!gate.ok && gate.code !== 'value') return gate.message;
     const validation = validateStageTransition(lead, newStage, { userRole: activeRole, lostReason, isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin' });
-    if (validation.allowed) return '';
+    if (validation.allowed) return gate.ok ? '' : gate.message;
     // Something has to be filled in the file first: the notice there has the buttons for it
     setInlineBlocker({ targetStatus: newStage, deliverableKey: validation.deliverableKey, missingDeliverable: validation.missingDeliverable });
     triggerToast?.(validation.missingDeliverable, 'error');
@@ -465,6 +469,15 @@ export default function LeadQuickDrawer({
     }
     const patch = outcomeSave(lead, entry, { lose: extra.lose });
     const label = outcomeById(outcomeId)?.ar || outcomeId;
+    if (outcomeId === 'viewing_done') {
+      // The booked viewing is this one: off the calendar's «ميعادها فات» list, and its reminder is closed
+      const sv = lead.siteVisit;
+      if (['booked', 'confirmed'].includes(sv?.status)) patch.siteVisit = { ...sv, status: 'done', endedAt: entry.at };
+      const today = dayKeyFrom();
+      for (const t of tasks) {
+        if (t.status === 'open' && String(t.leadId) === String(lead.id) && isVisitTask(t, lead) && (t.id === sv?.taskId || t.dueAt.slice(0, 10) <= today)) updateTask(t.id, completion(me));
+      }
+    }
     onUpdateLead(lead.id, patch, lead.version);
     triggerToast?.(isAr ? `اتسجّلت النتيجة: ${label}${patch.status === 'lost' ? ' · واتنقل لخسارة' : ''}` : `Outcome logged: ${label}`, 'success');
     // «لم يرد»: the next try becomes a task, up to the third; after that the client can move to غير متفاعل

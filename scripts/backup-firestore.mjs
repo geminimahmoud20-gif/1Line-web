@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // =============================================================
 //  Encrypted backup of the Firestore database (every collection and sub-collection except raw
-//  visitor analytics and the browser error log — see SKIP below).
+//  visitor analytics and page error reports — see SKIP below).
 //
 //  Usage: BACKUP_PASSPHRASE=… GOOGLE_APPLICATION_CREDENTIALS=key.json \
 //           node scripts/backup-firestore.mjs [out-dir]
@@ -86,8 +86,7 @@ try {
   // Raw visitor analytics are left out: they expire anyway (scripts/cleanup-analytics.mjs), hold
   // most of the documents, and re-reading them every night would use up the free plan's daily reads.
   // Daily totals and per-listing counters are still backed up.
-  // client_errors (visitors' browser errors) is a log too: it had grown to 10,795 of a backup's 14,879 reads, a fifth
-  // of the day's free 50,000, and the CRM shows no data once those run out.
+  // Page error reports are left out too: they are a debugging log, and were most of what the backup read.
   const SKIP = new Set(['analytics_sessions', 'analytics_visitors', 'client_errors']);
   for (const ref of await db.listCollections()) if (!SKIP.has(ref.id)) await dumpCollection(ref);
   for (const id of Object.values(GROUPS)) await dumpGroup(id);

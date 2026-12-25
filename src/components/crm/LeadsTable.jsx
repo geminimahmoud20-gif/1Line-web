@@ -6,6 +6,7 @@ import LeadCard from './LeadCard';
 import LeadTableRowActions from './LeadTableRowActions';
 import PhoneText from './PhoneText';
 import { Highlight, NextStep, OwnerPick, Pick, ReplyBadge, STAGES, StagePick, StageTrack, TEMPERATURES, VisitBadge, WaitBadge, leadFacts, waitText } from './leadCells';
+import { useAuth } from '../../context/AuthContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { addTask } from '../../firebaseLazy';
 import { handoffToCrmTask, validateStageTransition } from '../../services/stateMachineEngine';
@@ -33,6 +34,7 @@ export default function LeadsTable({
 }) {
   const L = (ar, en) => (isAr ? ar : en);
   const cards = useMediaQuery('(max-width: 1023px)');
+  const { currentUser } = useAuth();
 
   const setTemperature = (lead, next) => {
     if (!canEdit || !onUpdateLead || next === (lead.temperature || '')) return;
@@ -41,7 +43,7 @@ export default function LeadsTable({
     triggerToast?.(L(`تم ضبط درجة الاهتمام: ${ar}`, `Temperature: ${en}`), 'info');
   };
 
-  const setStage = (l, next) => {
+  const setStage = async (l, next) => {
     const prev = l.status || 'new';
     if (!guardStage(l, { status: next, ...(next === 'lost' ? { lostReason: 'pending' } : {}) }, { role: activeRole, toast: triggerToast })) return;
     if (next === 'lost') { onLost(l); return; }
@@ -59,13 +61,10 @@ export default function LeadsTable({
       statusUpdatedAt: at,
       lastActivityAt: at
     };
-    if (check.nextTask) {
-      updates.latestHandoffTask = check.nextTask;
-      const task = handoffToCrmTask(check.nextTask, l, null);
-      if (task) addTask(task).catch(() => {});
-    }
-    generatePlaybookTasksForStage(l, next, null).forEach((t) => addTask(t).catch(() => {}));
-    onUpdateLead(l.id, updates, l.version);
+    if (check.nextTask) updates.latestHandoffTask = check.nextTask;
+    if ((await onUpdateLead(l.id, updates, l.version)) === false) return;
+    // The stage's tasks, once the move is saved
+    [handoffToCrmTask(check.nextTask, l, currentUser), ...generatePlaybookTasksForStage(l, next, currentUser)].forEach((t) => { if (t) addTask(t).catch(() => {}); });
     const name = STAGES.find((s) => s.value === next)?.[isAr ? 'ar' : 'en'] || next;
     triggerToast?.(L(`تم تغيير مرحلة (${l.name || 'العميل'}) إلى: ${name}`, `Status changed to ${name}`), 'info', {
       onUndo: () => onUpdateLead(l.id, { status: prev, _undo: true, statusUpdatedAt: nowIso(), lastActivityAt: nowIso() }, (l.version || 0) + 1),

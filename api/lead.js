@@ -1,6 +1,7 @@
 // =============================================================
 //  Vercel Function: save a request a visitor sent from the website (the public forms).
 //    POST { lead, token }   token = a Cloudflare Turnstile token (when Turnstile is set up)
+//    POST { kind: 'demands' | 'remote_inspections' | 'trade_ins', id?, record, token } saves one of the other requests
 //    → 200 { ok: true, id, handled: true } | 4xx { error } (a rejected request: do not retry) | 5xx / 503 (try the old way)
 //  The browser used to write the lead straight into Firestore, which let any script flood the CRM.
 //  Here the server checks the visitor (Turnstile, per-address limits, field rules) and writes the lead and
@@ -18,6 +19,8 @@ import { toFirestore } from './_merge-core.js';
 import { mergeIntoOpen } from './_merge-run.js';
 import { createRateLimiter, clientIp } from './_rate-limit.js';
 import { sanitizePublicLead, verifyTurnstile } from './_lead-core.js';
+import { sanitizeRequest } from './_request-core.js';
+import { requestDocId } from '../src/utils/requestId.js';
 import { routeVisitorLead } from './_route-core.js';
 import { inBackground, canRunInBackground } from './_background.js';
 import { assignLead } from './assign.js';
@@ -27,8 +30,10 @@ import { isAccountLead } from '../src/utils/crmLeadViews.js';
 const FIREBASE_PROJECT_ID = 'line-c9601';
 // The team's alert waits at most this long to learn who got the client
 const ASSIGN_WAIT_MS = 6000;
-const limitIp = createRateLimiter({ max: 6, windowMs: 10 * 60 * 1000 });
+// Many phones share one address on a mobile network
+const limitIp = createRateLimiter({ max: 12, windowMs: 10 * 60 * 1000 });
 const limitPhone = createRateLimiter({ max: 3, windowMs: 10 * 60 * 1000 });
+const limitRequestIp = createRateLimiter({ max: 12, windowMs: 10 * 60 * 1000 });
 const limitAll = createRateLimiter({ max: 400, windowMs: 60 * 60 * 1000 });
 
 const json = (status, body) => new Response(JSON.stringify(body), {
@@ -80,21 +85,57 @@ export function GET() {
   return json(200, { ok: Boolean(serviceAccount()?.private_key), turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY), background: canRunInBackground() });
 }
 
+/** A buyer's request, a video viewing or a swap: the record and its request_contacts doc in one commit */
+async function saveRequest({ sa, kind, body }) {
+  const clean = sanitizeRequest(kind, body.record);
+  if (!clean.ok) return json(400, { error: clean.error });
+  // The page follows its buyer request by this id until it is approved
+  const asked = String(body.id || '');
+  const id = /^[A-Za-z0-9_-]{8,100}$/.test(asked) ? asked : newId();
+  const root = `projects/${sa.project_id || FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+  const fields = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toFirestore(v)]));
+  try {
+    const res = await fetch(`https://firestore.googleapis.com/v1/${root}:commit`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        writes: [
+          {
+            update: { name: `${root}/${kind}/${id}`, fields: fields(clean.record) },
+            updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+            currentDocument: { exists: false }
+          },
+          { update: { name: `${root}/request_contacts/${kind}__${id}`, fields: fields({ kind, parentId: id, ...clean.contact }) }, currentDocument: { exists: false } }
+        ]
+      })
+    });
+    if (res.ok || res.status === 409) return json(200, { ok: true, id });
+    console.error('lead: request commit', kind, res.status);
+  } catch (error) {
+    console.error('lead: request failed', kind, error?.message);
+  }
+  return json(502, { error: 'save-failed' });
+}
+
 export async function POST(request) {
   const sa = serviceAccount();
   if (!sa?.private_key || !sa.client_email) return json(503, { error: 'not-configured' });
   if (!sameSite(request)) return json(403, { error: 'forbidden' });
   const ip = clientIp(request);
-  if (limitIp(ip) || limitAll('all')) return json(429, { error: 'slow-down' });
 
   let body;
   try { body = await request.json(); } catch { return json(400, { error: 'bad-request' }); }
+  const kind = body?.kind;
+  // A buyer's request arrives together with its client file: each has its own count
+  if ((kind ? limitRequestIp : limitIp)(ip) || limitAll('all')) return json(429, { error: 'slow-down' });
 
   const captcha = await verifyTurnstile({ secret: process.env.TURNSTILE_SECRET_KEY, token: body?.token, ip });
   if (!captcha.ok) {
     // Turnstile itself unreachable: let the browser fall back rather than lose a real client
     return captcha.error === 'captcha-unavailable' ? json(503, { error: captcha.error }) : json(403, { error: captcha.error });
   }
+
+  if (kind) return saveRequest({ sa, kind, body });
 
   const clean = sanitizePublicLead(body?.lead);
   if (!clean.ok) return json(400, { error: clean.error });
@@ -108,7 +149,8 @@ export async function POST(request) {
   try {
     const projectId = sa.project_id || FIREBASE_PROJECT_ID;
     const root = `projects/${projectId}/databases/(default)/documents`;
-    const id = newId();
+    // The same request sent again (the first answer was lost) lands on its own first copy
+    const id = await requestDocId(body.lead) || newId();
     const fields = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toFirestore(v)]));
     const fs = async (method, path, payload) => fetch(`https://firestore.googleapis.com/v1/${root}${path.startsWith(':') ? '' : '/'}${path}`, {
       method,
@@ -130,6 +172,7 @@ export async function POST(request) {
         }
       ]
     });
+    if (res.status === 409) return json(200, { ok: true, id, handled: true });
     if (!res.ok) {
       console.error('lead: commit', res.status);
       return json(502, { error: 'save-failed' });
