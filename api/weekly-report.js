@@ -25,7 +25,7 @@ const serviceAccount = () => {
 // What the weekly numbers read from each client (never the contact details) and from the tasks
 const LEAD_FIELDS = ['createdAt', 'timestamp', 'status', 'source', 'utmSource', 'utmCampaign', 'marketingAttribution', 'type',
   'firstContactedAt', 'stageHistory', 'ownerUid', 'ownerName', 'claimedBy', 'isArchived', 'closedAt', 'lostAt', 'lostReason',
-  'dealValue', 'commissionPct', 'budget', 'details'];
+  'dealValue', 'executedPrice', 'commissionPct', 'budget', 'details'];
 const TASK_FIELDS = ['status', 'doneAt', 'dueAt', 'assigneeUid', 'assigneeName'];
 
 const firebaseKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'));

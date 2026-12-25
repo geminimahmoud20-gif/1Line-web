@@ -1,0 +1,11 @@
+.lcb-paid { display: flex; flex-direction: column; align-items: stretch; gap: var(--ui-s-3); padding-top: var(--ui-s-3); border-top: 1px solid var(--ui-line); }
+.lcb-paid > .ui-btn { align-self: flex-start; }
+.lcb-paid__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-2); }
+.lcb-paid__head h4 { margin: 0; font-size: var(--ui-fs-3); font-weight: var(--ui-fw-bold); }
+.lcb-list { list-style: none; margin: 0; padding: 0; }
+.lcb-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--ui-s-3); padding: var(--ui-s-2) 0; border-top: 1px solid var(--ui-line); font-size: var(--ui-fs-2); }
+.lcb-list li > span { flex: 1 1 160px; min-width: 0; color: var(--ui-text-2); overflow-wrap: anywhere; }
+.lcb-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ui-s-3); padding: var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-surface-2); }
+.lcb-form > .crm-ld__row, .lcb-error { grid-column: 1 / -1; }
+.lcb-error { margin: 0; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold); color: var(--ui-danger); }
+.lcb-desk { display: block; font-size: var(--ui-fs-1); color: var(--ui-text-2); }

@@ -95,6 +95,7 @@ export default function ReportsHub({
   areaNames = {},
   lang = 'ar',
   isFounder = false,
+  canSeeMoney = false,
   onOpenTab,
   onOpenLead,
   onConvertToProperty = null,
@@ -422,7 +423,7 @@ export default function ReportsHub({
                   <h2 id="hub-money" className="xs-h">{L('الفلوس: الإعلانات والعمولات والمتوقع', 'Money: ads, commission and forecast')}</h2>
                   <Badge tone="info">{L('كل الوقت (تراكمي)', 'All time')}</Badge>
                 </div>
-                <MoneyReportPanel leads={leads} lang={lang} onOpenTab={onOpenTab} now={now} />
+                <MoneyReportPanel canSeeMoney={canSeeMoney} leads={leads} lang={lang} onOpenTab={onOpenTab} now={now} />
               </section>
             </>
           )}

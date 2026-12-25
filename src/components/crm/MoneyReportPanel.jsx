@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { TrendingDown, TrendingUp, Info, AlertTriangle } from 'lucide-react';
 import { moneyReport } from '../../utils/moneyReport';
 import { loadCampaignSpend } from '../../firebaseLazy';
+import { collectionSummary } from '../../utils/commissionCollected';
+import useCommissionPayments from '../../hooks/useCommissionPayments';
 import { campaignLabel } from '../../utils/crmLabels';
 import { Badge, EmptyState } from '../ui';
 
@@ -11,7 +13,7 @@ const num = (n) => Number(n || 0).toLocaleString('en-US');
 const egp = (n, isAr) => `${num(n)} ${isAr ? 'ج.م' : 'EGP'}`;
 
 /** «القمع والفلوس»: what the ads cost, what they brought, what a deal cost, what it paid, and what is still coming. */
-export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, now: externalNow = null }) {
+export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, now: externalNow = null, canSeeMoney = false }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
   const [localNow] = useState(() => Date.now());
@@ -24,6 +26,8 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
   }, []);
   const r = useMemo(() => moneyReport(leads, { spend, now }), [leads, spend, now]);
   const { ads, forecast, funnel, campaigns } = r;
+  const { payments, ready: paidReady, failed: paidFailed } = useCommissionPayments(canSeeMoney);
+  const paid = useMemo(() => collectionSummary(leads, payments, { now }), [leads, payments, now]);
   const stage = (id) => r.stageLabel(id, isAr);
 
   const cards = [
@@ -70,6 +74,22 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
           ) : <span className="pr-card__delta">&nbsp;</span>}
         </div>
       </div>
+
+      {canSeeMoney && (paidReady || paidFailed) && (
+        <div className="pr-block">
+          <h3>{L('اللي دخل فعلًا', 'What actually came in')}</h3>
+          {paidFailed ? <p className="pr-note">{L('ماقدرناش نجيب التحصيل دلوقتي.', 'Payments could not be loaded.')}</p> : (
+            <>
+              <div className="pr-cards">
+                <div className="pr-card"><span className="pr-card__label">{L('عمولة اتحصّلت الشهر ده', 'Collected this month')}</span><strong className="pr-card__value">{egp(paid.thisMonth, isAr)}</strong><span className="pr-card__delta">{L('من البداية:', 'All time:')} {egp(paid.collected, isAr)}</span></div>
+                <div className="pr-card"><span className="pr-card__label">{L('لسه عند العملاء', 'Still owed')}</span><strong className="pr-card__value">{egp(paid.remaining, isAr)}</strong><span className="pr-card__delta">{L('من صفقات اتحصّل جزء منها', 'On partly paid deals')}</span></div>
+                <div className="pr-card"><span className="pr-card__label">{L('عمولة كل الصفقات المقفولة', 'Commission on all won deals')}</span><strong className="pr-card__value">{egp(paid.due, isAr)}</strong><span className="pr-card__delta">&nbsp;</span></div>
+              </div>
+              {paid.unrecorded > 0 && <p className="pr-note">{L(`${num(paid.unrecorded)} صفقة مقفولة التحصيل بتاعها مش مسجّل، فمش داخلة في «لسه عند العملاء». سجّله من ملف العميل ← بياناته ← العمولة.`, `${num(paid.unrecorded)} won deals have no payment recorded and are left out of what is owed.`)}</p>}
+            </>
+          )}
+        </div>
+      )}
 
       <div className="pr-block">
         <h3>{L('اللي جاي', 'What is still coming')}</h3>
