@@ -109,6 +109,11 @@ export function kpis(t = {}, people = null) {
     leads: t.leads || 0,
     repeatLeads: t.repeatLeads || 0,
     accounts: t.accounts || 0,
+    // The name-and-number screen before WhatsApp or a call
+    gate: {
+      shown: (t.gates?.whatsapp?.shown || 0) + (t.gates?.call?.shown || 0),
+      done: (t.gates?.whatsapp?.done || 0) + (t.gates?.call?.done || 0),
+    },
     calculatorOpens: t.calculatorOpens || 0,
     calculatorUses: t.calculatorUses || 0,
     // How many who opened the calculator actually finished adjusting it

@@ -324,14 +324,11 @@ export default function PropertyDetailPage({
     }).catch(() => {});
   };
   const openWhatsAppGate = (opts = {}) => {
-    // Open the chat tab now, in this click — a visitor who isn't signed in yet gets the sign-up
-    // gate first, and opening a new tab only once that (and its own WhatsApp round-trip) finishes
-    // is no longer a click browsers treat as a real gesture, so it gets silently popup-blocked.
-    // Navigating this already-open tab's location later isn't a new popup, so it always goes through.
-    const tab = window.open('', '_blank');
-    requireClientAuth(() => {
+    // A visitor we don't know yet is asked for a name and number first. That form opens the chat tab in its own click
+    // and hands it over here (ClientAuthModal), so one tab opens, and only when there is something to show in it.
+    requireClientAuth(({ tab, code } = {}) => {
       logUnitContact('whatsapp', opts);
-      const url = getWhatsAppUrl(waTextFor(opts.viaOffer));
+      const url = getWhatsAppUrl(code ? `${waTextFor(opts.viaOffer)}\n${isAr ? 'كود التأكيد' : 'Confirmation code'}: ${code}` : waTextFor(opts.viaOffer));
       if (tab && !tab.closed) {
         // Navigating this tab bypasses window.open, so contactIntent.js's wrapper (which tags the
         // message with a reference and records the silent "contact_intents" row) never sees this
@@ -342,7 +339,7 @@ export default function PropertyDetailPage({
       } else {
         window.open(url, '_blank', 'noopener,noreferrer');
       }
-    }, 'contact', title);
+    }, 'whatsapp', title);
   };
   const openCallGate = () => requireClientAuth(() => {
     logUnitContact('call');
@@ -351,7 +348,7 @@ export default function PropertyDetailPage({
     // "contact_click" event WhatsApp buttons get automatically.
     track('contact_click', { channel: 'phone', propertyId: property.id, placement: 'property_detail' });
     window.location.href = getPhoneCallUrl();
-  }, 'contact', title);
+  }, 'call', title);
   const facts = keyFacts(property, isAr);
   const familyInfo = getFamilyInfo(property);
   // Licence line only from the reviewed legal record (CRM → الموقف القانوني)

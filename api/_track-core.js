@@ -60,6 +60,8 @@ export const EVENT_SCHEMA = {
   share: { kind: key, count: num(0, 20) },
   brochure_request: { propertyId: key },
   form_start: { form: key },
+  // The name-and-number screen before WhatsApp or a call: shown, and finished
+  contact_gate: { kind: oneOf('whatsapp', 'call'), step: oneOf('shown', 'done') },
   contact_click: { channel: oneOf('whatsapp', 'phone'), propertyId: key, placement: key },
   reservation_requested: { propertyId: key },
   // account: opening an account, which is not a request. repeat: this browser already sent one in the last month
@@ -328,6 +330,9 @@ export function buildWrites(batch, { docRoot, now = Date.now(), shard = 0, batch
       case 'form_start':
         daily.inc(['formStarts']);
         visitor?.inc(['formStarts']);
+        break;
+      case 'contact_gate':
+        if (m.kind && m.step) daily.inc(['gates', m.kind, m.step]);
         break;
       case 'contact_click':
         daily.inc(['contacts', m.channel || 'whatsapp']);

@@ -1,6 +1,8 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { getWhatsAppUrl } from '../utils/founderCmsData';
 import { identifyVisitor } from '../utils/visitorTracker';
+import { isContactGate } from '../utils/authGateText';
+import { track } from '../utils/analytics';
 import { sanitizeObject } from '../utils/securityShield';
 import { SUPPORTED_COUNTRIES } from '../utils/phoneCountries';
 import { intlPhone, phoneKey, rememberAccount, findAccount, forgetAccount } from '../utils/clientAccounts';
@@ -38,7 +40,8 @@ export function ClientAuthProvider({
   // Modal State
   const [clientAuthModalOpen, setClientAuthModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
-  const [authReasonMessage, setAuthReasonMessage] = useState('');
+  // What the visitor was about to do when asked for their name and number: { kind, subject } (utils/authGateText)
+  const [authGate, setAuthGate] = useState({ kind: 'account', subject: '' });
 
   // Generated verification code for active registration flow
   const [verificationSession, setVerificationSession] = useState(null);
@@ -116,37 +119,18 @@ export function ClientAuthProvider({
     // Prepare pending action
     setPendingAction(() => actionCallback);
 
-    let reason;
-    if (actionType === 'favorite') {
-      reason = isAr
-        ? propertyTitle 
-          ? `لحفظ عقار "${propertyTitle}" في مفضلتك الخاصة، يرجى تفعيل حسابك أولاً.`
-          : 'لحفظ العقار في قائمة مفضلتك الخاصة، يرجى تفعيل حسابك أولاً.'
-        : 'To save this property to your private favorites, please verify your account first.';
-    } else if (actionType === 'compare') {
-      reason = isAr
-        ? propertyTitle
-          ? `لإضافة عقار "${propertyTitle}" لجدول المقارنة الذكية، يرجى تفعيل حسابك أولاً.`
-          : 'لإضافة العقار لقائمة المقارنة، يرجى تفعيل حسابك أولاً.'
-        : 'To compare this property, please verify your account first.';
-    } else if (actionType === 'download') {
-      reason = isAr
-        ? `${propertyTitle ? `لتحميل "${propertyTitle}"` : 'لتحميل الملفات والصور'} سجّل حسابك مرة واحدة، وبعدها التحميل بيبدأ على طول.`
-        : 'Register once to download files and images; the download starts right after.';
-    } else if (actionType === 'contact') {
-      reason = isAr
-        ? `${propertyTitle ? `للتواصل بخصوص "${propertyTitle}"` : 'للتواصل معنا'} فعّل حسابك مرة واحدة بس، وهيفتحلك واتساب أو المكالمة على طول بعدها.`
-        : 'Activate your account once, and WhatsApp or the call opens right after.';
-    } else {
-      reason = isAr
-        ? 'يرجى تسجيل وتأكيد بيانات حسابك للوصول لهذه الخدمة.'
-        : 'Please verify your account to access this feature.';
-    }
-
-    setAuthReasonMessage(reason);
+    setAuthGate({ kind: actionType, subject: propertyTitle });
     setClientAuthModalOpen(true);
+    if (isContactGate(actionType)) track('contact_gate', { kind: actionType, step: 'shown' });
     return false;
-  }, [isClientAuthenticated, isAr]);
+  }, [isClientAuthenticated]);
+
+  /** Closed without finishing: what was waiting is dropped, so opening an account later does not start an old call or chat */
+  const closeClientAuth = useCallback(() => {
+    setClientAuthModalOpen(false);
+    setPendingAction(null);
+    setAuthGate({ kind: 'account', subject: '' });
+  }, []);
 
   /**
    * Step 1: Initiate Client Registration & Generate Security Code
@@ -305,7 +289,7 @@ export function ClientAuthProvider({
           phone: verifiedAccount.whatsapp,
           source: 'تسجيل حساب بالموقع',
           type: 'account',
-          notes: `سجّل حساب عميل على الموقع (المفضلة والمقارنات). الرقم لسه متأكدش: لو وصلت رسالة واتساب فيها الكود ${verifiedAccount.verificationToken} من نفس الرقم يبقى الرقم صحيح. (${verifiedAccount.countryFlag} ${verifiedAccount.country})`
+          notes: `${isContactGate(authGate.kind) ? `كان عايز ${authGate.kind === 'call' ? 'يتصل بينا' : 'يكلمنا واتساب'}${authGate.subject ? ` عن «${authGate.subject}»` : ''}. ` : ''}سجّل حساب عميل على الموقع (المفضلة والمقارنات). الرقم لسه متأكدش: لو وصلت رسالة واتساب فيها الكود ${verifiedAccount.verificationToken} من نفس الرقم يبقى الرقم صحيح. (${verifiedAccount.countryFlag} ${verifiedAccount.country})`
         }));
       } catch (err) {
         console.warn('Auto CRM lead sync warning:', err);
@@ -325,8 +309,8 @@ export function ClientAuthProvider({
     if (!options?.silentToast && typeof triggerToast === 'function') {
       triggerToast(
         isAr 
-          ? `🎉 تم تفعيل الحساب مباشرة! مرحباً بك يا ${verifiedAccount.name} في منصة 1Line 🌟` 
-          : `🎉 Account activated directly! Welcome ${verifiedAccount.name} to 1Line 🌟`,
+          ? `أهلاً بيك يا ${verifiedAccount.name}، حسابك اتفتح.`
+          : `Welcome ${verifiedAccount.name}, your account is open.`,
         'success'
       );
     }
@@ -335,7 +319,7 @@ export function ClientAuthProvider({
     if (typeof pendingAction === 'function') {
       setTimeout(() => {
         try {
-          pendingAction();
+          pendingAction({ tab: options?.tab, code: verifiedAccount.verificationToken });
         } catch (e) {
           console.error('Error running pending action after verification:', e);
         }
@@ -344,7 +328,7 @@ export function ClientAuthProvider({
     }
 
     return verifiedAccount;
-  }, [verificationSession, isAr, handleAddNewLead, restoreSavedFavorites, triggerToast, pendingAction]);
+  }, [verificationSession, isAr, handleAddNewLead, restoreSavedFavorites, triggerToast, pendingAction, authGate]);
 
   /**
    * One-Click Direct Activation:
@@ -366,7 +350,7 @@ export function ClientAuthProvider({
    * so the client types their name again on this device ('other-device').
    * Returns { ok: true, account } or { ok: false, reason: 'invalid' | 'unknown' | 'other-device' | 'offline' }.
    */
-  const signInClient = useCallback(async ({ whatsapp, country = '+20' }) => {
+  const signInClient = useCallback(async ({ whatsapp, country = '+20', tab = null }) => {
     const raw = String(whatsapp || '').replace(/\D/g, '');
     const countryObj = SUPPORTED_COUNTRIES.find((c) => c.code === country) || SUPPORTED_COUNTRIES[0];
     if (!raw || (countryObj?.regex && !countryObj.regex.test(raw))) return { ok: false, reason: 'invalid' };
@@ -390,7 +374,7 @@ export function ClientAuthProvider({
     }
     if (typeof pendingAction === 'function') {
       setTimeout(() => {
-        try { pendingAction(); } catch (e) { console.error('Error running pending action after sign-in:', e); }
+        try { pendingAction({ tab }); } catch (e) { console.error('Error running pending action after sign-in:', e); }
         setPendingAction(null);
       }, 250);
     }
@@ -460,9 +444,10 @@ export function ClientAuthProvider({
     isClientAuthenticated,
     clientAuthModalOpen,
     setClientAuthModalOpen,
-    authReasonMessage,
+    authGate,
     verificationSession,
     requireClientAuth,
+    closeClientAuth,
     initiateClientRegistration,
     completeClientVerification,
     activateClientDirectly,

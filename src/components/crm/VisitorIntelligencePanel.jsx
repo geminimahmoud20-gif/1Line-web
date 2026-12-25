@@ -231,6 +231,12 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
             { key: 'completed', label: isAr ? 'كمّلوا حساب' : 'Finished a calculation', value: k.calculatorUses, sub: k.calculatorDropoffRate !== null ? `(${isAr ? `تسرّب ${k.calculatorDropoffRate}%` : `${k.calculatorDropoffRate}% drop-off`})` : '' },
           ]} empty={isAr ? 'لسه محدش فتح الحاسبة' : 'No one has opened it yet'} />
         </Section>
+        <Section title={isAr ? 'شاشة الاسم والرقم' : 'Name-and-number screen'} hint={isAr ? 'اللي ضغط واتساب أو اتصال من صفحة عقار لأول مرة: كام واحد طلبنا منه اسمه ورقمه، وكام واحد كتبهم.' : 'First-time WhatsApp or call taps on a listing: how many were asked for a name and number, and how many gave them.'}>
+          <BarList rows={[
+            { key: 'shown', label: isAr ? 'ظهرت لهم الشاشة' : 'Saw the screen', value: k.gate.shown },
+            { key: 'done', label: isAr ? 'كتبوا وكمّلوا' : 'Filled it in', value: k.gate.done, sub: k.gate.shown ? `(${Math.min(100, Math.round((k.gate.done / k.gate.shown) * 100))}%)` : '' },
+          ]} empty={noData} />
+        </Section>
         <Section title={isAr ? 'مصادر الزيارات' : 'Traffic sources'}>
           <BarList rows={sourceRows(totals).map(([id, v]) => ({ key: id, label: sourceLabel(id, isAr), value: v }))} empty={noData} />
           {topEntries(totals.campaigns, 5).length > 0 && (
