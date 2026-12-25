@@ -9,6 +9,7 @@ import { cadenceTasks } from '../../utils/followUpCadence';
 import { isUnassigned } from '../../utils/crmLeadViews';
 import { Badge, Button, useConfirm } from '../ui';
 import './automation.css';
+import CadenceEditor from './CadenceEditor';
 import StageRulesTable from './StageRulesTable';
 
 const formatRunTime = (iso, isAr) => {
@@ -44,6 +45,7 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
   const [autoAssign, setAutoAssign] = useState(null);
   const [cadence, setCadence] = useState(null);
   const [reassign, setReassign] = useState(null);
+  const [settings, setSettings] = useState(null); // settings/automation as saved: the follow-up steps
   const [lastRun, setLastRun] = useState(null);
   const [members, setMembers] = useState([]);
   const [teams, setTeams] = useState([]);
@@ -53,6 +55,7 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
     loadSettings('automation')
       .then((s) => {
         if (!alive) return;
+        setSettings(s || {});
         setAutoAssign(s?.autoAssign !== false);
         setCadence(s?.cadence !== false);
         setReassign(s?.reassignUnanswered === true);
@@ -113,6 +116,13 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
       setCadence(!next);
       triggerToast(isAr ? 'مقدرناش نحفظ الإعداد' : 'Could not save the setting', 'error');
     }
+  };
+
+  const saveSteps = async (fields) => {
+    const ok = await saveSettings('automation', fields);
+    if (ok) setSettings((s) => ({ ...s, ...fields }));
+    triggerToast(ok ? (isAr ? 'اتحفظت' : 'Saved') : (isAr ? 'مقدرناش نحفظ الإعداد' : 'Could not save the setting'), ok ? 'success' : 'error');
+    return ok;
   };
 
   const toggleAutoAssign = async () => {
@@ -196,7 +206,7 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
           uid: seller.uid,
           name: seller.name || (seller.email ? seller.email.split('@')[0] : '') || seller.uid
         };
-        const generated = cadenceTasks({ lead, seller: sellerObj, now: nowMs, createdBy });
+        const generated = cadenceTasks({ lead, seller: sellerObj, now: nowMs, createdBy, settings });
         for (const { id, task } of generated) {
           const saved = await addTaskWithId(id, task).catch(() => false);
           if (saved) tasksCreated += 1;
@@ -239,7 +249,7 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
 
     for (const l of needingCadence) {
       const seller = { uid: l.ownerUid, name: l.ownerName || l.claimedBy || '' };
-      const generated = cadenceTasks({ lead: l, seller, now: nowMs, createdBy });
+      const generated = cadenceTasks({ lead: l, seller, now: nowMs, createdBy, settings });
       for (const { id, task } of generated) {
         const saved = await addTaskWithId(id, task).catch(() => false);
         if (saved) created += 1;
@@ -322,7 +332,7 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
             )}
             <label className="crm-auto-assign__row">
               <input type="checkbox" checked={cadence !== false} disabled={cadence === null} onChange={toggleCadence} />
-              <span>{isAr ? 'اعمل للبياع الجديد مهام متابعة تلقائي (اتصال النهارده، واتساب بكرة، اتصال تاني بعد ٣ أيام)' : 'Give the new owner follow-up tasks (call today, WhatsApp tomorrow, second call in 3 days)'}</span>
+              <span>{isAr ? 'اعمل للمسؤول عن كل عميل جديد مهام متابعة لوحدها، بالخطوات اللي تحت' : 'Give the owner of each new client follow-up tasks, with the steps below'}</span>
             </label>
             <label className="crm-auto-assign__row">
               <input type="checkbox" checked={reassign === true} disabled={reassign === null} onChange={toggleReassign} />
@@ -362,6 +372,16 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
           </div>
         </div>
       </div>
+      {settings && cadence !== false && (
+        <section className="crm-auto-card crm-auto-steps" aria-labelledby="cad-steps">
+          <h4 id="cad-steps" className="crm-auto-card__title">{isAr ? 'خطوات المتابعة' : 'Follow-up steps'}</h4>
+          <CadenceEditor isAr={isAr} settings={settings} onSave={saveSteps} />
+          <label className="crm-auto-assign__row">
+            <input type="checkbox" checked={settings.cadenceStop !== false} onChange={() => saveSteps({ cadenceStop: settings.cadenceStop === false })} />
+            <span>{isAr ? 'اقفل باقي الخطوات لوحدها لما العميل يرد: يبعت واتساب بعد ما كلمناه، أو يتسجّل إن حد وصله. «لم يرد» مش بتقفلها.' : 'Close the remaining steps once the client answers: a WhatsApp after we contacted them, or a logged result that reached them. “No answer” does not.'}</span>
+          </label>
+        </section>
+      )}
       <StageRulesTable isAr={isAr} />
     </div>
   );

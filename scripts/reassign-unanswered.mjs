@@ -17,7 +17,7 @@
 import { initAdmin } from './backup-format.mjs';
 import { needsReassign, chooseReplacement, reassignFields, sellersOf, loadOf, OPEN_STAGES, MAX_OPEN_COUNT } from '../api/_assign-core.js';
 import { toMember } from '../api/_team-core.js';
-import { cadenceTasks, CADENCE_STEPS } from '../src/utils/followUpCadence.js';
+import { cadenceTasks, cadenceTaskIds } from '../src/utils/followUpCadence.js';
 
 const dryRun = process.argv.includes('--dry-run');
 const force = process.argv.includes('--force');
@@ -125,11 +125,11 @@ for (const lead of stuck) {
   moved += 1;
   // The follow-up tasks + audit log go atomically in one batch
   const batch = db.batch();
-  for (const { id, task } of cadenceTasks({ lead, seller: to, now: nowMs })) {
-    const tref = db.doc(`crm_tasks/${id}`);
-    const cur = await tref.get();
-    if (!cur.exists) batch.set(tref, task);
-    else if (cur.data().status === 'open') batch.update(tref, { assigneeUid: to.uid, assigneeName: String(to.name || '').slice(0, 80), updatedAt: nowIso });
+  // The ones already made move as they are, however many there were; the steps may have been edited since
+  const made = (await db.getAll(...cadenceTaskIds(lead.id).map((id) => db.doc(`crm_tasks/${id}`)))).filter((d) => d.exists);
+  for (const d of made) if (d.data().status === 'open') batch.update(d.ref, { assigneeUid: to.uid, assigneeName: String(to.name || '').slice(0, 80), updatedAt: nowIso });
+  if (!made.length && flags.cadence !== false) {
+    for (const { id, task } of cadenceTasks({ lead, seller: to, now: nowMs, settings: flags })) batch.set(db.doc(`crm_tasks/${id}`), task);
   }
   const auditRef = db.collection('audit_logs').doc();
   batch.set(auditRef, {
@@ -157,4 +157,4 @@ for (const lead of stuck) {
     } catch { /* non-fatal: push failure should not block reassignment */ }
   }
 }
-console.log(`${moved} client${moved === 1 ? '' : 's'} moved (${CADENCE_STEPS.length} follow-up tasks each)`);
+console.log(`${moved} client${moved === 1 ? '' : 's'} moved with their follow-up tasks`);

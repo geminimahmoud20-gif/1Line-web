@@ -92,10 +92,10 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
   // The owner can switch this off (CRM → الأتمتة): settings/automation { autoAssign: false }, and the
   // follow-up tasks separately with { cadence: false }
   const setting = await fs('GET', 'settings/automation');
-  const flags = setting.ok ? ((await setting.json())?.fields || {}) : {};
-  const assignOn = flags.autoAssign?.booleanValue !== false;
-  const mergeOn = flags.mergeRepeat?.booleanValue !== false;
-  const cadenceOn = flags.cadence?.booleanValue !== false;
+  const flags = setting.ok ? plain(await setting.json()) : {};
+  const assignOn = flags.autoAssign !== false;
+  const mergeOn = flags.mergeRepeat !== false;
+  const cadenceOn = flags.cadence !== false;
 
   const res = await fs('GET', `leads/${encodeURIComponent(id)}`);
   if (res.status === 404) return { assigned: false, reason: 'not-saved-yet' };
@@ -229,7 +229,7 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
   if (cadenceOn) {
     try {
       const seller_ = { uid: seller.uid, name: fields.ownerName };
-      for (const { id: taskId, task } of cadenceTasks({ lead: { ...lead, id }, seller: seller_ })) {
+      for (const { id: taskId, task } of cadenceTasks({ lead: { ...lead, id }, seller: seller_, settings: flags })) {
         const t = await fs('PATCH', `crm_tasks/${encodeURIComponent(taskId)}?currentDocument.exists=false`, {
           fields: Object.fromEntries(Object.entries(task).map(([k, v]) => [k, toValue(v)]))
         });

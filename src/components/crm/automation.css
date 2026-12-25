@@ -45,3 +45,20 @@
   font-size: var(--ui-fs-1);
   color: var(--ui-text-2);
 }
+
+/* The follow-up steps the owner edits (CadenceEditor) */
+.crm-auto-steps { margin-block: 16px; }
+.cad-ed { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ui-s-3); }
+.cad-ed__none p { margin: 0 0 var(--ui-s-2); font-size: var(--ui-fs-2); color: var(--ui-text-2); }
+.cad-ed__list { width: 100%; margin: 0; padding: 0; list-style: none; display: grid; gap: var(--ui-s-3); }
+.cad-ed__list li { display: grid; grid-template-columns: minmax(200px, 1fr) 160px 110px auto auto; gap: var(--ui-s-3); align-items: start; padding: var(--ui-s-3); border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); }
+.cad-ed__list li > :nth-last-child(-n + 2) { margin-top: 28px; }
+.cad-ed__check { display: inline-flex; align-items: center; gap: var(--ui-s-2); min-height: 32px; font-size: var(--ui-fs-2); color: var(--ui-text); cursor: pointer; }
+.cad-ed__check input { width: 18px; height: 18px; accent-color: var(--ui-primary); }
+.cad-ed__actions { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); }
+@media (max-width: 760px) {
+  .cad-ed__list li { grid-template-columns: 1fr 1fr; }
+  .cad-ed__title { grid-column: 1 / -1; }
+  .cad-ed__list li > :nth-last-child(-n + 2) { margin-top: 0; }
+  .cad-ed__list li > :last-child { justify-self: end; }
+}

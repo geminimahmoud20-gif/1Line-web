@@ -54,3 +54,33 @@ test('a new untouched client owned by me with no tasks needs the cadence; others
   assert.deepEqual(got, ['a']);
   assert.equal(cadenceTasks({ lead: { id: 'a', name: 'س' }, seller: { uid: 'me' }, createdBy: 'me' })[0].task.createdBy, 'me');
 });
+
+import { answeredAt, cadenceTaskIds, cadenceToStop, cleanSteps } from '../../src/utils/followUpCadence.js';
+
+test('the owner\'s own steps are used, by day; sellers may have theirs; nonsense falls back to the usual ones', () => {
+  const settings = { cadenceSteps: [{ days: 5, kind: 'visit', title: 'ثاني' }, { days: 0, kind: 'call', title: ' أول ', priority: 'high' }], cadenceSellerSteps: [{ days: 2, kind: 'docs', title: 'اطلب العقد' }] };
+  const buyer = cadenceTasks({ lead, seller, now: NOW, settings });
+  assert.deepEqual(buyer.map((t) => [t.id, t.task.kind, t.task.title.split(':')[0]]), [['cad-lead-1-1', 'call', 'أول'], ['cad-lead-1-2', 'visit', 'ثاني']]);
+  assert.equal(cadenceTasks({ lead: { ...lead, type: 'seller' }, seller, now: NOW, settings })[0].task.kind, 'docs');
+  for (const cadenceSteps of [null, [], 'x', [{ title: '', days: 1 }], [{ title: 'x', days: -1 }]]) {
+    assert.deepEqual(cadenceTasks({ lead, seller, now: NOW, settings: { cadenceSteps } }), cadenceTasks({ lead, seller, now: NOW }));
+  }
+  assert.equal(cleanSteps(Array.from({ length: 20 }, () => ({ title: 'x', days: 1 }))).length, cadenceTaskIds('a').length);
+});
+
+test('the follow-up stops when the client answers, not while nobody has reached them', () => {
+  const at = (h) => new Date(NOW + h * 3600000).toISOString();
+  const tasks = [
+    { id: 'cad-a-2', status: 'open', leadId: 'a', createdAt: at(0) },
+    { id: 'cad-a-1', status: 'done', leadId: 'a', createdAt: at(0) },
+    { id: 'mine', status: 'open', leadId: 'a', createdAt: at(0) }
+  ];
+  const stops = (over, settings) => cadenceToStop(tasks, [{ id: 'a', ...over }], settings).map((t) => t.id);
+  assert.deepEqual(stops({ lastWhatsAppAt: at(1) }), [], 'a new client still typing, not called yet');
+  assert.deepEqual(stops({ lastContactedAt: at(1), outcomes: [{ id: 'no_answer', at: at(1) }] }), []);
+  assert.deepEqual(stops({ firstContactedAt: at(1), lastWhatsAppAt: at(2) }), ['cad-a-2']);
+  assert.deepEqual(stops({ outcomes: [{ id: 'reached', at: at(1) }] }), ['cad-a-2']);
+  assert.deepEqual(stops({ outcomes: [{ id: 'reached', at: at(-5) }] }), [], 'answered before these steps were made');
+  assert.deepEqual(stops({ outcomes: [{ id: 'reached', at: at(1) }] }, { cadenceStop: false }), []);
+  assert.equal(answeredAt({}), 0);
+});
