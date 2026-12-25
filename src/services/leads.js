@@ -902,6 +902,7 @@ export const claimLeadAtomic = async (leadId, staffName, options = {}) => {
       // Retain desk if already assigned to a team (so desk routing/rules are not broken)
       const desk = (currentAssignee && currentAssignee !== 'Unassigned' && currentAssignee !== UNASSIGNED_DESK)
         ? currentAssignee
+        // A salesperson's claim stays on their team (the rules refuse a person's name there from them)
         : (options.desk || staffName);
 
       const leadUpdates = {

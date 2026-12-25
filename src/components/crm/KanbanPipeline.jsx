@@ -117,6 +117,7 @@ export default function KanbanPipeline({
   leads = [],
   properties = [],
   onUpdateLead,
+  canArchive = false,
   onDeleteLead,
   onOpenEditLead,
   onOpenLead,
@@ -1319,7 +1320,7 @@ export default function KanbanPipeline({
                         onMoveToSpecificStage={handleMoveToSpecificStage}
                         onScheduleVisit={setSchedulingVisitLead}
                         onInspectLead={setInspectionLead}
-                        onArchive={handleArchive}
+                        onArchive={canArchive ? handleArchive : null}
                         onAskDelete={onDeleteLead ? handleDeleteLead : null}
                         onUpdateLead={onUpdateLead}
                         onClassify={handleClassify}

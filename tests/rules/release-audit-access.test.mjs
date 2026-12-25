@@ -1,7 +1,7 @@
 // Release-readiness checks on firestore.rules: what an anonymous visitor and each staff role can
 // reach, with the focus on client phones, other desks, money and server-only collections.
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { doc, getDoc, getDocs, setDoc, updateDoc, collection, query, limit } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc, updateDoc, collection, query, limit, serverTimestamp } from 'firebase/firestore';
 import fs from 'node:fs';
 import { test, before, after, beforeEach } from 'node:test';
 
@@ -54,8 +54,8 @@ test('a visitor cannot change an existing lead, a listing or site settings', asy
 
 test('a visitor cannot file a new lead straight into a later stage', async () => {
   const db = guest();
-  await assertFails(setDoc(doc(db, 'leads/x1'), { name: 'عميل اختبار', phone: '01000000003', status: 'closed' }));
-  await assertSucceeds(setDoc(doc(db, 'leads/x2'), { name: 'عميل اختبار', phone: '01000000003', status: 'new' }));
+  await assertFails(setDoc(doc(db, 'leads/x1'), { name: 'عميل اختبار', phone: '01000000003', status: 'closed', createdAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(db, 'leads/x2'), { name: 'عميل اختبار', phone: '01000000003', status: 'new', createdAt: serverTimestamp() }));
 });
 
 test('read-only and non-sales roles never read client phones', async () => {

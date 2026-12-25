@@ -63,6 +63,7 @@ export default function LeadsTab({
   isAr,
   isSuperAdmin,
   canDeleteLeads,
+  canArchive = false,
   kbdIndex,
   lang,
   leadFilter,
@@ -810,6 +811,7 @@ export default function LeadsTab({
         triggerToast={triggerToast}
         rowActions={{
           canEdit,
+          canArchive,
           isSuperAdmin: canDeleteLeads ?? isSuperAdmin,
           onWhatsAppClick,
           onViewingProfileLead: setViewingProfileLead,

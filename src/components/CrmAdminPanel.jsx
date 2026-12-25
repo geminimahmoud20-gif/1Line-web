@@ -52,6 +52,7 @@ import useOpenRequest from '../hooks/useOpenRequest';
 import { LEAD_EXPORT_HEADERS, makeLeadFormatters } from './crm/leadFormatters';
 import CrmLoginGate from './crm/CrmLoginGate';
 import useLeadKeyboardTriage from './crm/useLeadKeyboardTriage';
+import { leadChangeBlocked, LIMIT_MESSAGES } from '../utils/leadLimits';
 import { filterLeads, sortLeads, duplicatesById, buildMergedLead, firstContactPatch } from '../utils/crmLeadViews';
 import { guardStage } from '../utils/stageGate';
 import { validateStageTransition } from '../services/stateMachineEngine';
@@ -119,6 +120,7 @@ export const CrmAdminPanel = ({
   // Everyone but the super admin sees client numbers masked until «إظهار» (which is logged)
   useEffect(() => { setPhonePolicy({ mask: !isSuperRole }); return () => setPhonePolicy({ mask: false }); }, [isSuperRole]);
   const seesAllLeads = isSuperRole || perms.includes('ld.all') || perms.includes('ld.manage');
+  const managesLeads = isSuperRole || perms.includes('ld.manage');
   const seesPhones = isSuperRole || perms.includes('ld.phone');
   // The site's accounts carry every client's number: lead managers only (api/client-account.js checks it too)
   const seesAccounts = isSuperRole || perms.includes('ld.manage');
@@ -140,6 +142,11 @@ export const CrmAdminPanel = ({
         return false;
       }
       const currentLead = leads.find((l) => l.id === id);
+      const blocked = leadChangeBlocked(currentLead, fields, { uid: currentUser?.uid, name: currentUser?.displayName || currentUser?.name }, managesLeads);
+      if (blocked) {
+        triggerToast?.(LIMIT_MESSAGES[blocked][isAr ? 'ar' : 'en'], 'error');
+        return false;
+      }
       const currentVersion = currentLead?.version || 1;
       // A real conflict is someone else's save in between. The panel's own earlier save (a drawer still
       // holding the version it opened with) or a system update (routing, WhatsApp) is not: the write
@@ -170,7 +177,7 @@ export const CrmAdminPanel = ({
       const { phone: _p, whatsapp: _w, altPhone: _a, email: _e, ...rest } = payload;
       return rawUpdateLead(id, rest);
     };
-  }, [rawUpdateLead, canEditLeads, seesPhones, triggerToast, isAr, leads, currentUser]);
+  }, [rawUpdateLead, canEditLeads, managesLeads, seesPhones, triggerToast, isAr, leads, currentUser]);
 
   // Enterprise Tab States
   const [localAdminTab, setLocalAdminTab] = useState('dashboard');
@@ -398,8 +405,8 @@ export const CrmAdminPanel = ({
 
   const handleBulkAssign = (newAgent, people = []) => {
     const visibleIds = new Set(filteredLeads.map((x) => x.id));
-    const targetIds = selectedLeadIds.filter((id) => visibleIds.has(id));
-    if (targetIds.length === 0 || !newAgent) return;
+    const picked = selectedLeadIds.filter((id) => visibleIds.has(id));
+    if (picked.length === 0 || !newAgent) return;
     const person = personFor(newAgent, people);
     const desks = assignableDesks(activeRole, myDesk || null);
     const deskAllowed = (value) => desks.some((d) => d.value === value);
@@ -408,6 +415,14 @@ export const CrmAdminPanel = ({
       if (triggerToast) triggerToast(isAr ? 'صلاحياتك الحالية لا تسمح بتعيين العملاء' : 'Your role cannot assign leads', 'error');
       return;
     }
+    // Clients of a colleague stay where they are, and the message counts only the ones that moved
+    const me = { uid: currentUser?.uid, name: currentUser?.displayName || currentUser?.name };
+    const targetIds = picked.filter((id) => {
+      const l = leads.find((x) => x.id === id);
+      return !leadChangeBlocked(l, assignmentUpdates(l, newAgent, people), me, managesLeads);
+    });
+    if (targetIds.length < picked.length) triggerToast?.(LIMIT_MESSAGES.owner[isAr ? 'ar' : 'en'], targetIds.length ? 'info' : 'error');
+    if (targetIds.length === 0) return;
     const priorAssignments = targetIds.map(id => {
       const found = leads.find(l => l.id === id);
       return {
@@ -1013,6 +1028,8 @@ export const CrmAdminPanel = ({
           properties={properties}
           currentUser={currentUser}
           userRole={activeRole}
+          userDesk={myDesk}
+          canArchive={managesLeads}
           lang={lang}
           onUpdateLead={onUpdateLead}
           onOpenLead={(lead) => setQuickDrawerLead(lead)}
@@ -1037,6 +1054,7 @@ export const CrmAdminPanel = ({
           triggerToast={triggerToast}
           activeRole={activeRole}
           currentUser={currentUser}
+          canArchive={managesLeads}
         />
       )}
 
@@ -1075,6 +1093,7 @@ export const CrmAdminPanel = ({
           isAr={isAr}
           isSuperAdmin={isSuperAdmin}
           canDeleteLeads={mayDeleteLeads}
+          canArchive={managesLeads}
           kbdIndex={kbdIndex}
           lang={lang}
           leadFilter={leadFilter}
