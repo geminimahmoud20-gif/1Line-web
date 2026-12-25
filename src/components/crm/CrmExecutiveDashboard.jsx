@@ -76,12 +76,16 @@ export default function CrmExecutiveDashboard({
   const moneyUnit = (v) => (v >= 1e6 ? (isAr ? 'مليون ج.م' : 'M EGP') : (isAr ? 'ج.م' : 'EGP'));
   const goLeads = (filter) => { onFilterLeads?.(filter); onSwitchTab?.('leads'); };
   const L = (ar, en) => (isAr ? ar : en);
+  // Until every client is read the counts are «at least», and the buttons wait for the real figure
+  const partial = Boolean(coverage && !coverage.complete);
+  const atLeast = (n) => (partial && n > 0 ? `${n}+` : n);
+  const inButton = (n) => (partial && coverage.loading ? '' : ` (${atLeast(n)})`);
 
   const alerts = [
-    metrics.overdueCount > 0 && { id: 'overdue', tone: 'danger', title: L(`${metrics.overdueCount} متابعة فات ميعادها`, `${metrics.overdueCount} overdue follow-ups`), hint: L('افتحهم وكلّم العملاء', 'Open them and call'), onClick: () => goLeads('overdue') },
-    metrics.unassignedCount > 0 && { id: 'unassigned', tone: 'warning', title: L(`${metrics.unassignedCount} عميل من غير مسؤول`, `${metrics.unassignedCount} unassigned leads`), hint: L('وزّعهم قبل ما يبردوا', 'Assign them before they go cold'), onClick: () => goLeads('unassigned') },
+    metrics.overdueCount > 0 && { id: 'overdue', tone: 'danger', title: L(`${atLeast(metrics.overdueCount)} متابعة فات ميعادها`, `${atLeast(metrics.overdueCount)} overdue follow-ups`), hint: L('افتحهم وكلّم العملاء', 'Open them and call'), onClick: () => goLeads('overdue') },
+    metrics.unassignedCount > 0 && { id: 'unassigned', tone: 'warning', title: L(`${atLeast(metrics.unassignedCount)} عميل من غير مسؤول`, `${atLeast(metrics.unassignedCount)} unassigned leads`), hint: L('وزّعهم قبل ما يبردوا', 'Assign them before they go cold'), onClick: () => goLeads('unassigned') },
     metrics.pendingDemandsCount > 0 && { id: 'demands', tone: 'info', title: L(`${metrics.pendingDemandsCount} طلب مشتري مستني مراجعة`, `${metrics.pendingDemandsCount} buyer requests to review`), hint: L('راجعها علشان تبدأ المطابقة', 'Review to start matching'), onClick: () => onSwitchTab?.('demands') },
-    metrics.staleLeadsCount > 0 && { id: 'stale', tone: 'neutral', title: L(`${metrics.staleLeadsCount} عميل راكد من أكتر من 48 ساعة`, `${metrics.staleLeadsCount} leads idle for 48h+`), hint: L('تابع معاهم تاني', 'Follow up again'), onClick: () => goLeads('stale') }
+    metrics.staleLeadsCount > 0 && { id: 'stale', tone: 'neutral', title: L(`${atLeast(metrics.staleLeadsCount)} عميل راكد من أكتر من 48 ساعة`, `${atLeast(metrics.staleLeadsCount)} leads idle for 48h+`), hint: L('تابع معاهم تاني', 'Follow up again'), onClick: () => goLeads('stale') }
   ].filter(Boolean);
 
   const trendIsEmpty = !view.trend.newLeads.some(Boolean) && !view.trend.closed.some(Boolean);
@@ -92,17 +96,17 @@ export default function CrmExecutiveDashboard({
       <PageHeader
         title={isSuperAdmin ? L('النهارده', 'Today') : L(`أهلاً ${currentRoleObj.label_ar || ''}`.trim(), `Welcome ${currentRoleObj.label_en || ''}`.trim())}
         description={L(
-          `${metrics.dueTodayCount} متابعة · ${metrics.createdTodayCount} عميل وصل النهارده · ${metrics.newLeadsCount} في مرحلة «جديد» · ${metrics.pendingDemandsCount} طلب مستني`,
-          `${metrics.dueTodayCount} follow-ups · ${metrics.createdTodayCount} arrived today · ${metrics.newLeadsCount} in the «new» stage · ${metrics.pendingDemandsCount} pending requests`
+          `${atLeast(metrics.dueTodayCount)} متابعة · ${metrics.createdTodayCount} عميل وصل النهارده · ${atLeast(metrics.newLeadsCount)} في مرحلة «جديد» · ${metrics.pendingDemandsCount} طلب مستني`,
+          `${atLeast(metrics.dueTodayCount)} follow-ups · ${metrics.createdTodayCount} arrived today · ${atLeast(metrics.newLeadsCount)} in the «new» stage · ${metrics.pendingDemandsCount} pending requests`
         )}
         actions={(
           <>
             {/* The filled button is the one with something in it */}
             <Button variant={metrics.dueTodayCount > 0 || metrics.newLeadsCount === 0 ? 'primary' : 'secondary'} icon={<Clock size={16} aria-hidden="true" />} onClick={() => goLeads('due')}>
-              {L(`متابعات النهارده (${metrics.dueTodayCount})`, `Today's follow-ups (${metrics.dueTodayCount})`)}
+              {L(`متابعات النهارده${inButton(metrics.dueTodayCount)}`, `Today's follow-ups${inButton(metrics.dueTodayCount)}`)}
             </Button>
             <Button variant={metrics.dueTodayCount === 0 && metrics.newLeadsCount > 0 ? 'primary' : 'secondary'} icon={<Users size={16} aria-hidden="true" />} onClick={() => goLeads('new')}>
-              {L(`العملاء الجداد (${metrics.newLeadsCount})`, `New leads (${metrics.newLeadsCount})`)}
+              {L(`العملاء الجداد${inButton(metrics.newLeadsCount)}`, `New leads${inButton(metrics.newLeadsCount)}`)}
             </Button>
             <Button variant="ghost" icon={<Target size={16} aria-hidden="true" />} onClick={() => onSwitchTab?.('kanban')}>
               {L('مسار الصفقات', 'Pipeline')}

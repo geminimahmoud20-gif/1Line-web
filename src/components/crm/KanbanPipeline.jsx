@@ -501,7 +501,7 @@ export default function KanbanPipeline({
 
   const { leadsHasMore, loadMoreLeads } = useProperties();
   // Only the newest clients are loaded: a count of them is «at least»
-  const shown = (n) => (leadsHasMore && n > 0 ? `${n}+` : n);
+  const shown = (n) => (leadsHasMore !== false && n > 0 ? `${n}+` : n);
   // Clients who only registered an account: counted apart so none is forgotten
   const accountCount = useMemo(() => leads.filter((l) => !l.isArchived && isOpenLead(l) && matchesType(l, 'account')).length, [leads]);
 

@@ -15,6 +15,7 @@ export default function CrmSidebar({
   setSystemSubTab,
   isAr = true,
   leads = [],
+  leadsComplete = true,
   properties = [],
   demands = [],
   projects = [],
@@ -86,7 +87,8 @@ export default function CrmSidebar({
   // sit under their own filters), so the badge matches the list instead of counting every record
   const leadTotals = useLeadCounts();
   const loadedOpen = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost').length, [leads]);
-  const openLeadsCount = leadTotals ? leadTotals.open : loadedOpen;
+  // Only the newest clients are loaded: until the total is known there is no number, rather than a smaller one
+  const openLeadsCount = leadTotals ? leadTotals.open : leadsComplete ? loadedOpen : undefined;
 
   // Keep system group open if active tab is related
   const [sidebarTab, setSidebarTab] = useState(activeTab);
