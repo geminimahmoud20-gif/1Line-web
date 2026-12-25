@@ -1,0 +1,31 @@
+/* «عملاء ساكتين» (SilentLeads.jsx). Its own file: these rules were lost once when the tasks panel was redesigned */
+.tk-silent { border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); font-family: var(--ui-font); }
+.tk-silent button { font-family: inherit; }
+.tk-silent__head { inline-size: 100%; min-block-size: 52px; padding: var(--ui-s-2) var(--ui-s-3); display: flex; align-items: center; gap: var(--ui-s-2); border: 0; border-radius: inherit; background: none; color: var(--ui-text); font-size: var(--ui-fs-3); text-align: start; cursor: pointer; }
+.tk-silent__head svg { flex: none; }
+.tk-silent__title { font-weight: var(--ui-fw-semibold); }
+.tk-silent__count { min-inline-size: 24px; padding: 0 var(--ui-s-2); border-radius: var(--ui-r-full); background: var(--ui-danger-tint); color: var(--ui-danger); font-weight: 700; text-align: center; }
+.tk-silent__head small { flex: 1; color: var(--ui-text-3); font-size: var(--ui-fs-2); }
+.tk-silent__chev { transition: transform 0.15s ease; }
+.tk-silent__head[aria-expanded="true"] .tk-silent__chev { transform: rotate(180deg); }
+.tk-silent__body { display: grid; gap: var(--ui-s-3); padding: 0 var(--ui-s-3) var(--ui-s-3); }
+.tk-silent .tk-note { margin: 0; color: var(--ui-text-2); font-size: var(--ui-fs-2); line-height: 1.6; }
+.tk-silent__group h4 { margin: 0 0 var(--ui-s-2); display: flex; align-items: center; gap: var(--ui-s-2); font-size: var(--ui-fs-3); color: var(--ui-text-2); }
+.tk-silent__group h4 span { padding: 0 var(--ui-s-2); border-radius: var(--ui-r-full); background: var(--ui-surface-2); font-size: var(--ui-fs-2); }
+.tk-silent .tk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
+.tk-silent .tk-row { display: grid; gap: var(--ui-s-3); padding: var(--ui-s-3); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); }
+.tk-silent .tk-row__main { display: flex; }
+.tk-silent .tk-body { flex: 1; min-inline-size: 0; min-block-size: var(--ui-touch); padding: 0; display: grid; gap: var(--ui-s-1); border: 0; background: none; color: var(--ui-text); font-size: var(--ui-fs-3); text-align: start; cursor: pointer; }
+.tk-silent .tk-title { overflow-wrap: anywhere; line-height: 1.5; font-weight: var(--ui-fw-semibold); }
+.tk-silent .tk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); }
+.tk-silent .tk-pill { padding: 1px var(--ui-s-2); border-radius: var(--ui-r-full); background: var(--ui-surface-2); color: var(--ui-text-2); font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); }
+.tk-silent .tk-pill.is-high { background: var(--ui-danger-tint); color: var(--ui-danger); }
+.tk-silent .tk-pill.is-who { background: var(--ui-primary-tint); color: var(--ui-primary-text); }
+.tk-silent .tk-quick { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); }
+.tk-silent .tk-q { flex: 1 1 auto; min-block-size: 44px; padding: 0 var(--ui-s-1); display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-s-1); border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text-2); font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.tk-silent .tk-q svg { flex: none; }
+.tk-silent .tk-q:hover { background: var(--ui-surface-hover); }
+.tk-silent .tk-q--call { border-color: var(--ui-success); color: var(--ui-success); }
+.tk-silent .tk-q--wa { border-color: var(--ui-primary); color: var(--ui-primary-text); }
+.tk-silent .tk-q:disabled { opacity: 0.6; cursor: default; }
+.tk-silent :is(button, a):focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
