@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { officeElapsedMs, OFFICE_DAY_MS } from '../../src/utils/officeTime.js';
+import { officeElapsedMs, isOfficeOpen, OFFICE_DAY_MS } from '../../src/utils/officeTime.js';
 import { OFFICE_HOURS } from '../../src/config/siteConfig.js';
 import { waitingMs, replyClockMs, isReplyLate, escalationLevel } from '../../src/utils/crmLeadViews.js';
 import { replyState } from '../../src/utils/replyStats.js';
@@ -27,6 +27,11 @@ test('a holiday is free, and one that falls on a Friday is not taken off twice',
   assert.equal(officeElapsedMs(from, at('2026-12-24T13:05'), ['2026-12-23']), 15 * M);
   assert.equal(officeElapsedMs(at('2026-12-23T14:00'), at('2026-12-23T18:00'), ['2026-12-23']), 0);
   assert.equal(officeElapsedMs(at('2026-12-24T20:50'), at('2026-12-26T13:05'), ['2026-12-25']), 15 * M);
+});
+
+test('open or closed right now', () => {
+  const open = (s) => isOfficeOpen(at(s));
+  assert.deepEqual(['2026-12-23T12:59', '2026-12-23T13:00', '2026-12-23T20:59', '2026-12-23T21:00', '2026-12-25T15:00'].map(open), [false, true, true, false, false]);
 });
 
 test('Cairo summer time is followed', () => {

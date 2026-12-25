@@ -43,6 +43,9 @@ function officeClock(ms, holidays) {
   return open * OFFICE_DAY_MS + today;
 }
 
+/** Is the office open at this moment? */
+export const isOfficeOpen = (ms = Date.now()) => officeElapsedMs(ms, ms + 1) > 0;
+
 /** Office time between two moments (ms); 0 when the second is not after the first. holidays: ['YYYY-MM-DD'] */
 export function officeElapsedMs(from, to, holidays) {
   if (!(from > 0) || !(to > from)) return 0;

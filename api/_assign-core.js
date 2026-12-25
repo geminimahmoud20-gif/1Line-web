@@ -7,6 +7,7 @@
 
 /** Only a client this fresh is assigned automatically */
 import { logsOf } from '../src/utils/leadHistoryMerge.js';
+import { officeElapsedMs } from '../src/utils/officeTime.js';
 export const FRESH_MS = 20 * 60 * 1000;
 export const MAX_OPEN_COUNT = 300;
 
@@ -110,45 +111,9 @@ export const MAX_AUTO_REASSIGNS = 1;
 
 const ms = (v) => (typeof v === 'string' ? Date.parse(v) : typeof v === 'number' ? v : 0) || 0;
 
-const cairoParts = (ts) => {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Africa/Cairo',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-  }).formatToParts(new Date(ts));
-  const get = (t) => Number(parts.find((p) => p.type === t)?.value || 0);
-  return { y: get('year'), m: get('month'), d: get('day'), h: get('hour') % 24, min: get('minute'), sec: get('second') };
-};
-
 /**
- * Elapsed milliseconds between `sinceMs` and `nowMs` inside Cairo working hours (09:00–21:00),
- * so a lead assigned at 23:00 is not yanked at 09:07 before the morning shift starts.
- */
-export function workingElapsedMs(sinceMs, nowMs) {
-  if (!sinceMs || nowMs <= sinceMs) return 0;
-  if (nowMs - sinceMs > 7 * 24 * 3600 * 1000) return nowMs - sinceMs;
-  const p0 = cairoParts(sinceMs);
-  // Cairo UTC offset at sinceMs (in ms)
-  const localAsUtc0 = Date.UTC(p0.y, p0.m - 1, p0.d, p0.h, p0.min, p0.sec);
-  const offsetMs = localAsUtc0 - Math.floor(sinceMs / 1000) * 1000;
-  const startLocal = sinceMs + offsetMs;
-  const endLocal = nowMs + offsetMs;
-  const DAY = 24 * 3600 * 1000;
-  const firstDay = Math.floor(startLocal / DAY) * DAY;
-  const lastDay = Math.floor(endLocal / DAY) * DAY;
-  let total = 0;
-  for (let day = firstDay; day <= lastDay; day += DAY) {
-    const winStart = day + 9 * 3600 * 1000;
-    const winEnd = day + 21 * 3600 * 1000;
-    const lo = Math.max(startLocal, winStart);
-    const hi = Math.min(endLocal, winEnd);
-    if (hi > lo) total += hi - lo;
-  }
-  return total;
-}
-
-/**
- * True for a client the system gave to someone, who is still new and untouched after the reply target:
+ * True for a client the system gave to someone, who is still new and untouched after the reply target, counted in
+ * office hours like every other reply deadline (src/utils/officeTime.js):
  * not by hand (a manager's choice is never undone), not archived, nobody has called, messaged or logged anything.
  */
 export function needsReassign(lead, now = Date.now(), { afterMs = REASSIGN_AFTER_MS } = {}) {
@@ -158,7 +123,7 @@ export function needsReassign(lead, now = Date.now(), { afterMs = REASSIGN_AFTER
   if (Array.isArray(lead.activityLogs) && lead.activityLogs.some((x) => x && x.agent !== 'النظام' && x.kind !== 'assign' && x.kind !== 'auto')) return false;
   if ((lead.autoReassignCount || 0) >= MAX_AUTO_REASSIGNS) return false;
   const since = Math.max(ms(lead.assignedAt), ms(lead.claimedAt));
-  return Boolean(since) && workingElapsedMs(since, now) >= afterMs;
+  return Boolean(since) && officeElapsedMs(since, now) >= afterMs;
 }
 
 /** The person to move the client to: the same rule as the first assignment, never the current owner. null when nobody else is available */
