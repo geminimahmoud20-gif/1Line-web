@@ -70,6 +70,7 @@ import { useLeadCountsSync } from '../hooks/useLeadCounts';
 import OfflineBar from '../components/crm/OfflineBar';
 import { setActorName } from '../utils/actorName';
 import './CrmPage.app.css';
+import '../components/crm/touch-targets.css';
 
 // Sections a link can open directly: /crm?tab=… (desktop-app shortcuts, WhatsApp alerts, tapped notifications)
 const URL_TABS = ['inbox', 'dashboard', 'leads', 'kanban', 'matching', 'properties', 'demands', 'projects', 'expat', 'trade_ins', 'chat', 'tasks', 'viewings'];
