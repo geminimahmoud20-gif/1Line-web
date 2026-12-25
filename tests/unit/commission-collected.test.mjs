@@ -48,3 +48,11 @@ test('handing the client over later does not move what was already collected', (
 test('a reservation receipt is not commission', () => {
   assert.equal(livePayments([{ leadId: 'c1', amount: 50000 }, { type: 'reservation', leadId: 'c1', amount: 50000 }]).length, 0);
 });
+
+test('a payment follows the client when their duplicate file is merged away', () => {
+  const p1 = { ...pay().record, id: 'p1' }; // recorded on c1
+  const kept = { ...lead, id: 'keep', mergedFrom: ['c1'] };
+  assert.equal(collectionOf(kept, [p1]).collected, 20000);
+  const s = collectionSummary([kept, { ...lead, isArchived: true, mergedInto: 'keep' }], [p1], { now });
+  assert.deepEqual([s.due, s.collected, s.remaining, s.unrecorded], [58500, 20000, 38500, 0]);
+});

@@ -57,9 +57,13 @@ export function buildPayment({ lead, amount, method, paidAt, note = '', actor = 
   };
 }
 
+// Duplicates merged into this client keep their own payments: the kept file lists their ids (buildMergedLead)
+const idsOf = (lead) => [lead?.id, ...(Array.isArray(lead?.mergedFrom) ? lead.mergedFrom : [])].filter(Boolean).map(String);
+
 /** One client: { due, collected, remaining, status: 'none' | 'part' | 'full' | 'over', payments } (newest first) */
 export function collectionOf(lead, payments = []) {
-  const mine = livePayments(payments).filter((p) => String(p.leadId) === String(lead?.id));
+  const ids = idsOf(lead);
+  const mine = livePayments(payments).filter((p) => ids.includes(String(p.leadId)));
   const due = leadCommission(lead).commission;
   const collected = sum(mine);
   const status = !mine.length ? 'none' : collected > due ? 'over' : collected === due ? 'full' : 'part';
@@ -84,8 +88,9 @@ export function collectionSummary(leads = [], payments = [], { now = Date.now() 
     const c = leadCommission(l).commission;
     if (!c) continue;
     due += c;
-    const paid = paidFor.get(String(l.id));
-    if (paid === undefined) unrecorded += 1;
+    const got = idsOf(l).filter((id) => paidFor.has(id));
+    const paid = got.reduce((s, id) => s + paidFor.get(id), 0);
+    if (!got.length) unrecorded += 1;
     else remaining += Math.max(0, c - paid);
   }
   const byDesk = new Map();
