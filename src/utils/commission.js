@@ -2,7 +2,7 @@
 //  Brokerage commission figures for the CRM: per lead, the stage-weighted forecast for the pipeline,
 //  and what was won this month. Pure (tests/unit/commission.test.mjs).
 //
-//  Deal value: a value the team typed on the lead, else the owner's asking price, else the budget.
+//  Deal value: the contract's price once the deal is won, else a value the team typed on the lead, else the owner's asking price, else the budget.
 //  Rate: the lead's own commissionPct when set, else the side's rate (utils/commissionRates.js):
 //  2.5% for an owner (seller), 1.5% for a buyer. A client who only opened an account counts as a buyer.
 //  On top of it the legal review fee (500 EGP per million) from the same side; gross = both.
@@ -18,7 +18,9 @@ export const defaultPctFor = (l) => (isSellerLead(l || {}) ? SELLER_COMMISSION_P
 // How likely a deal at each stage is to close; the weighted forecast uses these
 export const STAGE_PROBABILITY = { new: 0.05, contacted: 0.15, site_visit: 0.3, negotiating: 0.5, closing: 0.8, closed: 1, lost: 0 };
 
-export const dealValue = (l) => parseMoney(l?.dealValue)
+// A won deal is worth the price in the contract (asked for when it closes), whatever the budget or the asking price was
+export const dealValue = (l) => (l?.status === 'closed' ? parseMoney(l?.executedPrice) : 0)
+  || parseMoney(l?.dealValue)
   || parseMoney(l?.details?.askingPrice)
   || parseMoney(l?.budget)
   || parseMoney(l?.details?.budget)

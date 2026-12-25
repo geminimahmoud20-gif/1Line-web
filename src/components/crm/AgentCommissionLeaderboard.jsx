@@ -1,15 +1,25 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Trophy, Award, DollarSign, Target } from 'lucide-react';
-import { leadCommission, dealValue, BUYER_COMMISSION_PCT, SELLER_COMMISSION_PCT, LEGAL_FEE_PER_MILLION } from '../../utils/commission';
+import { closedMs, leadCommission, dealValue, BUYER_COMMISSION_PCT, SELLER_COMMISSION_PCT, LEGAL_FEE_PER_MILLION } from '../../utils/commission';
+import { cairoDay, collectionSummary } from '../../utils/commissionCollected';
+import { outcomesOf } from '../../utils/stageGate';
+import './lead-profile/lead-commission.css';
+import useCommissionPayments from '../../hooks/useCommissionPayments';
 import { getLiveLeadDesks, UNASSIGNED_DESK } from '../../utils/rbacRules';
 import { getActiveAccessConfig } from '../../services/accessConfig';
 import { loadSettings, saveSettings } from '../../firebaseLazy';
 
 export default function AgentCommissionLeaderboard({
-  leads = [],
+  leads: allLeads = [],
+  canSeeMoney = false,
   lang = 'ar'
 }) {
   const isAr = lang === 'ar';
+  // A merged duplicate is archived under the client's own file: counting it would count one person twice
+  const leads = useMemo(() => allLeads.filter((l) => l && !l.isArchived), [allLeads]);
+  const { payments, ready: paidReady } = useCommissionPayments(canSeeMoney);
+  const [now] = useState(() => Date.now());
+  const paid = useMemo(() => collectionSummary(leads, payments, { now }), [leads, payments, now]);
 
   // Desks come from the team settings (CRM → إدارة المنظومة → الفرق), not a fixed list.
   // Targets are only known for the original desks; a new team shows no target bar.
@@ -58,7 +68,8 @@ export default function AgentCommissionLeaderboard({
   const agentStats = agentsList.map((agent) => {
     const assignedLeads = leads.filter((l) => agent.belongs(l));
     const closedLeads = assignedLeads.filter(l => l.status === 'closed');
-    const scheduledVisits = assignedLeads.filter(l => l.status === 'site_visit' || l.siteVisit);
+    // Done, not booked: the result was logged, or the report was filled in
+    const doneVisits = assignedLeads.filter((l) => l.siteVisitReport || l.siteVisit?.completed || outcomesOf(l).some((o) => o.id === 'viewing_done'));
     const closedVolume = closedLeads.reduce((acc, l) => acc + amountOf(l), 0);
     const closedWithoutAmount = closedLeads.filter((l) => !amountOf(l)).length;
     const pipelineVolume = assignedLeads
@@ -67,15 +78,20 @@ export default function AgentCommissionLeaderboard({
 
     // The company's rates (utils/commissionRates.js): owner 2.5%, buyer 1.5%, plus 500 EGP per million legal review
     const earnedCommission = closedLeads.reduce((acc, l) => acc + leadCommission(l).gross, 0);
-    const targetPercent = agent.target ? Math.min(100, Math.round((closedVolume / agent.target) * 100)) : null;
+    // The target is monthly, so it is measured on this month's deals only
+    const month = cairoDay(now).slice(0, 7);
+    const monthVolume = closedLeads.filter((l) => closedMs(l) && cairoDay(closedMs(l)).slice(0, 7) === month).reduce((acc, l) => acc + amountOf(l), 0);
+    const targetPercent = agent.target ? Math.min(100, Math.round((monthVolume / agent.target) * 100)) : null;
 
     return {
       ...agent,
       totalLeads: assignedLeads.length,
       closedCount: closedLeads.length,
       closedWithoutAmount,
-      siteVisitsCount: scheduledVisits.length,
+      siteVisitsCount: doneVisits.length,
       closedVolume,
+      monthVolume,
+      collected: paid.byDesk.get(agent.name) || 0,
       pipelineVolume,
       earnedCommission,
       targetPercent
@@ -146,9 +162,24 @@ export default function AgentCommissionLeaderboard({
           </div>
           <div className="crm-stat-info">
             <span className="crm-stat-num">{totalCompanyCommission.toLocaleString('en-US')}</span>
-            <span className="crm-stat-lbl">{isAr ? 'إجمالي العمولات المستحقة (ج.م)' : 'Total Commissions (EGP)'}</span>
+            <span className="crm-stat-lbl">{isAr ? 'عمولة الشركة من الصفقات المقفولة (ج.م)' : "The company's commission on won deals (EGP)"}</span>
           </div>
         </div>
+
+        {paidReady && (
+          <div className="crm-stat-card">
+            <div className="crm-stat-icon">
+              <DollarSign size={22} />
+            </div>
+            <div className="crm-stat-info">
+              <span className="crm-stat-num">{paid.collected.toLocaleString('en-US')}</span>
+              <span className="crm-stat-lbl">
+                {isAr ? 'اتحصّل منها فعلًا (ج.م)' : 'Actually collected (EGP)'}
+                {paid.unrecorded > 0 && (isAr ? ` · ${paid.unrecorded} صفقة التحصيل بتاعها مش مسجّل` : ` · ${paid.unrecorded} deals with no payment recorded`)}
+              </span>
+            </div>
+          </div>
+        )}
 
         <div className="crm-stat-card">
           <div className="crm-stat-icon" style={{ background: 'rgba(86, 115, 138, 0.1)', color: 'var(--crm-info)' }}>
@@ -227,11 +258,12 @@ export default function AgentCommissionLeaderboard({
                   textAlign: isAr ? 'left' : 'right'
                 }}>
                   <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-accent-text)', display: 'block', fontWeight: 'bold' }}>
-                    {isAr ? 'العمولة المستحقة:' : 'Earned Commission:'}
+                    {isAr ? 'عمولة الشركة من صفقاته:' : "Company commission on these deals:"}
                   </span>
                   <strong style={{ fontSize: 'var(--crm-text-md)', color: 'var(--crm-accent-text)' }}>
                     {agent.earnedCommission.toLocaleString('en-US')} ج.م
                   </strong>
+                  {paidReady && <small className="lcb-desk">{isAr ? `اتحصّل: ${agent.collected.toLocaleString('en-US')} ج.م` : `Collected: ${agent.collected.toLocaleString('en-US')} EGP`}</small>}
                 </div>
               </div>
             </div>
@@ -254,7 +286,7 @@ export default function AgentCommissionLeaderboard({
             {agent.targetPercent !== null && <div style={{ marginTop: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'var(--crm-text-xs)', marginBottom: '6px' }}>
                 <span style={{ color: 'var(--crm-muted)' }}>
-                  {isAr ? `المستهدف الشهري: ${(agent.target / 1000000).toFixed(0)} مليون ج.م` : `Monthly Target: ${(agent.target / 1000000)}M`}
+                  {isAr ? `مبيعات الشهر: ${(agent.monthVolume / 1000000).toFixed(2)} من ${agent.target / 1000000} مليون ج.م` : `This month: ${(agent.monthVolume / 1000000).toFixed(2)} of ${agent.target / 1000000}M`}
                 </span>
                 <strong style={{ color: agent.targetPercent >= 80 ? 'var(--crm-positive)' : 'var(--crm-accent-text)' }}>
                   {agent.targetPercent}% {isAr ? 'مكتمل' : 'Achieved'}

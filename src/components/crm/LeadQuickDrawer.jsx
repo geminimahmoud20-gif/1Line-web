@@ -90,6 +90,8 @@ export default function LeadQuickDrawer({
   activeRole = 'super_admin',
   mayAssignTasks = false,
   seesAccounts = false,
+  canSeeMoney = false,
+  canRecordMoney = false,
   intake = []
 }) {
   const platform = usePlatformAccounts(seesAccounts && Boolean(lead));
@@ -967,7 +969,7 @@ export default function LeadQuickDrawer({
               <section className="crm-ld__block">
                 <ClientDetails key={lead.id} lead={lead} onUpdateLead={onUpdateLead} isAr={isAr} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} userRole={activeRole} />
               </section>
-              <LeadCommissionBox key={`commission-${lead.id}`} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} />
+              <LeadCommissionBox key={`commission-${lead.id}`} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} canSeeMoney={canSeeMoney} canRecordMoney={canRecordMoney} me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }} triggerToast={triggerToast} />
               {(activeRole === 'super_admin' || canDeleteLeads) && onDeleteLead && (
                 <Button variant="ghost" size="sm" className="crm-ld__delete" icon={<Trash2 size={16} aria-hidden="true" />} onClick={handleDelete}>{isAr ? 'حذف العميل نهائيًا' : 'Delete client'}</Button>
               )}

@@ -17,7 +17,7 @@ import { canExportCsv, canDeleteLead, canManagePayments, canEditLeadsRole, assig
 import { assignmentUpdates, personFor, assigneeValue } from '../utils/assignees';
 import { memberDesk } from '../utils/inboxView';
 import useTeamMembers from '../hooks/useTeamMembers';
-import { permsOfRole, canViewFinance, canCloseDeals as canCloseDealsPerm, canAssignTasks } from '../utils/accessModel';
+import { permsOfRole, canEditFinance, canViewFinance, canCloseDeals as canCloseDealsPerm, canAssignTasks } from '../utils/accessModel';
 import { isValidPhoneNumber } from '../utils/securityShield';
 
 // Enterprise PropTech Modules
@@ -1136,10 +1136,9 @@ export const CrmAdminPanel = ({
       {adminTab === 'agents' && (
         <>
           <AgentCommissionLeaderboard
-            leads={leads}
-            properties={properties}
+            leads={dashboardLeads}
+            canSeeMoney={isSuperRole || canViewFinance(perms)}
             lang={lang}
-            triggerToast={triggerToast}
           />
           {(isSuperRole || perms.includes('ld.manage')) && <SellerReportPanel leads={dashboardLeads} lang={lang} />}
         </>
@@ -1170,6 +1169,7 @@ export const CrmAdminPanel = ({
               canExport={canExport}
               seesPhones={seesPhones}
               isFounder={isSuperRole}
+              canSeeMoney={isSuperRole || canViewFinance(perms)}
               triggerToast={triggerToast}
               areaNames={areaNames}
               lang={lang}
@@ -1407,6 +1407,8 @@ export const CrmAdminPanel = ({
         }}
         onDeleteLead={mayDeleteLeads ? onDeleteLead : undefined}
         canDeleteLeads={mayDeleteLeads}
+        canSeeMoney={isSuperRole || canViewFinance(perms)}
+        canRecordMoney={isSuperRole || canEditFinance(perms)}
         onConvertToProperty={onConvertToProperty}
         onNavigate={(l) => setQuickDrawerLead(l)}
         properties={properties}
