@@ -12,7 +12,7 @@ import { handoffToCrmTask, validateStageTransition } from '../../services/stateM
 import { assigneeValue, assignmentUpdates, personFor } from '../../utils/assignees';
 import { auditPhoneCopy } from '../../utils/contactAudit';
 import { formatBudget } from '../../utils/crmLabels';
-import { LEAD_SCORE_HIGH, getLeadVisitDate, isOverdue, isViewingLead, leadScore, localDayKey, waitingMs } from '../../utils/crmLeadViews';
+import { LEAD_SCORE_HIGH, getLeadVisitDate, isOverdue, isViewingLead, leadScore, localDayKey, scoreWhy, waitingMs } from '../../utils/crmLeadViews';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { leadSituation } from '../../utils/leadSituation';
 import { guardStage, lastOutcomeLabel, outcomesOf } from '../../utils/stageGate';
@@ -227,7 +227,7 @@ export default function LeadsTable({
 
                 {columns.score && (
                   <td className="clt-score">
-                    <span className={cx('clt-pct', score.score >= LEAD_SCORE_HIGH && 'is-high')} title={score.reasons.join(' • ')}>{score.score}%</span>
+                    <span className={cx('clt-pct', score.score >= LEAD_SCORE_HIGH && 'is-high')} title={scoreWhy(score.parts)}>{score.score}%</span>
                     <Pick className={cx('is-temp', temp && `is-${temp}`)} text={TEMPERATURES.find(([id]) => id === temp)?.[isAr ? 1 : 2] || temp} value={temp} disabled={!canEdit} onChange={(e) => setTemperature(l, e.target.value)} aria-label={L(`درجة اهتمام ${l.name || 'العميل'}`, `Temperature of ${l.name || 'lead'}`)}>
                       {TEMPERATURES.map(([id, ar, en]) => <option key={id} value={id}>{L(ar, en)}</option>)}
                     </Pick>
