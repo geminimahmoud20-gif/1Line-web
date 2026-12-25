@@ -176,7 +176,9 @@ export function checkStageChange(lead, patch = {}, opts = {}) {
   if (!allowed.length || patch._bypassGate || patch._forceStage) return { ok: true };
   if (!positive.some((e) => allowed.includes(e.id))) return need(allowed);
   if (to === 'closed') {
-    const val = parseMoney(merged.dealValue)
+    const val = parseMoney(merged.executedPrice)
+      || parseMoney(merged.dealValue)
+      || parseMoney(merged.writtenOffer?.amount)
       || parseMoney(merged.details?.askingPrice)
       || parseMoney(merged.budget)
       || parseMoney(merged.details?.budget)

@@ -47,3 +47,12 @@ test('buyer requests: staff cannot publish, and editing a published text sends i
   assert.equal(demandEditStamp({ status: 'published', budget: 1 }, { notes: 'call later' }).status, undefined);
   assert.equal(demandEditStamp({ status: 'pending' }, { status: 'published' }, { isManager: true }).status, 'published');
 });
+
+test('on the site means approved and not hidden: an approved draft is still off it', async () => {
+  const { isPublic, approveUpdate: approve } = await import('../../src/utils/publishApproval.js');
+  assert.equal(isPublic({ status: 'published' }), true);
+  assert.equal(isPublic({ status: 'published', approval: 'pending' }), false);
+  assert.equal(isPublic({ status: 'published', approval: 'pending', ...approve() }), true);
+  assert.equal(isPublic({ status: 'hidden', approval: 'pending', ...approve() }), false);
+  assert.equal(isPublic(null), false);
+});

@@ -135,9 +135,9 @@ export default function TaskDoneFlow({ task, lead, me, isAr = true, onUpdateLead
         beforeSave={({ newStage, lostReason }) => {
           if (!newStage || newStage === lead.status) return '';
           const gate = checkStageChange(lead, { status: newStage, ...(newStage === 'lost' ? { lostReason } : {}) }, { isManager: isManager ?? isManagerRole(activeRole) });
-          if (!gate.ok) return gate.message;
+          if (!gate.ok && gate.code !== 'value') return gate.message;
           const v = validateStageTransition(lead, newStage, { userRole: activeRole, lostReason, isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin' });
-          return v.allowed ? '' : v.missingDeliverable;
+          return !v.allowed ? v.missingDeliverable : gate.ok ? '' : gate.message;
         }}
         me={me}
         isAr={isAr}

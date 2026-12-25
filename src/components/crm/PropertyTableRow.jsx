@@ -12,7 +12,7 @@ import { propertyTypeLabel } from '../../utils/placeLabels';
 import { sizeLabel, isLandType, isAgriculturalType, isIndustrialType } from '../../utils/propertyKinds';
 import { thumbUrl } from '../../utils/imageThumbs';
 import { typeConflict } from '../../utils/marketStats';
-import { approvalLabel, blockedByApproval, approveUpdate } from '../../utils/publishApproval';
+import { approvalLabel, blockedByApproval, approveUpdate, isPublic } from '../../utils/publishApproval';
 import { uploaderText } from '../../utils/listingMeta';
 import { exclusiveLabel } from '../../utils/exclusivity';
 import { STATUS_OPTIONS } from '../../utils/propertyStatus';
@@ -197,8 +197,8 @@ export default function PropertyTableRow({
               </Badge>
               {canApprove && (
                 <>
-                  <Button size="sm" onClick={() => { if (onUpdateProperty(prop.id, approveUpdate()) !== false) triggerToast(isAr ? 'اتوافق عليها وهتظهر على الموقع' : 'Approved; it is now on the site', 'success'); }}>
-                    <Check size={14} aria-hidden="true" /> {isAr ? 'موافقة ونشر' : 'Approve'}
+                  <Button size="sm" onClick={() => { if (onUpdateProperty(prop.id, approveUpdate()) !== false) { const shows = isPublic({ ...prop, ...approveUpdate() }); triggerToast(shows ? (isAr ? 'اتوافق عليها وهتظهر على الموقع' : 'Approved; it is now on the site') : (isAr ? 'اتوافق عليها، بس لسه مخفية. كمّل الناقص واعرضها علشان تظهر على الموقع.' : 'Approved, but still hidden. Complete it and show it to put it on the site.'), shows ? 'success' : 'info'); } }}>
+                    <Check size={14} aria-hidden="true" /> {isPublic({ ...prop, ...approveUpdate() }) ? (isAr ? 'موافقة ونشر' : 'Approve and publish') : (isAr ? 'موافقة' : 'Approve')}
                   </Button>
                   {prop.approval === 'pending' && onRequestReject && (
                     <Button size="sm" variant="ghost" onClick={() => onRequestReject(prop)}>

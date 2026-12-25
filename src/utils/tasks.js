@@ -8,6 +8,7 @@ import { localDayKey } from './crmLeadViews.js';
 import { bucketAt, localClock } from './taskDue.js';
 import { mainAreaOf, recordInArea } from './areaLookup.js';
 import { normalizeAreaKey } from './areasData.js';
+import { canAssignTasks } from './accessModel.js';
 
 export const PRIORITIES = [
   { id: 'high', ar: 'عاجلة', en: 'Urgent', rank: 0 },
@@ -590,13 +591,14 @@ export function generatePlaybookTasksForStage(lead = {}, targetStage = '', actor
   if (!Array.isArray(templates) || templates.length === 0) return [];
 
   const leadName = String(lead.name || 'العميل').trim();
-  const assignee = lead.assignedToUid
-    ? { uid: lead.assignedToUid, name: lead.assignedTo || 'المسؤول' }
-    : (actor?.uid ? actor : { uid: 'system', name: '1Line OS' });
+  if (!actor?.uid) return []; // the database takes a task only from the signed-in person who makes it
+  // Whoever has the client does the work, when the person moving the stage may give tasks to others
+  const mayAssign = actor.role === 'super_admin' || canAssignTasks(actor.perms || []);
+  const assignee = mayAssign && lead.ownerUid ? { uid: lead.ownerUid, name: lead.ownerName || '' } : actor;
 
   return templates.map((tmpl) => {
     const dueTime = new Date(now + tmpl.dueOffsetHours * 3600 * 1000);
-    const dueAt = dueTime.toISOString().slice(0, 16); // YYYY-MM-DDTHH:mm
+    const dueAt = `${localDayKey(dueTime)}T${String(dueTime.getHours()).padStart(2, '0')}:${String(dueTime.getMinutes()).padStart(2, '0')}`; // local time, as every task's hour is read
     return buildTask({
       title: `[${leadName}] ${tmpl.titleSuffix}`,
       note: tmpl.note,
@@ -605,7 +607,7 @@ export function generatePlaybookTasksForStage(lead = {}, targetStage = '', actor
       kind: tmpl.kind,
       lead,
       assignee,
-      me: actor?.uid ? actor : assignee,
+      me: actor,
       now
     });
   }).filter(Boolean);

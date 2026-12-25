@@ -23,9 +23,14 @@ export function handoverFields(lead, from, to, nowIso = new Date().toISOString()
   const owner = to
     ? { ...ownerFields(to, lead, nowIso), autoAssigned: false }
     : { ownerUid: null, ownerName: null, claimedBy: null, claimedAt: null, assignedAt: nowIso, autoAssigned: false, assignedTo: desk };
+  // The name the client's viewing message carries («هيكون معاك»): the person who will really be there
+  const sv = lead.siteVisit;
+  const visit = sv && ['booked', 'confirmed'].includes(sv.status) && sv.agentName && sv.agentName === displayName(from)
+    ? { siteVisit: { ...sv, agentName: to ? owner.ownerName : '' } } : {};
   const line = `نقل من ${displayName(from)} ${to ? `إلى ${owner.ownerName}` : 'لقايمة الفريق'}: الموظف ساب الشغل`;
   return {
     ...owner,
+    ...visit,
     lastActivityAt: nowIso,
     updatedAt: nowIso,
     version: (Number(lead.version) || 0) + 1,

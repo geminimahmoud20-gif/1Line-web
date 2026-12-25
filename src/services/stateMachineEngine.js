@@ -380,7 +380,7 @@ export function validateStageTransition(lead, targetStageId, context = {}) {
  * Transforms an inter-departmental handoff deliverable into an actionable CRM Task in crm_tasks collection.
  */
 export function handoffToCrmTask(nextTask, lead = {}, currentUser = {}) {
-  if (!nextTask) return null;
+  if (!nextTask || !currentUser?.uid) return null;
   const deptLabelsAr = {
     ops: 'إدارة العمليات',
     inventory: 'قسم حصر وتثمين العقارات',
@@ -399,10 +399,10 @@ export function handoffToCrmTask(nextTask, lead = {}, currentUser = {}) {
     kind: 'other',
     leadId: String(lead.id || nextTask.relatedEntityId || ''),
     leadName: String(lead.name || 'عميل').slice(0, 40),
-    assigneeUid: String(currentUser?.uid || 'system'),
+    assigneeUid: String(currentUser.uid),
     assigneeName: dept,
-    createdBy: String(currentUser?.uid || 'system'),
-    createdByName: String(currentUser?.displayName || '1Line OS'),
+    createdBy: String(currentUser.uid),
+    createdByName: String(currentUser.displayName || ''),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };

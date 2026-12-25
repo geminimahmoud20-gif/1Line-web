@@ -17,6 +17,9 @@ export const isAwaitingApproval = (item) => item?.approval === APPROVAL.pending;
 /** Not allowed on the site yet: waiting, or sent back */
 export const blockedByApproval = (item) => item?.approval === APPROVAL.pending || item?.approval === APPROVAL.rejected;
 
+/** On the site: approved (or saved before approval existed) and not hidden or a draft */
+export const isPublic = (item) => Boolean(item) && !item.isDeleted && !blockedByApproval(item) && (item.status || 'published') === 'published';
+
 /** Fields older saves wrote with the staff member's email; never written now */
 export const STAFF_IDENTITY_FIELDS = ['submittedBy', 'approvedBy'];
 
