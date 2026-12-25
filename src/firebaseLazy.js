@@ -166,6 +166,7 @@ export const deleteClientErrors = lazyCall('deleteClientErrors');
 export const resolveContactIntent = lazyCall('resolveContactIntent');
 export const uploadCmsMedia = lazyCall('uploadCmsMedia');
 export const issueReceipt = lazyCall('issueReceipt');
+export const loadLeadMessages = lazyCall('loadLeadMessages');
 export const loadCommissionPayments = lazyCall('loadCommissionPayments');
 export const saveCommissionPayment = lazyCall('saveCommissionPayment');
 export const voidCommissionPayment = lazyCall('voidCommissionPayment');

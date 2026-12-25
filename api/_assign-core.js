@@ -80,6 +80,9 @@ export function ownerFields(member, lead, nowIso = new Date().toISOString()) {
 export function phoneVariants(phone) {
   const d = String(phone ?? '').replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660)).replace(/\D/g, '');
   const local = d.startsWith('0020') ? d.slice(4) : d.startsWith('20') && d.length >= 12 ? d.slice(2) : d.startsWith('0') ? d.slice(1) : d;
+  // A client abroad: +966…, 00966…, 966…
+  const intl = d.replace(/^00/, '');
+  if (local.length > 11 && intl.length <= 15 && !intl.startsWith('20')) return [`+${intl}`, `00${intl}`, intl];
   if (local.length < 9 || local.length > 11) return [];
   return [`+20${local}`, `20${local}`, `0${local}`, local];
 }

@@ -5,7 +5,7 @@ import AccountBadge from './AccountBadge';
 import LeadCard from './LeadCard';
 import LeadTableRowActions from './LeadTableRowActions';
 import PhoneText from './PhoneText';
-import { Highlight, NextStep, OwnerPick, Pick, STAGES, StagePick, StageTrack, TEMPERATURES, VisitBadge, WaitBadge, leadFacts, waitText } from './leadCells';
+import { Highlight, NextStep, OwnerPick, Pick, ReplyBadge, STAGES, StagePick, StageTrack, TEMPERATURES, VisitBadge, WaitBadge, leadFacts, waitText } from './leadCells';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { addTask } from '../../firebaseLazy';
 import { handoffToCrmTask, validateStageTransition } from '../../services/stateMachineEngine';
@@ -192,6 +192,7 @@ export default function LeadsTable({
                         <AccountBadge status={accountOf(l)} isAr={isAr} />
                         {l.cityOrExpat && l.cityOrExpat !== 'سوهاج' && <Badge tone="info" icon={<Plane size={12} aria-hidden="true" />}>{l.cityOrExpat}</Badge>}
                         <WaitBadge lead={l} now={now} isAr={isAr} />
+                        <ReplyBadge lead={l} now={now} isAr={isAr} />
                       </div>
                       <div className="clt-line clt-sub">
                         <PhoneText leadId={l.id} value={formatPhoneNumber(l.phone || l.whatsapp)} surface="leads" isAr={isAr} render={(t) => <Highlight text={t} query={searchQuery} />} />

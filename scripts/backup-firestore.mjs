@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { encrypt, encodeValue, initAdmin, checkPassphrase, PARENTS, SAMPLE } from './backup-format.mjs';
+import { encrypt, encodeValue, initAdmin, checkPassphrase, PARENTS, SAMPLE, GROUPS } from './backup-format.mjs';
 
 const passphrase = process.env.BACKUP_PASSPHRASE;
 try { checkPassphrase(passphrase); } catch (e) { console.error(e.message); process.exit(1); }
@@ -40,6 +40,7 @@ let total = 0;
 
 // Asking a document for its sub-collections costs a read, so asking every one doubled what the backup reads
 async function dumpNested(name, refs) {
+  if (GROUPS[name]) return; // their messages come from dumpGroup
   let found = PARENTS.has(name);
   for (let i = 0; i < refs.length && (found || i < SAMPLE); i += 1) {
     for (const sub of await refs[i].listCollections()) { found = true; await dumpCollection(sub); }
@@ -67,12 +68,27 @@ async function dumpCollection(ref) {
   await dumpNested(ref.id, nested);
 }
 
+// A sub-collection found by its own name, without asking each parent for it: WhatsApp messages under clients
+async function dumpGroup(id) {
+  let last = null;
+  for (;;) {
+    let q = db.collectionGroup(id).orderBy(admin.firestore.FieldPath.documentId()).limit(500);
+    if (last) q = q.startAfter(last);
+    const snap = await q.get();
+    for (const d of snap.docs) (collections[d.ref.parent.path] ||= []).push({ id: d.id, data: encodeValue(d.data(), admin) });
+    total += snap.size;
+    if (snap.size < 500) return;
+    last = snap.docs[snap.docs.length - 1];
+  }
+}
+
 try {
   // Raw visitor analytics are left out: they expire anyway (scripts/cleanup-analytics.mjs), hold
   // most of the documents, and re-reading them every night would use up the free plan's daily reads.
   // Daily totals and per-listing counters are still backed up.
   const SKIP = new Set(['analytics_sessions', 'analytics_visitors']);
   for (const ref of await db.listCollections()) if (!SKIP.has(ref.id)) await dumpCollection(ref);
+  for (const id of Object.values(GROUPS)) await dumpGroup(id);
 
   const now = new Date();
   const backup = {
