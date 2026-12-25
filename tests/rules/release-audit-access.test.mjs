@@ -52,10 +52,10 @@ test('a visitor cannot change an existing lead, a listing or site settings', asy
   await assertFails(setDoc(doc(db, 'settings/areas_cms'), { areas: [] }));
 });
 
-test('a visitor cannot file a new lead straight into a later stage', async () => {
+test('a visitor cannot file a new lead at any stage: requests go through the server', async () => {
   const db = guest();
   await assertFails(setDoc(doc(db, 'leads/x1'), { name: 'عميل اختبار', phone: '01000000003', status: 'closed', createdAt: serverTimestamp() }));
-  await assertSucceeds(setDoc(doc(db, 'leads/x2'), { name: 'عميل اختبار', phone: '01000000003', status: 'new', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(db, 'leads/x2'), { name: 'عميل اختبار', phone: '01000000003', status: 'new', createdAt: serverTimestamp() }));
 });
 
 test('read-only and non-sales roles never read client phones', async () => {

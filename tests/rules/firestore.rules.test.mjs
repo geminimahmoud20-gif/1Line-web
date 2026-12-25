@@ -39,6 +39,7 @@ beforeEach(async () => {
 
 const as = (role) => env.authenticatedContext(`u-${role}`, { role }).firestore();
 const guest = () => env.unauthenticatedContext().firestore();
+const clientAccount = () => env.authenticatedContext('u-client', {}).firestore();
 
 // ── Leads ────────────────────────────────────────────────────────────────
 test('leads: desk agent reads own desk + pool only', async () => {
@@ -78,10 +79,12 @@ test('leads: managers, read-only roles and admins', async () => {
   await assertFails(getDocs(collection(as('some_unknown_role'), 'leads')));
 });
 
-test('leads: guests create only', async () => {
+test('leads: the team creates them, guests neither read nor create', async () => {
   await assertFails(getDoc(doc(guest(), 'leads/a')));
-  await assertSucceeds(setDoc(doc(guest(), 'leads/new1'), { name: 'Guest', phone: '01000000009', status: 'new', createdAt: serverTimestamp() }));
-  await assertFails(setDoc(doc(guest(), 'leads/new2'), { name: 'Guest', phone: '01000000009', status: 'won', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(guest(), 'leads/new1'), { name: 'Guest', phone: '01000000009', status: 'new', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(clientAccount(), 'leads/new1'), { name: 'Guest', phone: '01000000009', status: 'new', createdAt: serverTimestamp() }));
+  await assertSucceeds(setDoc(doc(as('sales_agent'), 'leads/new1'), { name: 'Guest', phone: '01000000009', status: 'new', createdAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(as('viewer'), 'leads/new2'), { name: 'Guest', phone: '01000000009', status: 'won', createdAt: serverTimestamp() }));
 });
 
 // ── Demands ──────────────────────────────────────────────────────────────
@@ -89,8 +92,9 @@ test('demands: contact-bearing docs are staff-only, even when published', async 
   await assertFails(getDoc(doc(guest(), 'demands/p1')));
   await assertFails(getDocs(query(collection(guest(), 'demands'), where('status', '==', 'published'))));
   await assertSucceeds(getDoc(doc(as('viewer'), 'demands/p1')));
-  await assertSucceeds(setDoc(doc(guest(), 'demands/new1'), { name: 'Buyer', phone: '01000000002', status: 'pending' }));
-  await assertFails(setDoc(doc(guest(), 'demands/new2'), { name: 'Buyer', phone: '01000000002', status: 'published' }));
+  for (const db of [guest(), clientAccount()]) await assertFails(setDoc(doc(db, 'demands/new1'), { name: 'Buyer', phone: '01000000002', status: 'pending' }));
+  await assertSucceeds(setDoc(doc(as('sales_agent'), 'demands/new1'), { name: 'Buyer', phone: '01000000002', status: 'pending' }));
+  await assertFails(setDoc(doc(as('sales_agent'), 'demands/new2'), { name: 'Buyer', phone: '01000000002', status: 'published' }));
 });
 
 test('public_demands: public read, only the general manager writes contact-free published copies', async () => {
@@ -126,8 +130,9 @@ const newLeadBatch = (db, id, lead, contact) => {
   return b.commit();
 };
 
-test('contacts: a guest submits lead + contact together; the lead itself carries no phone', async () => {
-  const g = guest();
+test('contacts: lead + contact are saved together, by the team only; the lead itself carries no phone', async () => {
+  const g = as('agent_new_sohag'); // no rights on Sales Team A's own clients
+  for (const db of [guest(), clientAccount()]) await assertFails(newLeadBatch(db, 'n0', { name: 'Guest', status: 'new', assignedTo: 'Sales Team A', createdAt: serverTimestamp() }, { phone: '01000000020', assignedTo: 'Sales Team A' }));
   await assertSucceeds(newLeadBatch(g, 'n1', { name: 'Guest', status: 'new', assignedTo: 'Sales Team A', createdAt: serverTimestamp() }, { phone: '01000000020', assignedTo: 'Sales Team A' }));
   // contact desk must mirror the lead's desk
   await assertFails(newLeadBatch(g, 'n2', { name: 'Guest', assignedTo: 'Sales Team A', createdAt: serverTimestamp() }, { phone: '01000000020', assignedTo: 'Sales Team B' }));
@@ -185,8 +190,8 @@ test('contacts: a manager migrates an inline phone into lead_contacts', async ()
   if ('phone' in snap.data()) throw new Error('phone still on the lead');
 });
 
-test('contacts: legacy-format submissions from old builds are still accepted', async () => {
-  await assertSucceeds(setDoc(doc(guest(), 'leads/old1'), { name: 'Old build', phone: '01000000030', status: 'new', createdAt: serverTimestamp() }));
+test('contacts: legacy-format clients from CRM pages on an old build are still accepted', async () => {
+  await assertSucceeds(setDoc(doc(as('sales_agent'), 'leads/old1'), { name: 'Old build', phone: '01000000030', status: 'new', createdAt: serverTimestamp() }));
 });
 
 // ── Request contacts (demands, remote inspections, trade-ins) ───────────────
@@ -198,8 +203,13 @@ const newRequestBatch = (db, kind, id, record, contact) => {
 };
 const tradeIn = { name: 'Guest', country: 'EG', offerType: 'apartment', offerGovernorate: 'sohag', wantType: 'villa', diffMode: 'even', status: 'new' };
 
-test('request contacts: guests submit demands / trade-ins with the phone in request_contacts', async () => {
-  const g = guest();
+test('request contacts: demands / trade-ins are saved with the phone in request_contacts, by the team only', async () => {
+  const g = as('agent_east');
+  for (const db of [guest(), clientAccount()]) {
+    await assertFails(newRequestBatch(db, 'demands', 'd0', { name: 'Buyer', status: 'pending' }, { phone: '01000000040' }));
+    await assertFails(newRequestBatch(db, 'trade_ins', 'd0', { ...tradeIn, createdAt: serverTimestamp() }, { phone: '01000000040' }));
+    await assertFails(newRequestBatch(db, 'remote_inspections', 'd0', { name: 'Guest', country: 'EG', coverage: ['inside'], status: 'new', createdAt: serverTimestamp() }, { phone: '01000000040' }));
+  }
   await assertSucceeds(newRequestBatch(g, 'demands', 'd1', { name: 'Buyer', status: 'pending' }, { phone: '01000000040' }));
   await assertFails(setDoc(doc(g, 'demands/d2'), { name: 'Buyer', status: 'pending' })); // no phone anywhere
   await assertFails(newRequestBatch(g, 'demands', 'd3', { name: 'Buyer', status: 'pending' }, { phone: '01000000040', notes: 'x' }));
@@ -230,7 +240,7 @@ test('request contacts: only lead managers read them', async () => {
 });
 
 test('request contacts: a trade-in without a phone needs its contact doc; updates cannot add a phone', async () => {
-  const g = guest();
+  const g = as('agent_east');
   await assertSucceeds(newRequestBatch(g, 'trade_ins', 't2', { ...tradeIn, createdAt: serverTimestamp() }, { phone: '01000000060' }));
   await assertFails(setDoc(doc(g, 'trade_ins/t3'), { ...tradeIn, createdAt: serverTimestamp() }));
   await assertFails(setDoc(doc(as('agent_east'), 'trade_ins/t2'), { phone: '01011111111' }, { merge: true }));

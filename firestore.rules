@@ -242,10 +242,11 @@ service cloud.firestore {
 
     // 🛡️ 1. LEADS & CUSTOMER INQUIRIES
     match /leads/{leadId} {
+      // The team only: a visitor's request is checked and saved by api/lead.js (service account).
       // Current format: no contact fields here, its lead_contacts doc written in the same batch.
-      // Legacy format (phone inline) stays accepted so browsers still on an older build never lose
-      // a lead; managers' CRM sessions and scripts/migrate-lead-contacts.mjs move those phones out.
-      allow create: if validLeadBasics(request.resource.data)
+      // Legacy format (phone inline) stays accepted from CRM pages on an older build; managers' sessions and
+      // scripts/migrate-lead-contacts.mjs move those phones out.
+      allow create: if isStaff() && validLeadBasics(request.resource.data)
                     && (
                       (!request.resource.data.keys().hasAny(contactFields()) && existsAfter(contactPath(leadId)))
                       || (request.resource.data.phone is string
@@ -302,8 +303,8 @@ service cloud.firestore {
       }
       allow read: if (canSeeAllLeads() && seesClientContacts())
                   || (isDeskAgent() && inMyLeadQueue(resource.data));
-      // Anyone, together with a brand-new lead (the public forms); staff for a lead they may edit
-      allow create: if existsAfter(leadPath(leadId))
+      // Staff, together with a brand-new lead or for a lead they may edit
+      allow create: if isStaff() && existsAfter(leadPath(leadId))
                     && validContact(request.resource.data)
                     && (!exists(leadPath(leadId))
                         || hasPerm('ld.manage')
@@ -318,7 +319,8 @@ service cloud.firestore {
     match /demands/{demandId} {
       // Current format: phone/whatsapp/email in request_contacts (same batch). Legacy inline phone
       // stays accepted for browsers on an older build; it is migrated out afterwards.
-      allow create: if request.resource.data.name is string
+      // The team only: a visitor's request is saved by api/lead.js.
+      allow create: if isStaff() && request.resource.data.name is string
                     && request.resource.data.name.size() >= 2
                     && request.resource.data.name.size() <= 100
                     && ((!request.resource.data.keys().hasAny(contactFields()) && hasRequestContact('demands', demandId))
@@ -328,7 +330,7 @@ service cloud.firestore {
                     && request.resource.data.keys().size() <= 60
                     && boundedText(request.resource.data, 'notes', 2000)
                     && boundedText(request.resource.data, 'description', 3000)
-                    // A visitor cannot publish their own demand; only the general manager (or 'inv.publish') publishes
+                    // Only the general manager (or 'inv.publish') publishes
                     && (hasPerm('inv.publish') || request.resource.data.get('status', 'pending') != 'published')
                     && (canEditDemands() || !('status' in request.resource.data) || request.resource.data.status == 'pending');
       // Staff only. Visitors read public_demands; phones are in request_contacts.
@@ -885,7 +887,7 @@ service cloud.firestore {
     }
 
     // 🌍 10. EXPAT REMOTE INSPECTIONS (live video / drone / street footage requests)
-    // Public create with a fixed field list; staff triage in the CRM.
+    // Visitors send them through api/lead.js; staff triage in the CRM.
     function isStr(data, field, minLen, maxLen) {
       return data[field] is string && data[field].size() >= minLen && data[field].size() <= maxLen;
     }
@@ -896,7 +898,7 @@ service cloud.firestore {
       return !(field in data) || ((data[field] is int || data[field] is float) && data[field] >= 0 && data[field] <= maxVal);
     }
     match /remote_inspections/{reqId} {
-      allow create: if request.resource.data.keys().hasOnly([
+      allow create: if isStaff() && request.resource.data.keys().hasOnly([
                         'name', 'phone', 'country', 'countryCode', 'coverage', 'preferredDate', 'preferredSlot',
                         'notes', 'propertyId', 'propertyTitle', 'propertyArea', 'source', 'lang', 'vip',
                         'submittedAt', 'status', 'createdAt'])
@@ -926,7 +928,7 @@ service cloud.firestore {
 
     // 🔁 11. REAL ESTATE TRADE-IN (swap) REQUESTS
     match /trade_ins/{reqId} {
-      allow create: if request.resource.data.keys().hasOnly([
+      allow create: if isStaff() && request.resource.data.keys().hasOnly([
                         'name', 'phone', 'country', 'offerType', 'offerGovernorate', 'offerLocation', 'offerSize',
                         'offerValue', 'offerLegal', 'wantType', 'wantArea', 'wantSize', 'wantNotes', 'diffMode',
                         'diffAmount', 'notes', 'source', 'lang', 'submittedAt', 'status', 'createdAt'])
@@ -979,8 +981,8 @@ service cloud.firestore {
       // Managers only: these requests belong to no team. A buyer's request also arrives as a client, with its number,
       // for whoever is given it
       allow read: if hasPerm('ld.manage');
-      // Anyone together with a brand-new request; managers when migrating an existing one
-      allow create: if validRequestContact(request.resource.data)
+      // Staff together with a brand-new request; managers when migrating an existing one
+      allow create: if isStaff() && validRequestContact(request.resource.data)
                     && existsAfter(parentPath(request.resource.data))
                     && (!exists(parentPath(request.resource.data)) || hasPerm('ld.manage'));
       allow update: if validRequestContact(request.resource.data)

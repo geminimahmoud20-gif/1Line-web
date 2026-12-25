@@ -6,11 +6,9 @@ import { writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
 import { notifyStaff, requestAutoAssign } from './staffNotify.js';
-import { isRefused, serverIsDown, submitPublicLead } from './publicLead.js';
+import { hasServerRoute, isRefused, submitPublicLead } from './publicLead.js';
 import { sentByVisitor } from './visitorSession.js';
-import { requestDocId } from '../utils/requestId.js';
 import { reportError } from '../utils/errorReporter.js';
-import { asVisitorLead } from '../utils/visitorLead.js';
 import { phoneVariants } from '../utils/phoneVariants.js';
 import { CONTACT_FIELDS, withoutContactFields } from '../utils/leadContactFields.js';
 import { offlineNow } from '../utils/offlineSession.js';
@@ -58,11 +56,10 @@ const createdMillis = (lead) => {
 // lead id, so updateLeadField/deleteLead (which use lead.id) reach it, and a retried write lands
 // on the same doc instead of a duplicate.
 const writeLead = async (rawLead, extra = {}) => {
-  // A visitor's request goes through /api/lead (Turnstile + limits + one commit on the server). Staff, and a page
-  // whose server functions are down, write directly below. A client signed in to their own account is a visitor too.
-  const isVisitor = await sentByVisitor();
-  let docId = '';
-  if (isVisitor && typeof window !== 'undefined' && window.location.protocol === 'https:') {
+  // A visitor's request goes through /api/lead (Turnstile + limits + one commit on the server); the database takes
+  // new clients from the team only. A client signed in to their own account is a visitor too.
+  if (await sentByVisitor()) {
+    if (!hasServerRoute()) throw Object.assign(new Error('no-server'), { code: 'no-server' });
     const fields = Object.fromEntries(Object.entries({ ...rawLead, ...extra }).filter(([k, v]) => v !== undefined && (k === 'id' || !CLIENT_ONLY_FIELDS.includes(k))));
     const sent = await submitPublicLead(fields);
     if (sent.status === 'saved') {
@@ -71,17 +68,14 @@ const writeLead = async (rawLead, extra = {}) => {
       return { ...rawLead, id: sent.id, duplicate: sent.duplicate };
     }
     // The server already has a request from this same phone within the last few minutes (someone
-    // tapping WhatsApp/Call a few times in a row). The direct write below has no merge of its own —
-    // falling back to it here used to create one fresh, never-merged lead per extra tap. There is
-    // already a request to answer, so nothing new needs to be written.
+    // tapping WhatsApp/Call a few times in a row): there is already a request to answer.
     if (sent.reason === 'slow-down-repeat') {
       // …except for a request still waiting in this device's queue: those recent tries are its own failed ones
       if (extra.syncedFromOfflineQueue) throw new Error('slow-down-repeat');
       return { ...rawLead, id: rawLead?.id || '', duplicate: true };
     }
-    // Refused, limited or no answer: it waits on this device and goes to the server again (saveLead, syncPendingLeads)
-    if (!serverIsDown(sent.reason)) throw Object.assign(new Error(sent.reason), { code: isRefused(sent.reason) ? 'invalid-argument' : sent.reason });
-    docId = await requestDocId(rawLead).catch(() => '');
+    // Refused, limited, no answer or a server that is down: it waits on this device and goes to the server again (saveLead, syncPendingLeads)
+    throw Object.assign(new Error(sent.reason), { code: isRefused(sent.reason) ? 'invalid-argument' : sent.reason });
   }
   const { lead, contact } = splitLeadFields(rawLead);
   const asSent = { ...lead, ...extra, createdAt: serverTimestamp() };
@@ -94,21 +88,9 @@ const writeLead = async (rawLead, extra = {}) => {
     requestAutoAssign(id);
     return { ...rawLead, id };
   };
-  const first = isVisitor ? asVisitorLead(asSent) : asSent;
-  // The id the server would give it, so a copy it did manage to save is not doubled
-  const appId = docId || rawLead?.id;
-  if (appId !== undefined && appId !== null && appId !== '') {
-    try {
-      return await write(String(appId), first);
-    } catch (error) {
-      // A visitor re-submitting (merged into an existing lead id) is an update, and a client signed in to
-      // their account may not choose a stage: both are reserved for staff. Store it as a fresh inquiry at
-      // the first stage instead of dropping it.
-      if (error?.code !== 'permission-denied' || docId) throw error;
-      return write(doc(collection(db, 'leads')).id, asVisitorLead(asSent));
-    }
-  }
-  return write(doc(collection(db, 'leads')).id, first);
+  const appId = rawLead?.id;
+  const hasId = appId !== undefined && appId !== null && appId !== '';
+  return write(hasId ? String(appId) : doc(collection(db, 'leads')).id, asSent);
 };
 
 const MAX_SYNC_TRIES = 20;

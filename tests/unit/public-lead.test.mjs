@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isRefused, serverIsDown, submitPublicLead, submitPublicRequest } from '../../src/services/publicLead.js';
+import { isRefused, submitPublicLead, submitPublicRequest } from '../../src/services/publicLead.js';
 
 const res = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => { if (body === undefined) throw new Error('not json'); return body; } });
 const opts = (fetchImpl, token = 'tok') => ({ fetchImpl, getToken: async () => token });
@@ -33,10 +33,8 @@ test('every failure is «unavailable» so the caller can save the old way', asyn
   assert.deepEqual(await submitPublicLead({}, { fetchImpl: null }), { status: 'unavailable', reason: 'no-fetch' });
 });
 
-test('only a server that is down lets the page save by itself; a limit or a lost answer waits and tries again', () => {
-  for (const r of ['not-configured', 'save-failed', 'http-404', 'http-502']) assert.equal(serverIsDown(r), true, r);
-  for (const r of ['slow-down', 'network', 'captcha', 'bad-phone']) assert.equal(serverIsDown(r), false, r);
-  assert.deepEqual(['bad-phone', 'too-large', 'network', 'slow-down'].map(isRefused), [true, true, false, false]);
+test('only a request the server read and will not take is given up on; anything else is tried again', () => {
+  assert.deepEqual(['bad-phone', 'too-large', 'network', 'slow-down', 'not-configured', 'http-502'].map(isRefused), [true, true, false, false, false, false]);
 });
 
 test('the other requests go to the same route with their kind and id', async () => {
