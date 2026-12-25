@@ -22,8 +22,9 @@ export async function lookupReturning({ fs, plain, lead, id, sellers }) {
 
 /**
  * This person's other requests (same phone): [{ id, data, updateTime }], [] when there is no phone or the lookup fails.
+ * strict: a failed read throws instead, for a caller that must not mistake «could not look» for «nobody».
  */
-export async function findEarlier({ fs, plain, lead, id }) {
+export async function findEarlier({ fs, plain, lead, id, strict = false }) {
   try {
     const variants = phoneVariants(lead?.phone || lead?.whatsapp);
     if (!variants.length) return [];
@@ -37,19 +38,26 @@ export async function findEarlier({ fs, plain, lead, id }) {
           limit: 20
         }
       });
-      if (!cq.ok) continue;
+      if (!cq.ok) {
+        if (strict) throw new Error(`contacts ${cq.status}`);
+        continue;
+      }
       for (const r of await cq.json()) if (r.document) ids.add(String(r.document.name).split('/').pop());
     }
     ids.delete(String(id));
     const earlier = [];
     for (const earlierId of [...ids].slice(0, 10)) {
       const r = await fs('GET', `leads/${encodeURIComponent(earlierId)}`);
-      if (!r.ok) continue;
+      if (!r.ok) {
+        if (strict && r.status !== 404) throw new Error(`lead ${r.status}`);
+        continue;
+      }
       const d = await r.json();
       earlier.push({ id: earlierId, data: plain(d), updateTime: d.updateTime });
     }
     return earlier;
   } catch (e) {
+    if (strict) throw e;
     console.error('assign: earlier-requests lookup failed:', e?.message || e);
     return [];
   }

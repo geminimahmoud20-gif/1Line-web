@@ -197,7 +197,7 @@ export function intentFromDoc(docJson) {
 
 /**
  * Handles one POST. deps: { appSecret, phoneNumberId, readIntent(ref) → intent|null, linkIntent(ref, leadId) → bool,
- *   findClients(msg) → [{ id, lead }],
+ *   findClients(msg) → [{ id, lead }], throws when it could not look,
  *   route(fields) → { fields, team, unitAgent }                       the new client's team
  *   createLead(id, fields, contact, message) → 'created'|'exists'|false
  *   addMessage(id, fields, message) → 'saved'|'exists'|false }      `message`: { id, fields }
@@ -215,7 +215,9 @@ export async function handleInbound(rawBody, signature, deps) {
   for (const msg of inboundMessages(payload, { phoneNumberId: deps.phoneNumberId })) {
     const message = { id: messageDocId(msg), fields: messageFields(msg) };
     const intent = msg.ref ? await deps.readIntent(msg.ref) : null;
-    const rows = await deps.findClients(msg);
+    let rows;
+    // Not knowing whether they are already a client is no reason to make a second one: Meta sends it again
+    try { rows = await deps.findClients(msg); } catch (e) { console.error('whatsapp-webhook lookup failed:', e?.message || e); failed = true; continue; }
     const known = pickClient(rows);
     let id = known?.id || '';
     let done;
@@ -228,7 +230,7 @@ export async function handleInbound(rawBody, signature, deps) {
       const { fields, team, unitAgent } = await deps.route(newLeadFields(msg, intent));
       done = await deps.createLead(id, fields, { ...contactFields(msg), assignedTo: s(team) }, message);
       if (done === 'created') events.push({ kind: 'new', id, fields, team, unitAgent, msg });
-      // Someone saved this client a moment ago (two messages together), or the look-up above failed
+      // Someone saved this client a moment ago (two messages together)
       else if (done === 'exists') done = await deps.addMessage(id, followUpFields(msg), message);
     }
     if (!done) { failed = true; continue; }

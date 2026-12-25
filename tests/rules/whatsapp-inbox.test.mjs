@@ -16,6 +16,7 @@ const owner = { authorization: 'Bearer owner', 'content-type': 'application/json
 const realFetch = globalThis.fetch;
 let alerts = [];
 let writesRefused = false;
+let readsRefused = false;
 
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 process.env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ client_email: 'x@y.z', project_id: PROJECT, private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
@@ -28,6 +29,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.hostname === '127.0.0.1') return realFetch(url, init);
   if (u.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'tok', expires_in: 3600 });
   if (u.hostname === 'api.callmebot.com') { alerts.push(u.searchParams.get('text')); return new Response('Message queued'); }
+  if (readsRefused && (init.method === 'GET' || /:run/.test(u.pathname)) && u.hostname === 'firestore.googleapis.com') return Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 });
   if (writesRefused && /:commit/.test(u.pathname)) return Response.json({ error: { status: 'RESOURCE_EXHAUSTED' } }, { status: 429 });
   const to = { 'firestore.googleapis.com': 'http://127.0.0.1:8080', 'identitytoolkit.googleapis.com': `${AUTH}/identitytoolkit.googleapis.com` }[u.hostname];
   if (!to) throw new Error(`unexpected host ${u.hostname}`);
@@ -79,7 +81,7 @@ before(async () => {
   await realFetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' });
   east = await addSeller('east@wa.test', 'سارة', 'Sales Team A');
 });
-beforeEach(() => { alerts = []; writesRefused = false; });
+beforeEach(() => { alerts = []; writesRefused = false; readsRefused = false; });
 after(async () => { globalThis.fetch = realFetch; await env.cleanup(); setTimeout(() => process.exit(0), 100); });
 
 test('a new sender: a client with an owner, follow-up tasks and one alert; the next lines join them', async () => {
@@ -131,6 +133,31 @@ test('a full database: Meta is asked to send it again, and then it is stored', a
   writesRefused = false;
   assert.equal(await deliver(m), 200);
   assert.equal((await read(`leads/wa-${from}`)).whatsappMessages, 1);
+});
+
+test('reads refused by the daily quota: a known client is not made twice', async () => {
+  const from = wa();
+  await file('site-3', `+${from}`);
+  const m = line(from, 'انا تاني');
+  readsRefused = true;
+  assert.equal(await deliver(m), 503);
+  readsRefused = false;
+  assert.equal(await read(`leads/wa-${from}`), null);
+  assert.equal(await deliver(m), 200);
+  assert.equal((await read('leads/site-3')).whatsappMessages, 1);
+});
+
+test('a message that arrives late is counted and changes nothing else', async () => {
+  const from = wa();
+  await file('site-4', `+${from}`, { status: 'negotiating' });
+  await deliver(line(from, 'الجديدة'));
+  await deliver(line(from, 'القديمة', { timestamp: String(Math.floor(Date.now() / 1000) - 3600) }));
+  const lead = await read('leads/site-4');
+  assert.equal(lead.name, 'منى السيد');
+  assert.equal(lead.status, 'negotiating');
+  assert.equal(lead.ownerUid, east);
+  assert.equal(lead.lastWhatsAppMessage, 'الجديدة');
+  assert.equal(lead.whatsappMessages, 2);
 });
 
 test('who reads a conversation: whoever reads the client; nobody writes one from a browser', async () => {

@@ -108,7 +108,7 @@ export async function POST(request) {
         return res.ok ? intentFromDoc(await res.json()) : null;
       } catch { return null; }
     },
-    findClients: async (msg) => (await findEarlier({ fs, plain, lead: { phone: msg.phone }, id: '' })).map(({ id, data }) => ({ id, lead: data })),
+    findClients: async (msg) => (await findEarlier({ fs, plain, lead: { phone: msg.phone }, id: '', strict: true })).map(({ id, data }) => ({ id, lead: data })),
     route: async (fields) => {
       const { lead, unitAgent } = await routeVisitorLead({ fs, lead: plain({ fields }) });
       return { fields: { ...fields, assignedTo: { stringValue: lead.assignedTo } }, team: lead.assignedTo, unitAgent };
