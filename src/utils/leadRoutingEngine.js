@@ -15,14 +15,18 @@ export const SALES_AGENTS_POOL = [
   { id: 'sales_agent', name: 'Sales Advisor Team', role: 'مستشار المبيعات العام' }
 ];
 
+// Decided by the kind of unit, never by words in the notes: «شقة فوق محل» is not a shop
+const COMMERCIAL_TYPES = new Set(['commercial', 'office', 'admin', 'administrative', 'medical', 'clinic', 'shop']);
+
 /**
  * Automatically assigns an incoming lead to the best sales desk based on:
  * 1. High Net Worth / VIP Tier (Budget >= 5M or Investor Portal)
  * 2. Geo-Specialization via configured active team keywords
  * 3. Commercial / Mega Project Focus
- * 4. Workload Balanced Round-Robin across active teams
+ * 4. Workload Balanced Round-Robin across active teams. With `rotate: false` (nobody's load is known here: a
+ *    visitor's page, the server) it stays «Unassigned», and api/assign.js gives it to whoever has the fewest clients.
  */
-export function routeLeadAutomatically(leadData, existingLeads = [], customConfig = null) {
+export function routeLeadAutomatically(leadData, existingLeads = [], customConfig = null, { rotate = true, areas = null } = {}) {
   if (!leadData) return leadData;
 
   // If already manually assigned to a specific person other than Unassigned, keep it
@@ -35,10 +39,10 @@ export function routeLeadAutomatically(leadData, existingLeads = [], customConfi
 
   // parseMoney reads '3.5 مليون' / '٣٥٠٠٠٠٠' (parseInt read the first as 3)
   const budget = parseMoney(leadData.budget) || parseMoney(leadData.details?.budget) || parseMoney(leadData.details?.expectedPrice) || parseMoney(leadData.propertyPrice);
+  const worth = Math.max(budget || 0, parseMoney(leadData.offeredPrice) || 0);
   const area = String(leadData.area || leadData.details?.area || leadData.areaKey || '').toLowerCase();
   const propertyType = String(leadData.propertyType || leadData.details?.propertyType || '').toLowerCase();
   const leadType = String(leadData.type || leadData.leadType || '').toLowerCase();
-  const notes = String(leadData.notes || leadData.message || leadData.details?.notes || '').toLowerCase();
 
   let assignedTo;
   let routingReason_ar;
@@ -48,13 +52,13 @@ export function routeLeadAutomatically(leadData, existingLeads = [], customConfi
   const commTeam = activeTeams.find((t) => t.routeCommercial) || activeTeams.find((t) => t.id === 'Sales Management');
 
   // 1. VIP / Private Office / High Budget Tier
-  if (vipTeam && (budget >= 5000000 || leadType === 'investor' || leadType === 'vip' || notes.includes('مكتب خاص') || notes.includes('vip'))) {
+  if (vipTeam && (worth >= 5000000 || leadType === 'investor' || leadType === 'vip')) {
     assignedTo = vipTeam.id;
     routingReason_ar = `عميل استثماري VIP (ميزانية تفوق 5 ملايين ج.م أو محفظة خاصة) — [${vipTeam.name_ar}]`;
     routingReason_en = `VIP Investor / Private Office Portfolio Desk — [${vipTeam.name_en}]`;
   }
   // 2. Commercial / Administrative / Mega Projects
-  else if (commTeam && (propertyType === 'commercial' || propertyType === 'admin' || propertyType === 'medical' || leadType === 'project' || notes.includes('تجاري') || notes.includes('محل') || notes.includes('عيادة'))) {
+  else if (commTeam && (COMMERCIAL_TYPES.has(propertyType) || leadType === 'project')) {
     assignedTo = commTeam.id;
     routingReason_ar = `توزيع نوعي: قطاع تجاري وإداري / مشروعات كبرى — [${commTeam.name_ar}]`;
     routingReason_en = `Specialized Commercial & Development Desk — [${commTeam.name_en}]`;
@@ -62,15 +66,14 @@ export function routeLeadAutomatically(leadData, existingLeads = [], customConfi
   // 3. Dynamic Geo-specialization matching configured team keywords
   else {
     // Areas added in the CRM have generated ids (area_mv3l…), so a keyword like «الجمهورية»
-    // is looked for in the area's name as well as its id and the notes
+    // is looked for in the area's name as well as its id
     let areaName = '';
-    try { areaName = foldAr(areaNameOf(leadData.area || leadData.details?.area || leadData.areaKey, getAreas())); } catch { /* no area list */ }
-    const foldedNotes = foldAr(notes);
+    try { areaName = foldAr(areaNameOf(leadData.area || leadData.details?.area || leadData.areaKey, areas || getAreas())); } catch { /* no area list */ }
     const geoMatch = activeTeams.find((t) => {
       if (!Array.isArray(t.keywords) || t.keywords.length === 0) return false;
       return t.keywords.some((kw) => {
         const k = foldAr(kw);
-        return k && (area.includes(kw) || notes.includes(kw) || areaName.includes(k) || foldedNotes.includes(k));
+        return k && (area.includes(String(kw).toLowerCase()) || foldAr(area).includes(k) || areaName.includes(k));
       });
     });
 
@@ -78,6 +81,8 @@ export function routeLeadAutomatically(leadData, existingLeads = [], customConfi
       assignedTo = geoMatch.id;
       routingReason_ar = `توزيع جغرافي ذكي: نطاق [${geoMatch.name_ar}]`;
       routingReason_en = `Geographic Match: [${geoMatch.name_en}]`;
+    } else if (!rotate) {
+      return leadData;
     } else {
       // 4. Fair Round-Robin Balance based on existing active lead count across active teams
       const roundRobinTeams = activeTeams.filter((t) => t.roundRobin !== false && !t.routeVip && !t.routeCommercial);

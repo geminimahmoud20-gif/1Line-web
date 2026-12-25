@@ -64,8 +64,8 @@ export const crmPath = (kind, id) => (kind === 'leads'
   : `/crm?tab=${{ demands: 'demands', remote_inspections: 'expat', trade_ins: 'trade_ins' }[kind] || 'dashboard'}`);
 
 /**
- * Alert text from the stored record. extra: { phone, receivedMs } — phone is read from the
- * contact record only to show its last 3 digits.
+ * Alert text from the stored record. extra: { phone, receivedMs, openId } — phone is read from the
+ * contact record only to show its last 3 digits; openId is the open client file this request joined.
  */
 export function buildMessage(kind, id, rec, siteUrl, extra = {}) {
   const d = rec.details && typeof rec.details === 'object' ? rec.details : {};
@@ -92,6 +92,7 @@ export function buildMessage(kind, id, rec, siteUrl, extra = {}) {
     headline,
     `رقم الطلب: ${id}`
   ];
+  if (extra.openId) lines.push('عميل موجود عندنا: الطلب اتضاف لملفه المفتوح');
   const received = formatReceived(extra.receivedMs);
   if (received) lines.push(`وقت الاستلام: ${received}`);
   lines.push(`الاسم: ${clean(rec.name || rec.clientName || '—', 60)}`);
@@ -105,14 +106,17 @@ export function buildMessage(kind, id, rec, siteUrl, extra = {}) {
   if (area) lines.push(`المنطقة: ${area}`);
   const budget = clean(d.budget || rec.budget || d.expectedPrice || rec.expectedPrice, 40);
   if (budget) lines.push(`الميزانية: ${budget}`);
-  if (kind === 'leads') lines.push(`الفريق: ${clean(rec.assignedTo || 'Unassigned', 40)}`);
+  if (kind === 'leads') {
+    lines.push(`الفريق: ${clean(rec.assignedTo || 'Unassigned', 40)}`);
+    if (rec.ownerName) lines.push(`المسؤول: ${clean(rec.ownerName, 40)}`);
+  }
   const source = clean(rec.source, 40);
   if (source) lines.push(`المصدر: ${source}`);
   const summary = clean(scrubDigits(rec.notes || rec.message || rec.text_ar || rec.description), 400);
   if (summary) lines.push(`الملخص: ${summary}`);
   const photos = Array.isArray(d.images) ? d.images.length : 0;
   if (photos) lines.push(`الصور: ${photos}`);
-  lines.push(`افتح الطلب: ${siteUrl}${crmPath(kind, id)}`);
+  lines.push(`افتح الطلب: ${siteUrl}${crmPath(kind, extra.openId || id)}`);
   return lines.join('\n');
 }
 
@@ -138,7 +142,7 @@ export const FLOOD_MESSAGE = (siteUrl) => [
  * deps.limitIp(ip) / deps.limitOverall() → true when over the limit (optional).
  * Over the overall limit only the first refused alert of the window sends FLOOD_MESSAGE.
  */
-export async function handleNotify(body, deps, siteUrl, ip = 'unknown') {
+export async function handleNotify(body, deps, siteUrl, ip = 'unknown', { openId = '' } = {}) {
   const req = parseRequest(body);
   if (!req) return { status: 400, body: { error: 'bad-request' } };
   if (deps.limitIp?.(ip)) return { status: 429, body: { error: 'too-many' } };
@@ -156,7 +160,7 @@ export async function handleNotify(body, deps, siteUrl, ip = 'unknown') {
     const contact = deps.readContact ? await deps.readContact(req.kind, req.id) : null;
     phone = contact?.phone || contact?.whatsapp || rec.data.phone || rec.data.whatsapp || '';
   } catch { /* the receipt still goes out without the last digits */ }
-  const text = buildMessage(req.kind, req.id, rec.data, siteUrl, { phone, receivedMs: rec.createdAtMs });
+  const text = buildMessage(req.kind, req.id, rec.data, siteUrl, { phone, receivedMs: rec.createdAtMs, openId });
   const sent = await sendWithRetry(deps, text);
   const ref = `${req.kind}/${req.id}`;
   if (sent > 0) {

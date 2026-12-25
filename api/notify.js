@@ -1,7 +1,7 @@
 // =============================================================
 //  Vercel Function: WhatsApp alert and receipt to the company number when a visitor creates a lead
 //  or request.
-//  POST { kind, id } right after the browser saved it. See api/_notify-core.js for the rules.
+//  POST { kind, id } right after the browser saved it (api/lead.js calls alertLead for the ones it saves). See api/_notify-core.js for the rules.
 //  POST { test: true } with a super admin's ID token (Authorization: Bearer …): the CRM's
 //  «ابعت رسالة تجربة» button. Each send is recorded in notify_status/whatsapp for the CRM.
 //
@@ -140,6 +140,24 @@ async function isSuperAdmin(request) {
   } catch {
     return false;
   }
+}
+
+/**
+ * The team's alert for a request api/lead.js just saved: { status, body } as handleNotify, or null when no channel is
+ * set up. openId: the client's open file when the request joined it. The per-address limit was already checked there.
+ */
+export async function alertLead(id, { openId = '' } = {}) {
+  const sa = serviceAccount();
+  const senders = makeSenders(process.env);
+  if (!sa?.private_key || !sa.client_email || !sa.project_id || !senders.length) return null;
+  const db = firestore(sa);
+  return handleNotify({ kind: 'leads', id }, {
+    ...db,
+    recordStatus: (entry) => db.recordStatus(entry, senders.length),
+    limitOverall,
+    sendAll: (text) => sendAll(senders, text),
+    now: () => Date.now()
+  }, SITE_URL, 'server', { openId });
 }
 
 export async function POST(request) {

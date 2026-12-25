@@ -1,6 +1,6 @@
 // =============================================================
 //  The visitor's way to save a request: through /api/lead (server checks: Turnstile, limits, field rules).
-//  Returns { status: 'saved', id, duplicate } (duplicate: true when the server folded this into an
+//  Returns { status: 'saved', id, duplicate, handled } (handled: the server assigns and alerts too; duplicate: true when the server folded this into an
 //  open request of the same client's instead of a fresh one) or { status: 'unavailable', reason } —
 //  the caller then saves the old way
 //  (straight to Firestore), so a request is never lost because this route, Cloudflare or the network is down.
@@ -20,7 +20,7 @@ export async function submitPublicLead(lead, { fetchImpl = (typeof fetch === 'fu
     });
     let data = null;
     try { data = await res.json(); } catch { /* the site's HTML page: no server functions here */ }
-    if (res.ok && data?.ok && data.id) return { status: 'saved', id: String(data.id), duplicate: Boolean(data.duplicate) };
+    if (res.ok && data?.ok && data.id) return { status: 'saved', id: String(data.id), duplicate: Boolean(data.duplicate), handled: data.handled === true };
     return { status: 'unavailable', reason: data?.error || `http-${res.status}` };
   } catch {
     return { status: 'unavailable', reason: 'network' };

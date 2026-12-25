@@ -38,6 +38,7 @@ import { playNotificationChime } from '../utils/notificationHub';
 import { sanitizeObject, normalizePhoneNumber } from '../utils/securityShield';
 import { withoutContactFields } from '../utils/leadContactFields';
 import { identifyVisitor, getCurrentSessionJourney, getAttributionData, getFirstTouch } from '../utils/visitorTracker';
+import { isPersonValue } from '../utils/assignees';
 import { routeLeadAutomatically } from '../utils/leadRoutingEngine';
 import { foldIncomingLead } from '../utils/dedupePlan';
 import { isRecordArray, readStoredJson, rememberMyDemand } from '../utils/browserStorage';
@@ -569,7 +570,8 @@ export function PropertiesProvider({ children }) {
     const interestPropertyId = standardizedData.propertyId || standardizedData.details?.propertyId;
     if (!standardizedData.assignedTo || standardizedData.assignedTo === 'Unassigned' || standardizedData.assignedTo === 'غير محدد') {
       const unitAgent = interestPropertyId ? assignedAgentMapRef.current.get(String(interestPropertyId)) : null;
-      if (unitAgent) standardizedData.assignedTo = unitAgent;
+      // One person (`user:<uid>`) is not a team: a client stored under it would show in nobody's queue
+      if (unitAgent && !isPersonValue(unitAgent)) standardizedData.assignedTo = unitAgent;
     }
 
     const incomingPhone = normalizePhoneNumber(rawPhone || rawWhatsapp);
@@ -646,14 +648,16 @@ export function PropertiesProvider({ children }) {
       };
 
       // 🤖 Automated Lead Routing & Round-Robin Load Balance
-      const newLead = routeLeadAutomatically(rawNewLead, prev);
+      // A visitor's page knows nobody's load, so it does not rotate: the server picks (api/lead.js, api/assign.js)
+      const rotation = { rotate: prev.some(isCloudLead) };
+      const newLead = routeLeadAutomatically(rawNewLead, prev, null, rotation);
 
       const fold = foldIncomingLead(previous, newLead, nowIso);
       if (fold) {
         // A fresh file won't need routing beyond what it inherited; only route if it's still
         // Unassigned after the merge (e.g. neither side had an owner yet)
         const merged = (!fold.lead.assignedTo || fold.lead.assignedTo === 'Unassigned')
-          ? routeLeadAutomatically(fold.lead, prev)
+          ? routeLeadAutomatically(fold.lead, prev, null, rotation)
           : fold.lead;
 
         finalLead = merged;
