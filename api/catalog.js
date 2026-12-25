@@ -5,7 +5,8 @@
 //  settings/developers' list (the developer pages). The client cleans both.
 //  Visitors load this instead of opening a live Firestore listener each, so a visit costs
 //  no Firestore reads: Vercel's CDN serves the same copy to everyone and the function reads
-//  Firestore at most about once every 15 minutes per region. The CRM keeps its live listener.
+//  Firestore about once every 15 minutes, whatever the number of regions (they share the saved copy).
+//  `complete`: the list holds every listing on the site and nothing else, so a page drops what is not in it. The CRM keeps its live listener.
 //
 //  Environment (Vercel → Settings → Environment Variables):
 //    FIREBASE_SERVICE_ACCOUNT — optional here; without it the (publicly readable) collections are
@@ -14,7 +15,7 @@
 // =============================================================
 import { SignJWT, importPKCS8 } from 'jose';
 import { CATALOG_COLLECTIONS, PAGE_SIZE, MAX_DOCS, toCatalogItems, decodeFields, siteListingsQuery, queryDocuments } from './_catalog-core.js';
-import { saveLastGood, readLastGood } from './_catalog-backup.js';
+import { saveLastGood, readLastGood, freshFor } from './_catalog-backup.js';
 
 // The Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN); null when the project has none or the SDK fails to load
 const blobApi = async () => {
@@ -22,7 +23,7 @@ const blobApi = async () => {
   try { return await import('@vercel/blob'); } catch { return null; }
 };
 
-// Each refresh reads every listing and project document, so it is kept to about every 15 minutes
+// Each refresh reads the listings on the site and the projects, so it is kept to about every 15 minutes
 // (the free Firestore plan allows 50,000 reads a day); a stale copy may be served up to a day.
 const FRESH_SECONDS = 900;
 const STALE_SECONDS = 86400;
@@ -60,10 +61,10 @@ async function accessToken(sa) {
 }
 
 async function listCollection(base, docRoot, name, headers) {
-  // Without the service account the read is a visitor's: the rules allow only the listings on the site
-  if (name === 'properties' && !headers.authorization) {
+  // Only the listings on the site: drafts, hidden and removed ones are most of the collection, and each one read counts
+  if (name === 'properties') {
     const res = await fetch(`${base}/v1/${docRoot}:runQuery`, {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(siteListingsQuery())
+      method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(siteListingsQuery())
     });
     if (!res.ok) throw new Error(`${name} ${res.status}`);
     return toCatalogItems(queryDocuments(await res.json()));
@@ -112,6 +113,10 @@ export async function GET() {
   const projectId = sa?.project_id || process.env.FIREBASE_PROJECT || process.env.VITE_FIREBASE_PROJECT_ID || 'line-c9601';
   const docRoot = `projects/${projectId}/databases/(default)/documents`;
   const base = emulator ? `http://${emulator}` : 'https://firestore.googleapis.com';
+  const blob = emulator ? null : await blobApi();
+  const saved = blob ? await readLastGood({ head: blob.head }) : null;
+  const left = freshFor(saved, FRESH_SECONDS);
+  if (left) return json(200, { ...saved, stale: undefined }, `public, max-age=0, s-maxage=${left}, stale-while-revalidate=${STALE_SECONDS}`);
   try {
     const headers = emulator
       ? { authorization: 'Bearer owner' }
@@ -123,13 +128,13 @@ export async function GET() {
       readPublicDemands(base, docRoot, headers)
     ]);
     const developers = Array.isArray(devs?.list) ? devs.list : [];
-    const body = { ok: true, at: new Date().toISOString(), properties, projects, site, developers, demands };
-    if (!emulator) await saveLastGood(body, { put: (await blobApi())?.put });
+    const body = { ok: true, complete: true, at: new Date().toISOString(), properties, projects, site, developers, demands };
+    if (!emulator) await saveLastGood(body, { put: blob?.put });
     return json(200, body, `public, max-age=0, s-maxage=${FRESH_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`);
   } catch (err) {
     console.error('catalog failed:', err?.message || err);
     // Firestore unavailable (e.g. the daily read quota used up): the last good copy, cached briefly by the CDN
-    const backup = emulator ? null : await readLastGood({ head: (await blobApi())?.head });
+    const backup = saved;
     if (backup) {
       console.error('catalog: serving the saved copy from', backup.at);
       return json(200, backup, `public, max-age=0, s-maxage=${BACKUP_FRESH_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`);

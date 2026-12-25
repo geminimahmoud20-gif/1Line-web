@@ -47,7 +47,7 @@ import { statusStamp } from '../utils/propertyStatus';
 import { enqueuePendingLead, pendingLeadCount } from '../utils/leadQueue';
 import { isLocked, isOfflineReady } from '../utils/offlineSession';
 import { track, propertyFacts, analyticsVisitorId } from '../utils/analytics';
-import { fetchPublicCatalog, PUBLIC_CATALOG_REFRESH_MS, PUBLIC_CATALOG_RETRY_MS } from '../utils/publicCatalog';
+import { fetchPublicCatalog, mergeCatalog, PUBLIC_CATALOG_REFRESH_MS, PUBLIC_CATALOG_RETRY_MS } from '../utils/publicCatalog';
 import { applySiteSettings, SITE_SETTINGS_KEY } from '../utils/siteSettings';
 import { applyDevelopers } from '../utils/developers';
 import { usePreferences } from './PreferencesContext';
@@ -340,30 +340,14 @@ export function PropertiesProvider({ children }) {
   useEffect(() => {
     // pruneDemos: once the database holds real items of this kind, the bundled samples go away.
     // markLive: remember it for the next visit (listings only: the first paint reads it).
-    const applyCloud = (setter, storageKey, pruneDemos = false, markLive = pruneDemos) => (cloudDocs) => {
+    const applyCloud = (setter, storageKey, pruneDemos = false, markLive = pruneDemos) => (cloudDocs, { complete = false } = {}) => {
       if (!Array.isArray(cloudDocs) || cloudDocs.length === 0) return;
       const liveDocs = cloudDocs.filter((d) => !d.deleted);
       if (markLive && liveDocs.length > 0) {
         try { localStorage.setItem(CATALOG_LIVE_KEY, '1'); } catch { /* storage unavailable */ }
       }
       setter((prev) => {
-        const cloudIds = new Set(cloudDocs.map((d) => String(d.id)));
-        // Real catalog present → drop bundled demo items the database doesn't have
-        const base = pruneDemos && liveDocs.length > 0
-          ? prev.filter((p) => !p.isDemo || cloudIds.has(String(p.id)))
-          : prev;
-        const byId = new Map(base.map((p) => [String(p.id), p]));
-        const fresh = [];
-        for (const raw of cloudDocs) {
-          const docItem = tidyListing(raw); // spelling slips in titles fixed for every screen (utils/listingSpelling)
-          const key = String(docItem.id);
-          if (docItem.deleted) { byId.delete(key); continue; }
-          // A record that exists in the database is real, even if it shares a demo id
-          if (byId.has(key)) byId.set(key, { ...byId.get(key), ...docItem, isDemo: false });
-          else fresh.push({ ...docItem, isDemo: false });
-        }
-        fresh.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-        const next = [...fresh, ...byId.values()];
+        const next = mergeCatalog(prev, cloudDocs, { pruneDemos, complete });
         try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* storage unavailable */ }
         return next;
       });
@@ -406,7 +390,7 @@ export function PropertiesProvider({ children }) {
         unsubs.push(subscribeToPublicDemands((list) => applyPublicDemandsRef.current?.(list)));
         return;
       }
-      applyProperties(res.properties);
+      applyProperties(res.properties, { complete: res.complete });
       applyProjects(res.projects);
       applySiteSettings(res.site);
       if (res.developers) applyDevelopers(res.developers);

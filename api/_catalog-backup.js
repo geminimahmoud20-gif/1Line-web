@@ -36,6 +36,17 @@ export async function saveLastGood(body, { put, now = Date.now() } = {}) {
   }
 }
 
+/**
+ * Seconds a saved copy may still be served as the current catalog, or 0. The CDN keeps a copy per region, and each
+ * region's refresh used to read the whole catalog again: a copy another region just saved is as good.
+ * Copies saved before the catalog held only the listings on the site (`complete`) are not used this way.
+ */
+export function freshFor(saved, freshSeconds, now = Date.now()) {
+  if (!saved?.complete) return 0;
+  const age = (now - Date.parse(saved.at || '')) / 1000;
+  return age >= -60 && age < freshSeconds ? Math.max(60, Math.round(freshSeconds - Math.max(0, age))) : 0;
+}
+
 /** The saved copy, marked stale, or null when there is none (or it is unreadable). Never throws. */
 export async function readLastGood({ head, fetchImpl = globalThis.fetch } = {}) {
   if (typeof head !== 'function' || typeof fetchImpl !== 'function') return null;
