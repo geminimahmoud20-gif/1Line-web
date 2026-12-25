@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Circle, ListChecks, Trash2 } from 'lucide-react';
+import { CalendarPlus, Camera, CheckCircle2, Circle, Home, ListChecks, MapPin, Phone, Trash2 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useTasks } from '../../../hooks/useTasks';
 import { TaskForm, PriorityPicker } from '../TasksPanel';
@@ -112,55 +112,55 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
       {open.length === 0 && (
         <div className="tk-lt-quick">
           <span className="tk-lt-quick-label">
-            {isAr ? '⚡ مهام سريعة بنقرة واحدة:' : '⚡ Quick 1-tap tasks:'}
+            {isAr ? 'مفيش خطوة جاية. ضيفها بدوسة:' : 'No next step yet. Add one:'}
           </span>
           <div className="tk-lt-quick-row">
             {isSeller ? (
               <>
                 <button
                   type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--xs"
-                  onClick={() => handleQuickAdd(isAr ? '📞 تأكيد السعر والمساحة' : 'Confirm Price & Size', 'call')}
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  onClick={() => handleQuickAdd(isAr ? 'تأكيد السعر والمساحة' : 'Confirm Price & Size', 'call')}
                 >
-                  📞 {isAr ? 'تأكيد السعر والمساحة' : 'Confirm Price & Size'}
+                  <Phone size={16} aria-hidden="true" />{isAr ? 'تأكيد السعر والمساحة' : 'Confirm Price & Size'}
                 </button>
                 <button
                   type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--xs"
-                  onClick={() => handleQuickAdd(isAr ? '📸 طلب صور ومواصفات العقار' : 'Request Photos & Specs', 'whatsapp')}
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  onClick={() => handleQuickAdd(isAr ? 'طلب صور ومواصفات العقار' : 'Request Photos & Specs', 'whatsapp')}
                 >
-                  📸 {isAr ? 'طلب صور العقار' : 'Request Photos'}
+                  <Camera size={16} aria-hidden="true" />{isAr ? 'طلب صور العقار' : 'Request Photos'}
                 </button>
                 <button
                   type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--xs"
-                  onClick={() => handleQuickAdd(isAr ? '📍 تحديد موعد معاينة وتثمين' : 'Schedule Inspection & Valuation', 'visit')}
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  onClick={() => handleQuickAdd(isAr ? 'تحديد موعد معاينة وتثمين' : 'Schedule Inspection & Valuation', 'visit')}
                 >
-                  📍 {isAr ? 'تحديد موعد معاينة وتثمين' : 'Schedule Inspection'}
+                  <MapPin size={16} aria-hidden="true" />{isAr ? 'تحديد موعد معاينة وتثمين' : 'Schedule Inspection'}
                 </button>
               </>
             ) : (
               <>
                 <button
                   type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--xs"
-                  onClick={() => handleQuickAdd(isAr ? '📞 الاتصال واستكشاف الاحتياج' : 'Call & Discovery', 'call')}
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  onClick={() => handleQuickAdd(isAr ? 'الاتصال واستكشاف الاحتياج' : 'Call & Discovery', 'call')}
                 >
-                  📞 {isAr ? 'استكشاف الاحتياج' : 'Call & Discovery'}
+                  <Phone size={16} aria-hidden="true" />{isAr ? 'استكشاف الاحتياج' : 'Call & Discovery'}
                 </button>
                 <button
                   type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--xs"
-                  onClick={() => handleQuickAdd(isAr ? '🏠 ترشيح 3 وحدات مطابقة' : 'Send 3 Matched Units', 'whatsapp')}
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  onClick={() => handleQuickAdd(isAr ? 'ترشيح 3 وحدات مطابقة' : 'Send 3 Matched Units', 'whatsapp')}
                 >
-                  🏠 {isAr ? 'ترشيح 3 وحدات' : 'Send Matches'}
+                  <Home size={16} aria-hidden="true" />{isAr ? 'ترشيح 3 وحدات' : 'Send Matches'}
                 </button>
                 <button
                   type="button"
-                  className="ui-btn ui-btn--secondary ui-btn--xs"
-                  onClick={() => handleQuickAdd(isAr ? '📅 حجز موعد معاينة ميدانية' : 'Book Viewing', 'visit')}
+                  className="ui-btn ui-btn--secondary ui-btn--sm"
+                  onClick={() => handleQuickAdd(isAr ? 'حجز موعد معاينة ميدانية' : 'Book Viewing', 'visit')}
                 >
-                  📅 {isAr ? 'حجز موعد معاينة' : 'Book Viewing'}
+                  <CalendarPlus size={16} aria-hidden="true" />{isAr ? 'حجز موعد معاينة' : 'Book Viewing'}
                 </button>
               </>
             )}

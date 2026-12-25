@@ -23,6 +23,9 @@ test('asking price is read from the owner request or the price the team saved', 
   assert.equal(askingPriceOf(owner), 0);
   assert.equal(askingPriceOf({ details: { askingPrice: '2,500,000' } }), 2500000);
   assert.equal(askingPriceOf({ askingPrice: 1800000 }), 1800000);
+  // Written in words: the bare digits used to say 3.5 pounds
+  assert.equal(askingPriceOf({ details: { expectedPrice: '3.5 مليون' } }), 3500000);
+  assert.equal(askingPriceOf({ askingPrice: '750 ألف' }), 750000);
 });
 
 test('an owner is listed once there is a price, without the buyer viewing-report gate', () => {

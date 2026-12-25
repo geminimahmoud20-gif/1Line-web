@@ -1,7 +1,11 @@
 import { Edit3, Save, Lock } from 'lucide-react';
 import { getAreas } from '../../../utils/areasData';
+import { parseMoney } from '../../../utils/crmLeadViews';
 import { formArea } from '../../../utils/areaLookup';
 import DeskOptions from '../DeskOptions';
+import { usePhoneMasked } from '../../../hooks/usePhoneMasked';
+import { maskDigits, revealPhone } from '../../../utils/phoneReveal';
+import { auditPhoneReveal } from '../../../utils/contactAudit';
 import { canViewLeadPhone, maskPhoneNumber, canEditLead } from '../../../utils/rbacRules';
 import AreaOptions from '../../common/AreaOptions';
 
@@ -20,12 +24,19 @@ export default function CustomerOverviewTab({
   setIsEditing,
   userRole
 }) {
+  // Hidden here as in the rest of the file until «إظهار»; editing needs the real number, so opening the form is logged as a reveal
+  const masked = usePhoneMasked(lead?.id);
+  const phoneValue = (v) => (!canViewLeadPhone(userRole) ? maskPhoneNumber(v, userRole) : masked && !isEditing ? maskDigits(v) : v);
+  const toggleEditing = () => {
+    if (!isEditing && masked && canViewLeadPhone(userRole)) { revealPhone(lead?.id); auditPhoneReveal(lead?.id, 'details'); }
+    setIsEditing(!isEditing);
+  };
   return (
     <div>
       <div className="cp-ov__head">
         <h4 className="cp__h">{isSeller ? (isAr ? 'بيانات المالك والعقار' : 'Owner & property details') : (isAr ? 'البيانات والقدرة المالية' : 'Client details & budget')}</h4>
         {canEditLead(userRole, lead) ? (
-          <button type="button" className={`cp__btn ${isEditing ? 'cp__btn--primary' : ''}`} onClick={() => setIsEditing(!isEditing)}>
+          <button type="button" className={`cp__btn ${isEditing ? 'cp__btn--primary' : ''}`} onClick={toggleEditing}>
             <Edit3 size={14} aria-hidden="true" />
             <span>{isEditing ? (isAr ? 'وضع العرض' : 'View Mode') : (isAr ? 'تعديل' : 'Edit')}</span>
           </button>
@@ -75,7 +86,7 @@ export default function CustomerOverviewTab({
             <input
               type="text"
               disabled={!isEditing || !canViewLeadPhone(userRole)}
-              value={canViewLeadPhone(userRole) ? formData.phone : maskPhoneNumber(formData.phone, userRole)}
+              value={phoneValue(formData.phone)}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
             />
           </div>
@@ -86,7 +97,7 @@ export default function CustomerOverviewTab({
             <input
               type="text"
               disabled={!isEditing || !canViewLeadPhone(userRole)}
-              value={canViewLeadPhone(userRole) ? formData.whatsapp : maskPhoneNumber(formData.whatsapp, userRole)}
+              value={phoneValue(formData.whatsapp)}
               onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
             />
           </div>
@@ -98,7 +109,7 @@ export default function CustomerOverviewTab({
               type="text"
               disabled={!isEditing || !canViewLeadPhone(userRole)}
               placeholder="010XXXXXXXX"
-              value={canViewLeadPhone(userRole) ? formData.altPhone : maskPhoneNumber(formData.altPhone, userRole)}
+              value={phoneValue(formData.altPhone)}
               onChange={(e) => setFormData({ ...formData, altPhone: e.target.value })}
             />
           </div>
@@ -124,7 +135,7 @@ export default function CustomerOverviewTab({
               value={formData.budget}
               onChange={(e) => setFormData({ ...formData, budget: e.target.value })}
             />
-            {isSeller && Number(String(formData.budget).replace(/[^0-9.]/g, '')) > 0 && Number(String(formData.budget).replace(/[^0-9.]/g, '')) < 100000 && (
+            {isSeller && parseMoney(formData.budget) > 0 && parseMoney(formData.budget) < 100000 && (
               <small style={{ color: 'var(--ui-warning, var(--crm-warn))', display: 'block', marginTop: '4px', fontSize: 'var(--crm-text-xs)' }}>
                 ⚠️ {isAr ? 'تنبيه: المبلغ أقل من 100 ألف، هل هذا سعر المتر أم إجمالي قيمة العقار؟' : 'Warning: Amount < 100k, is this per m² or total price?'}
               </small>

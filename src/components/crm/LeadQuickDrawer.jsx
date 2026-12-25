@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { Building, ChevronRight, ChevronLeft, Trash2, AlertTriangle, CircleCheckBig, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Building, Check, ChevronLeft, ChevronRight, CircleCheckBig, ClipboardCheck, MessageSquare, Phone, ShieldAlert, Trash2, X } from 'lucide-react';
 import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { getAreas } from '../../utils/areasData';
 import { areaNameOf } from '../../utils/areaLookup';
@@ -17,7 +17,7 @@ import { addTask } from '../../firebaseLazy';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { auditContactUse } from '../../utils/contactAudit';
 import { leadScore, isSellerLead, isAccountLead, firstContactPatch, leadBudget, isOpenLead } from '../../utils/crmLeadViews';
-import { outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
+import { checkStageChange, isManagerRole, outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
 import { useAuth } from '../../context/AuthContext';
 import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
@@ -26,12 +26,14 @@ import { dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../.
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
 import { scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
 import { liveListings } from '../../utils/marketStats';
-import { Drawer, Button, IconButton, Badge, Tabs, useConfirm } from '../ui';
+import { Avatar, Drawer, Button, IconButton, Badge, Tabs, useConfirm } from '../ui';
 import ClientDetails from './client-file/ClientDetails';
 import ClientTimeline from './client-file/ClientTimeline';
 import ClientDocuments from './client-file/ClientDocuments';
 import { buildTimeline } from '../../utils/clientTimeline';
+import './stage-colors.css';
 import './lead-drawer.css';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import BrokerFile from './lead-profile/BrokerFile';
 import { brokerUnits, brokerDemands, brokerLeadsOf } from '../../utils/brokerFile';
 import { userDisplayName } from '../../utils/assignees';
@@ -100,7 +102,20 @@ export default function LeadQuickDrawer({
   const [localTab, setLocalTab] = useState('work'); // 'work' | 'client' | 'team' | 'history' | 'matching' | 'broker'
   const members = useTeamMembers(allLeads);
   const activeTab = tabProp || localTab;
-  const setActiveTab = (t) => { setLocalTab(t); onTabChange?.(t); };
+  const isPhone = useMediaQuery('(max-width: 639px)');
+  const tabsTop = useRef(null);
+  const setActiveTab = (t) => {
+    setLocalTab(t);
+    onTabChange?.(t);
+    // The tabs stay on screen while a long section scrolls; the next section opens from its start
+    const at = tabsTop.current;
+    const box = at?.closest('.ui-modal__body');
+    if (box && at.getBoundingClientRect().top < box.getBoundingClientRect().top) at.scrollIntoView({ block: 'start' });
+  };
+  const goToOutcome = () => {
+    setActiveTab('work');
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('crm-ld-call')?.scrollIntoView({ block: 'start', behavior: 'smooth' })));
+  };
   const [inlineBlocker, setInlineBlocker] = useState(null);
   const [deliverableModalOpen, setDeliverableModalOpen] = useState(false);
   const confirm = useConfirm();
@@ -302,6 +317,21 @@ export default function LeadQuickDrawer({
 
     onUpdateLead(lead.id, updates, lead.version);
     triggerToast?.(isAr ? `تم تحديث مرحلة العميل إلى "${stageObj?.label_ar}"` : `Stage updated to ${stageObj?.label_en}`, 'success');
+  };
+
+  // The same two checks handleUnifiedSave runs, asked first: a refused move must not leave a task behind or lose the note
+  const checkBeforeSave = ({ newStage, lostReason }) => {
+    if (!newStage || newStage === lead.status) return '';
+    const gate = checkStageChange(lead, { status: newStage, ...(newStage === 'lost' ? { lostReason } : {}) }, { isManager: isManagerRole(activeRole) });
+    if (!gate.ok) return gate.message;
+    const validation = validateStageTransition(lead, newStage, { userRole: activeRole, lostReason, isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin' });
+    if (validation.allowed) return '';
+    // Something has to be filled in the file first: the notice there has the buttons for it
+    setInlineBlocker({ targetStatus: newStage, deliverableKey: validation.deliverableKey, missingDeliverable: validation.missingDeliverable });
+    triggerToast?.(validation.missingDeliverable, 'error');
+    setNextStepFor('');
+    setNextStepConfig(null);
+    return null;
   };
 
   const handleUnifiedSave = (meta = {}, task = null) => {
@@ -663,17 +693,25 @@ export default function LeadQuickDrawer({
   const sinceMs = stageSinceMs(lead);
   const touchedMs = toMs(lead.lastContactedAt);
   const facts = [
-    Number.isFinite(sinceMs) ? (isAr ? `في المرحلة ${daysLabel(nowMs - sinceMs, true)}` : `In stage ${daysLabel(nowMs - sinceMs, false)}`) : null,
-    Number.isFinite(touchedMs) ? (isAr ? `آخر تواصل ${daysLabel(nowMs - touchedMs, true)}` : `Last contact ${daysLabel(nowMs - touchedMs, false)}`) : (isAr ? 'لسه ما اتكلمش معاه' : 'Not contacted yet'),
-    dealValue > 0 ? (isAr ? `${shortMoney(dealValue, true)} ج.م` : `${shortMoney(dealValue, false)} EGP`) : null
+    Number.isFinite(sinceMs) ? (isAr ? `في المرحلة ${daysLabel(Math.max(0, nowMs - sinceMs), true)}` : `In stage ${daysLabel(Math.max(0, nowMs - sinceMs), false)}`) : null,
+    Number.isFinite(touchedMs) ? (isAr ? `آخر تواصل ${daysLabel(Math.max(0, nowMs - touchedMs), true)}` : `Last contact ${daysLabel(Math.max(0, nowMs - touchedMs), false)}`) : (isAr ? 'لسه ما اتكلمش معاه' : 'Not contacted yet')
   ].filter(Boolean);
+  // What it is about, in one line: only what is really in the file, never a default area or type
+  const asks = [rawPropType && rawPropType !== 'undefined' && propTypeName, rawLeadArea && rawLeadArea !== 'undefined' && areaName, lead.details?.size && `${lead.details.size} ${isAr ? 'م²' : 'm²'}`].filter(Boolean);
+  const currentIdx = stages.findIndex((st) => st.id === currentColumn);
+  const outOfPath = ['lost', 'inactive'].includes(currentColumn) || lead.status === 'lost';
 
   return (
     <>
       <Drawer
         open
         onClose={safeClose}
-        title={lead.name || (isAr ? 'عميل بدون اسم' : 'Unnamed client')}
+        title={(
+          <span className="crm-ld__who">
+            <span aria-hidden="true"><Avatar name={lead.name || '؟'} size="lg" toned /></span>
+            <span dir="auto">{lead.name || (isAr ? 'عميل بدون اسم' : 'Unnamed client')}</span>
+          </span>
+        )}
         size="wide"
         description={(
           <span className="crm-ld__badges">
@@ -703,20 +741,13 @@ export default function LeadQuickDrawer({
             />
           </div>
         )}
-        footer={(
-          <>
-            {(activeRole === 'super_admin' || canDeleteLeads) && onDeleteLead && (
-              <Button variant="ghost" size="sm" className="crm-ld__delete" icon={<Trash2 size={16} aria-hidden="true" />} onClick={handleDelete}>
-                {isAr ? 'حذف' : 'Delete'}
-              </Button>
-            )}
-            {sellerFile && onConvertToProperty && (
-              <Button variant="secondary" size="sm" icon={<Building size={16} aria-hidden="true" />} onClick={handleSafeConvertToProperty}>
-                {hasActiveLinkedProperty ? (isAr ? 'تعديل العقار المربوط' : 'Edit linked listing') : (isAr ? 'حوّله لعقار' : 'To listing')}
-              </Button>
-            )}
-          </>
-        )}
+        footer={isPhone ? (
+          <div className="crm-ld__bar">
+            {hasRealPhone && <a href={`tel:${cleanPhone}`} onClick={handleCallClick} className="ui-btn ui-btn--primary"><Phone size={18} aria-hidden="true" />{isAr ? 'اتصال' : 'Call'}</a>}
+            {hasRealPhone && <a href={`https://wa.me/${egWhatsapp}`} target="_blank" rel="noopener noreferrer" onClick={handleWhatsAppClick} className="ui-btn ui-btn--secondary crm-ld__wa"><MessageSquare size={18} aria-hidden="true" />{isAr ? 'واتساب' : 'WhatsApp'}</a>}
+            <Button variant="secondary" icon={<ClipboardCheck size={18} aria-hidden="true" />} onClick={goToOutcome}>{isAr ? 'النتيجة' : 'Result'}</Button>
+          </div>
+        ) : null}
       >
         <div className="crm-ld" data-stage={lead.status || 'new'}>
           <ClientSideCard
@@ -733,7 +764,7 @@ export default function LeadQuickDrawer({
             activity={activity}
             insights={insights}
             historyLoading={history.loading}
-            missing={missing}
+            missing={activeTab === 'work' && sellerFile ? [] : missing}
             onFill={() => setActiveTab('client')}
             onOpenActivity={() => setActiveTab('platform')}
           />
@@ -743,13 +774,13 @@ export default function LeadQuickDrawer({
               {role.hint && isAr && <span className="crm-ld__role-hint">{role.hint}</span>}
               {dealValue >= HIGH_VALUE_DEAL_THRESHOLD && (
                 lead.isFounderApproved ? (
-                  <Badge tone="success">{isAr ? '✓ معتمدة من المؤسس (د. محمود الباز)' : '✓ Founder Approved'}</Badge>
+                  <Badge tone="success">{isAr ? 'معتمدة من المؤسس (د. محمود الباز)' : 'Founder Approved'}</Badge>
                 ) : (
                   <div className="crm-ld__founder-pending">
-                    <Badge tone="danger">{isAr ? '⚠️ بانتظار اعتماد المؤسس (+5M)' : 'Pending Founder Approval'}</Badge>
+                    <Badge tone="danger">{isAr ? 'بانتظار اعتماد المؤسس (+5 مليون)' : 'Pending Founder Approval'}</Badge>
                     {activeRole === 'super_admin' && (
                       <button type="button" onClick={handleApproveHighValue} className="crm-ld__founder-approve-btn">
-                        {isAr ? 'اعتماد الصفقة الآن ✍️' : 'Approve Now'}
+                        {isAr ? 'اعتماد الصفقة الآن' : 'Approve Now'}
                       </button>
                     )}
                   </div>
@@ -757,25 +788,54 @@ export default function LeadQuickDrawer({
               )}
             </section>
           )}
-          {nextLine && (
-            <section className={`crm-ld__decide${signal ? ` is-${signal.tone}` : ''}`} aria-label={isAr ? 'القرار المطلوب' : 'Next decision'}>
-              <span className="crm-ld__decide-icon" aria-hidden="true">{signal ? <AlertTriangle size={18} /> : <CircleCheckBig size={18} />}</span>
-              <div className="crm-ld__decide-text">
-                <strong>{signal ? `${signal.label}${signal.days ? (isAr ? ` · ${signal.days} يوم` : ` · ${signal.days}d`) : ''}` : (isAr ? 'ماشي في معاده' : 'On track')}</strong>
-                <span>{isAr ? 'الخطوة الجاية: ' : 'Next: '}{nextLine}</span>
-                <small>{facts.join(' · ')}</small>
-                {accountOnly && onUpdateLead && (
-                  <div className="crm-ld__classify" role="group" aria-label={isAr ? 'حدّد نوع العميل' : 'Set the client type'}>
-                    <span>{isAr ? 'عايز إيه؟' : 'Wants to:'}</span>
-                    <button type="button" onClick={() => setClientType('buyer')}>{isAr ? 'مشتري' : 'Buyer'}</button>
-                    <button type="button" onClick={() => setClientType('seller')}>{isAr ? 'بائع / مالك' : 'Seller'}</button>
-                    <button type="button" onClick={() => setClientType('broker')}>{isAr ? 'وسيط' : 'Broker'}</button>
-                    <button type="button" onClick={() => setClientType('investor')}>{isAr ? 'مستثمر' : 'Investor'}</button>
-                  </div>
-                )}
+          <section className="crm-ld__hero" aria-label={isAr ? 'الصفقة' : 'The deal'}>
+            <div className="crm-ld__hero-top">
+              <p className="crm-ld__ask">
+                {dealValue > 0 && <strong><bdi>{shortMoney(dealValue, isAr)} {isAr ? 'ج.م' : 'EGP'}</bdi></strong>}
+                <span>{asks.length > 0 ? asks.join(' · ') : (dealValue > 0 ? '' : (isAr ? 'لسه مش معروف عايز إيه' : 'Request not known yet'))}</span>
+              </p>
+              <div className="crm-ld__outs">
+                <button type="button" className="crm-ld__side-chip" aria-pressed={currentColumn === 'inactive'} onClick={() => handleUpdateStatus('inactive')}>{isAr ? 'غير متفاعل' : 'Unresponsive'}</button>
+                <button type="button" className="crm-ld__side-chip is-lost" aria-pressed={currentColumn === 'lost' || lead.status === 'lost'} onClick={() => handleUpdateStatus('lost')}>{isAr ? 'خسارة' : 'Lost'}</button>
               </div>
-            </section>
-          )}
+            </div>
+            <div className={`crm-ld__path${outOfPath ? ' is-out' : ''}`} role="group" aria-label={isAr ? 'مراحل المسار' : 'Pipeline stages'}>
+              {stages.slice(0, 5).map((st, idx) => {
+                const isCurrent = currentColumn === st.id;
+                const isPassed = currentIdx > idx && !outOfPath;
+                return (
+                  <button
+                    type="button"
+                    key={st.id}
+                    className={`crm-ld__step${isCurrent ? ' is-current' : ''}${isPassed ? ' is-passed' : ''}`}
+                    aria-current={isCurrent ? 'step' : undefined}
+                    onClick={() => setNextStepConfig({ targetStage: st.id, channel: 'call' })}
+                    title={isAr ? st.label_ar : st.label_en}
+                  >
+                    {isPassed && <Check size={14} aria-hidden="true" />}
+                    <span>{(isAr && SHORT_STEPPER_LABELS[isSeller ? 'seller' : 'buyer']?.[st.id]) || (isAr ? st.label_ar : st.label_en)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className={`crm-ld__decide${signal ? ` is-${signal.tone}` : ''}`}>
+              {nextLine && <span className="crm-ld__decide-icon" aria-hidden="true">{signal ? <AlertTriangle size={18} /> : <CircleCheckBig size={18} />}</span>}
+              <div className="crm-ld__decide-text">
+                {nextLine && <strong>{isAr ? 'الخطوة الجاية: ' : 'Next: '}{nextLine}</strong>}
+                <small>{[nextLine && (signal ? `${signal.label}${signal.days ? (isAr ? ` ${signal.days} يوم` : ` ${signal.days}d`) : ''}` : (isAr ? 'ماشي في معاده' : 'On track')), ...facts].filter(Boolean).join(' · ')}</small>
+            {accountOnly && onUpdateLead && (
+              <div className="crm-ld__classify" role="group" aria-label={isAr ? 'حدّد نوع العميل' : 'Set the client type'}>
+                <span>{isAr ? 'عايز إيه؟' : 'Wants to:'}</span>
+                <button type="button" onClick={() => setClientType('buyer')}>{isAr ? 'مشتري' : 'Buyer'}</button>
+                <button type="button" onClick={() => setClientType('seller')}>{isAr ? 'بائع / مالك' : 'Seller'}</button>
+                <button type="button" onClick={() => setClientType('broker')}>{isAr ? 'وسيط' : 'Broker'}</button>
+                <button type="button" onClick={() => setClientType('investor')}>{isAr ? 'مستثمر' : 'Investor'}</button>
+              </div>
+            )}
+              </div>
+            </div>
+          </section>
+
           {linkedProperty && (linkedProperty.approval === 'rejected' || linkedProperty.status === 'rejected') && (
             <div className="crm-ld__rejected-banner">
               <div className="crm-ld__rejected-banner-text">
@@ -794,60 +854,11 @@ export default function LeadQuickDrawer({
             </div>
           )}
 
-          <section className="crm-ld__stage" aria-labelledby="crm-ld-stage">
-            <div className="crm-ld__stage-head">
-              <h3 id="crm-ld-stage" className="crm-ld__h">{isAr ? 'مسار الصفقة' : 'Deal Pipeline'}</h3>
-            </div>
-            <div className="crm-ld__stages">
-              <div className="crm-ld__stages-row" role="radiogroup" aria-label={isAr ? 'مراحل المسار' : 'Pipeline stages'}>
-                {stages.slice(0, 5).map((st, idx) => {
-                  const isCurrent = currentColumn === st.id;
-                  const currentIdx = stages.findIndex(s => s.id === currentColumn);
-                  const isPassed = currentIdx > idx && currentColumn !== 'lost' && currentColumn !== 'inactive';
-                  const shortText = (isAr && SHORT_STEPPER_LABELS[isSeller ? 'seller' : 'buyer']?.[st.id]) || (isAr ? st.label_ar : st.label_en);
-                  return (
-                    <button
-                      type="button"
-                      key={st.id}
-                      className={`crm-ld__stage-chip${isCurrent ? ' is-current' : ''}${isPassed ? ' is-passed' : ''}`}
-                      onClick={() => {
-                        setNextStepConfig({
-                          targetStage: st.id,
-                          channel: 'call'
-                        });
-                      }}
-                      title={isAr ? st.label_ar : st.label_en}
-                    >
-                      <span className="crm-ld__stage-num">{idx + 1}</span>
-                      <span>{shortText}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="crm-ld__stage-sides">
-                <button
-                  type="button"
-                  className={`crm-ld__side-chip${currentColumn === 'inactive' ? ' is-current' : ''}`}
-                  onClick={() => handleUpdateStatus('inactive')}
-                >
-                  {isAr ? 'غير متفاعل' : 'Unresponsive'}
-                </button>
-                <button
-                  type="button"
-                  className={`crm-ld__side-chip is-lost${currentColumn === 'lost' || lead.status === 'lost' ? ' is-current' : ''}`}
-                  onClick={() => handleUpdateStatus('lost')}
-                >
-                  {isAr ? 'خسارة' : 'Lost'}
-                </button>
-              </div>
-            </div>
-          </section>
-
           {inlineBlocker && (
             <div className="crm-ld__blocker">
               <div className="crm-ld__blocker-head">
                 <div className="crm-ld__blocker-title">
-                  <span>⚠️ {isAr ? 'مطلوب استكمال المخرج:' : 'Required deliverable:'}</span>
+                  <AlertTriangle size={16} aria-hidden="true" /><span>{isAr ? 'قبل ما ينتقل للمرحلة دي:' : 'Before this stage:'}</span>
                 </div>
                 <button
                   type="button"
@@ -855,7 +866,7 @@ export default function LeadQuickDrawer({
                   className="crm-ld__blocker-close"
                   aria-label={isAr ? 'إغلاق' : 'Close'}
                 >
-                  ✕
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
               <p className="crm-ld__blocker-msg">
@@ -877,7 +888,7 @@ export default function LeadQuickDrawer({
                     variant="primary"
                     onClick={handleApproveHighValue}
                   >
-                    {isAr ? 'اعتماد الصفقة رسمياً (د. محمود الباز) ✍️' : 'Approve Deal (Founder)'}
+                    {isAr ? 'اعتماد الصفقة رسمياً (د. محمود الباز)' : 'Approve Deal (Founder)'}
                   </Button>
                 )}
                 <Button
@@ -902,6 +913,7 @@ export default function LeadQuickDrawer({
             </div>
           )}
 
+          <div ref={tabsTop} className="crm-ld__tabs-top" />
           <Tabs
             label={isAr ? 'أقسام ملف العميل' : 'Client sections'}
             value={activeTab}
@@ -925,6 +937,11 @@ export default function LeadQuickDrawer({
               key={lead.id}
               activeRole={activeRole}
               onOpenClient={() => setActiveTab('client')}
+              convertAction={sellerFile && onConvertToProperty ? (
+                <Button variant="secondary" size="sm" icon={<Building size={16} aria-hidden="true" />} onClick={handleSafeConvertToProperty}>
+                  {hasActiveLinkedProperty ? (isAr ? 'تعديل العقار المربوط' : 'Edit linked listing') : (isAr ? 'حوّله لعقار' : 'To listing')}
+                </Button>
+              ) : null}
               lead={lead}
               egWhatsapp={hasRealPhone ? egWhatsapp : ''}
               handleLogCall={handleLogCall}
@@ -947,8 +964,13 @@ export default function LeadQuickDrawer({
 
           {activeTab === 'client' && (
             <div className="crm-ld__stack">
-              <ClientDetails key={lead.id} lead={lead} onUpdateLead={onUpdateLead} isAr={isAr} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} userRole={activeRole} />
+              <section className="crm-ld__block">
+                <ClientDetails key={lead.id} lead={lead} onUpdateLead={onUpdateLead} isAr={isAr} lang={isAr ? 'ar' : 'en'} triggerToast={triggerToast} userRole={activeRole} />
+              </section>
               <LeadCommissionBox key={`commission-${lead.id}`} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} />
+              {(activeRole === 'super_admin' || canDeleteLeads) && onDeleteLead && (
+                <Button variant="ghost" size="sm" className="crm-ld__delete" icon={<Trash2 size={16} aria-hidden="true" />} onClick={handleDelete}>{isAr ? 'حذف العميل نهائيًا' : 'Delete client'}</Button>
+              )}
             </div>
           )}
 
@@ -1031,6 +1053,7 @@ export default function LeadQuickDrawer({
           stages={stages}
           isAr={isAr}
           me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }}
+          beforeSave={checkBeforeSave}
           onSaved={(t, meta) => {
             setNextStepFor('');
             setNextStepConfig(null);
@@ -1079,15 +1102,19 @@ export default function LeadQuickDrawer({
             setDeliverableModalOpen(false);
             setInlineBlocker(null);
             if (onUpdateLead && targetLead) {
+              // «إغلاق» asks for more than one thing (the offer, then the contract and the price): the stage moves once all are in
+              const next = targetStatus ? validateStageTransition({ ...targetLead, ...fields }, targetStatus, { userRole: activeRole, isFounderApproved: targetLead.isFounderApproved || activeRole === 'super_admin' }) : { allowed: true };
               const nowIso = new Date().toISOString();
               await onUpdateLead(targetLead.id, {
                 ...fields,
-                ...(targetStatus ? { status: targetStatus, statusUpdatedAt: nowIso } : {}),
-                _bypassGate: true,
-                _forceStage: true,
+                ...(targetStatus && next.allowed ? { status: targetStatus, statusUpdatedAt: nowIso, _bypassGate: true, _forceStage: true } : {}),
                 lastActivityAt: nowIso
               }, targetLead.version);
-              triggerToast?.(isAr ? 'تم استكمال المخرج وتحديث المرحلة بنجاح' : 'Deliverable saved & stage updated', 'success');
+              if (next.allowed) triggerToast?.(isAr ? 'اتسجّل، والعميل اتنقل للمرحلة' : 'Saved and moved', 'success');
+              else {
+                setInlineBlocker({ targetStatus, deliverableKey: next.deliverableKey, missingDeliverable: next.missingDeliverable });
+                triggerToast?.(isAr ? 'اتسجّل. فاضل خطوة قبل النقل' : 'Saved. One more step before the move', 'info');
+              }
             }
           }}
         />

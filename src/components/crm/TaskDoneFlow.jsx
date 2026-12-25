@@ -4,7 +4,7 @@ import { useTasks } from '../../hooks/useTasks';
 import { updateTask, addTask } from '../../firebaseLazy';
 import { completion, parseTaskNote, nextRecurringDue, buildTask } from '../../utils/tasks';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
-import { OUTCOMES, STAGE_RULES, outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
+import { OUTCOMES, checkStageChange, isManagerRole, STAGE_RULES, outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
 import { lostReasonsFor, isSellerLead } from '../../utils/crmLeadViews';
 import { scheduleNextAttempt } from '../../utils/retryCall';
 import { validateStageTransition, handoffToCrmTask } from '../../services/stateMachineEngine';
@@ -132,6 +132,13 @@ export default function TaskDoneFlow({ task, lead, me, isAr = true, onUpdateLead
       <NextStepSheet
         lead={lead}
         outcomeId={outcomeId || 'task_done'}
+        beforeSave={({ newStage, lostReason }) => {
+          if (!newStage || newStage === lead.status) return '';
+          const gate = checkStageChange(lead, { status: newStage, ...(newStage === 'lost' ? { lostReason } : {}) }, { isManager: isManager ?? isManagerRole(activeRole) });
+          if (!gate.ok) return gate.message;
+          const v = validateStageTransition(lead, newStage, { userRole: activeRole, lostReason, isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin' });
+          return v.allowed ? '' : v.missingDeliverable;
+        }}
         me={me}
         isAr={isAr}
         onSaved={(t, meta = {}) => {

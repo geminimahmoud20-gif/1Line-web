@@ -1,14 +1,5 @@
 /* The clients list. Desk (LeadsTable): a row per client. Phone and tablet (LeadCard): a card per client. */
-
-/* A stage has one colour everywhere here: its pill, its dot and its track */
-.clt-row { --stage: var(--ui-info); --stage-tint: var(--ui-info-tint); }
-.clt-row[data-stage='contacted'] { --stage: var(--ui-violet); --stage-tint: var(--ui-violet-tint); }
-.clt-row[data-stage='site_visit'] { --stage: var(--ui-teal); --stage-tint: var(--ui-teal-tint); }
-.clt-row[data-stage='negotiating'] { --stage: var(--ui-warning); --stage-tint: var(--ui-warning-tint); }
-.clt-row[data-stage='closing'] { --stage: var(--ui-rose); --stage-tint: var(--ui-rose-tint); }
-.clt-row[data-stage='closed'] { --stage: var(--ui-success); --stage-tint: var(--ui-success-tint); }
-.clt-row[data-stage='lost'] { --stage: var(--ui-danger); --stage-tint: var(--ui-danger-tint); }
-.clt-row[data-stage='inactive'] { --stage: var(--ui-text-3); --stage-tint: var(--ui-surface-2); }
+.clt-row { cursor: pointer; transition: background-color var(--ui-dur-1) var(--ui-ease-out); }
 
 /* ── Table ── */
 .clt-wrap { background: var(--ui-surface); border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); box-shadow: var(--ui-sh-1); overflow-x: auto; container: clients / inline-size; }
@@ -19,7 +10,6 @@
 .clt.is-compact tbody td { padding-block: 9px; }
 .clt td.clt-client { min-width: 262px; }
 .clt tbody tr:last-child td { border-bottom: 0; }
-.clt-row { cursor: pointer; transition: background-color var(--ui-dur-1) var(--ui-ease-out); }
 tr.clt-row:hover { background: var(--ui-surface-hover); }
 tr.clt-row[data-selected] { background: var(--ui-info-tint); }
 .clt-row.is-kbd-active { outline: 2px solid var(--ui-info); outline-offset: -2px; }

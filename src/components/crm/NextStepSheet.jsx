@@ -1,21 +1,27 @@
-import { useId, useState, useMemo } from 'react';
-import { Modal, Button, Input, Badge } from '../ui';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { Modal, Button, Input } from '../ui';
 import { buildTask, dayKeyFrom, KINDS, dueFromPreset } from '../../utils/tasks';
 import { suggestNextStep, composeDue } from '../../utils/nextStep';
 import { isSellerLead, localDayKey, lostReasonsFor } from '../../utils/crmLeadViews';
 import { boardStagesFor } from '../../utils/leadPipeline';
 import { PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import { addTask } from '../../firebaseLazy';
-import { MessageSquare, Phone, Calendar, Building, FileText } from 'lucide-react';
+import { AlertTriangle, Building, Calendar, CircleEllipsis, FileText, MessageSquare, Phone } from 'lucide-react';
+import { cx } from '../ui/cx';
 import './lead-drawer.css';
+import './next-step.css';
 
 const CONTACT_CHANNELS = [
-  { id: 'whatsapp', label_ar: 'واتساب', label_en: 'WhatsApp', icon: <MessageSquare size={14} /> },
-  { id: 'call', label_ar: 'اتصال هاتف', label_en: 'Phone Call', icon: <Phone size={14} /> },
-  { id: 'visit', label_ar: 'معاينة ميدانية', label_en: 'Viewing', icon: <Calendar size={14} /> },
-  { id: 'meeting', label_ar: 'اجتماع في المكتب', label_en: 'Office Meeting', icon: <Building size={14} /> },
-  { id: 'note', label_ar: 'ملاحظة داخلية', label_en: 'Internal Note', icon: <FileText size={14} /> }
+  { id: 'whatsapp', label_ar: 'واتساب', label_en: 'WhatsApp', icon: <MessageSquare size={16} aria-hidden="true" /> },
+  { id: 'call', label_ar: 'اتصال هاتف', label_en: 'Phone Call', icon: <Phone size={16} aria-hidden="true" /> },
+  { id: 'visit', label_ar: 'معاينة ميدانية', label_en: 'Viewing', icon: <Calendar size={16} aria-hidden="true" /> },
+  { id: 'meeting', label_ar: 'اجتماع في المكتب', label_en: 'Office Meeting', icon: <Building size={16} aria-hidden="true" /> },
+  { id: 'note', label_ar: 'ملاحظة داخلية', label_en: 'Internal Note', icon: <FileText size={16} aria-hidden="true" /> }
 ];
+
+const QUICK_DAYS = [['today', 'النهارده', 'Today'], ['tomorrow', 'بكرة', 'Tomorrow'], ['3d', 'بعد 3 أيام', 'In 3 days'], ['week', 'الأسبوع الجاي', 'Next week'], ['2w', 'بعد أسبوعين', 'In 2 weeks'], ['month', 'بعد شهر', 'In a month']];
+const quickDay = (id) => (id === 'month' ? dayKeyFrom(Date.now(), 30) : id === '2w' ? dayKeyFrom(Date.now(), 14) : dueFromPreset(id));
+const KIND_ICONS = { call: Phone, whatsapp: MessageSquare, visit: Calendar, meeting: Building, docs: FileText };
 
 export default function NextStepSheet({
   lead,
@@ -25,6 +31,8 @@ export default function NextStepSheet({
   stages = [],
   me,
   isAr = true,
+  // Asked before anything is saved: a refusal's text stays here with what was typed; null means the caller took over
+  beforeSave,
   onSaved,
   onStageOnly,
   onSkip,
@@ -48,7 +56,7 @@ export default function NextStepSheet({
   const [contactNote, setContactNote] = useState('');
 
   // Lost deal state
-  const [lostReason, setLostReason] = useState('price');
+  const [lostReason, setLostReason] = useState(''); // chosen, never assumed: the reports count it
   const [lostNote, setLostNote] = useState('');
   const [scheduleTaskForLost, setScheduleTaskForLost] = useState(false);
 
@@ -73,21 +81,15 @@ export default function NextStepSheet({
   const [time, setTime] = useState(s?.time || '11:00');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const errorRef = useRef(null);
+  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
 
   const handleClose = () => {
     if (onClose) onClose();
     else if (onSkip) onSkip();
   };
 
-  const handlePresetDay = (presetId) => {
-    if (presetId === 'month') {
-      setDay(dayKeyFrom(Date.now(), 30));
-    } else if (presetId === '2w') {
-      setDay(dayKeyFrom(Date.now(), 14));
-    } else {
-      setDay(dueFromPreset(presetId));
-    }
-  };
+  const handlePresetDay = (presetId) => setDay(quickDay(presetId));
 
   const handleStageSelect = (stId) => {
     setSelectedStage(stId);
@@ -122,6 +124,12 @@ export default function NextStepSheet({
 
   const dueAt = composeDue(day, time, { needsTime: kind === 'visit' || kind === 'meeting' });
 
+  const refused = () => {
+    const why = beforeSave ? beforeSave({ newStage: selectedStage, lostReason: selectedStage === 'lost' ? lostReason : undefined }) : '';
+    if (why) setError(why);
+    return why !== '';
+  };
+
   // 1. Save Task AND update stage
   const save = async (e) => {
     e?.preventDefault();
@@ -144,6 +152,7 @@ export default function NextStepSheet({
       task = buildTask({ title: title || defaultTitle, dueAt, priority, kind, lead, me });
     }
 
+    if (refused()) return;
     setBusy(true);
 
     try {
@@ -169,6 +178,7 @@ export default function NextStepSheet({
       setError(isAr ? 'يرجى تحديد سبب خسارة الصفقة' : 'Please select a reason for the lost deal');
       return;
     }
+    if (refused()) return;
     setBusy(true);
     onStageOnly?.(selectedStage, {
       note: contactNote.trim(),
@@ -182,10 +192,9 @@ export default function NextStepSheet({
   const targetStageLabel = targetStageObj ? (isAr ? targetStageObj.label_ar : targetStageObj.label_en) : selectedStage;
 
   const isLostStage = selectedStage === 'lost';
-  const isInactiveStage = selectedStage === 'inactive';
-  const isClosedStage = selectedStage === 'closed';
-
-  const actionEmoji = isLostStage ? '' : (isInactiveStage ? '⏸️' : (isClosedStage ? '🏆' : '🚀'));
+  const saveLabel = isLostStage
+    ? (isAr ? 'سجّل الخسارة' : 'Confirm loss')
+    : selectedStage === currentStageId ? (isAr ? 'حفظ' : 'Save') : (isAr ? `حفظ ونقل إلى «${targetStageLabel}»` : `Save & move to ${targetStageLabel}`);
 
   return (
     <Modal
@@ -194,339 +203,107 @@ export default function NextStepSheet({
       onClose={handleClose}
       closeLabel={isAr ? 'إغلاق' : 'Close'}
       size="lg"
-      title={isAr ? 'تسجيل تواصل وتحديث مسار العميل' : 'Log Contact & Update Stage'}
-      description={lead?.name ? `${isAr ? 'للعميل: ' : 'For: '}${lead.name}` : ''}
+      title={isAr ? 'سجّل اللي حصل والخطوة الجاية' : 'Log the contact and the next step'}
+      description={lead?.name || ''}
       footer={(
         <div className="crm-nextstep__footer">
-          <Button variant="ghost" type="button" onClick={handleClose} disabled={busy} style={{ whiteSpace: 'nowrap' }}>
-            {isAr ? 'إلغاء' : 'Cancel'}
-          </Button>
+          <Button variant="ghost" onClick={handleClose} disabled={busy}>{isAr ? 'إلغاء' : 'Cancel'}</Button>
           <div className="crm-nextstep__footer-actions">
             {!isLostStage && (
-              <Button
-                variant="secondary"
-                type="button"
-                onClick={handleStageOnly}
-                disabled={busy}
-                title={isAr ? 'تغيير المرحلة بدون تسجيل خطوة قادمة' : 'Change stage without next step'}
-                style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
-              >
+              <Button variant="secondary" onClick={handleStageOnly} disabled={busy} title={isAr ? 'تغيير المرحلة بدون تسجيل خطوة قادمة' : 'Change stage without next step'}>
                 {isAr ? 'نقل المرحلة فقط' : 'Stage only'}
               </Button>
             )}
-            <Button
-              variant={isLostStage ? 'danger' : 'primary'}
-              type="submit"
-              form={formId}
-              disabled={busy}
-              title={isLostStage
-                ? (isAr ? 'تسجيل الخسارة ✖' : 'Confirm Loss')
-                : (isAr ? `حفظ ونقل إلى "${targetStageLabel}"` : `Save & Move to "${targetStageLabel}"`)}
-              style={{ minWidth: 0 }}
-            >
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {isLostStage
-                  ? (isAr ? 'تسجيل الخسارة ✖' : 'Confirm Loss')
-                  : (isAr ? `حفظ ونقل إلى "${targetStageLabel}" ${actionEmoji}` : `Save & Move to "${targetStageLabel}" ${actionEmoji}`)}
-              </span>
-            </Button>
+            <Button variant={isLostStage ? 'danger' : 'primary'} type="submit" form={formId} disabled={busy}>{saveLabel}</Button>
           </div>
         </div>
       )}
     >
-      <form id={formId} onSubmit={save} className="crm-nextstep" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        
-        {/* Section 1: What was done in contact */}
-        <div style={{ background: 'var(--ui-surface-2)', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--ui-line)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-            <span style={{ fontSize: 'var(--crm-text-xs)', fontWeight: 700, color: 'var(--ui-primary)' }}>
-              📞 {isAr ? 'أولاً: إيه اللي تم في التواصل؟' : '1. Contact Activity:'}
-            </span>
-            <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--ui-text-3)' }}>
-              {isAr ? '(الملاحظة اختيارية)' : '(Optional note)'}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '8px' }}>
+      <form id={formId} onSubmit={save} className="ns">
+        <fieldset className="ns__part">
+          <legend>{isAr ? 'اتواصلت معاه إزاي؟' : 'How did you reach them?'}</legend>
+          <div className="ns__chips">
             {CONTACT_CHANNELS.map((ch) => (
+              <button type="button" key={ch.id} className="ns__chip" aria-pressed={channel === ch.id} onClick={() => setChannel(ch.id)}>{ch.icon}{isAr ? ch.label_ar : ch.label_en}</button>
+            ))}
+          </div>
+          <textarea
+            className="ns__text"
+            value={contactNote}
+            onChange={(e) => setContactNote(e.target.value)}
+            aria-label={isAr ? 'ملاحظة عن التواصل' : 'Contact note'}
+            placeholder={isAr ? 'قال إيه؟ (اختياري)' : 'What did they say? (optional)'}
+            rows={2}
+          />
+        </fieldset>
+
+        <fieldset className="ns__part">
+          <legend>{isAr ? 'المرحلة' : 'Stage'}</legend>
+          <div className="ns__stages">
+            {stagesList.map((st) => (
               <button
                 type="button"
-                key={ch.id}
-                onClick={() => setChannel(ch.id)}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                  padding: '5px 10px',
-                  borderRadius: '6px',
-                  border: channel === ch.id ? '1px solid var(--ui-primary)' : '1px solid var(--ui-line)',
-                  background: channel === ch.id ? 'var(--ui-primary)' : 'var(--ui-surface)',
-                  color: channel === ch.id ? 'var(--ui-on-primary)' : 'var(--ui-text-2)',
-                  fontSize: 'var(--crm-text-xs)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.15s'
-                }}
+                key={st.id}
+                className={cx('ns__stage', st.id === 'lost' && 'is-lost', currentStageId === st.id && 'is-now')}
+                aria-pressed={selectedStage === st.id}
+                onClick={() => handleStageSelect(st.id)}
               >
-                {ch.icon}
-                <span>{isAr ? ch.label_ar : ch.label_en}</span>
+                {isAr ? st.label_ar : st.label_en}
+                {currentStageId === st.id && <small>{isAr ? 'دلوقتي' : 'now'}</small>}
               </button>
             ))}
           </div>
+        </fieldset>
 
-          <textarea
-            value={contactNote}
-            onChange={(e) => setContactNote(e.target.value)}
-            placeholder={isAr ? 'اكتب ملاحظة مختصرة عما تم في التواصل (اختياري)...' : 'Write what happened (optional)...'}
-            rows={2}
-            style={{
-              width: '100%',
-              padding: '7px 10px',
-              borderRadius: '6px',
-              border: '1px solid var(--ui-line-strong)',
-              background: 'var(--ui-surface-2)',
-              color: 'var(--ui-text)',
-              fontSize: 'var(--crm-text-xs)',
-              fontFamily: 'inherit',
-              resize: 'vertical',
-              boxSizing: 'border-box'
-            }}
-          />
-        </div>
-
-        {/* Section 2: Target Deal Stage Selector */}
-        <div style={{ background: 'var(--ui-surface)', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--ui-line)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-            <span style={{ fontSize: 'var(--crm-text-xs)', fontWeight: 700, color: 'var(--ui-primary)' }}>
-              🎯 {isAr ? 'ثانياً: نقل العميل لمرحلة جديدة (للأمام أو للخلف):' : '2. Move to Stage (Forward or Backward):'}
-            </span>
-            <Badge tone={isLostStage ? 'danger' : (isInactiveStage ? 'neutral' : (isClosedStage ? 'success' : 'accent'))}>
-              {targetStageLabel}
-            </Badge>
-          </div>
-
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(95px, 1fr))',
-            gap: '6px'
-          }}>
-            {stagesList.map((st, idx) => {
-              const isSelected = selectedStage === st.id;
-              const isCurrent = currentStageId === st.id;
-              const isLost = st.id === 'lost';
-              const isInactive = st.id === 'inactive';
-              return (
-                <button
-                  type="button"
-                  key={st.id}
-                  onClick={() => handleStageSelect(st.id)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '5px',
-                    padding: '7px 6px',
-                    borderRadius: '8px',
-                    border: isSelected
-                      ? (isLost ? '1.5px solid var(--ui-danger, var(--crm-danger))' : '1.5px solid var(--ui-primary)')
-                      : (isCurrent ? '1.5px dashed var(--ui-accent)' : '1px solid var(--ui-line)'),
-                    background: isSelected
-                      ? (isLost ? 'var(--ui-danger, var(--crm-danger))' : 'var(--ui-primary)')
-                      : (isCurrent ? 'rgba(14, 165, 233, 0.08)' : (isLost ? 'rgba(239, 68, 68, 0.04)' : 'var(--ui-surface-2)')),
-                    color: isSelected
-                      ? (isLost ? 'var(--ui-on-danger)' : 'var(--ui-on-primary)')
-                      : (isLost ? 'var(--ui-danger, var(--crm-danger))' : (isInactive ? 'var(--ui-text-3)' : 'var(--ui-text-2)')),
-                    fontSize: 'var(--crm-text-xs)',
-                    fontWeight: isSelected ? 700 : 600,
-                    cursor: 'pointer',
-                    boxShadow: isSelected ? '0 2px 8px rgba(11, 28, 54, 0.2)' : 'none',
-                    transition: 'all 0.15s ease',
-                    minWidth: 0
-                  }}
-                  title={isAr ? st.label_ar : st.label_en}
-                >
-                  <span style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '16px',
-                    height: '16px',
-                    borderRadius: '50%',
-                    fontSize: 'var(--crm-text-xs)',
-                    fontWeight: 800,
-                    background: isSelected ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.06)',
-                    color: isSelected ? 'var(--crm-on-dark)' : 'inherit',
-                    flexShrink: 0
-                  }}>
-                    {idx + 1}
-                  </span>
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {isAr ? st.label_ar : st.label_en}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Section 2.5: Lost reason selector if stage is lost */}
         {isLostStage && (
-          <div style={{
-            background: 'rgba(239, 68, 68, 0.05)',
-            padding: '12px 14px',
-            borderRadius: '10px',
-            border: '1.5px solid rgba(239, 68, 68, 0.25)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px'
-          }}>
-            <span style={{ fontSize: 'var(--crm-text-xs)', fontWeight: 700, color: 'var(--ui-danger, var(--crm-danger))' }}>
-              ⚠️ {isAr ? 'حدد سبب خسارة الصفقة (إلزامي للتحليل والتقارير):' : 'Select reason deal was lost (Required):'}
-            </span>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '6px' }}>
-              {lostReasonsFor(lead).map((r) => {
-                const checked = lostReason === r.id;
-                return (
-                  <label
-                    key={r.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '6px 10px',
-                      borderRadius: '6px',
-                      background: checked ? 'rgba(239, 68, 68, 0.12)' : 'var(--ui-surface)',
-                      border: checked ? '1px solid var(--ui-danger, var(--crm-danger))' : '1px solid var(--ui-line)',
-                      cursor: 'pointer',
-                      fontSize: 'var(--crm-text-xs)',
-                      fontWeight: checked ? 700 : 500,
-                      color: checked ? 'var(--ui-danger, var(--crm-danger))' : 'var(--ui-text-2)',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <input
-                      type="radio"
-                      name="nextStepLostReason"
-                      value={r.id}
-                      checked={checked}
-                      onChange={() => setLostReason(r.id)}
-                      style={{ accentColor: 'var(--ui-danger, var(--crm-danger))', margin: 0 }}
-                    />
-                    <span>{isAr ? r.ar : r.en}</span>
-                  </label>
-                );
-              })}
+          <fieldset className="ns__part is-lost">
+            <legend><AlertTriangle size={16} aria-hidden="true" />{isAr ? 'سبب الخسارة (لازم تختاره)' : 'Why was it lost? (required)'}</legend>
+            <div className="ns__reasons">
+              {lostReasonsFor(lead).map((r) => (
+                <label key={r.id} className="ns__reason">
+                  <input type="radio" name="nextStepLostReason" value={r.id} checked={lostReason === r.id} onChange={() => { setLostReason(r.id); setError(''); }} />
+                  <span>{isAr ? r.ar : r.en}</span>
+                </label>
+              ))}
             </div>
-
             <input
               type="text"
-              placeholder={isAr ? 'ملاحظة تفصيلية حول سبب الخسارة (اختياري)...' : 'Additional note on why deal was lost (optional)...'}
+              className="ns__text"
+              aria-label={isAr ? 'تفاصيل سبب الخسارة' : 'Loss details'}
+              placeholder={isAr ? 'تفاصيل أكتر (اختياري)' : 'More details (optional)'}
               value={lostNote}
               maxLength={300}
               onChange={(e) => setLostNote(e.target.value)}
-              style={{
-                width: '100%',
-                padding: '6px 10px',
-                borderRadius: '6px',
-                border: '1px solid var(--ui-line)',
-                fontSize: 'var(--crm-text-xs)',
-                boxSizing: 'border-box'
-              }}
             />
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-              <input
-                type="checkbox"
-                id="scheduleLostTask"
-                checked={scheduleTaskForLost}
-                onChange={(e) => setScheduleTaskForLost(e.target.checked)}
-                style={{ cursor: 'pointer' }}
-              />
-              <label htmlFor="scheduleLostTask" style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--ui-text-2)', cursor: 'pointer' }}>
-                {isAr ? 'جدولة تذكير أو مهمة قادمة رغم إغلاق العميل كخسارة' : 'Schedule a follow-up task anyway'}
-              </label>
-            </div>
-          </div>
+            <label className="ns__reason">
+              <input type="checkbox" checked={scheduleTaskForLost} onChange={(e) => setScheduleTaskForLost(e.target.checked)} />
+              <span>{isAr ? 'فكّرني بيه بعدين رغم الخسارة' : 'Remind me about them later anyway'}</span>
+            </label>
+          </fieldset>
         )}
 
-        {/* Section 3: Next Event / Action (Shown for normal stages or if requested for lost leads) */}
         {(!isLostStage || scheduleTaskForLost) && (
-          <div style={{ background: 'var(--ui-surface-2)', padding: '10px 14px', borderRadius: '10px', border: '1px solid var(--ui-line)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: 'var(--crm-text-xs)', fontWeight: 700, color: 'var(--ui-primary)' }}>
-                🗓️ {isAr ? 'ثالثاً: تسجيل الحدث القادم (المكالمة أو المعاينة أو الاجتماع):' : '3. Next Event (Call, Viewing, Meeting):'}
-              </span>
+          <fieldset className="ns__part">
+            <legend>{isAr ? 'الخطوة الجاية' : 'Next step'}</legend>
+            <div className="ns__chips">
+              {KINDS.map((k) => {
+                const Icon = KIND_ICONS[k.id] || CircleEllipsis;
+                return <button type="button" key={k.id} className="ns__chip" aria-pressed={kind === k.id} onClick={() => handleKindSelect(k.id)}><Icon size={16} aria-hidden="true" />{isAr ? k.ar : k.en}</button>;
+              })}
             </div>
-
-            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
-              {KINDS.map((k) => (
-                <button
-                  type="button"
-                  key={k.id}
-                  onClick={() => handleKindSelect(k.id)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    padding: '5px 10px',
-                    borderRadius: '6px',
-                    border: kind === k.id ? '1px solid var(--ui-primary)' : '1px solid var(--ui-line)',
-                    background: kind === k.id ? 'var(--ui-primary)' : 'var(--ui-surface)',
-                    color: kind === k.id ? 'var(--ui-on-primary)' : 'var(--ui-text-2)',
-                    fontSize: 'var(--crm-text-xs)',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    transition: 'all 0.15s'
-                  }}
-                >
-                  <span>{k.id === 'visit' ? '🚗' : (k.id === 'meeting' ? '🏢' : (k.id === 'call' ? '📞' : (k.id === 'whatsapp' ? '💬' : (k.id === 'docs' ? '📄' : '✨'))))}</span>
-                  <span>{isAr ? k.ar : k.en}</span>
-                </button>
-              ))}
+            <Input label={isAr ? 'العنوان' : 'Title'} value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} required />
+            <div className="ns__chips" role="group" aria-label={isAr ? 'مواعيد سريعة' : 'Quick dates'}>
+              {QUICK_DAYS.map(([id, ar, en]) => <button type="button" key={id} className="ns__chip is-day" aria-pressed={day === quickDay(id)} onClick={() => handlePresetDay(id)}>{isAr ? ar : en}</button>)}
             </div>
-
-            <Input
-              label={isAr ? 'عنوان الخطوة القادمة' : 'Event Title'}
-              value={title}
-              maxLength={140}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-
-            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', marginTop: '8px', marginBottom: '4px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--ui-text-3)' }}>{isAr ? 'الموعد السريع:' : 'Quick day:'}</span>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={() => handlePresetDay('today')}>{isAr ? 'النهارده' : 'Today'}</button>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={() => handlePresetDay('tomorrow')}>{isAr ? 'بكرة' : 'Tomorrow'}</button>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={() => handlePresetDay('3d')}>{isAr ? 'بعد ٣ أيام' : 'In 3 days'}</button>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={() => handlePresetDay('week')}>{isAr ? 'الأسبوع القادم' : 'Next week'}</button>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={() => handlePresetDay('2w')}>{isAr ? 'بعد أسبوعين' : 'In 2 weeks'}</button>
-              <button type="button" className="ui-btn ui-btn--secondary ui-btn--xs" onClick={() => handlePresetDay('month')}>{isAr ? 'بعد شهر' : 'In 1 month'}</button>
+            <div className="ns__when">
+              <Input type="date" label={isAr ? 'اليوم' : 'Day'} value={day} min={dayKeyFrom()} onChange={(e) => setDay(e.target.value)} required />
+              <Input type="time" label={isAr ? 'الساعة' : 'Time'} value={time} onChange={(e) => setTime(e.target.value)} />
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '8px' }}>
-              <Input
-                type="date"
-                label={isAr ? 'تاريخ التنفيذ' : 'Day'}
-                value={day}
-                min={dayKeyFrom()}
-                onChange={(e) => setDay(e.target.value)}
-                required
-              />
-              <Input
-                type="time"
-                label={isAr ? 'الساعة' : 'Time'}
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-              />
-            </div>
-          </div>
+          </fieldset>
         )}
 
-        {error && <p style={{ color: 'var(--ui-danger)', margin: 0, fontSize: 'var(--crm-text-xs)', fontWeight: 600 }}>{error}</p>}
+        {error && <p ref={errorRef} className="ns__error" role="alert">{error}</p>}
       </form>
     </Modal>
   );
 }
-
-

@@ -1,14 +1,8 @@
-import { useSyncExternalStore } from 'react';
 import { Eye } from 'lucide-react';
-import { isPhoneMasked, isRevealable, maskDigits, revealPhone, subscribePhoneReveal, phoneRevealVersion } from '../../utils/phoneReveal';
+import { usePhoneMasked } from '../../hooks/usePhoneMasked';
+import { isRevealable, maskDigits, revealPhone } from '../../utils/phoneReveal';
 import { auditPhoneReveal } from '../../utils/contactAudit';
 import './phone-reveal.css';
-
-/** Re-render when the policy changes or a reveal runs out */
-function usePhoneMasked(leadId) {
-  useSyncExternalStore(subscribePhoneReveal, phoneRevealVersion, phoneRevealVersion);
-  return isPhoneMasked(leadId);
-}
 
 /**
  * A client's number as text: masked until «إظهار» (logged), plain after.

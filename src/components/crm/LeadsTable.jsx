@@ -17,6 +17,7 @@ import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { leadSituation } from '../../utils/leadSituation';
 import { guardStage, lastOutcomeLabel, outcomesOf } from '../../utils/stageGate';
 import { generatePlaybookTasksForStage } from '../../utils/tasks';
+import './stage-colors.css';
 import './leads-table.css';
 
 const nowIso = () => new Date().toISOString();

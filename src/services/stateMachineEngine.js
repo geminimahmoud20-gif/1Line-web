@@ -3,7 +3,7 @@
 // Implements Dr. Mahmoud Elbaz / 1Line Official Company Playbook rules.
 
 import { createHandoffTask } from '../models/schema.js';
-import { LOST_REASONS, isSellerLead } from '../utils/crmLeadViews.js';
+import { LOST_REASONS, isSellerLead, parseMoney } from '../utils/crmLeadViews.js';
 
 export const HIGH_VALUE_DEAL_THRESHOLD = 5_000_000; // 5 Million EGP threshold requires Founder Sign-off
 
@@ -208,7 +208,7 @@ export function validateStageTransition(lead, targetStageId, context = {}) {
       }
 
       // High value threshold check: if seller deal >= 5M, founder escalation is mandatory
-      const expectedValue = details.askingPrice || details.expectedPrice || lead.expectedValue || context.offerValue || 0;
+      const expectedValue = [details.askingPrice, details.expectedPrice, lead.expectedValue, context.offerValue].map(parseMoney).find(Boolean) || 0;
       if (expectedValue >= HIGH_VALUE_DEAL_THRESHOLD) {
         const isFounderApproved = context.isFounderApproved || context.userRole === 'super_admin';
         if (!isFounderApproved) {
@@ -301,8 +301,8 @@ export function validateStageTransition(lead, targetStageId, context = {}) {
     }
 
     // High value threshold check: if deal >= 5M, founder escalation is mandatory
-    const rawVal = lead.details?.budget ?? lead.budget ?? lead.propertyPrice ?? lead.expectedValue ?? context.offerValue ?? 0;
-    const expectedValue = typeof rawVal === 'number' ? rawVal : (Number(String(rawVal).replace(/[^0-9.]/g, '')) || 0);
+    // parseMoney: «7.5 مليون» used to count as 7.5 and pass without the approval
+    const expectedValue = [lead.details?.budget, lead.budget, lead.propertyPrice, lead.expectedValue, context.offerValue].map(parseMoney).find(Boolean) || 0;
     if (expectedValue >= HIGH_VALUE_DEAL_THRESHOLD) {
       const isFounderApproved = context.isFounderApproved || context.userRole === 'super_admin';
       if (!isFounderApproved) {
