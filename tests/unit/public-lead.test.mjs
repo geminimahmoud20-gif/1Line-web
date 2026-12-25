@@ -8,14 +8,14 @@ const opts = (fetchImpl, token = 'tok') => ({ fetchImpl, getToken: async () => t
 test('a saved request returns the server id and sends the token with it', async () => {
   let sent;
   const r = await submitPublicLead({ name: 'أحمد' }, opts(async (url, init) => { sent = { url, body: JSON.parse(init.body) }; return res(200, { ok: true, id: 'abc' }); }));
-  assert.deepEqual(r, { status: 'saved', id: 'abc', duplicate: false });
+  assert.deepEqual(r, { status: 'saved', id: 'abc', duplicate: false, handled: false });
   assert.equal(sent.url, '/api/lead');
   assert.deepEqual(sent.body, { lead: { name: 'أحمد' }, token: 'tok' });
 });
 
 test('a server-side fold into an open request comes back flagged as a duplicate', async () => {
-  const r = await submitPublicLead({ name: 'أحمد' }, opts(async () => res(200, { ok: true, id: 'old1', duplicate: true })));
-  assert.deepEqual(r, { status: 'saved', id: 'old1', duplicate: true });
+  const r = await submitPublicLead({ name: 'أحمد' }, opts(async () => res(200, { ok: true, id: 'old1', duplicate: true, handled: true })));
+  assert.deepEqual(r, { status: 'saved', id: 'old1', duplicate: true, handled: true });
 });
 
 test('every failure is «unavailable» so the caller can save the old way', async () => {

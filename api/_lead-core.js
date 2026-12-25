@@ -21,10 +21,10 @@ const FORBIDDEN = new Set([
   '_cloud', '_inlineContact', 'queuedAt', 'syncTries',
   // The stage is the server's to decide (asVisitorLead below). A form that names one is still a real client: refusing
   // it lost every booked viewing, because pages opened before a fix keep sending the old value
-  'status', 'stageHistory'
+  'status', 'stageHistory',
+  // The team is chosen on the server (api/_route-core.js)
+  'assignedTo', 'activities', 'routingReason_ar', 'routingReason_en', 'autoAssigned', 'assignedAt', 'claimedAt', 'mergedInto', 'archivedAt'
 ]);
-// The site routes a request to a team's desk itself (utils/leadRoutingEngine): keep a plausible desk name, never anything else
-const DESK_RE = /^[\p{L}\p{N} .'_-]{1,60}$/u;
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const digits = (s) => String(s ?? '').replace(/\D/g, '');
@@ -56,7 +56,6 @@ export function sanitizePublicLead(input) {
     }
   }
 
-  if (lead.assignedTo !== undefined && !(typeof lead.assignedTo === 'string' && DESK_RE.test(lead.assignedTo))) lead.assignedTo = 'Unassigned';
   const name = typeof lead.name === 'string' ? lead.name.trim() : '';
   if (name.length < LEAD_LIMITS.nameMin || name.length > LEAD_LIMITS.nameMax) return { ok: false, error: 'bad-name' };
   // Same keyboard-mash check the site's own forms run client-side (src/utils/contactValidation.js) —

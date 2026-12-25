@@ -1,10 +1,11 @@
 // =============================================================
 //  Vercel Function: save a request a visitor sent from the website (the public forms).
 //    POST { lead, token }   token = a Cloudflare Turnstile token (when Turnstile is set up)
-//    → 200 { ok: true, id } | 4xx { error } (a rejected request: do not retry) | 5xx / 503 (try the old way)
+//    → 200 { ok: true, id, handled: true } | 4xx { error } (a rejected request: do not retry) | 5xx / 503 (try the old way)
 //  The browser used to write the lead straight into Firestore, which let any script flood the CRM.
 //  Here the server checks the visitor (Turnstile, per-address limits, field rules) and writes the lead and
-//  its lead_contacts doc in one commit with the service account.
+//  its lead_contacts doc in one commit with the service account. The server also picks the team, gives the client to
+//  a salesperson and alerts the team, after answering: a visitor who leaves for WhatsApp at once loses none of it.
 //
 //  Environment (Vercel → Settings → Environment Variables):
 //    FIREBASE_SERVICE_ACCOUNT — the service account JSON (same key as api/assign.js)
@@ -17,8 +18,15 @@ import { toFirestore } from './_merge-core.js';
 import { mergeIntoOpen } from './_merge-run.js';
 import { createRateLimiter, clientIp } from './_rate-limit.js';
 import { sanitizePublicLead, verifyTurnstile } from './_lead-core.js';
+import { routeVisitorLead } from './_route-core.js';
+import { inBackground, canRunInBackground } from './_background.js';
+import { assignLead } from './assign.js';
+import { alertLead } from './notify.js';
+import { isAccountLead } from '../src/utils/crmLeadViews.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
+// The team's alert waits at most this long to learn who got the client
+const ASSIGN_WAIT_MS = 6000;
 const limitIp = createRateLimiter({ max: 6, windowMs: 10 * 60 * 1000 });
 const limitPhone = createRateLimiter({ max: 3, windowMs: 10 * 60 * 1000 });
 const limitAll = createRateLimiter({ max: 400, windowMs: 60 * 60 * 1000 });
@@ -69,7 +77,7 @@ const sameSite = (request) => {
 const newId = () => randomBytes(15).toString('base64url').slice(0, 20);
 
 export function GET() {
-  return json(200, { ok: Boolean(serviceAccount()?.private_key), turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY) });
+  return json(200, { ok: Boolean(serviceAccount()?.private_key), turnstile: Boolean(process.env.TURNSTILE_SECRET_KEY), background: canRunInBackground() });
 }
 
 export async function POST(request) {
@@ -101,17 +109,18 @@ export async function POST(request) {
     const projectId = sa.project_id || FIREBASE_PROJECT_ID;
     const root = `projects/${projectId}/databases/(default)/documents`;
     const id = newId();
-    const desk = clean.lead.assignedTo || 'Unassigned';
     const fields = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, toFirestore(v)]));
     const fs = async (method, path, payload) => fetch(`https://firestore.googleapis.com/v1/${root}${path.startsWith(':') ? '' : '/'}${path}`, {
       method,
       headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
       body: payload ? JSON.stringify(payload) : undefined
     });
+    const { lead, unitAgent } = await routeVisitorLead({ fs, lead: clean.lead });
+    const desk = lead.assignedTo;
     const res = await fs('POST', ':commit', {
       writes: [
         {
-          update: { name: `${root}/leads/${id}`, fields: fields({ ...clean.lead, assignedTo: desk }) },
+          update: { name: `${root}/leads/${id}`, fields: fields(lead) },
           updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
           currentDocument: { exists: false }
         },
@@ -128,23 +137,48 @@ export async function POST(request) {
 
     // The same client filling a second form while an earlier request of theirs is still open is one
     // client, not two CRM cards (api/_merge-core.js — the rule staff already trigger by hand with
-    // «دمج كل المكرر»). Fold it in right now, in this same request: the browser's own fire-and-forget
-    // call to api/assign (src/services/staffNotify.js) waits 2.5s and is routinely lost the moment a
-    // visitor is sent straight on to WhatsApp, which is exactly how these duplicates piled up.
+    // «دمج كل المكرر»). Folded in before answering, so the visitor is told they already have a request.
     let duplicateOf = null;
+    let savedAt = new Date().toISOString();
     try {
       const commit = await res.json();
+      // The database's own time, so of two forms sent together exactly one is the earlier
+      savedAt = commit?.writeResults?.[0]?.transformResults?.[0]?.timestampValue || savedAt;
       const setting = await fs('GET', 'settings/automation');
       const mergeOn = setting.ok ? ((await setting.json())?.fields?.mergeRepeat?.booleanValue !== false) : true;
       if (mergeOn) {
-        const mergeLead = { ...clean.lead, assignedTo: desk, phone: clean.contact.phone, whatsapp: clean.contact.whatsapp, createdAt: new Date().toISOString() };
+        const mergeLead = { ...lead, phone: clean.contact.phone, whatsapp: clean.contact.whatsapp, createdAt: savedAt };
         const doc = { updateTime: commit?.writeResults?.[0]?.updateTime };
         duplicateOf = await mergeIntoOpen({ fs, id, lead: mergeLead, doc });
       }
     } catch (error) {
       console.error('lead: merge check failed', error?.message);
     }
-    return json(200, duplicateOf ? { ok: true, id: duplicateOf, duplicate: true } : { ok: true, id });
+    await inBackground(async () => {
+      // The team first, so the alert names who has the client; the alert does not wait for it if that fails
+      // or takes long. A request that joined an open file nobody owns yet gets that file an owner.
+      // Two forms sent together may each have been saved before the other could be seen: assignLead looks once more.
+      let openId = duplicateOf || '';
+      const work = (async () => {
+        const out = await assignLead({ sa, id: openId || id, merged: Boolean(openId), unitAgent });
+        if (!out.into) return out;
+        openId = out.into;
+        return assignLead({ sa, id: openId, merged: true, unitAgent });
+      })().catch((e) => { console.error('lead: assign failed', e?.message); return null; });
+      let timer;
+      const who = await Promise.race([work, new Promise((r) => { timer = setTimeout(r, ASSIGN_WAIT_MS, null); })]);
+      clearTimeout(timer);
+      // An account made right after a form joins that form's file: nothing new to tell the team
+      if (!(openId && isAccountLead(lead))) {
+        const sent = await alertLead(id, {
+          data: { ...lead, assignedTo: who?.team || (openId ? '' : desk), ownerName: who?.owner || '' },
+          contact: clean.contact, createdAtMs: Date.parse(savedAt), openId
+        });
+        if (sent && sent.status !== 200) console.error('lead: alert', sent.status);
+      }
+      await work;
+    }, 'lead: follow-up');
+    return json(200, duplicateOf ? { ok: true, id: duplicateOf, duplicate: true, handled: true } : { ok: true, id, handled: true });
   } catch (error) {
     console.error('lead: failed', error?.message);
     return json(502, { error: 'save-failed' });

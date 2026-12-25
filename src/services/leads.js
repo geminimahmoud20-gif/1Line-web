@@ -5,7 +5,7 @@ import { arrayUnion, collection, getDocs, getDocsFromServer, getDoc, doc, query,
 import { writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
-import { notifyStaff, requestAutoAssign } from './staffNotify.js';
+import { notifyStaff, requestAutoAssign, isStaffClaims } from './staffNotify.js';
 import { submitPublicLead } from './publicLead.js';
 import { asVisitorLead } from '../utils/visitorLead.js';
 import { phoneVariants } from '../utils/phoneVariants.js';
@@ -55,12 +55,14 @@ const createdMillis = (lead) => {
 const writeLead = async (rawLead, extra = {}) => {
   // A visitor's request goes through /api/lead first (Turnstile + limits + one commit on the server);
   // staff, a page without server functions, or any failure there fall back to the direct write below.
-  if (!auth?.currentUser && typeof window !== 'undefined' && window.location.protocol === 'https:') {
+  // A client signed in to their own account is a visitor too.
+  const isVisitor = !auth?.currentUser || await getUserClaims(auth.currentUser).then((c) => !isStaffClaims(c), () => false);
+  if (isVisitor && typeof window !== 'undefined' && window.location.protocol === 'https:') {
     const fields = Object.fromEntries(Object.entries({ ...rawLead, ...extra }).filter(([k, v]) => v !== undefined && !CLIENT_ONLY_FIELDS.includes(k)));
     const sent = await submitPublicLead(fields);
     if (sent.status === 'saved') {
-      notifyStaff('leads', sent.id);
-      requestAutoAssign(sent.id);
+      // A server that does not do it itself yet (a page newer than the function): ask as before
+      if (!sent.handled) { notifyStaff('leads', sent.id); requestAutoAssign(sent.id); }
       return { ...rawLead, id: sent.id, duplicate: sent.duplicate };
     }
     // The server already has a request from this same phone within the last few minutes (someone
@@ -84,7 +86,7 @@ const writeLead = async (rawLead, extra = {}) => {
     requestAutoAssign(id);
     return { ...rawLead, id };
   };
-  const first = auth?.currentUser ? asSent : asVisitorLead(asSent);
+  const first = isVisitor ? asVisitorLead(asSent) : asSent;
   const appId = rawLead?.id;
   if (appId !== undefined && appId !== null && appId !== '') {
     try {

@@ -17,17 +17,18 @@ const ms = (v) => {
 const createdMs = (l) => ms(l?.createdAt || l?.timestamp);
 
 /** Is this earlier request still open, so a new one from the same person belongs to it */
-export function isOpenEarlier(earlier, incoming) {
+export function isOpenEarlier(earlier, incoming, earlierId = '', incomingId = '') {
   if (!earlier || earlier.isArchived || earlier.mergedInto || CLOSED.includes(earlier.status)) return false;
   const a = createdMs(earlier);
   const b = createdMs(incoming);
-  // Strictly earlier: two forms sent together never swallow each other
-  return Boolean(a) && Boolean(b) && a < b;
+  // Strictly earlier: two forms sent together never swallow each other. In the same millisecond the ids decide, so
+  // exactly one of them joins the other
+  return Boolean(a) && Boolean(b) && (a < b || (a === b && Boolean(earlierId) && String(earlierId) < String(incomingId)));
 }
 
 /** The open request the new one joins (the most recent open one), or null */
-export function pickPrimary(earlier = [], incoming) {
-  const open = earlier.filter((e) => isOpenEarlier(e.data, incoming));
+export function pickPrimary(earlier = [], incoming, incomingId = '') {
+  const open = earlier.filter((e) => isOpenEarlier(e.data, incoming, incomingId ? e.id : '', incomingId));
   open.sort((x, y) => createdMs(y.data) - createdMs(x.data));
   return open[0] || null;
 }

@@ -1,6 +1,7 @@
 // =============================================================
 //  Vercel Function: give a client who just arrived from the website to a salesperson.
-//    POST { id }  (sent by src/services/staffNotify.js right after the lead is saved)
+//    POST { id }  (sent by src/services/staffNotify.js for a request the browser had to save itself;
+//                 api/lead.js calls assignLead directly for the ones it saves)
 //  Picks the person on the lead's team with the fewest open clients (api/_assign-core.js) and writes
 //  the owner fields on the lead, the same ones the CRM's «تعيين» writes. Only a fresh, still-new
 //  client nobody owns is touched; anything else answers { assigned: false }. The browser can't do
@@ -19,6 +20,7 @@ import { createRateLimiter, clientIp } from './_rate-limit.js';
 import { cadenceTasks } from '../src/utils/followUpCadence.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
+const WRITE_TRIES = 3;
 const limitIp = createRateLimiter({ max: 40, windowMs: 10 * 60 * 1000 });
 const limitAll = createRateLimiter({ max: 600, windowMs: 60 * 60 * 1000 });
 
@@ -67,6 +69,180 @@ const sameSite = (request) => {
   }
 };
 
+/**
+ * Gives one fresh client to a salesperson: { assigned: true, tasks } or { assigned: false, reason }, with the client's
+ * team and owner as they stand ({ team, owner }) once the record was read.
+ * Called by the route below and by api/lead.js right after it saves a request.
+ * merged: the caller already looked for an open request of the same client. unitAgent: who the listing names.
+ */
+export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
+  const projectId = sa.project_id || FIREBASE_PROJECT_ID;
+  const base = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
+  const fs = async (method, path, payload) => fetch(`${base}${path.startsWith(':') ? '' : '/'}${path}`, {
+    method,
+    headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
+    body: payload ? JSON.stringify(payload) : undefined
+  });
+  const auth = async (method, path, payload) => fetch(`https://identitytoolkit.googleapis.com/v1/projects/${projectId}/${path}`, {
+    method,
+    headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
+    body: payload ? JSON.stringify(payload) : undefined
+  });
+
+  // The owner can switch this off (CRM → الأتمتة): settings/automation { autoAssign: false }, and the
+  // follow-up tasks separately with { cadence: false }
+  const setting = await fs('GET', 'settings/automation');
+  const flags = setting.ok ? ((await setting.json())?.fields || {}) : {};
+  const assignOn = flags.autoAssign?.booleanValue !== false;
+  const mergeOn = flags.mergeRepeat?.booleanValue !== false;
+  const cadenceOn = flags.cadence?.booleanValue !== false;
+
+  const res = await fs('GET', `leads/${encodeURIComponent(id)}`);
+  if (res.status === 404) return { assigned: false, reason: 'not-saved-yet' };
+  if (!res.ok) throw new Error(`read ${res.status}`);
+  let doc = await res.json();
+  let lead = plain(doc);
+  const now = () => ({ team: lead.assignedTo || '', owner: lead.ownerName || '' });
+  if (!eligible(lead)) return { assigned: false, reason: 'not-eligible', ...now() };
+
+  // The same person filling a second form while their first request is still open: the new request goes into
+  // that client's timeline and this record is archived (never deleted). Any failure falls through to a normal lead.
+  if (mergeOn && !merged) {
+    const into = await mergeIntoOpen({ fs, id, lead: await withContact({ fs, plain, id, lead }), doc });
+    if (into) return { assigned: false, merged: true, into };
+  }
+  if (!assignOn) return { assigned: false, reason: 'off', ...now() };
+
+  const store = teamStore(auth, staffRegistry(fs), accessStore(fs), fs);
+  const [members, config] = await Promise.all([store.listMembers(), store.getAccess()]);
+  const sellers = sellersOf(members);
+  if (!sellers.length) return { assigned: false, reason: 'no-sellers', ...now() };
+
+  // Each person's load (open clients, the untouched ones counting extra). A COUNT query bills one read per
+  // thousand entries, so this is about two reads a person instead of reading their clients one by one.
+  const countOf = async (uid, stages, archivedOnly = false) => {
+    const stageFilter = stages.length === 1
+      ? { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: stages[0] } } }
+      : { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN', value: { arrayValue: { values: stages.map((v) => ({ stringValue: v })) } } } };
+    const filters = [
+      { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: { stringValue: uid } } },
+      stageFilter
+    ];
+    if (archivedOnly) {
+      filters.push({ fieldFilter: { field: { fieldPath: 'isArchived' }, op: 'EQUAL', value: { booleanValue: true } } });
+    }
+    const q = await fs('POST', ':runAggregationQuery', {
+      structuredAggregationQuery: {
+        structuredQuery: {
+          from: [{ collectionId: 'leads' }],
+          where: { compositeFilter: { op: 'AND', filters } }
+        },
+        aggregations: [{ alias: 'n', count: {} }]
+      }
+    });
+    if (!q.ok) throw new Error(`count ${q.status}`);
+    const rows = await q.json();
+    return Number(rows?.[0]?.result?.aggregateFields?.n?.integerValue || 0);
+  };
+  // The old way (reading each person's clients): only if the count query is refused
+  const readCounts = async (uid) => {
+    const q = await fs('POST', ':runQuery', {
+      structuredQuery: {
+        from: [{ collectionId: 'leads' }],
+        where: { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: { stringValue: uid } } },
+        select: { fields: [{ fieldPath: 'status' }, { fieldPath: 'isArchived' }] },
+        limit: MAX_OPEN_COUNT
+      }
+    });
+    if (!q.ok) throw new Error(`count ${q.status}`);
+    const open = (await q.json()).map((r) => r.document && plain(r.document)).filter((d) => d && !d.isArchived && OPEN_STAGES.includes(d.status || 'new'));
+    return { open: open.length, fresh: open.filter((d) => !d.status || d.status === 'new').length };
+  };
+  const counts = {};
+  for (const s of sellers) {
+    let c;
+    try {
+      const [allOpen, archOpen, allFresh, archFresh] = await Promise.all([
+        countOf(s.uid, OPEN_STAGES),
+        countOf(s.uid, OPEN_STAGES, true),
+        countOf(s.uid, ['new']),
+        countOf(s.uid, ['new'], true)
+      ]);
+      c = { open: Math.max(0, allOpen - archOpen), fresh: Math.max(0, allFresh - archFresh) };
+    } catch { c = await readCounts(s.uid); }
+    counts[s.uid] = loadOf(c);
+  }
+
+  // A client who already asked before (same phone) goes back to their owner, and the new request is linked to the
+  // earlier one. Any failure here just falls back to the fewest-clients rule.
+  const returning = await lookupReturning({ fs, plain, lead: await withContact({ fs, plain, id, lead }), id, sellers });
+
+  // A listing that names its own salesperson sends its requests to them
+  const named = unitAgent.startsWith('user:') ? sellers.find((m) => m.uid === unitAgent.slice(5)) : null;
+  const seller = returning?.seller || named || chooseSeller(lead, sellers, counts, config?.teams || []);
+  if (!seller) return { assigned: false, reason: 'no-match', ...now() };
+
+  const fields = {
+    ...ownerFields(seller, lead),
+    ...(returning ? { returningClient: true, previousLeadId: returning.previousLeadId } : {})
+  };
+  const mask = Object.keys(fields).map((f) => `updateMask.fieldPaths=${f}`).join('&');
+  // Only if nobody changed the lead since it was read (another assignment, a staff edit)
+  // A second form of the same client may have joined this one meanwhile: read again, and if it still has no owner try again.
+  let write;
+  for (let i = 1; ; i += 1) {
+    write = await fs('PATCH', `leads/${encodeURIComponent(id)}?${mask}&currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}`, {
+      fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)]))
+    });
+    if (![400, 409, 412].includes(write.status)) break;
+    const again = i < WRITE_TRIES ? await fs('GET', `leads/${encodeURIComponent(id)}`) : null;
+    if (!again?.ok) return { assigned: false, reason: 'taken', ...now() };
+    doc = await again.json();
+    lead = plain(doc);
+    if (!eligible(lead)) return { assigned: false, reason: 'taken', ...now() };
+  }
+  if (!write.ok) throw new Error(`write ${write.status}`);
+  // The audit log: written here with the service account, as «النظام» (no staff member did it)
+  const nowIso = new Date().toISOString();
+  const entry = {
+    actorId: 'system', actorUid: 'system', actorEmail: 'auto-assign',
+    action: 'LEAD_AUTO_ASSIGNED', type: 'LEAD_AUTO_ASSIGNED', actionType: 'LEAD_AUTO_ASSIGNED',
+    entityType: 'leads', targetCollection: 'leads', entityId: id, targetId: id,
+    createdAt: nowIso
+  };
+  const log = await fs('POST', 'audit_logs', {
+    fields: {
+      ...Object.fromEntries(Object.entries(entry).map(([k, v]) => [k, { stringValue: v }])),
+      timestamp: { timestampValue: nowIso },
+      details: { mapValue: { fields: { to: { stringValue: fields.ownerName }, team: { stringValue: fields.assignedTo }, returning: { booleanValue: Boolean(returning) } } } }
+    }
+  });
+  if (!log.ok) console.error('assign: audit entry not written', log.status);
+  // The contact record carries the team too, so the new owner's team sees the phone
+  if (fields.assignedTo !== lead.assignedTo) {
+    const c = await fs('PATCH', `lead_contacts/${encodeURIComponent(id)}?updateMask.fieldPaths=assignedTo`, { fields: { assignedTo: { stringValue: fields.assignedTo } } });
+    if (!c.ok && c.status !== 404) console.error('assign: contact desk not updated', c.status);
+  }
+  // The first week's follow-up as tasks for the new owner. Created once (a retry finds them), and a failure
+  // here never undoes the assignment.
+  let tasks = 0;
+  if (cadenceOn) {
+    try {
+      const seller_ = { uid: seller.uid, name: fields.ownerName };
+      for (const { id: taskId, task } of cadenceTasks({ lead: { ...lead, id }, seller: seller_ })) {
+        const t = await fs('PATCH', `crm_tasks/${encodeURIComponent(taskId)}?currentDocument.exists=false`, {
+          fields: Object.fromEntries(Object.entries(task).map(([k, v]) => [k, toValue(v)]))
+        });
+        if (t.ok) tasks += 1;
+        else if (t.status !== 409 && t.status !== 412 && t.status !== 400) console.error('assign: follow-up task not written', t.status);
+      }
+    } catch (e) {
+      console.error('assign: follow-up tasks failed:', e?.message || e);
+    }
+  }
+  return { assigned: true, tasks, team: fields.assignedTo, owner: fields.ownerName };
+}
+
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
 
 export async function POST(request) {
@@ -81,159 +257,9 @@ export async function POST(request) {
   if (!ID_RE.test(id)) return json(400, { error: 'bad-request' });
 
   try {
-    const projectId = sa.project_id || FIREBASE_PROJECT_ID;
-    const base = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
-    const fs = async (method, path, payload) => fetch(`${base}${path.startsWith(':') ? '' : '/'}${path}`, {
-      method,
-      headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
-      body: payload ? JSON.stringify(payload) : undefined
-    });
-    const auth = async (method, path, payload) => fetch(`https://identitytoolkit.googleapis.com/v1/projects/${projectId}/${path}`, {
-      method,
-      headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
-      body: payload ? JSON.stringify(payload) : undefined
-    });
-
-    // The owner can switch this off (CRM → الأتمتة): settings/automation { autoAssign: false }, and the
-    // follow-up tasks separately with { cadence: false }
-    const setting = await fs('GET', 'settings/automation');
-    const flags = setting.ok ? ((await setting.json())?.fields || {}) : {};
-    const assignOn = flags.autoAssign?.booleanValue !== false;
-    const mergeOn = flags.mergeRepeat?.booleanValue !== false;
-    const cadenceOn = flags.cadence?.booleanValue !== false;
-
-    const res = await fs('GET', `leads/${encodeURIComponent(id)}`);
-    if (res.status === 404) return json(404, { assigned: false, reason: 'not-saved-yet' });
-    if (!res.ok) throw new Error(`read ${res.status}`);
-    const doc = await res.json();
-    const lead = plain(doc);
-    if (!eligible(lead)) return json(200, { assigned: false, reason: 'not-eligible' });
-
-    // The same person filling a second form while their first request is still open: the new request goes into
-    // that client's timeline and this record is archived (never deleted). Any failure falls through to a normal lead.
-    if (mergeOn) {
-      const merged = await mergeIntoOpen({ fs, id, lead: await withContact({ fs, plain, id, lead }), doc });
-      if (merged) return json(200, { assigned: false, merged: true, into: merged });
-    }
-    if (!assignOn) return json(200, { assigned: false, reason: 'off' });
-
-    const store = teamStore(auth, staffRegistry(fs), accessStore(fs), fs);
-    const [members, config] = await Promise.all([store.listMembers(), store.getAccess()]);
-    const sellers = sellersOf(members);
-    if (!sellers.length) return json(200, { assigned: false, reason: 'no-sellers' });
-
-    // Each person's load (open clients, the untouched ones counting extra). A COUNT query bills one read per
-    // thousand entries, so this is about two reads a person instead of reading their clients one by one.
-    const countOf = async (uid, stages, archivedOnly = false) => {
-      const stageFilter = stages.length === 1
-        ? { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: stages[0] } } }
-        : { fieldFilter: { field: { fieldPath: 'status' }, op: 'IN', value: { arrayValue: { values: stages.map((v) => ({ stringValue: v })) } } } };
-      const filters = [
-        { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: { stringValue: uid } } },
-        stageFilter
-      ];
-      if (archivedOnly) {
-        filters.push({ fieldFilter: { field: { fieldPath: 'isArchived' }, op: 'EQUAL', value: { booleanValue: true } } });
-      }
-      const q = await fs('POST', ':runAggregationQuery', {
-        structuredAggregationQuery: {
-          structuredQuery: {
-            from: [{ collectionId: 'leads' }],
-            where: { compositeFilter: { op: 'AND', filters } }
-          },
-          aggregations: [{ alias: 'n', count: {} }]
-        }
-      });
-      if (!q.ok) throw new Error(`count ${q.status}`);
-      const rows = await q.json();
-      return Number(rows?.[0]?.result?.aggregateFields?.n?.integerValue || 0);
-    };
-    // The old way (reading each person's clients): only if the count query is refused
-    const readCounts = async (uid) => {
-      const q = await fs('POST', ':runQuery', {
-        structuredQuery: {
-          from: [{ collectionId: 'leads' }],
-          where: { fieldFilter: { field: { fieldPath: 'ownerUid' }, op: 'EQUAL', value: { stringValue: uid } } },
-          select: { fields: [{ fieldPath: 'status' }, { fieldPath: 'isArchived' }] },
-          limit: MAX_OPEN_COUNT
-        }
-      });
-      if (!q.ok) throw new Error(`count ${q.status}`);
-      const open = (await q.json()).map((r) => r.document && plain(r.document)).filter((d) => d && !d.isArchived && OPEN_STAGES.includes(d.status || 'new'));
-      return { open: open.length, fresh: open.filter((d) => !d.status || d.status === 'new').length };
-    };
-    const counts = {};
-    for (const s of sellers) {
-      let c;
-      try {
-        const [allOpen, archOpen, allFresh, archFresh] = await Promise.all([
-          countOf(s.uid, OPEN_STAGES),
-          countOf(s.uid, OPEN_STAGES, true),
-          countOf(s.uid, ['new']),
-          countOf(s.uid, ['new'], true)
-        ]);
-        c = { open: Math.max(0, allOpen - archOpen), fresh: Math.max(0, allFresh - archFresh) };
-      } catch { c = await readCounts(s.uid); }
-      counts[s.uid] = loadOf(c);
-    }
-
-    // A client who already asked before (same phone) goes back to their owner, and the new request is linked to the
-    // earlier one. Any failure here just falls back to the fewest-clients rule.
-    const returning = await lookupReturning({ fs, plain, lead: await withContact({ fs, plain, id, lead }), id, sellers });
-
-    const seller = returning?.seller || chooseSeller(lead, sellers, counts, config?.teams || []);
-    if (!seller) return json(200, { assigned: false, reason: 'no-match' });
-
-    const fields = {
-      ...ownerFields(seller, lead),
-      ...(returning ? { returningClient: true, previousLeadId: returning.previousLeadId } : {})
-    };
-    const mask = Object.keys(fields).map((f) => `updateMask.fieldPaths=${f}`).join('&');
-    // Only if nobody changed the lead since it was read (another assignment, a staff edit)
-    const write = await fs('PATCH', `leads/${encodeURIComponent(id)}?${mask}&currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}`, {
-      fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)]))
-    });
-    if (write.status === 400 || write.status === 409 || write.status === 412) return json(200, { assigned: false, reason: 'taken' });
-    if (!write.ok) throw new Error(`write ${write.status}`);
-    // The audit log: written here with the service account, as «النظام» (no staff member did it)
-    const nowIso = new Date().toISOString();
-    const entry = {
-      actorId: 'system', actorUid: 'system', actorEmail: 'auto-assign',
-      action: 'LEAD_AUTO_ASSIGNED', type: 'LEAD_AUTO_ASSIGNED', actionType: 'LEAD_AUTO_ASSIGNED',
-      entityType: 'leads', targetCollection: 'leads', entityId: id, targetId: id,
-      createdAt: nowIso
-    };
-    const log = await fs('POST', 'audit_logs', {
-      fields: {
-        ...Object.fromEntries(Object.entries(entry).map(([k, v]) => [k, { stringValue: v }])),
-        timestamp: { timestampValue: nowIso },
-        details: { mapValue: { fields: { to: { stringValue: fields.ownerName }, team: { stringValue: fields.assignedTo }, returning: { booleanValue: Boolean(returning) } } } }
-      }
-    });
-    if (!log.ok) console.error('assign: audit entry not written', log.status);
-    // The contact record carries the team too, so the new owner's team sees the phone
-    if (fields.assignedTo !== lead.assignedTo) {
-      const c = await fs('PATCH', `lead_contacts/${encodeURIComponent(id)}?updateMask.fieldPaths=assignedTo`, { fields: { assignedTo: { stringValue: fields.assignedTo } } });
-      if (!c.ok && c.status !== 404) console.error('assign: contact desk not updated', c.status);
-    }
-    // The first week's follow-up as tasks for the new owner. Created once (a retry finds them), and a failure
-    // here never undoes the assignment.
-    let tasks = 0;
-    if (cadenceOn) {
-      try {
-        const seller_ = { uid: seller.uid, name: fields.ownerName };
-        for (const { id: taskId, task } of cadenceTasks({ lead: { ...lead, id }, seller: seller_ })) {
-          const t = await fs('PATCH', `crm_tasks/${encodeURIComponent(taskId)}?currentDocument.exists=false`, {
-            fields: Object.fromEntries(Object.entries(task).map(([k, v]) => [k, toValue(v)]))
-          });
-          if (t.ok) tasks += 1;
-          else if (t.status !== 409 && t.status !== 412 && t.status !== 400) console.error('assign: follow-up task not written', t.status);
-        }
-      } catch (e) {
-        console.error('assign: follow-up tasks failed:', e?.message || e);
-      }
-    }
-    return json(200, { assigned: true, tasks });
+    // Who has the client is the team's business, not the visitor's
+    const { team: _team, owner: _owner, ...out } = await assignLead({ sa, id });
+    return json(out.reason === 'not-saved-yet' ? 404 : 200, out);
   } catch (err) {
     console.error('assign failed:', err?.message || err);
     return json(502, { error: 'assign-failed' });

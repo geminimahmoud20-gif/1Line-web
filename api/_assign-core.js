@@ -39,7 +39,8 @@ export const OPEN_STAGES = ['new', 'contacted', 'site_visit', 'negotiating', 'cl
 
 /**
  * The person to give the lead to, or null. Same team as the lead first; otherwise anyone on a team
- * that takes part in round-robin. The lightest load wins (ties: by id, so it is repeatable).
+ * that takes part in round-robin. A VIP client whose team has no salesperson stays on that team's queue for its
+ * manager, instead of moving to another team. The lightest load wins (ties: by id, so it is repeatable).
  * @param {object} lead
  * @param {object[]} sellers   sellersOf(members)
  * @param {Record<string, number>} counts  load per uid (loadOf)
@@ -47,6 +48,7 @@ export const OPEN_STAGES = ['new', 'contacted', 'site_visit', 'negotiating', 'cl
  */
 export function chooseSeller(lead, sellers = [], counts = {}, teams = []) {
   const sameTeam = sellers.filter((m) => m.desk === lead.assignedTo);
+  if (!sameTeam.length && teams.some((t) => t.id === lead.assignedTo && t.routeVip && t.active !== false)) return null;
   const inRotation = sellers.filter((m) => {
     const team = teams.find((t) => t.id === m.desk);
     return team ? team.active !== false && team.roundRobin !== false : true;

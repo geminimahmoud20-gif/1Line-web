@@ -65,9 +65,7 @@ test('Turnstile: no secret passes; with a secret the token must verify', async (
   assert.equal((await verifyTurnstile({ secret: 's', token: 't' }, async () => { throw new Error('net'); })).error, 'captcha-unavailable');
 });
 
-test('the desk the site routed to is kept when it looks like a desk name, otherwise Unassigned', () => {
-  assert.equal(sanitizePublicLead({ ...good, assignedTo: 'Sales Team A' }).lead.assignedTo, 'Sales Team A');
-  assert.equal(sanitizePublicLead({ ...good, assignedTo: 'فريق المبيعات' }).lead.assignedTo, 'فريق المبيعات');
-  assert.equal(sanitizePublicLead({ ...good, assignedTo: '<script>' }).lead.assignedTo, 'Unassigned');
-  assert.equal('assignedTo' in sanitizePublicLead(good).lead, false);
+test('the team is the server\'s to choose: a desk or a routing reason from the form is dropped', () => {
+  const r = sanitizePublicLead({ ...good, assignedTo: 'Dr. Mahmoud Elbaz', activities: [{ action: 'AUTO_ROUTED' }], routingReason_ar: 'x', autoAssigned: true });
+  for (const k of ['assignedTo', 'activities', 'routingReason_ar', 'autoAssigned']) assert.equal(k in r.lead, false, k);
 });
