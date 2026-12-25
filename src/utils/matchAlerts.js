@@ -1,7 +1,7 @@
 // =============================================================
 //  «مطابقة استباقية»، في الاتجاهين: a new listing tells the salespeople whose buyers already fit it, and a
 //  new buyer lead tells the salesperson whose live listings already fit them — either way, nobody has to
-//  open the matching screen to find out. Pure; the 15-minute reminder job (scripts/send-followup-reminders.mjs)
+//  open the matching screen to find out. Pure; the 15-minute reminder job (api/_job-reminders.js)
 //  reads what changed and sends the push. Scoring is the CRM's own (scoreForBuyer), so every alert and the
 //  matching screen always agree. Tests: tests/unit/match-alerts.test.mjs
 // =============================================================

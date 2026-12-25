@@ -1,5 +1,5 @@
 # An auto-assigned client nobody answered in 15 minutes moves once to another salesperson
-# (scripts/reassign-unanswered.mjs). Does nothing unless CRM → الأتمتة has the option switched on, and only
+# (scripts/run-job.mjs reassign-unanswered). Does nothing unless CRM → الأتمتة has the option switched on, and only
 # while the office is open (OFFICE_HOURS in src/config/siteConfig.js). Run it once with «dry run» to see what it would move.
 #
 # Needs the repository secret FIREBASE_SERVICE_ACCOUNT (already used by the other workflows).
@@ -52,7 +52,7 @@ jobs:
           set -o pipefail
           {
             npm install --no-save --no-package-lock --ignore-scripts firebase-admin@13 web-push@3
-            if [ "$DRY_RUN" = "true" ]; then node scripts/reassign-unanswered.mjs --dry-run; else node scripts/reassign-unanswered.mjs; fi
+            if [ "$DRY_RUN" = "true" ]; then node scripts/run-job.mjs reassign-unanswered --dry-run; else node scripts/run-job.mjs reassign-unanswered; fi
           } 2>&1 | tee "$RUNNER_TEMP/job.log"
 
       - name: Tell the owner on WhatsApp

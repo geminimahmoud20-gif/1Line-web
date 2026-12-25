@@ -1,7 +1,7 @@
 // =============================================================
 //  The push reminder a salesperson gets on their phone: how many of their clients are waiting past
 //  the reply target and how many follow-ups are due today or late. One short digest, not one
-//  message per client. Pure: scripts/send-followup-reminders.mjs (hourly) and
+//  message per client. Pure: api/_job-reminders.js (hourly) and
 //  tests/unit/reminder-digest.test.mjs use it.
 // =============================================================
 import { isReplyLate, escalationLevel, isOverdue, isDueToday, localDayKey } from './crmLeadViews.js';
