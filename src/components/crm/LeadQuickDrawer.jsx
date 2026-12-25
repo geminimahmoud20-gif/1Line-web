@@ -693,8 +693,8 @@ export default function LeadQuickDrawer({
   const sinceMs = stageSinceMs(lead);
   const touchedMs = toMs(lead.lastContactedAt);
   const facts = [
-    Number.isFinite(sinceMs) ? (isAr ? `في المرحلة ${daysLabel(nowMs - sinceMs, true)}` : `In stage ${daysLabel(nowMs - sinceMs, false)}`) : null,
-    Number.isFinite(touchedMs) ? (isAr ? `آخر تواصل ${daysLabel(nowMs - touchedMs, true)}` : `Last contact ${daysLabel(nowMs - touchedMs, false)}`) : (isAr ? 'لسه ما اتكلمش معاه' : 'Not contacted yet')
+    Number.isFinite(sinceMs) ? (isAr ? `في المرحلة ${daysLabel(Math.max(0, nowMs - sinceMs), true)}` : `In stage ${daysLabel(Math.max(0, nowMs - sinceMs), false)}`) : null,
+    Number.isFinite(touchedMs) ? (isAr ? `آخر تواصل ${daysLabel(Math.max(0, nowMs - touchedMs), true)}` : `Last contact ${daysLabel(Math.max(0, nowMs - touchedMs), false)}`) : (isAr ? 'لسه ما اتكلمش معاه' : 'Not contacted yet')
   ].filter(Boolean);
   // What it is about, in one line: only what is really in the file, never a default area or type
   const asks = [rawPropType && rawPropType !== 'undefined' && propTypeName, rawLeadArea && rawLeadArea !== 'undefined' && areaName, lead.details?.size && `${lead.details.size} ${isAr ? 'م²' : 'm²'}`].filter(Boolean);
@@ -1102,15 +1102,19 @@ export default function LeadQuickDrawer({
             setDeliverableModalOpen(false);
             setInlineBlocker(null);
             if (onUpdateLead && targetLead) {
+              // «إغلاق» asks for more than one thing (the offer, then the contract and the price): the stage moves once all are in
+              const next = targetStatus ? validateStageTransition({ ...targetLead, ...fields }, targetStatus, { userRole: activeRole, isFounderApproved: targetLead.isFounderApproved || activeRole === 'super_admin' }) : { allowed: true };
               const nowIso = new Date().toISOString();
               await onUpdateLead(targetLead.id, {
                 ...fields,
-                ...(targetStatus ? { status: targetStatus, statusUpdatedAt: nowIso } : {}),
-                _bypassGate: true,
-                _forceStage: true,
+                ...(targetStatus && next.allowed ? { status: targetStatus, statusUpdatedAt: nowIso, _bypassGate: true, _forceStage: true } : {}),
                 lastActivityAt: nowIso
               }, targetLead.version);
-              triggerToast?.(isAr ? 'تم استكمال المخرج وتحديث المرحلة بنجاح' : 'Deliverable saved & stage updated', 'success');
+              if (next.allowed) triggerToast?.(isAr ? 'اتسجّل، والعميل اتنقل للمرحلة' : 'Saved and moved', 'success');
+              else {
+                setInlineBlocker({ targetStatus, deliverableKey: next.deliverableKey, missingDeliverable: next.missingDeliverable });
+                triggerToast?.(isAr ? 'اتسجّل. فاضل خطوة قبل النقل' : 'Saved. One more step before the move', 'info');
+              }
             }
           }}
         />

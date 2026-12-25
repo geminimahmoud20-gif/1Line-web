@@ -97,7 +97,7 @@ export default function LeadDrawerOverview({
 
   const handleSavePrice = (e) => {
     e?.preventDefault();
-    const cleanNum = Number(String(inlinePriceInput).replace(/[^0-9]/g, ''));
+    const cleanNum = Math.round(parseMoney(inlinePriceInput));
     if (!onUpdateLead || isNaN(cleanNum) || cleanNum <= 0) return;
     const at = new Date().toISOString();
     const prevPrice = askingPriceOf(lead) || parseMoney(lead?.budget);

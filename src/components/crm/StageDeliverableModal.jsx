@@ -46,7 +46,7 @@ export default function StageDeliverableModal({
       return;
     }
     if (key === 'gate2_and_written_offer') {
-      const amount = Number(String(offerAmount).replace(/[^0-9]/g, ''));
+      const amount = Math.round(parseMoney(offerAmount));
       if (!amount || amount <= 0) {
         setErrorMsg('أدخل قيمة عرض الشراء المكتوب.');
         return;
@@ -64,7 +64,7 @@ export default function StageDeliverableModal({
       return;
     }
     if (key === 'gate3_and_executed_price') {
-      const price = Number(String(executedPrice).replace(/[^0-9]/g, ''));
+      const price = Math.round(parseMoney(executedPrice));
       if (!price || price <= 0) {
         setErrorMsg('أدخل السعر المنفذ النهائي.');
         return;
@@ -84,7 +84,7 @@ export default function StageDeliverableModal({
       return;
     }
     if (key === 'seller_executed_price') {
-      const price = Number(String(executedPrice).replace(/[^0-9]/g, ''));
+      const price = Math.round(parseMoney(executedPrice));
       if (!price || price <= 0) {
         setErrorMsg('أدخل السعر المنفذ النهائي للبيع.');
         return;

@@ -287,9 +287,9 @@ export function parseMoney(value) {
   if (!Number.isFinite(num)) return 0;
   // A range shares the unit written after its upper end: "2-3 مليون"
   const after = t.slice(m.index + raw.length).replace(/^\s*(?:-|–|to|إلى|الى)\s*\d[\d,.]*/, '').slice(0, 14);
-  if (/^\s*(مليون|ملايين|million|mn|m\b)/.test(after)) return num * 1e6;
-  if (/^\s*(مليار|billion|bn|b\b)/.test(after)) return num * 1e9;
-  if (/^\s*(ألف|الف|آلاف|الاف|thousand|k\b)/.test(after)) return num * 1e3;
+  if (/^\s*(مليون|ملايين|million|mn|m\b)/.test(after)) return Math.round(num * 1e6); // 4.1 * 1e6 is 4099999.9999999995
+  if (/^\s*(مليار|billion|bn|b\b)/.test(after)) return Math.round(num * 1e9);
+  if (/^\s*(ألف|الف|آلاف|الاف|thousand|k\b)/.test(after)) return Math.round(num * 1e3);
   return num;
 }
 
