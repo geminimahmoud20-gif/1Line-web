@@ -58,6 +58,7 @@ import { getActorName } from '../utils/actorName';
 import { checkStageChange } from '../utils/stageGate';
 import { assignmentEvent, propertyEditEvent } from '../utils/auditEvents';
 import { useUIModal } from './UIModalContext';
+import { conflictText } from '../utils/leadSave';
 import { tidyListing } from '../utils/listingSpelling';
 import { findPotentialDuplicateListing, listingDiffPatch } from '../utils/listingDedupe';
 import { listingCreatedLeadPatch, initialStatusFor } from '../utils/leadPipeline';
@@ -704,7 +705,7 @@ export function PropertiesProvider({ children }) {
         // still has its own cloud document, which needs the same archive flags written onto it
         if (archivedOther) {
           const { id: otherId, ...otherFields } = archivedOther;
-          updateLeadField(otherId, otherFields).catch((err) => console.error('Firebase archive merged-duplicate error:', err));
+          updateLeadField(otherId, otherFields, { base: leadsRef.current.find((l) => l.id === otherId) || null, live: true }).catch((err) => console.error('Firebase archive merged-duplicate error:', err));
         }
       }
     }
@@ -959,6 +960,14 @@ export function PropertiesProvider({ children }) {
 
   const loadMoreLeads = useCallback(() => setLeadsWindow((w) => w + LEADS_PAGE), []);
 
+  /** Keeps a client opened from outside the loaded list (a link, a task) in it, so its edits start from a real copy */
+  const keepLead = useCallback((lead) => {
+    if (!lead?.id) return;
+    const add = (prev) => (prev.some((l) => String(l.id) === String(lead.id)) ? prev : [...prev, { ...lead, _cloud: true, _searched: true }]);
+    leadsRef.current = add(leadsRef.current);
+    setLeads(add);
+  }, []);
+
   /** Finds clients outside the loaded list (phone in any format, or the start of the name) */
   const searchAllLeads = useCallback(async (term) => {
     const res = await searchLeads(term);
@@ -1095,7 +1104,13 @@ export function PropertiesProvider({ children }) {
     applyToLeads((l) => ({ ...l, ...enrichedFields }));
 
     if (isFirebaseActive()) {
-      updateLeadField(id, enrichedFields).then((saved) => {
+      updateLeadField(id, enrichedFields, { base: current || null, live: Boolean(current) && !current._searched }).then((saved) => {
+        if (saved?.conflict) {
+          // Nothing was written: show the colleague's version, and say whose it is
+          applyToLeads((l) => ({ ...l, ...previousValues, ...saved.saved }));
+          triggerToast(lang === 'ar' ? conflictText(saved.conflict) : `${saved.conflict.by || 'A colleague'} changed this first, so your edit was not saved. This is the latest version.`, 'error');
+          return;
+        }
         if (saved !== false) {
           runPostSaveEffects();
           return;
@@ -1246,6 +1261,7 @@ export function PropertiesProvider({ children }) {
     leadsError,
     loadMoreLeads,
     searchAllLeads,
+    keepLead,
     handleAddNewLead,
     handleUpdateLead,
     handleDeleteLead,

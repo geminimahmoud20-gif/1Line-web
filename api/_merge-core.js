@@ -3,6 +3,7 @@
 //  request is written into the open lead's activity log (the timeline in their file) and the new record is
 //  archived, pointing at it. Pure rules, tests/unit/merge-request.test.mjs. api/assign.js does the writes.
 // =============================================================
+import { logsOf } from '../src/utils/leadHistoryMerge.js';
 import { splitNotes } from '../src/utils/inboxView.js';
 import { isAccountLead } from '../src/utils/crmLeadViews.js';
 
@@ -57,7 +58,7 @@ const has = (v) => v !== undefined && v !== null && v !== '' && !(typeof v === '
  * client who already has a request only adds «hasAccount» to it.
  */
 export function mergeFields(primary, incoming, incomingId, nowIso = new Date().toISOString()) {
-  const logs = Array.isArray(primary.data.activityLogs) ? primary.data.activityLogs : [];
+  const logs = logsOf(primary.data);
   const entry = { timestamp: nowIso, action: requestSummary(incoming), kind: 'request', requestId: String(incomingId) };
   const from = Array.isArray(primary.data.mergedFrom) ? primary.data.mergedFrom : [];
   const upgrade = {};

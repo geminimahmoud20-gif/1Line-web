@@ -10,8 +10,10 @@ import { submitPublicLead } from './publicLead.js';
 import { asVisitorLead } from '../utils/visitorLead.js';
 import { phoneVariants } from '../utils/phoneVariants.js';
 import { CONTACT_FIELDS, withoutContactFields } from '../utils/leadContactFields.js';
-import { isOfflineReady, offlineNow } from '../utils/offlineSession.js';
-import { addedEntries, newestFirst } from '../utils/leadHistoryMerge.js';
+import { offlineNow } from '../utils/offlineSession.js';
+import { newestFirst } from '../utils/leadHistoryMerge.js';
+import { planLeadSave } from '../utils/leadSave.js';
+import { increment } from 'firebase/firestore';
 
 // ===================== LEADS & OFFLINE SYNC QUEUE =====================
 
@@ -322,30 +324,37 @@ export const subscribeToLeads = (callback, maxCount = 150) => {
   }
 };
 
+const READ_MS = 3000;
+/** The server's copy of a client, or null when it does not come in time */
+const readLeadNow = (leadRef) => Promise.race([
+  getDoc(leadRef).then((snap) => (snap.exists() ? { ...snap.data() } : null)).catch(() => null),
+  new Promise((resolve) => { setTimeout(resolve, READ_MS, null); })
+]);
+
 /**
- * Update a specific field on a lead document in Firestore.
+ * Save changes to a client (utils/leadSave.js: only what changed, and lists gain lines instead of being replaced).
+ * `base` is the copy the change was made on; `live` says that copy follows the server. When it does not, the server's
+ * copy is read first, and a field a colleague changed meanwhile comes back as { conflict, saved } with nothing written.
+ * → true | false | { conflict: { fields, by }, saved }
  */
-export const updateLeadField = async (leadId, fieldUpdates) => {
+export const updateLeadField = async (leadId, fieldUpdates, { base = null, live = false } = {}) => {
   if (isFirebaseConfigured() && db) {
     try {
       const leadRef = doc(db, 'leads', leadId);
-      const { lead, contact } = splitLeadFields(fieldUpdates);
+      const { lead: next, contact } = splitLeadFields(fieldUpdates);
+      const saved = live || offlineNow() ? null : await readLeadNow(leadRef);
+      const plan = planLeadSave({ next, base: base ? splitLeadFields(base).lead : null, saved });
+      if (plan.conflict) return { conflict: plan.conflict, saved: newestFirst({ ...saved, id: leadId }) };
+      const lead = { ...plan.fields };
+      for (const [list, lines] of Object.entries(plan.append)) lead[list] = arrayUnion(...lines);
+      if ('version' in next) lead.version = increment(1);
+      // A changed desk moves the contact doc with it (rules check both in the same batch)
       const touchesContact = Object.keys(contact).length > 0 || 'assignedTo' in lead;
-      // Without internet the client's log here may be hours old by the time this is sent: add our own lines to
-      // whatever a colleague wrote meanwhile, instead of putting the whole old list back over it
-      if (isOfflineReady() && offlineNow()) {
-        const saved = (await getDoc(leadRef).catch(() => null))?.data() || {};
-        for (const list of ['activityLogs', 'stageHistory']) {
-          const added = addedEntries(saved[list], lead[list]);
-          if (added) lead[list] = arrayUnion(...added);
-        }
-      }
       const batch = writeBatch(db);
       // merge also supports leads that were created locally before Firebase
       // was connected, instead of failing because the document does not exist.
       batch.set(leadRef, { ...lead, updatedAt: serverTimestamp() }, { merge: true });
       if (touchesContact) {
-        // The contact doc follows the lead's desk (rules check both in the same batch)
         let desk = lead.assignedTo;
         if (desk === undefined) {
           const snap = await getDoc(leadRef);
@@ -675,7 +684,7 @@ export const fetchLeadById = async (leadId) => {
       if (c.exists()) contact = c.data();
     } catch { /* this role doesn't see client phones */ }
     const { assignedTo: _desk, ...phones } = contact;
-    return { status: 'ok', lead: { ...snap.data(), ...phones, id: snap.id } };
+    return { status: 'ok', lead: newestFirst({ ...snap.data(), ...phones, id: snap.id }) };
   } catch (error) {
     return { status: error?.code === 'permission-denied' ? 'denied' : 'error' };
   }
@@ -746,7 +755,7 @@ export const loadAllLeadsForStats = async (max = 20000) => {
   try {
     while (out.length < max) {
       const page = await getDocs(query(collection(db, 'leads'), ...scope, orderBy(documentId()), ...(last ? [startAfter(last)] : []), limit(500)));
-      page.docs.forEach((d) => out.push({ ...d.data(), id: d.id, _cloud: true }));
+      page.docs.forEach((d) => out.push(newestFirst({ ...d.data(), id: d.id, _cloud: true })));
       if (page.docs.length < 500) return { ok: true, leads: out, truncated: false, scoped: Boolean(desk) };
       last = page.docs[page.docs.length - 1];
     }
@@ -770,7 +779,7 @@ export const loadLeadChangesSince = async (sinceMs, max = 1000) => {
     const pages = await Promise.all(['createdAt', 'updatedAt'].map((field) =>
       getDocs(query(collection(db, 'leads'), where(field, '>', since), limit(max)))));
     const byId = new Map();
-    pages.forEach((page) => page.docs.forEach((d) => byId.set(d.id, { ...d.data(), id: d.id, _cloud: true })));
+    pages.forEach((page) => page.docs.forEach((d) => byId.set(d.id, newestFirst({ ...d.data(), id: d.id, _cloud: true }))));
     return { ok: true, leads: [...byId.values()], truncated: pages.some((page) => page.docs.length >= max) };
   } catch (error) {
     console.warn('Firebase loadLeadChangesSince error:', error?.code || error);
@@ -811,11 +820,11 @@ export const searchLeads = async (term, max = 25) => {
       }
       await Promise.all([...found.keys()].map(async (id) => {
         const leadSnap = await getDoc(doc(db, 'leads', id)).catch(() => null);
-        if (leadSnap?.exists()) found.get(id).lead = { ...leadSnap.data(), id };
+        if (leadSnap?.exists()) found.get(id).lead = newestFirst({ ...leadSnap.data(), id });
       }));
     } else {
       const snap = await getDocs(query(collection(db, 'leads'), ...deskFilter, where('name', '>=', text), where('name', '<=', `${text}\uf8ff`), limit(max)));
-      snap.docs.forEach((d) => found.set(d.id, { lead: { ...d.data(), id: d.id } }));
+      snap.docs.forEach((d) => found.set(d.id, { lead: newestFirst({ ...d.data(), id: d.id }) }));
       if (seesAllContacts || desk) {
         await Promise.all([...found.keys()].map(async (id) => {
           const c = await getDoc(doc(db, 'lead_contacts', id)).catch(() => null);

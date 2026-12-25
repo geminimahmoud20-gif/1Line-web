@@ -6,6 +6,7 @@
 // =============================================================
 
 /** Only a client this fresh is assigned automatically */
+import { logsOf } from '../src/utils/leadHistoryMerge.js';
 export const FRESH_MS = 20 * 60 * 1000;
 export const MAX_OPEN_COUNT = 300;
 
@@ -173,6 +174,6 @@ export function reassignFields(member, lead, nowIso = new Date().toISOString()) 
     autoReassignedFrom: lead.ownerUid,
     autoReassignedAt: nowIso,
     lastActivityAt: nowIso,
-    activityLogs: [{ timestamp: nowIso, action: line, kind: 'assign', agent: 'النظام' }, ...(Array.isArray(lead.activityLogs) ? lead.activityLogs : [])].slice(0, 100)
+    activityLogs: [{ timestamp: nowIso, action: line, kind: 'assign', agent: 'النظام' }, ...logsOf(lead)].slice(0, 100)
   };
 }

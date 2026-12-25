@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import useTeamMembers from '../../../hooks/useTeamMembers';
+import { formChanges, same } from '../../../utils/leadSave';
 import { assigneeValue, assignmentUpdates } from '../../../utils/assignees';
 import { isSellerLead } from '../../../utils/crmLeadViews';
 import { askingPriceOf } from '../../../utils/leadPipeline';
@@ -28,16 +29,10 @@ const OWNER_TAGS = [
   { id: 'negotiator', name_ar: 'مفاوض جاد', name_en: 'Serious Negotiator' }
 ];
 
-/**
- * «التفاصيل»: the client's own data (phones, city, budget, area, temperature, owner, tags) as one form, view first,
- * edit on demand. It used to live in a separate full-profile window; the drawer is the only client screen now.
- */
-export default function ClientDetails({ lead, onUpdateLead, isAr, lang, triggerToast, userRole }) {
-  const [isEditing, setIsEditing] = useState(false);
-  const isSubmittingRef = useRef(false);
+/** The boxes as they are filled in from the client */
+const formOf = (lead) => {
   const seller = isSellerLead(lead || {});
-  const teamMembers = useTeamMembers(lead ? [lead] : []);
-  const [formData, setFormData] = useState({
+  return {
     name: lead?.name || '',
     phone: lead?.phone || '',
     whatsapp: lead?.whatsapp || lead?.phone || '',
@@ -62,7 +57,22 @@ export default function ClientDetails({ lead, onUpdateLead, isAr, lang, triggerT
     tags: Array.isArray(lead?.tags) ? lead.tags : [],
     nextActionDate: lead?.nextActionDate || '',
     nextActionNote: lead?.nextActionNote || lead?.followUp || ''
-  });
+  };
+};
+
+/**
+ * «التفاصيل»: the client's own data (phones, city, budget, area, temperature, owner, tags) as one form, view first,
+ * edit on demand. It used to live in a separate full-profile window; the drawer is the only client screen now.
+ */
+export default function ClientDetails({ lead, onUpdateLead, isAr, lang, triggerToast, userRole }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const isSubmittingRef = useRef(false);
+  const seller = isSellerLead(lead || {});
+  const teamMembers = useTeamMembers(lead ? [lead] : []);
+  const [formData, setFormData] = useState(() => formOf(lead));
+
+  const [filled, setFilled] = useState(formData); // as the boxes were first filled in, or last saved
+  const [openedVersion, setOpenedVersion] = useState(lead?.version || 1);
 
   const handleToggleTag = (tagText) => {
     const current = formData.tags || [];
@@ -85,48 +95,57 @@ export default function ClientDetails({ lead, onUpdateLead, isAr, lang, triggerT
       isSubmittingRef.current = true;
       // Not `seller` (computed from the lead as it was before this edit): a type change in this same save
       // (buyer → seller or back) must land the asking-price fields under the new type right away.
-      const sellerNow = isSellerLead({ ...lead, type: formData.type });
-      const updated = {
-        name,
-        phone: (formData.phone || '').trim() || whatsapp,
-        whatsapp,
-        altPhone: formData.altPhone,
-        cityOrExpat: formData.cityOrExpat,
-        type: formData.type,
-        status: formData.status,
-        temperature: formData.temperature,
-        // Only a changed owner is written, so saving other fields never reassigns the client
-        ...(formData.assignedTo !== assigneeValue(lead) ? assignmentUpdates(lead, formData.assignedTo, teamMembers) : {}),
-        financing: formData.financing,
-        tags: formData.tags,
-        nextActionDate: formData.nextActionDate,
-        nextActionNote: formData.nextActionNote,
-        followUp: formData.nextActionNote,
+      const priceOf = (form) => (isSellerLead({ ...lead, type: form.type }) ? askingPriceOf({ askingPrice: form.budget }) : 0);
+      const toSave = (form) => ({
+        name: (form.name || '').trim(),
+        phone: (form.phone || '').trim() || (form.whatsapp || form.phone || '').trim(),
+        whatsapp: (form.whatsapp || form.phone || '').trim(),
+        altPhone: form.altPhone,
+        cityOrExpat: form.cityOrExpat,
+        type: form.type,
+        status: form.status,
+        temperature: form.temperature,
+        financing: form.financing,
+        tags: form.tags,
+        nextActionDate: form.nextActionDate,
+        nextActionNote: form.nextActionNote,
+        followUp: form.nextActionNote,
         // The clients table, filters and reports read the top-level area / budget / property type first, so an edit
         // is written there too, not only inside details (it used to leave the old area showing in the table)
-        area: formData.area,
-        budget: formData.budget,
-        propertyType: formData.propertyType,
+        area: form.area,
+        budget: form.budget,
+        propertyType: form.propertyType,
         // The owner's price is also saved where the sales pipeline reads the asking price
-        ...(sellerNow && askingPriceOf({ askingPrice: formData.budget }) > 0 ? { askingPrice: askingPriceOf({ askingPrice: formData.budget }) } : {}),
+        ...(priceOf(form) > 0 ? { askingPrice: priceOf(form) } : {}),
         details: {
-          ...(lead.details || {}),
-          budget: formData.budget,
-          expectedPrice: formData.budget,
-          area: formData.area,
-          propertyType: formData.propertyType,
-          size: formData.size,
-          floor: formData.floor,
-          rooms: formData.rooms,
-          downPayment: formData.downPayment,
-          monthlyInstallment: formData.monthlyInstallment,
-          purpose: formData.purpose,
-          reasonForBuying: formData.purpose,
-          ...(sellerNow && askingPriceOf({ askingPrice: formData.budget }) > 0 ? { askingPrice: askingPriceOf({ askingPrice: formData.budget }) } : {})
+          budget: form.budget,
+          expectedPrice: form.budget,
+          area: form.area,
+          propertyType: form.propertyType,
+          size: form.size,
+          floor: form.floor,
+          rooms: form.rooms,
+          downPayment: form.downPayment,
+          monthlyInstallment: form.monthlyInstallment,
+          purpose: form.purpose,
+          reasonForBuying: form.purpose,
+          ...(priceOf(form) > 0 ? { askingPrice: priceOf(form) } : {})
         }
+      });
+      // Only the boxes changed since the form was filled in: an open form does not put back what a colleague corrected
+      // meanwhile, and a box left as it was (or filled in with a default) is not written
+      const updated = {
+        ...formChanges(toSave(formData), toSave(filled), lead),
+        ...(formData.assignedTo !== filled.assignedTo ? assignmentUpdates(lead, formData.assignedTo, teamMembers) : {})
       };
-      const saved = onUpdateLead ? await onUpdateLead(lead.id, updated, lead.version) : true;
+      // A colleague changed one of these same boxes while the form was open: send the version it was opened on, and the
+      // CRM asks before writing over theirs
+      const latest = formOf(lead);
+      const clash = Object.keys(filled).some((k) => !same(formData[k], filled[k]) && !same(latest[k], filled[k]) && !same(String(latest[k]), String(formData[k])));
+      const saved = onUpdateLead ? await onUpdateLead(lead.id, updated, clash ? openedVersion : lead.version) : true;
       if (saved === false) return;
+      setFilled(formData);
+      setOpenedVersion((lead.version || 1) + 1);
       setIsEditing(false);
       toast(isAr ? 'اتحفظت بيانات العميل' : 'Client details saved', 'success');
     } finally {

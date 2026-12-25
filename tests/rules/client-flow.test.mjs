@@ -81,6 +81,15 @@ test('a manager moves a lead to another desk; the contact follows', async () => 
   assert.equal(await svc.updateLeadField('lead-flow-1', { assignedTo: 'Sales Team B' }), true);
   assert.equal((await raw('lead_contacts/lead-flow-1')).assignedTo, 'Sales Team B');
   assert.equal(await svc.updateLeadField('lead-flow-1', { whatsapp: '+201000000001', status: 'contacted' }), true);
+  // Two people, each on their own older copy: both lines stay, and the stage a colleague moved is not written over
+  const mine = { status: 'contacted', activityLogs: [] };
+  assert.equal(await svc.updateLeadField('lead-flow-1', { activityLogs: [{ timestamp: '2026-01-01T00:00:00Z', action: 'أول' }], version: 2 }, { base: mine }), true);
+  assert.equal(await svc.updateLeadField('lead-flow-1', { status: 'inactive', activityLogs: [{ timestamp: '2026-01-02T00:00:00Z', action: 'تاني' }], version: 2 }, { base: mine }), true);
+  const late = await svc.updateLeadField('lead-flow-1', { status: 'site_visit' }, { base: mine });
+  assert.deepEqual(late.conflict.fields, ['status']);
+  const both = (await svc.fetchLeadById('lead-flow-1')).lead;
+  assert.deepEqual([both.status, both.activityLogs.filter((x) => ['أول', 'تاني'].includes(x.action)).map((x) => x.action)], ['inactive', ['تاني', 'أول']]);
+  assert.equal(await svc.updateLeadField('lead-flow-1', { status: 'contacted' }), true);
   assert.equal((await raw('lead_contacts/lead-flow-1')).whatsapp, '+201000000001');
   assert.equal((await raw('leads/lead-flow-1')).whatsapp, undefined);
 });

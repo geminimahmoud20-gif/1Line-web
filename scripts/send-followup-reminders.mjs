@@ -36,6 +36,7 @@ import { assignmentPayload, autoCompletion, tasksOfEndedLeads } from '../src/uti
 import { cadenceTasks, leadsNeedingCadence } from '../src/utils/followUpCadence.js';
 import { freshListings, matchAlerts, matchAlertPayload, freshBuyers, buyerMatchAlerts, buyerMatchAlertPayload, OPEN_BUYER_STAGES } from '../src/utils/matchAlerts.js';
 import { linkOpenAlerts, linkOpenPayload, linkOpenLogEntry, linkOpenFollowUpTask } from '../src/utils/linkOpenAlerts.js';
+import { logsOf } from '../src/utils/leadHistoryMerge.js';
 import { exclusiveAlerts, exclusiveAlertPayload, cleanExclusive, todayKey } from '../src/utils/exclusivity.js';
 
 const dryRun = process.argv.includes('--dry-run');
@@ -306,7 +307,7 @@ if (alertHours) {
           await db.runTransaction(async (tx) => {
             const snapLead = await tx.get(lref);
             if (!snapLead.exists) return;
-            const curLogs = Array.isArray(snapLead.data()?.activityLogs) ? snapLead.data().activityLogs : [];
+            const curLogs = logsOf(snapLead.data());
             tx.update(lref, { activityLogs: [linkOpenLogEntry(entry), ...curLogs].slice(0, 100) });
           });
           const ownerName = subscribers.find((d) => d.id === entry.owner)?.data()?.name || '';
