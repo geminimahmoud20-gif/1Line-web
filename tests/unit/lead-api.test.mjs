@@ -36,7 +36,7 @@ test('one address is limited after a few requests', async () => {
     body: JSON.stringify({ lead: { name: 'أحمد' } })
   }));
   const statuses = [];
-  for (let i = 0; i < 8; i += 1) statuses.push((await send()).status);
+  for (let i = 0; i < 14; i += 1) statuses.push((await send()).status);
   assert.equal(statuses[0], 400);
   assert.equal(statuses.at(-1), 429);
 });

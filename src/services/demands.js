@@ -3,7 +3,7 @@ import { db, auth, isFirebaseConfigured } from '../firebase.js';
 import { collection, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { updateDoc, deleteDoc, setDoc, writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
-import { createRequestWithContact, splitRequestFields, updateRequestContact, withRequestContacts, requestContactRef } from './requestContacts.js';
+import { createRequestWithContact, sendVisitorRequest, splitRequestFields, updateRequestContact, withRequestContacts, requestContactRef } from './requestContacts.js';
 
 // ===================== DEMANDS =====================
 
@@ -20,6 +20,9 @@ export const saveDemand = async (demand) => {
       // (which address the doc by that id) hit the same document instead of a random id.
       const hasId = demand.id !== undefined && demand.id !== null && demand.id !== '';
       const id = hasId ? String(demand.id) : doc(collection(db, 'demands')).id;
+      const { createdAt: _server, ...plain } = payload;
+      const sent = await sendVisitorRequest('demands', id, plain);
+      if (sent) return { ...demand, id: sent.id };
       await createRequestWithContact('demands', id, payload);
       // No WhatsApp alert here: a visitor's demand also creates a lead (handleAddPublicDemand), and
       // that lead's alert is the one the team gets — one message per request, linking to the lead.

@@ -4,7 +4,7 @@ import { collection, doc, query, orderBy, limit, onSnapshot, serverTimestamp } f
 import { updateDoc } from './offlineWrites.js';
 
 import { notifyStaff } from './staffNotify.js';
-import { createRequestWithContact, splitRequestFields, updateRequestContact, withRequestContacts } from './requestContacts.js';
+import { createRequestWithContact, sendVisitorRequest, splitRequestFields, updateRequestContact, withRequestContacts } from './requestContacts.js';
 
 // ===================== EXPAT & TRADE-IN INTAKE =====================
 // Public forms write "new" records only (see firestore.rules); staff list and triage them in the CRM.
@@ -19,7 +19,8 @@ export const submitIntakeRecord = async (collectionName, record) => {
   if (!INTAKE_COLLECTIONS.has(collectionName) || !isFirebaseConfigured() || !db) return null;
   try {
     const payload = { ...record, status: 'new', createdAt: serverTimestamp() };
-    const id = await createRequestWithContact(collectionName, doc(collection(db, collectionName)).id, payload);
+    const newId = doc(collection(db, collectionName)).id;
+    const id = (await sendVisitorRequest(collectionName, newId, record))?.id || await createRequestWithContact(collectionName, newId, payload);
     notifyStaff(collectionName, id);
     return { ...record, id, status: 'new' };
   } catch (error) {
