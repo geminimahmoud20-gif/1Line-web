@@ -96,7 +96,8 @@ export function generateExecutiveDigest({
   const todayKey = localDayKey(now);
   const visitsToday = leads.filter((l) => {
     if (!l || l.isArchived) return false;
-    return l.siteVisit?.visitDate === todayKey || l.details?.visitDate === todayKey;
+    if (l.siteVisit?.visitDate) return l.siteVisit.visitDate === todayKey && l.siteVisit.status !== 'cancelled';
+    return l.details?.visitDate === todayKey;
   });
 
   // 3. SLA Escalations

@@ -1,6 +1,6 @@
 import { Phone, MessageSquare, Calendar, Send, Building, Download, ExternalLink, Plus, Search, Edit3, FileText, MapPin } from 'lucide-react';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../../utils/calendarHelper';
-import { Button, Badge, Select, Input } from '../../ui';
+import { Button, Badge, Select } from '../../ui';
 import { auditContactUse } from '../../../utils/contactAudit';
 import { isSellerLead, firstContactPatch, sellerMissing, leadBudget, parseMoney, SELLER_DETAIL_LABELS } from '../../../utils/crmLeadViews';
 import { askingPriceOf } from '../../../utils/leadPipeline';
@@ -25,15 +25,9 @@ export default function LeadDrawerOverview({
   lead,
   egWhatsapp,
   handleLogCall,
-  handleScheduleViewing,
+  onBookViewing,
   isAr,
   properties = [],
-  selectedViewingPropId,
-  setSelectedViewingPropId,
-  setShowViewingForm,
-  setViewingDateTime,
-  showViewingForm,
-  viewingDateTime,
   whatsappTemplates,
   onUpdateLead,
   triggerToast,
@@ -643,36 +637,12 @@ export default function LeadDrawerOverview({
           <Button
             variant="ghost"
             size="sm"
-            icon={showViewingForm ? null : <Plus size={16} aria-hidden="true" />}
-            aria-expanded={showViewingForm}
-            onClick={() => setShowViewingForm(!showViewingForm)}
+            icon={<Plus size={16} aria-hidden="true" />}
+            onClick={onBookViewing}
           >
-            {showViewingForm ? L('إلغاء', 'Cancel') : L('احجز', 'Book')}
+            {L('احجز', 'Book')}
           </Button>
         </div>
-        {showViewingForm && (
-          <form onSubmit={handleScheduleViewing} className="crm-ld__form">
-            <Select
-              label={L('العقار', 'Property')}
-              required
-              value={selectedViewingPropId}
-              onChange={(e) => setSelectedViewingPropId(e.target.value)}
-              placeholder={L('اختار من المحفظة', 'Choose from the portfolio')}
-              options={properties.map((p) => ({
-                value: p.id,
-                label: `${unitDisplayCode(p)} — ${p.title_ar || p.title_en}${p.price ? ` (${Number(p.price).toLocaleString('en-US')} ${L('ج.م', 'EGP')})` : ''}`
-              }))}
-            />
-            <Input
-              label={L('اليوم والساعة', 'Date and time')}
-              type="datetime-local"
-              required
-              value={viewingDateTime}
-              onChange={(e) => setViewingDateTime(e.target.value)}
-            />
-            <Button type="submit">{L('أكّد المعاينة', 'Confirm viewing')}</Button>
-          </form>
-        )}
       </section>
     </div>
     </div>

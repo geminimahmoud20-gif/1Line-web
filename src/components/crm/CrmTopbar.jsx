@@ -185,6 +185,7 @@ export default function CrmTopbar({
     demands: isAr ? 'طلبات المشترين' : 'Buyer Demands',
     projects: isAr ? 'المشروعات الكبرى' : 'Mega Projects',
     tasks: isAr ? 'مهامي' : 'My tasks',
+    viewings: isAr ? 'المعاينات' : 'Viewings',
     chat: isAr ? 'محادثة الفريق' : 'Team chat',
     performance: isAr ? 'مركز التقارير' : 'Reports Center',
     campaigns: isAr ? 'تقرير الحملات' : 'Campaign Report',

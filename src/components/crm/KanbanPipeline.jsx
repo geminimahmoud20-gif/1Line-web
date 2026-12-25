@@ -714,25 +714,6 @@ export default function KanbanPipeline({
     window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
   };
 
-  const handleScheduleVisit = (leadId, visitDetails) => {
-    const lead = leads.find((l) => l.id === leadId);
-    const parsedFollowUp = visitDetails.visitDate ? new Date(`${visitDetails.visitDate}T${visitDetails.visitTime || '16:00'}:00`) : null;
-    const nextFollowUpAt = parsedFollowUp && !Number.isNaN(parsedFollowUp.getTime()) ? parsedFollowUp.toISOString() : undefined;
-    const visitPatch = {
-      siteVisit: visitDetails,
-      ...(nextFollowUpAt ? { nextFollowUpAt } : {}),
-      followUp: `معاينة مجدولة يوم ${visitDetails.visitDate} الساعة ${visitDetails.visitTime}`
-    };
-    if (lead && boardColumnOf(lead.status) !== 'site_visit') {
-      const moved = commitStageMove(lead, 'site_visit', { extraUpdates: visitPatch });
-      if (!moved && onUpdateLead) {
-        onUpdateLead(leadId, { ...visitPatch, lastActivityAt: new Date().toISOString() }, lead.version);
-      }
-    } else if (onUpdateLead && lead) {
-      onUpdateLead(leadId, { ...visitPatch, lastActivityAt: new Date().toISOString() }, lead.version);
-    }
-  };
-
   return (
     <div className="kanban-pipeline-wrapper crm-kanban">
       {leadsHasMore && (
@@ -1378,7 +1359,9 @@ export default function KanbanPipeline({
           onClose={() => setSchedulingVisitLead(null)}
           lead={schedulingVisitLead}
           properties={properties}
-          onScheduleVisit={handleScheduleVisit}
+          leads={leads}
+          onUpdateLead={onUpdateLead}
+          activeRole={activeRole}
           lang={lang}
           triggerToast={triggerToast}
         />
