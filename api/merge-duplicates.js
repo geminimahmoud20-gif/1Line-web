@@ -5,6 +5,7 @@
 //  Needs CRON_SECRET (Vercel sends it as a bearer token) and FIREBASE_SERVICE_ACCOUNT, the same keys as the other
 //  functions. Reads only the last days' requests, so it costs a few reads a day.
 // =============================================================
+import { cronRefusal } from './_cron-auth.js';
 import { SignJWT, importPKCS8 } from 'jose';
 import { runSweep, SWEEP_DAYS, MAX_SWEEP_DAYS } from './_dedupe-core.js';
 import { mergeIntoOpen, plain } from './_merge-run.js';
@@ -42,8 +43,8 @@ async function accessToken(sa) {
 }
 
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret && request.headers.get('authorization') !== `Bearer ${secret}`) return json(401, { error: 'unauthorized' });
+  const refused = cronRefusal(request.headers.get('authorization'));
+  if (refused) return json(refused.status, { error: refused.error });
   const sa = serviceAccount();
   if (!sa?.private_key || !sa.client_email) return json(503, { error: 'not-configured' });
 

@@ -15,7 +15,7 @@ import SystemSection, { RestrictedSection } from '../components/crm/SystemSectio
 import { announceNewLeads, announceDownloads, announceIntake } from '../utils/newLeadAlerts';
 import { unlockChimeOnFirstTouch } from '../utils/notificationHub';
 import { getDynamicPhone } from '../utils/founderCmsData';
-import { subscribeToClientDownloads, subscribeToIntake, stripStaffIdentity, updateTask, addTaskWithId, loadSettings } from '../firebaseLazy';
+import { fetchLeadById, subscribeToClientDownloads, subscribeToIntake, stripStaffIdentity, updateTask, addTaskWithId, loadSettings } from '../firebaseLazy';
 import { hasStaffIdentity } from '../utils/publishApproval';
 import useIdleLock from '../components/crm/useIdleLock';
 import { setManifestFor } from '../utils/appManifest';
@@ -71,7 +71,7 @@ import { setActorName } from '../utils/actorName';
 import './CrmPage.app.css';
 
 // Sections a link can open directly: /crm?tab=… (desktop-app shortcuts, WhatsApp alerts, tapped notifications)
-const URL_TABS = ['inbox', 'dashboard', 'leads', 'kanban', 'matching', 'properties', 'demands', 'projects', 'expat', 'trade_ins', 'chat'];
+const URL_TABS = ['inbox', 'dashboard', 'leads', 'kanban', 'matching', 'properties', 'demands', 'projects', 'expat', 'trade_ins', 'chat', 'tasks'];
 
 export default function CrmPage({
   lang = 'ar',
@@ -104,7 +104,7 @@ export default function CrmPage({
   // Staff edit the catalog: switch from the cached public copy to the live listener
   useEffect(() => { if (currentUser) requestLiveCatalog(); }, [currentUser, requestLiveCatalog]);
   // The activity log names who did each thing
-  useEffect(() => { setActorName(userDisplayName(currentUser)); return () => setActorName(''); }, [currentUser]);
+  useEffect(() => { setActorName(userDisplayName(currentUser), currentUser?.uid); return () => setActorName(''); }, [currentUser]);
   // Desktop-app shortcuts open a section directly: /crm?tab=inbox, /crm?open=add_lead
   const [activeTab, setActiveTab] = useState(() => {
     const t = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
@@ -431,35 +431,36 @@ export default function CrmPage({
       // Don't switch tab away while user is actively entering a property
       return undefined;
     }
-    const lead = visibleLeads.find((l) => String(l.id) === leadToOpen);
-    if (!lead) {
-      // Clean up lingering leadToOpen after short wait if lead does not exist so it doesn't linger as a dormant trap
-      const timeout = setTimeout(() => {
-        setLeadToOpen('');
-        try {
-          const url = new URL(window.location.href);
-          url.searchParams.delete('lead');
-          window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-        } catch { /* the ?lead= param just stays in the URL; not worth failing over */ }
-      }, 3500);
-      return () => clearTimeout(timeout);
-    }
-    // Switch to the leads screen, then open the lead once that screen listens for the event
     let opener = 0;
-    const switcher = setTimeout(() => {
+    let gone = false;
+    const done = () => {
+      setLeadToOpen('');
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('lead');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+      } catch { /* the address bar keeps ?lead= */ }
+    };
+    // Switch to the leads screen, then open the lead once that screen listens for the event
+    const open = (lead) => {
       setActiveTab('leads');
       opener = setTimeout(() => {
         window.dispatchEvent(new CustomEvent('oneline_open_lead', { detail: { leadId: lead.id, lead } }));
-        setLeadToOpen('');
-        try {
-          const url = new URL(window.location.href);
-          url.searchParams.delete('lead');
-          window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
-        } catch { /* the address bar keeps ?lead= */ }
+        done();
       }, 300);
-    }, 0);
-    return () => { clearTimeout(switcher); clearTimeout(opener); };
-  }, [crmAuthenticated, leadToOpen, visibleLeads]);
+    };
+    const lead = visibleLeads.find((l) => String(l.id) === leadToOpen);
+    // Not among the newest loaded: give the list a moment, then ask the server for this one
+    const start = setTimeout(async () => {
+      if (lead) { open(lead); return; }
+      const found = (await fetchLeadById(leadToOpen).catch(() => null))?.lead;
+      if (gone) return;
+      if (found) { open(found); return; }
+      triggerToast?.(lang === 'ar' ? 'العميل ده مش موجود، أو مش من صلاحيتك تشوفه.' : 'This client was not found, or is not yours to see.', 'info');
+      done();
+    }, lead ? 0 : 3500);
+    return () => { gone = true; clearTimeout(start); clearTimeout(opener); };
+  }, [crmAuthenticated, leadToOpen, visibleLeads, lang, triggerToast]);
 
   // Clients' downloads (brochures, story cards, files): managers see who downloaded what, live
   const [clientDownloads, setClientDownloads] = useState([]);

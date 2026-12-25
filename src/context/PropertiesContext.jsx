@@ -54,7 +54,7 @@ import { usePreferences } from './PreferencesContext';
 import { demandEditStamp } from '../utils/publishApproval';
 import { stageHistoryAfter, initialStageHistory } from '../utils/stageHistory';
 import { changeEntry } from '../utils/leadChangeLog';
-import { getActorName } from '../utils/actorName';
+import { getActorName, getActorUid, visitFieldsOf } from '../utils/actorName';
 import { checkStageChange } from '../utils/stageGate';
 import { assignmentEvent, propertyEditEvent } from '../utils/auditEvents';
 import { useUIModal } from './UIModalContext';
@@ -560,7 +560,8 @@ export function PropertiesProvider({ children }) {
     }
 
     const incomingPhone = normalizePhoneNumber(rawPhone || rawWhatsapp);
-    identifyVisitor(standardizedData);
+    const actorUid = getActorUid();
+    if (!actorUid) identifyVisitor(standardizedData);
     const sessionJourney = getCurrentSessionJourney();
 
     if (soundEnabled) {
@@ -610,24 +611,15 @@ export function PropertiesProvider({ children }) {
         nextFollowUpAt: standardizedData.nextFollowUpAt || null,
         createdAt: nowIso,
         updatedAt: nowIso,
-        createdBy: standardizedData.createdBy || 'online_visitor',
         lastActivityAt: nowIso,
         followUp: 'Pending Contact',
         stageHistory: initialStageHistory(nowIso, effectiveStatus),
         activityLogs: [{
           timestamp: nowIso,
-          action: 'تسجيل العميل لأول مرة عبر المنصة'
+          action: actorUid ? 'اتضاف من الفريق' : 'تسجيل العميل لأول مرة عبر المنصة',
+          ...(actorUid ? { agent: getActorName() } : {})
         }],
-        digitalJourney: sessionJourney.events || [],
-        dwellTimeFormatted: sessionJourney.dwellTimeFormatted || '',
-        dwellTimeSeconds: sessionJourney.dwellTimeSeconds || 0,
-        // Ties the request to this visitor's browsing profile (only when they accepted analytics)
-        analyticsVisitorId: analyticsVisitorId(),
-        isLiveTracked: true,
-        // This visit's source, and the visitor's very first one (when they differ the profile shows both)
-        marketingAttribution: { ...attribution, ...(getFirstTouch() ? { firstTouch: getFirstTouch() } : {}) },
-        utmSource: attribution?.source || 'مباشر',
-        utmCampaign: attribution?.campaign || 'direct',
+        ...visitFieldsOf(actorUid, { journey: sessionJourney, attribution, firstTouch: getFirstTouch(), visitorId: analyticsVisitorId() }),
         ...restStandardized,
         status: effectiveStatus,
         budget: effectiveBudget,
@@ -671,7 +663,8 @@ export function PropertiesProvider({ children }) {
     };
 
     const { updated: nextLeads, finalLead, archivedOther } = buildNextLeads(leadsRef.current);
-    if (finalLead) track('lead_submitted', { form: String(sourceLabel || finalLead.source || 'website').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) || 'website', leadId: finalLead.id });
+    // The site's own figure: a client the team typed in did not come from a form
+    if (finalLead && !actorUid) track('lead_submitted', { form: String(sourceLabel || finalLead.source || 'website').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40) || 'website', leadId: finalLead.id });
     leadsRef.current = nextLeads;
     setLeads(nextLeads);
     persistLeads(nextLeads);
