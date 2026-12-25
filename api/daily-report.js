@@ -7,8 +7,9 @@
 //
 //  Environment (Vercel → Settings → Environment Variables), the same keys as api/notify.js:
 //    FIREBASE_SERVICE_ACCOUNT, WHATSAPP_CALLMEBOT and/or WHATSAPP_CLOUD_*
-//    CRON_SECRET (optional) — when set, the cron call must carry it (Vercel adds it itself)
+//    CRON_SECRET (required): the cron call carries it (Vercel adds it itself); without it the job does not run
 // =============================================================
+import { cronRefusal } from './_cron-auth.js';
 import { SignJWT, importPKCS8, createRemoteJWKSet, jwtVerify, decodeJwt } from 'jose';
 import { makeSenders, sendAll } from './_notify-core.js';
 import { runDailyReport, reportDays, cairoDayRange, mergeDaily } from './_daily-report-core.js';
@@ -210,10 +211,10 @@ async function run(mode) {
   }
 }
 
-// Vercel Cron. Without CRON_SECRET anyone could call it, but the day can only be sent once.
+// Vercel Cron only (_cron-auth.js); the day can only be sent once
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret && request.headers.get('authorization') !== `Bearer ${secret}`) return json(401, { error: 'unauthorized' });
+  const refused = cronRefusal(request.headers.get('authorization'));
+  if (refused) return json(refused.status, { error: refused.error });
   return run('cron');
 }
 

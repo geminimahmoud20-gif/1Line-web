@@ -5,6 +5,7 @@
 //    POST { mode: 'preview' | 'test' } with a super admin's ID token (a test send says so and can repeat).
 //  Same environment and channels as api/daily-report.js.
 // =============================================================
+import { cronRefusal } from './_cron-auth.js';
 import { createRemoteJWKSet, jwtVerify, decodeJwt } from 'jose';
 import { makeSenders, sendAll } from './_notify-core.js';
 import { runWeeklyReport } from './_weekly-report-core.js';
@@ -71,8 +72,8 @@ async function run(mode) {
 }
 
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret && request.headers.get('authorization') !== `Bearer ${secret}`) return json(401, { error: 'unauthorized' });
+  const refused = cronRefusal(request.headers.get('authorization'));
+  if (refused) return json(refused.status, { error: refused.error });
   return run('cron');
 }
 

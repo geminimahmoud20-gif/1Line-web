@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react';
+import { SITE_URL } from '../config/siteConfig';
+import { formatBudget } from '../utils/crmLabels';
 import { situationKinds, listingByLead } from '../utils/leadSituation';
 import { X, Clock } from 'lucide-react';
 import { loginUser, logAuditEvent, migrateInlineLeadContacts } from '../firebaseService';
@@ -879,16 +881,17 @@ export const CrmAdminPanel = ({
 
   // Quick Action Handler (Dispatch Lead to Team / Agent via WhatsApp)
   const onDispatchLeadClick = (lead) => {
-    const clientName = lead.name || (isAr ? 'عميل جديد' : 'New Lead');
-    const phone = lead.phone || lead.whatsapp || 'غير مسجل';
-    const type = isAr ? (lead.type === 'buyer' ? 'طلب شراء عقار' : lead.type === 'seller' ? 'عرض عقار للبيع' : lead.type === 'investor' ? 'مستثمر VIP' : lead.type) : lead.type;
-    const budget = lead.details?.budget || lead.details?.expectedPrice || 'غير محدد';
-    const area = lead.details?.area || 'سوهاج';
-    const notes = lead.notes || lead.details?.notes || 'لا توجد ملاحظات إضافية';
-
-    const dispatchText = isAr
-      ? `🚨 *إحالة عميل جديد - منصة 1Line العقارية*\n👤 *العميل:* ${clientName}\n📞 *الهاتف:* ${phone}\n🏢 *التصنيف:* ${type}\n📍 *المنطقة:* ${area}\n💰 *الميزانية/السعر:* ${budget}\n📝 *الملاحظات:* ${notes}\n📅 *الوقت:* ${new Date().toLocaleDateString('ar-EG-u-nu-latn')}\n⚡ *الإجراء المطلوب:* يرجى سرعة التواصل والمتابعة فوراً.`
-      : `🚨 *New 1Line Lead Dispatch*\n👤 *Client:* ${clientName}\n📞 *Phone:* ${phone}\n🏢 *Type:* ${type}\n📍 *Area:* ${area}\n💰 *Budget:* ${budget}\n📝 *Notes:* ${notes}`;
+    // The link, not the number: it opens for whoever may see this client, and the phone stays out of WhatsApp groups
+    const kind = { buyer: ['مشتري', 'Buyer'], seller: ['بائع', 'Seller'], investor: ['مستثمر', 'Investor'], broker: ['وسيط', 'Broker'] }[lead.type]?.[isAr ? 0 : 1];
+    const area = lead.details?.area || lead.area;
+    const budget = formatBudget(lead.budget || lead.details?.budget || lead.details?.expectedPrice, isAr);
+    const facts = [kind, area && (areaNames[area] || area), budget].filter(Boolean).join(' · ');
+    const link = `${SITE_URL}/crm?lead=${encodeURIComponent(lead.id)}`;
+    const dispatchText = [
+      isAr ? `عميل محتاج متابعة: ${lead.name || 'عميل جديد'}` : `Client to follow up: ${lead.name || 'New lead'}`,
+      facts,
+      isAr ? `الملف والرقم: ${link}` : `File and number: ${link}`
+    ].filter(Boolean).join('\n');
 
     window.open(`https://wa.me/?text=${encodeURIComponent(dispatchText)}`, '_blank');
   };
