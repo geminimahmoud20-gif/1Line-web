@@ -44,7 +44,8 @@ test('the push names the client and the listing, or counts several clients', () 
   const p = linkOpenPayload(one);
   assert.equal(p.title, 'أحمد فتح الرابط اللي بعتّه');
   assert.equal(p.body, 'شقة سوهاج الجديدة (3 مرات) وفتح 1 تانيين. وقت مناسب تكلمه دلوقتي.');
-  assert.equal(p.url, '/crm?tab=leads');
+  assert.equal(p.url, '/crm?lead=L1'); // the client who opened it, not the whole list
+  assert.equal(p.leadId, 'L1');
   const l = new Map([['A', { name: 'أ', ownerUid: 'u', status: 'new' }], ['B', { name: 'ب', ownerUid: 'u', status: 'new' }]]);
   const many = linkOpenAlerts([open('A', 'p1', 1, { lastAt: '2026-11-19T11:00:00.000Z' }), open('B', 'p1', 1)], l, titles).byOwner.get('u');
   const m = linkOpenPayload(many);

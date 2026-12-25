@@ -95,6 +95,7 @@ export function taskAlertPayload(task) {
   return {
     title: `تذكير: ${task.title}`.slice(0, 120),
     body: [task.leadName, `الساعة ${time}`].filter(Boolean).join(' · '),
-    url: '/crm?tab=tasks'
+    url: '/crm?tab=tasks',
+    tag: `task-${task.id}`
   };
 }

@@ -666,6 +666,7 @@ export default function LeadsTab({
       <div className="crm-leads__views" role="group" aria-label={isAr ? 'عرض العملاء' : 'Client views'}>
         <Chip pressed={leadFilter === 'all'} count={real('open', counts.all)} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
         {(counts.replied > 0 || leadFilter === 'replied') && <Chip pressed={leadFilter === 'replied'} count={shown(counts.replied)} onClick={() => setLeadFilter('replied')}>{isAr ? 'بعتوا ومستنيين رد' : 'Wrote, waiting'}</Chip>}
+        {leadFilter === 'late' && <Chip pressed count={shown(filteredLeads.length)} onClick={() => setLeadFilter('all')}>{isAr ? 'عدّوا مهلة الرد' : 'Past the reply target'}</Chip>}
         <Chip pressed={leadFilter === 'buyer'} count={shown(counts.buyers)} onClick={() => setLeadFilter('buyer')}>{isAr ? 'شراء' : 'Buyers'}</Chip>
         <Chip pressed={leadFilter === 'viewing_request'} count={shown(counts.viewings)} onClick={() => { setLeadFilter('viewing_request'); setLeadSort?.('visit_date'); }}>
           {isAr ? 'طلبات معاينة' : 'Viewings'}

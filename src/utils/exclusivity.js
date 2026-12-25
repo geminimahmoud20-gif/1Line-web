@@ -114,6 +114,7 @@ export function exclusiveAlertPayload(fresh = [], titles = {}) {
   return {
     title: fresh.length === 1 ? 'اتفاق حصري محتاج تجديد' : `${fresh.length} اتفاقات حصرية محتاجة تجديد`,
     body: `${shown}${fresh.length > 3 ? ` و${fresh.length - 3} غيرهم` : ''}`,
-    url: '/crm?tab=properties'
+    url: '/crm?tab=properties',
+    tag: `exclusive-${fresh[0].id}`
   };
 }

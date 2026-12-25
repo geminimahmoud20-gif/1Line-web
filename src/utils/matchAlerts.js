@@ -115,14 +115,16 @@ export function buyerMatchAlertPayload(entry) {
     return {
       title: `${it.total} عقار جاهز يناسب ${it.lead.name || 'عميلك الجديد'}`,
       body: titles,
-      url: '/crm?tab=matching'
+      url: '/crm?tab=matching',
+      tag: `buyer-${items[0].lead.id}`
     };
   }
   const shown = items.slice(0, 2).map((it) => `${it.lead.name || 'عميل'} (${it.total})`).join('، ');
   return {
     title: `عقارات جاهزة تناسب ${items.length} من عملاءك الجدد`,
     body: `${shown}${items.length > 2 ? ` و${items.length - 2} غيرهم` : ''}`,
-    url: '/crm?tab=matching'
+    url: '/crm?tab=matching',
+    tag: `buyer-${items[0].lead.id}`
   };
 }
 
@@ -136,13 +138,15 @@ export function matchAlertPayload(entry) {
     return {
       title: `عقار جديد مناسب لـ ${it.total} من عملاءك`,
       body: `${[listingName(it.listing), priceText(it.listing)].filter(Boolean).join(' — ')}: ${names}`,
-      url: '/crm?tab=matching'
+      url: '/crm?tab=matching',
+      tag: `listing-${items[0].listing.id}`
     };
   }
   const shown = items.slice(0, 2).map((it) => `${listingName(it.listing)} (${it.total})`).join('، ');
   return {
     title: `${items.length} عقارات جديدة مناسبة لعملاءك`,
     body: `${shown}${items.length > 2 ? ` و${items.length - 2} غيرهم` : ''}`,
-    url: '/crm?tab=matching'
+    url: '/crm?tab=matching',
+    tag: `listing-${items[0].listing.id}`
   };
 }

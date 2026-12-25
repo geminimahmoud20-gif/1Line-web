@@ -25,6 +25,7 @@ import { routeVisitorLead } from './_route-core.js';
 import { inBackground, canRunInBackground } from './_background.js';
 import { assignLead } from './assign.js';
 import { alertLead } from './notify.js';
+import { tellOwner } from './_push-core.js';
 import { isAccountLead } from '../src/utils/crmLeadViews.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
@@ -157,6 +158,7 @@ export async function POST(request) {
       headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
       body: payload ? JSON.stringify(payload) : undefined
     });
+    fs.projectId = projectId;
     const { lead, unitAgent } = await routeVisitorLead({ fs, lead: clean.lead });
     const desk = lead.assignedTo;
     const res = await fs('POST', ':commit', {
@@ -219,7 +221,9 @@ export async function POST(request) {
         });
         if (sent && sent.status !== 200) console.error('lead: alert', sent.status);
       }
-      await work;
+      const out = await work;
+      // Their own client asking again: the owner hears it on the phone (a new client's owner is told by assignLead)
+      if (openId && out && !out.assigned && out.ownerUid && !isAccountLead(lead)) await tellOwner({ fs, id: openId, uid: out.ownerUid, lead, kind: 'repeat' });
     }, 'lead: follow-up');
     return json(200, duplicateOf ? { ok: true, id: duplicateOf, duplicate: true, handled: true } : { ok: true, id, handled: true });
   } catch (error) {

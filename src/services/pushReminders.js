@@ -37,11 +37,27 @@ const currentSubscription = async () => {
   }
 };
 
+/** Tells the page (PushReminderPrompt) that reminders were turned on or off */
+const changed = () => window.dispatchEvent(new Event('oneline_push_changed'));
+
+/** Is this device's subscription the one saved for this person? (The server drops dead ones; a shared computer may hold a colleague's.) */
+const savedForMe = async (sub) => {
+  const uid = auth?.currentUser?.uid;
+  if (!uid || !db) return true;
+  try {
+    const snap = await getDoc(doc(db, 'push_subscriptions', uid));
+    return snap.exists() && (snap.data().subs || []).some((s) => s?.endpoint === sub.endpoint);
+  } catch {
+    return true; // no connection: nothing says it was dropped
+  }
+};
+
 /** 'unsupported' | 'denied' | 'unavailable' (the job hasn't published its key yet) | 'off' | 'on' */
 export async function pushReminderState() {
   if (!pushSupported()) return 'unsupported';
   if (Notification.permission === 'denied') return 'denied';
-  if (Notification.permission === 'granted' && await currentSubscription()) return 'on';
+  const sub = Notification.permission === 'granted' ? await currentSubscription() : null;
+  if (sub && await savedForMe(sub)) return 'on';
   return (await loadPublicKey()) ? 'off' : 'unavailable';
 }
 
@@ -56,14 +72,17 @@ export async function enablePushReminders({ manager = false, name = '' } = {}) {
   if (permission !== 'granted') return { ok: false, error: 'denied' };
   try {
     const reg = await navigator.serviceWorker.ready;
-    const sub = (await reg.pushManager.getSubscription())
-      || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+    // One that is not saved for this person is dead or a colleague's: start a new one
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && !(await savedForMe(sub))) { await sub.unsubscribe(); sub = null; }
+    sub ||= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
     const json = sub.toJSON();
     const ref = doc(db, 'push_subscriptions', uid);
     const existing = await getDoc(ref);
     const others = ((existing.exists() && existing.data().subs) || []).filter((s) => s && s.endpoint && s.endpoint !== json.endpoint);
     // merge: the server's digest record in the same document must stay
     await setDoc(ref, { subs: [...others, { endpoint: json.endpoint, keys: json.keys }].slice(-MAX_DEVICES), manager: Boolean(manager), name: String(name).slice(0, 80), updatedAt: new Date().toISOString() }, { merge: true });
+    changed();
     return { ok: true };
   } catch {
     return { ok: false, error: 'failed' };
@@ -84,6 +103,7 @@ export async function disablePushReminders() {
         await setDoc(ref, { subs: (existing.data().subs || []).filter((s) => s.endpoint !== endpoint), updatedAt: new Date().toISOString() }, { merge: true });
       }
     }
+    changed();
     return true;
   } catch {
     return false;

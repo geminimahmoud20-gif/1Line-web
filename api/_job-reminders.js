@@ -5,7 +5,7 @@
 //
 //    • The first run creates the push key pair: the private half in push_private/vapid (no client
 //      can read it), the public half in settings/push for the CRM to subscribe devices with.
-//    • Sends only 09:00–21:00 Cairo time, and only when the digest changed or the last one is over
+//    • The digest goes out only while the office is open (src/utils/officeTime.js: no Fridays, no holidays), and only when the digest changed or the last one is over
 //      4 hours old. Dead subscriptions (404/410) are removed.
 //    • Runs every 15 minutes, but every open task and the leads that matter (follow-up due by today, and clients still
 //      «new») are read only once an hour, for the digest (push_state/_digest remembers when). The runs between read just
@@ -25,6 +25,12 @@
 //    • Tells a salesperson when a client opens a listing link the team sent them (utils/linkTracking → api/link-open.js
 //      writes link_opens/{lead__listing}; the opens changed since the last run are read, tracked in push_state/_linkopens).
 //
+//    • Tells a salesperson about a client given to them: api/_push-core.js does it at once for the automatic assignment,
+//      this job covers the rest (a manager's choice, a handover, the night). Remembered in push_state/_newclients.
+//
+//    • An alert that reached none of a person's phones waits in push_state/{uid}.pending and is sent again on the next
+//      runs, for that person only, until PENDING_FOR_MS. (The digest and the tasks are worked out again each run instead.)
+//
 //  Run by api/jobs.js, or by hand: node scripts/run-job.mjs followup-reminders [--dry-run] [--force]
 // =============================================================
 import webpush from 'web-push';
@@ -35,14 +41,20 @@ import { cadenceTasks, cadenceToStop, leadsNeedingCadence } from '../src/utils/f
 import { freshListings, matchAlerts, matchAlertPayload, freshBuyers, buyerMatchAlerts, buyerMatchAlertPayload, OPEN_BUYER_STAGES } from '../src/utils/matchAlerts.js';
 import { linkOpenAlerts, linkOpenPayload, linkOpenLogEntry, linkOpenFollowUpTask } from '../src/utils/linkOpenAlerts.js';
 import { logsOf } from '../src/utils/leadHistoryMerge.js';
+import { SUBJECT, TTL, cairoHour, phonesMayRing, sendToDevices } from './_push-core.js';
+import { untoldClients, assignedPayload, toldMark, forgetTold, OVERLAP_MS, TOLD_FOR_MS } from '../src/utils/clientPush.js';
+import { isOfficeOpen } from '../src/utils/officeTime.js';
 import { exclusiveAlerts, exclusiveAlertPayload, cleanExclusive, todayKey } from '../src/utils/exclusivity.js';
 
-const SUBJECT = 'https://www.1lineestate.com';
 
 const pad = (n) => String(n).padStart(2, '0');
 /** The clock's own day and time, as a task's dueAt is written (the job runs with TZ=Africa/Cairo) */
 const localMinute = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const HOUR = 3600_000;
+/** An alert that could not be sent is old news after this */
+const PENDING_FOR_MS = 12 * HOUR;
+/** A client assigned this recently may still be on its way from api/assign.js */
+const SETTLE_MS = 2 * 60_000;
 
 /** Every open task, or only the ones a run between two digests can announce: due about now, or given in the last day */
 export async function readTasks(db, now, all) {
@@ -79,12 +91,13 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   webpush.setVapidDetails(SUBJECT, vapid.publicKey, vapid.privateKey);
 
   // ── Working hours (Cairo) ──
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }).format(now));
-  // The digest goes out 09:00–21:00; a task's own alert may come from 07:00 (a viewing at 08:00 reminds at 07:00)
-  const digestHours = force || (hour >= 9 && hour < 21);
-  const alertHours = force || (hour >= 7 && hour < 22);
+  const hour = cairoHour(now);
+  // The digest is work to do now, so it keeps to the office's hours; an alert about one thing (a viewing at 08:00
+  // reminds at 07:00, a client who opened a link) may come any time a phone may ring
+  const digestHours = force || isOfficeOpen(now.getTime());
+  const alertHours = force || phonesMayRing(now);
   if (!digestHours && !alertHours) {
-    log(`outside working hours in Cairo (${hour}h): nothing sent`);
+    log(`phones do not ring at this hour in Cairo (${hour}h): nothing sent`);
     return;
   }
 
@@ -169,23 +182,21 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   }
   log(`${leads.length} leads and ${tasks.length} open tasks checked, ${subscribers.length} people with phones`);
 
-  /** Sends one payload to every device of a person; resolves { alive, delivered } (dead subscriptions are dropped) */
-  async function pushTo(id, subs, message) {
-    const body = JSON.stringify(message);
-    const alive = [];
-    let delivered = 0;
-    for (const sub of subs) {
-      try {
-        await webpush.sendNotification(sub, body, { TTL: 3600 });
-        alive.push(sub);
-        delivered += 1;
-      } catch (err) {
-        if (err.statusCode === 404 || err.statusCode === 410) continue; // the device unsubscribed
-        alive.push(sub);
-        console.error(`push failed (${err.statusCode || err.message}) for ${id}`);
-      }
+  // ── Clients given to someone since the last run whose owner has not heard ──
+  // Only the leads assigned since then are read. A person who claims a client themselves is stored as a server time,
+  // which this query (text dates) does not return.
+  const newRef = db.doc('push_state/_newclients');
+  let newByOwner = new Map();
+  let told = {};
+  if (alertHours) {
+    const state = (await newRef.get()).data() || {};
+    told = state.told || {};
+    if (state.lastRunAt) {
+      const since = Math.max(Date.parse(state.lastRunAt) - OVERLAP_MS, nowMs - TOLD_FOR_MS / 2);
+      const snap = await db.collection('leads').where('assignedAt', '>', new Date(since).toISOString()).get();
+      const settled = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((l) => nowMs - Date.parse(l.assignedAt) >= SETTLE_MS);
+      newByOwner = untoldClients(settled, told);
     }
-    return { alive, delivered };
   }
 
   // ── New listings that fit somebody's buyers ──
@@ -195,7 +206,6 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   let matchState = null;
   let matchFresh = [];
   let matchByOwner = new Map();
-  let matchDelivered = 0;
   if (alertHours) {
     matchState = (await matchRef.get()).data() || null;
     const since = matchState?.lastRunAt || now.toISOString(); // the first run starts from now: no backlog blast
@@ -218,7 +228,6 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   let freshB = [];
   let buyerMatchByOwner = new Map();
   let catalogOk = true;
-  let buyerMatchDelivered = 0;
   if (alertHours) {
     buyerMatchState = (await buyerMatchRef.get()).data() || null;
     const since = buyerMatchState?.lastRunAt || now.toISOString(); // the first run starts from now: no backlog blast
@@ -250,7 +259,6 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   const hasManagers = subscribers.some((d) => d.data().manager);
   let exclusivePayload = null;
   let exclusiveNext = null;
-  let exclusiveDelivered = 0;
   if (digestHours && hasManagers) {
     const exclusiveState = (await exclusiveRef.get()).data() || {};
     const today = todayKey(nowMs);
@@ -277,8 +285,6 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   let linkState = null;
   let linkByOwner = new Map();
   let linkNext = null;
-  let linkAlertCount = 0;
-  let linkDelivered = 0;
   let linkLastAt = now.toISOString();
   if (alertHours) {
     linkState = (await linkRef.get()).data() || null;
@@ -301,8 +307,7 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
       const res = linkOpenAlerts(opens, leadMap, titles, linkState?.notified || {});
       linkByOwner = res.byOwner;
       linkNext = res.next;
-      linkAlertCount = res.byOwner.size;
-      log(`${opens.length} link open(s) since the last run: ${linkAlertCount} salesperson(s) to tell`);
+      log(`${opens.length} link open(s) since the last run: ${res.byOwner.size} salesperson(s) to tell`);
 
       // Log the open on the lead's own record atomically so concurrent agent edits are preserved
       if (!dryRun) {
@@ -325,129 +330,111 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   }
 
   const openIds = new Set(tasks.map((t) => t.id));
+  const { FieldValue } = admin.firestore;
+  const nowTold = {};
   let sent = 0;
   for (const doc of subscribers) {
     const data = doc.data();
     const member = { uid: doc.id, name: data.name || '', manager: Boolean(data.manager) };
+    const stateRef = db.doc(`push_state/${doc.id}`);
     let subs = data.subs;
     const patch = {};
+    const send = async (message, opts) => {
+      if (dryRun) { log(`[dry run] ${member.name || doc.id}: ${message.title} — ${message.body}`); return false; }
+      if (!subs.length) return false;
+      const res = await sendToDevices(subs, message, { who: doc.id, ...opts });
+      subs = res.alive;
+      if (res.delivered) sent += 1;
+      return res.delivered > 0;
+    };
+    // An alert this run will not work out again: kept for this person when none of their phones took it
+    const sendOrKeep = async (message, opts) => {
+      if (!message || await send(message, opts) || dryRun || !subs.length) return;
+      await stateRef.set({ pending: FieldValue.arrayUnion({ message, at: now.toISOString() }) }, { merge: true });
+    };
+    const state = alertHours ? (await stateRef.get()).data() || {} : {};
+
+    // 0. What did not go out before, oldest first
+    const done = [];
+    for (const p of state.pending || []) {
+      if (!(nowMs - Date.parse(p.at) < PENDING_FOR_MS) || await send(p.message)) done.push(p);
+    }
+    if (done.length && !dryRun) await stateRef.set({ pending: FieldValue.arrayRemove(...done) }, { merge: true });
+
+    // 0b. Clients given to this person
+    const given = newByOwner.get(doc.id) || [];
+    if (given.length) {
+      await sendOrKeep(assignedPayload(given, nowMs), { urgent: true });
+      for (const l of given) nowTold[l.id] = toldMark(doc.id, nowMs);
+    }
 
     // 1. The digest
     if (digestHours && digestDue) {
       const digest = digestFor(leads, member, { now: nowMs, tasks });
       if (digest && (force || shouldSend(digest, data.lastDigest, nowMs, { minGapMs: GAP_MS }))) {
-        if (dryRun) log(`[dry run] ${member.name || doc.id}: ${digest.body}`);
-        else {
-          const r = await pushTo(doc.id, subs, { title: digest.title, body: digest.body, url: '/crm?tab=leads' });
-          subs = r.alive;
-          if (r.delivered) { patch.lastDigest = { sig: digest.sig, at: now.toISOString() }; sent += 1; }
-        }
+        const ok = await send({ title: digest.title, body: digest.body, url: digest.url, tag: digest.tag }, { ttl: TTL.digest });
+        if (ok) patch.lastDigest = { sig: digest.sig, at: now.toISOString() };
       }
     }
 
     // 2. Timed tasks that are about to be due (each due value is announced once). What was announced is kept in
     // push_state/{uid}, a collection no client can read or write, so no security rule has to know about it.
     if (alertHours && tasks.some((t) => t.assigneeUid === doc.id && String(t.dueAt || '').length > 10)) {
-      const stateRef = db.doc(`push_state/${doc.id}`);
-      const alerted = { ...((await stateRef.get()).data()?.taskAlerts || {}) };
+      const alerted = { ...(state.taskAlerts || {}) };
       let changed = false;
       for (const t of dueSoonFor(tasks, doc.id, nowMs, alerted).slice(0, 3)) {
-        if (dryRun) { log(`[dry run] ${member.name || doc.id}: ${taskAlertPayload(t).title}`); continue; }
-        const r = await pushTo(doc.id, subs, taskAlertPayload(t));
-        subs = r.alive;
-        if (r.delivered) { alerted[t.id] = t.dueAt; changed = true; sent += 1; }
+        if (await send(taskAlertPayload(t), { ttl: TTL.task, urgent: true })) { alerted[t.id] = t.dueAt; changed = true; }
       }
       if (fullRead) for (const id of Object.keys(alerted)) if (!openIds.has(id)) { delete alerted[id]; changed = true; }
       if (changed && !dryRun) await stateRef.set({ taskAlerts: alerted, updatedAt: now.toISOString() }, { merge: true });
     }
 
     // 3. A colleague gave this person a task and they have not opened it: told once, within 15 minutes of it being given
-    const given = alertHours ? tasks.filter((t) => t.assigneeUid === doc.id && t.createdBy && t.createdBy !== doc.id && !t.seenAt) : [];
-    if (given.length) {
-      const stateRef = db.doc(`push_state/${doc.id}`);
-      const announced = { ...((await stateRef.get()).data()?.taskAssigned || {}) };
+    const handed = alertHours ? tasks.filter((t) => t.assigneeUid === doc.id && t.createdBy && t.createdBy !== doc.id && !t.seenAt) : [];
+    if (handed.length) {
+      const announced = { ...(state.taskAssigned || {}) };
       let changed = false;
-      for (const t of given.filter((x) => !announced[x.id]).slice(0, 3)) {
-        if (dryRun) { log(`[dry run] ${member.name || doc.id}: ${assignmentPayload(t).title}`); continue; }
-        const r = await pushTo(doc.id, subs, assignmentPayload(t));
-        subs = r.alive;
-        if (r.delivered) { announced[t.id] = true; changed = true; sent += 1; }
+      for (const t of handed.filter((x) => !announced[x.id]).slice(0, 3)) {
+        if (await send(assignmentPayload(t))) { announced[t.id] = true; changed = true; }
       }
       if (fullRead) for (const id of Object.keys(announced)) if (!openIds.has(id)) { delete announced[id]; changed = true; }
       if (changed && !dryRun) await stateRef.set({ taskAssigned: announced }, { merge: true });
     }
 
     // 4. A listing that just went live fits this person's buyers (one push for everything new in this run)
-    const matchPayload = matchAlertPayload(matchByOwner.get(doc.id));
-    if (matchPayload) {
-      if (dryRun) log(`[dry run] ${member.name || doc.id}: ${matchPayload.title} — ${matchPayload.body}`);
-      else {
-        const r = await pushTo(doc.id, subs, matchPayload);
-        subs = r.alive;
-        if (r.delivered) { matchDelivered += 1; sent += 1; }
-      }
-    }
+    await sendOrKeep(matchAlertPayload(matchByOwner.get(doc.id)));
 
     // 4b. A brand-new buyer lead of theirs already fits a live listing
-    const buyerMatchPayload = buyerMatchAlertPayload(buyerMatchByOwner.get(doc.id));
-    if (buyerMatchPayload) {
-      if (dryRun) log(`[dry run] ${member.name || doc.id}: ${buyerMatchPayload.title} — ${buyerMatchPayload.body}`);
-      else {
-        const r = await pushTo(doc.id, subs, buyerMatchPayload);
-        subs = r.alive;
-        if (r.delivered) { buyerMatchDelivered += 1; sent += 1; }
-      }
-    }
+    await sendOrKeep(buyerMatchAlertPayload(buyerMatchByOwner.get(doc.id)));
 
-    // 6. A client opened a listing link this person sent
-    const linkPayload = linkOpenPayload(linkByOwner.get(doc.id));
-    if (linkPayload) {
-      if (dryRun) log(`[dry run] ${member.name || doc.id}: ${linkPayload.title} — ${linkPayload.body}`);
-      else {
-        const r = await pushTo(doc.id, subs, linkPayload);
-        subs = r.alive;
-        if (r.delivered) { linkDelivered += 1; sent += 1; }
-      }
-    }
+    // 5. A client opened a listing link this person sent
+    await sendOrKeep(linkOpenPayload(linkByOwner.get(doc.id)));
 
-    // 5. An exclusive agreement is about to end (managers only)
-    if (exclusivePayload && member.manager) {
-      if (dryRun) log(`[dry run] ${member.name || doc.id}: ${exclusivePayload.title} — ${exclusivePayload.body}`);
-      else {
-        const r = await pushTo(doc.id, subs, exclusivePayload);
-        subs = r.alive;
-        if (r.delivered) { exclusiveDelivered += 1; sent += 1; }
-      }
-    }
+    // 6. An exclusive agreement is about to end (managers only)
+    if (member.manager) await sendOrKeep(exclusivePayload);
 
     if (!dryRun && (subs.length !== data.subs.length || Object.keys(patch).length)) await doc.ref.update({ subs, ...patch });
   }
 
   if (fullRead && !dryRun) await digestRef.set({ at: now.toISOString() });
 
-  // The opens are marked as seen once the people to tell got it (or there was nobody to tell); a failed push is tried again next run
-  if (!dryRun && alertHours && (linkAlertCount === 0 || linkDelivered > 0)) {
-    const notified = Object.fromEntries(Object.entries(linkNext || linkState?.notified || {}).slice(-300));
-    await linkRef.set({ lastRunAt: linkLastAt, notified });
-  }
-
-  // Remembered only once somebody got it (or there was nothing to say), so a failed push is tried again next run
-  if (!dryRun && exclusiveNext && (!exclusivePayload || exclusiveDelivered > 0)) await exclusiveRef.set(exclusiveNext);
-
-  // Advance matching checkpoints only when delivery succeeded (or there were no recipients), and never mark buyers processed if /api/catalog failed
-  if (alertHours && !dryRun) {
-    if (matchByOwner.size === 0 || matchDelivered > 0) {
-      await matchRef.set({
-        lastRunAt: now.toISOString(),
-        processed: [...(matchState?.processed || []), ...matchFresh.map((p) => String(p.id))].slice(-300)
-      });
-    }
-    if (catalogOk && (buyerMatchByOwner.size === 0 || buyerMatchDelivered > 0)) {
+  // Everything found in this run was sent or is kept for the person it did not reach, so the next run starts from here.
+  // (New buyers are looked at again when /api/catalog failed.)
+  if (!dryRun && alertHours) {
+    const forget = Object.fromEntries(forgetTold(told, nowMs).map((id) => [id, FieldValue.delete()]));
+    await newRef.set({ lastRunAt: now.toISOString(), told: { ...forget, ...nowTold } }, { merge: true });
+    await linkRef.set({ lastRunAt: linkLastAt, notified: Object.fromEntries(Object.entries(linkNext || linkState?.notified || {}).slice(-300)) });
+    await matchRef.set({
+      lastRunAt: now.toISOString(),
+      processed: [...(matchState?.processed || []), ...matchFresh.map((p) => String(p.id))].slice(-300)
+    });
+    if (catalogOk) {
       await buyerMatchRef.set({
         lastRunAt: now.toISOString(),
         processed: [...(buyerMatchState?.processed || []), ...freshB.map((l) => String(l.id))].slice(-300)
       });
     }
   }
+  if (!dryRun && exclusiveNext) await exclusiveRef.set(exclusiveNext);
   log(`${sent} reminder${sent === 1 ? '' : 's'} sent`);
 }
