@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingPatch, bookingProblem, clashes, viewingMessage, viewingPatch, viewingsFrom, viewingsToHandle, weekDays } from '../../src/utils/viewings.js';
+import { bookingPatch, bookingProblem, clashes, lostBooking, viewingMessage, viewingPatch, viewingsFrom, viewingsToHandle, weekDays } from '../../src/utils/viewings.js';
 import { getLeadVisitDate, getLeadVisitSlot } from '../../src/utils/crmLeadViews.js';
 
 const now = new Date('2026-12-25T10:00:00').getTime(); // a Friday
@@ -123,4 +123,12 @@ test('a no-show stays a no-show after booking again, and a task left behind does
   const again = { ...missed, ...bookingPatch(missed, form, me, { now, taskId: 'view-a-2' }) };
   const tasks = [task({ id: 'view-a-1', status: 'done', dueAt: '2026-12-24T12:00' }), task({ id: 'view-a-2' }), task({ id: 'view-a-0', dueAt: '2026-12-27T12:00' })];
   assert.deepEqual(viewingsFrom({ tasks, leads: [again], now }).map((v) => [v.key, v.status]), [['view-a-1', 'no_show'], ['view-a-2', 'booked']]);
+});
+
+test('two bookings in the same moment: the one off the record closes or moves its task', () => {
+  const mine = { taskId: 'v1', visitDate: '2026-12-26', visitTime: '15:00' };
+  assert.equal(lostBooking(mine, { ...mine, status: 'confirmed' }), null);
+  assert.equal(lostBooking(mine, undefined), null);
+  assert.deepEqual(lostBooking(mine, { taskId: 'v2', visitDate: '2026-12-26', visitTime: '17:00' }), { close: true });
+  assert.deepEqual(lostBooking(mine, { ...mine, visitTime: '17:00' }), { dueAt: '2026-12-26T17:00' });
 });

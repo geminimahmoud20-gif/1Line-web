@@ -29,6 +29,7 @@ import {
   currentApprover,
   currentLeadManager,
   importLeads,
+  fetchLeadById,
   deleteCatalogItem,
   syncPendingLeads,
   subscribeToSettings,
@@ -61,7 +62,7 @@ import { useUIModal } from './UIModalContext';
 import { conflictText } from '../utils/leadSave';
 import { tidyListing } from '../utils/listingSpelling';
 import { findPotentialDuplicateListing, listingDiffPatch } from '../utils/listingDedupe';
-import { isPublic } from '../utils/publishApproval';
+import { isListedOnSite } from '../utils/crmLeadViews';
 import { listingCreatedLeadPatch, initialStatusFor } from '../utils/leadPipeline';
 import { loadAssignedAgentMap } from '../services/propertyPrivate';
 
@@ -211,7 +212,7 @@ export function PropertiesProvider({ children }) {
     const edit = propertyEditEvent(current, patch);
     if (edit) logAuditEvent(edit).catch(() => {});
     reportCatalogSync(patchCatalogItem('properties', id, patch, merged), id);
-    if (!isPublic(current) && isPublic(merged)) ownerListedRef.current(merged);
+    if (!isListedOnSite(current) && isListedOnSite(merged)) ownerListedRef.current(merged);
   }, [reportCatalogSync]);
 
   /** Sends this device's copy of a listing again (after a refused or offline save) */
@@ -984,7 +985,13 @@ export function PropertiesProvider({ children }) {
     const { _undo: isUndo, _logAction: logAction, ...changed } = requestedFields || {};
     const updatedFields = changed;
     const nowIso = new Date().toISOString();
-    const current = leadsRef.current.find((l) => l.id === id);
+    let current = leadsRef.current.find((l) => l.id === id);
+    // The list holds the newest clients only. An older one is read first, so the stage lock, its history and
+    // its log work for it too
+    if (!current && isFirebaseActive() && navigator.onLine !== false) {
+      const older = (await fetchLeadById(id).catch(() => null))?.lead;
+      if (older) current = { ...older, _searched: true };
+    }
 
     // Backup concurrency check when called directly without CrmAdminPanel's conflict modal wrapper
     if (
@@ -1156,7 +1163,7 @@ export function PropertiesProvider({ children }) {
     // Who added it (staff-only document: the listing itself is public)
     stampSubmitter(newProp.id);
 
-    if (isPublic(newProp)) ownerListedRef.current(newProp);
+    if (isListedOnSite(newProp)) ownerListedRef.current(newProp);
   }, [reportCatalogSync, handleUpdateProperty]);
 
   // The owner's lead card moves itself to «معروض للبيع» the moment their unit actually goes live - waiting for
@@ -1166,7 +1173,8 @@ export function PropertiesProvider({ children }) {
   useEffect(() => {
     ownerListedRef.current = async (prop) => {
       if (!prop.sourceLeadId || !(await currentApprover().catch(() => null))?.isManager) return;
-      const sellerLead = leadsRef.current.find((l) => String(l.id) === String(prop.sourceLeadId));
+      const sellerLead = leadsRef.current.find((l) => String(l.id) === String(prop.sourceLeadId))
+        || (await fetchLeadById(prop.sourceLeadId).catch(() => null))?.lead;
       const patch = listingCreatedLeadPatch(sellerLead);
       if (patch) handleUpdateLead(sellerLead.id, patch);
     };

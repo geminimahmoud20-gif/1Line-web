@@ -49,10 +49,13 @@ test('buyer requests: staff cannot publish, and editing a published text sends i
 });
 
 test('on the site means approved and not hidden: an approved draft is still off it', async () => {
-  const { isPublic, approveUpdate: approve } = await import('../../src/utils/publishApproval.js');
+  const { approveUpdate: approve } = await import('../../src/utils/publishApproval.js');
+  const { isListedOnSite: isPublic } = await import('../../src/utils/crmLeadViews.js');
   assert.equal(isPublic({ status: 'published' }), true);
   assert.equal(isPublic({ status: 'published', approval: 'pending' }), false);
   assert.equal(isPublic({ status: 'published', approval: 'pending', ...approve() }), true);
   assert.equal(isPublic({ status: 'hidden', approval: 'pending', ...approve() }), false);
+  assert.equal(isPublic({ status: 'under_negotiation', approval: 'pending', ...approve() }), true);
+  assert.equal(isPublic({ isArchived: true, approval: 'approved' }), false);
   assert.equal(isPublic(null), false);
 });
