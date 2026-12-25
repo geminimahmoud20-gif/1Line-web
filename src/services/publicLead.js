@@ -2,14 +2,15 @@
 //  The visitor's way to save a request: through /api/lead (server checks: Turnstile, limits, field rules).
 //  Returns { status: 'saved', id, duplicate, handled } (handled: the server assigns and alerts too; duplicate: true when the server folded this into an
 //  open request of the same client's instead of a fresh one) or { status: 'unavailable', reason } —
-//  the caller then keeps it on the device and tries again, or, when the route itself is down, saves
-//  straight to Firestore, so a request is never lost because this route, Cloudflare or the network is down.
+//  the caller then keeps it on the visitor's device and tries again, so a request is not lost because this route,
+//  Cloudflare or the network is down.
 //  Pure apart from fetch and the token getter, which are injectable: tests/unit/public-lead.test.mjs.
 // =============================================================
 import { getTurnstileToken } from '../utils/turnstile.js';
 
-/** Server trouble only: the page may then save straight to the database. Anything else waits on the device or is refused */
-export const serverIsDown = (reason) => ['no-fetch', 'not-configured', 'captcha-unavailable', 'save-failed', 'forbidden'].includes(reason) || /^http-/.test(reason);
+/** Whether this page has the server route: the live site and previews, and the emulator build served by scripts/journey-server.mjs */
+export const hasServerRoute = () => typeof window !== 'undefined'
+  && (window.location?.protocol === 'https:' || import.meta.env?.VITE_FIREBASE_EMULATORS === 'true');
 /** The server read the request and will never take it as it is */
 export const isRefused = (reason) => /^(bad-|too-)/.test(reason);
 

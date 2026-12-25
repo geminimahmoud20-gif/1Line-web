@@ -53,10 +53,10 @@ test('a stage needs a real logged outcome, not any value in the list', async () 
   }
 });
 
-test('a visitor\'s own write says nothing only the team or the clock may say', async () => {
+test('someone who only views says nothing only the sales team or the clock may say', async () => {
   const { phone, whatsapp, email: _e, id: _i, ...bare } = siteLead();
   const send = (over) => {
-    const db = env.unauthenticatedContext().firestore();
+    const db = as('u-view', { role: 'viewer' });
     const lead = { ...bare, createdAt: serverTimestamp(), ...over };
     const b = writeBatch(db);
     b.set(doc(db, 'leads/v'), lead);
