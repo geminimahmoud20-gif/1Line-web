@@ -56,7 +56,7 @@ export default function ClientSideCard({
       <div className="c360-body" hidden={!open}>
         <section className="c360-sec">
           <Meter value={score.score} tone={score.score >= LEAD_SCORE_HIGH ? 'success' : 'warning'} label={L('الجدية', 'Score')} valueText={`${score.score}%`} />
-          {score.reasons.length > 0 && <p className="c360-why">{score.reasons.join(' · ')}</p>}
+          {score.parts.length > 0 && <ul className="c360-why">{score.parts.map((p) => <li key={p.why}><span>{p.why}</span><b dir="ltr" className={p.points < 0 ? 'is-minus' : undefined}>{p.points > 0 ? `+${p.points}` : p.points}</b></li>)}</ul>}
           {tags.length > 0 && <div className="c360-tags">{tags.map((t) => <Badge key={t}>{t}</Badge>)}</div>}
         </section>
 

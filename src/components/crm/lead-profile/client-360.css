@@ -16,7 +16,10 @@
 .c360-sec:first-child { border-top: 0; padding-top: 0; }
 .c360-sec h3 { display: flex; justify-content: space-between; margin: 0; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-bold); color: var(--ui-text); }
 .c360-sec > .ui-btn { align-self: flex-start; }
-.c360-why { margin: 0; font-size: var(--ui-fs-1); color: var(--ui-text-2); line-height: var(--ui-lh); }
+.c360-why { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: var(--ui-fs-2); color: var(--ui-text-2); line-height: var(--ui-lh); }
+.c360-why li { display: flex; justify-content: space-between; gap: var(--ui-s-3); }
+.c360-why b { font-weight: var(--ui-fw-semibold); color: var(--ui-success); font-variant-numeric: tabular-nums; }
+.c360-why b.is-minus { color: var(--ui-danger); }
 .c360-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .c360-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ui-s-2); margin: 0; }
 .c360-stats > div { display: flex; flex-direction: column; align-items: center; text-align: center; }

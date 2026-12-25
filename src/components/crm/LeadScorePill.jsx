@@ -1,10 +1,10 @@
-import { leadScore, LEAD_SCORE_HIGH } from '../../utils/crmLeadViews';
+import { leadScore, scoreWhy, LEAD_SCORE_HIGH } from '../../utils/crmLeadViews';
 
 /** The lead's computed score; hovering shows what it is made of. */
 export default function LeadScorePill({ lead, isAr = true, suffix = '', className = '', style }) {
-  const { score, reasons } = leadScore(lead);
-  const title = reasons.length
-    ? `${isAr ? 'محسوبة من:' : 'Based on:'} ${reasons.join(' • ')}`
+  const { score, parts } = leadScore(lead);
+  const title = parts.length
+    ? `${isAr ? 'محسوبة من:' : 'Based on:'} ${scoreWhy(parts)}`
     : (isAr ? 'مفيش بيانات كفاية لسه' : 'Not enough data yet');
   return (
     <span

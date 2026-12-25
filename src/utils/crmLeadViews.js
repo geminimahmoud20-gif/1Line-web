@@ -741,28 +741,72 @@ export function lostReasonCounts(leads = []) {
 }
 
 // ── Lead score ───────────────────────────────────────────────────────────────
-// Computed from facts on the lead (never a stored default like the old 85 / 95), with the reasons
-// so the team can see why. 60+ = high, 30+ = medium.
+// Computed from facts on the client's record (never a stored default like the old 85 / 95), with each reason and its
+// points so the team can see why. What the client did counts; what the team did to the record does not: editing a
+// file used to raise its rating. 60+ = high, 30+ = medium.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SCORE_STAGE = { contacted: 10, site_visit: 25, negotiating: 35, closing: 45 };
+const STAGE_WORD = { contacted: 'تم التواصل', site_visit: 'معاينة', negotiating: 'تفاوض', closing: 'إغلاق' };
 export const LEAD_SCORE_HIGH = 60;
 export const LEAD_SCORE_MEDIUM = 30;
+const REACHED_SCORE = ['reached', 'interested', 'viewing_set', 'viewing_done', 'offer', 'agreed', 'callback'];
+const LINK_OPENED = /فتح رابط الوحدة|Opened the listing link/;
 
+/** When the client themselves last did something: asked, wrote, answered, opened a link we sent, or browsed the site */
+export function lastClientMoveMs(l = {}) {
+  const list = (v) => (Array.isArray(v) ? v : []);
+  return Math.max(
+    leadSourceKey(l) === 'import' ? 0 : leadCreatedMs(l), // a row from a file says when we typed it in, not when they asked
+    toMs(l.lastRequestAt), toMs(l.lastWhatsAppAt),
+    ...list(l.outcomes).filter((o) => REACHED_SCORE.includes(o?.id)).map((o) => toMs(o.at)),
+    ...list(l.activityLogs).filter((e) => LINK_OPENED.test(e?.action || '')).map((e) => toMs(e.timestamp)),
+    ...list(l.digitalJourney).map((e) => toMs(e?.timestamp))
+  );
+}
+
+/** «+25 مرحلة: معاينة • -10 …» for a tooltip */
+export const scoreWhy = (parts = []) => parts.map((p) => `${p.points > 0 ? '+' : ''}${p.points} ${p.why}`).join(' • ');
+
+/** { score 0–100, reasons: [text], parts: [{ why, points }] } */
 export function leadScore(l = {}, now = Date.now()) {
-  if (!l || l.isArchived || l.status === 'lost') return { score: 0, reasons: [] };
-  if (l.status === 'closed') return { score: 100, reasons: ['تم البيع'] };
-  let score = 0;
-  const reasons = [];
-  const add = (pts, why) => { score += pts; reasons.push(why); };
-  if (SCORE_STAGE[l.status]) add(SCORE_STAGE[l.status], `مرحلة: ${{ contacted: 'تم التواصل', site_visit: 'معاينة', negotiating: 'تفاوض', closing: 'إغلاق' }[l.status]}`);
+  if (!l || l.isArchived || l.status === 'lost') return { score: 0, reasons: [], parts: [] };
+  if (l.status === 'closed') return { score: 100, reasons: ['تم البيع'], parts: [{ why: 'تم البيع', points: 100 }] };
+  const parts = [];
+  const add = (points, why) => parts.push({ why, points });
+  const list = (v) => (Array.isArray(v) ? v : []);
+  const outcomes = list(l.outcomes).filter((o) => o?.id);
+  const last = outcomes[outcomes.length - 1]?.id;
+
+  // How far they have come
+  if (SCORE_STAGE[l.status]) add(SCORE_STAGE[l.status], `مرحلة: ${STAGE_WORD[l.status]}`);
   if (l.type === 'reservation_request') add(25, 'طلب حجز مبدئي');
+  if (outcomes.some((o) => o.id === 'viewing_done') || l.siteVisit?.status === 'done') add(10, 'عاين فعلًا');
+  else if (last === 'interested') add(10, 'قال إنه مهتم');
+
+  // How clear the request is
   if (l.propertyId || l.details?.propertyId) add(10, 'سأل عن وحدة محددة');
-  if (parseMoney(l.budget) || parseMoney(l.details?.budget)) add(10, 'ميزانية محددة');
-  if (l.phone || l.whatsapp) add(5, 'رقم تواصل');
+  const selling = isSellerLead(l);
+  if (selling ? parseMoney(l.details?.askingPrice || l.askingPrice || l.details?.expectedPrice || l.budget) : (parseMoney(l.budget) || parseMoney(l.details?.budget))) add(10, selling ? 'محدد سعره' : 'ميزانية محددة');
+
+  // What they did by themselves
+  if (toMs(l.lastWhatsAppAt) && now - toMs(l.lastWhatsAppAt) <= 14 * DAY_MS) add(5, 'بعت على واتساب من قريب');
+  if (Number(l.requestCount) > 1 || l.returningClient) add(5, 'طلب أكتر من مرة');
+  if (list(l.activityLogs).some((e) => LINK_OPENED.test(e?.action || '') && now - toMs(e.timestamp) <= 14 * DAY_MS)) add(5, 'فتح وحدة بعتناها له');
+  const journey = list(l.digitalJourney);
+  if (journey.some((e) => e?.eventType === 'favorite_added') || journey.filter((e) => e?.eventType === 'property_view').length >= 3) add(5, 'بيتفرج على الموقع باهتمام');
+
+  // What the team says about them
   if (l.temperature === 'hot') add(10, 'الفريق صنّفه ساخن');
   else if (l.temperature === 'cold') add(-10, 'الفريق صنّفه بارد');
-  const lastMs = [l.lastActivityAt, l.updatedAt, l.createdAt, l.timestamp].map(toMs).find(Boolean) || 0;
-  if (lastMs && now - lastMs <= 7 * DAY_MS) add(10, 'نشاط آخر 7 أيام');
-  else if (lastMs && now - lastMs > 30 * DAY_MS) add(-15, 'مفيش نشاط من أكتر من شهر');
-  return { score: Math.max(0, Math.min(100, score)), reasons };
+  let tries = 0;
+  for (let i = outcomes.length - 1; i >= 0 && outcomes[i].id === 'no_answer'; i -= 1) tries += 1;
+  if (tries >= 3) add(-15, `ماردش ${tries} مرات ورا بعض`);
+  if (l.siteVisit?.status === 'no_show') add(-10, 'مجاش ميعاد المعاينة');
+  if (!l.phone && !l.whatsapp) add(-5, 'مفيش رقم');
+
+  const moved = lastClientMoveMs(l);
+  if (moved && now - moved <= 7 * DAY_MS) add(10, 'العميل اتحرك آخر 7 أيام');
+  else if (moved && now - moved > 30 * DAY_MS) add(-15, 'العميل ساكت من أكتر من شهر');
+  parts.sort((a, b) => b.points - a.points);
+  return { score: Math.max(0, Math.min(100, parts.reduce((n, p) => n + p.points, 0))), reasons: parts.map((p) => p.why), parts };
 }
