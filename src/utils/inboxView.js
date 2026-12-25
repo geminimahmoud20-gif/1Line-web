@@ -1,5 +1,6 @@
 import { DESK_BY_ROLE } from './rbacRules.js';
 import { nameFromEmail } from './assignees.js';
+import { officeElapsedMs } from './officeTime.js';
 // CRM inbox (CrmInboxPanel): which requests it lists, who holds each one, how old it is and how
 // its notes split into the client's words and the CRM's own log lines.
 // Pure helpers, unit-tested in tests/unit/inbox-view.test.mjs.
@@ -140,18 +141,18 @@ export const requestsCount = (n, isAr = true) => {
 };
 
 /**
- * Unclaimed open requests older than the response target.
+ * Unclaimed open requests older than the response target, in office hours (utils/officeTime).
  * Returns { count, oldestMs, byTab } where byTab counts them per inbox tab (via categoryOf).
  */
 export function slaSummary(leads = [], now = Date.now(), minutes = 15, categoryOf = () => 'other') {
-  const cutoff = now - (minutes || 15) * MIN;
+  const target = (minutes || 15) * MIN;
   let count = 0;
   let oldest = Infinity;
   const byTab = {};
   for (const l of leads) {
     if (!isInboxActive(l) || !isLeadUnclaimed(l)) continue;
     const t = receivedMs(l);
-    if (!Number.isFinite(t) || t <= 0 || t >= cutoff) continue;
+    if (!Number.isFinite(t) || t <= 0 || officeElapsedMs(t, now) <= target) continue;
     count += 1;
     if (t < oldest) oldest = t;
     const tab = categoryOf(l);

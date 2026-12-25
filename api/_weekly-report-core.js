@@ -7,6 +7,7 @@
 // =============================================================
 import { periodMetrics, compareMetrics, cohortReports, sellerPerformance, insights, biggestDrop, teamComparison, STAGE_LABELS } from '../src/utils/performanceReport.js';
 import { shareText } from '../src/utils/replyStats.js';
+import { OFFICE_DAY_MS } from '../src/utils/officeTime.js';
 import { comparisonRange, addDays } from '../src/utils/reportPeriods.js';
 import { goalProgress, GOAL_KEYS, SIDES } from '../src/utils/goals.js';
 import { cairoDay, splitMessage } from './_daily-report-core.js';
@@ -16,10 +17,10 @@ export { splitMessage };
 const num = (v) => Math.round(Number(v) || 0).toLocaleString('en-US');
 const mins = (ms) => {
   if (!ms) return '—';
-  const m = Math.round(ms / 60000);
+  const m = Math.max(1, Math.round(ms / 60000));
   if (m < 60) return `${m} دقيقة`;
   const h = Math.round(m / 6) / 10;
-  return h < 48 ? `${h} ساعة` : `${Math.round(h / 24)} يوم`;
+  return h < 48 ? `${h} ساعة` : `${Math.round(ms / OFFICE_DAY_MS)} يوم عمل`;
 };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const dayText = (key) => { const [, m, d] = key.split('-').map(Number); return `${d} ${MONTHS[m - 1]}`; };

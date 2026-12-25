@@ -17,7 +17,7 @@ import './report-dash.css';
 import './performance-report.css';
 
 const META = {
-  replyOnTime: { ar: 'الرد في الوقت', en: 'Reply on time', hint: 'أول رد خلال 15 دقيقة لعميل الإعلان، وساعتين لأي عميل تاني', hint_en: 'First reply within 15 min for ad leads, 2h otherwise', icon: Timer },
+  replyOnTime: { ar: 'الرد في الوقت', en: 'Reply on time', hint: 'أول رد خلال 15 دقيقة لعميل الإعلان، وساعتين لأي عميل تاني، من مواعيد العمل بس', hint_en: 'First reply within 15 min for ad leads, 2h otherwise, office hours only', icon: Timer },
   qualifiedPct: { ar: 'نسبة التأهيل', en: 'Qualification rate', hint: 'من العملاء الجداد، كام وصل «مؤهل» أو أبعد', hint_en: 'Share of new leads reaching qualified or further', icon: UserCheck },
   visitPct: { ar: 'نسبة المعاينة', en: 'Viewing rate', hint: 'من العملاء الجداد، كام وصل لاجتماع أو معاينة', hint_en: 'Share of new leads reaching a meeting or viewing', icon: CalendarCheck },
   winRate: { ar: 'نسبة الكسب', en: 'Win rate', hint: 'من الصفقات اللي اتحسمت، كام كسبناها', hint_en: 'Share of decided deals won', icon: Trophy },

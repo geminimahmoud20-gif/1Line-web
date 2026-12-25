@@ -109,7 +109,8 @@ test('counts read as Arabic plurals', () => {
 test('durations and money fit a tile', () => {
   assert.equal(durationText(0), '—');
   assert.deepEqual(durationParts(80 * 60e3), { value: 1.3, unit: 'س', digits: 1 });
-  assert.deepEqual(durationParts(72 * H, false), { value: 3, unit: 'days', digits: 0 });
+  assert.deepEqual(durationParts(72 * H, false), { value: 9, unit: 'working days', digits: 0 }, 'office hours, 8 to a day');
+  assert.equal(durationText(1), '1 د', 'answered before the office opened: shown, not «—»');
   assert.deepEqual(moneyParts(120450), { value: 120.5, unit: 'ألف ج.م', digits: 1, exact: false });
   assert.deepEqual(moneyParts(500, false), { value: 500, unit: 'EGP', digits: 0, exact: true });
 });

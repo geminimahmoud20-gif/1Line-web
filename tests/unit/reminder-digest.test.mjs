@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { digestFor, shouldSend, ownedBy } from '../../src/utils/reminderDigest.js';
 
-const NOW = Date.parse('2026-11-13T10:00:00');
+const NOW = Date.parse('2026-11-12T18:30:00'); // a Thursday evening, inside office hours
 const min = (m) => new Date(NOW - m * 60000).toISOString();
 const me = { uid: 'u1', name: 'أحمد' };
 const lead = (o) => ({ status: 'new', createdAt: min(600), ...o });
@@ -19,7 +19,7 @@ test('counts late first replies and follow-ups due today or overdue, only for my
   const d = digestFor([
     lead({ ...ad, ownerUid: 'u1', createdAt: min(40) }),                       // ad client, 40 min: late
     lead({ ownerUid: 'u1', createdAt: min(30) }),                              // 2 h target: fine
-    lead({ ownerUid: 'u1', status: 'contacted', nextFollowUpAt: '2026-11-13T09:00:00' }),
+    lead({ ownerUid: 'u1', status: 'contacted', nextFollowUpAt: '2026-11-12T09:00:00' }),
     lead({ ownerUid: 'u1', status: 'contacted', nextFollowUpAt: '2026-11-10T09:00:00' }),
     lead({ ownerUid: 'u2', createdAt: min(500) }),                             // someone else's
     lead({ ownerUid: 'u1', status: 'closed', nextFollowUpAt: '2026-11-10T09:00:00' })
@@ -80,8 +80,8 @@ test('ad clients escalate after two hours, others after a day; answered or close
 });
 
 test('a person\'s late and due-today tasks are in their phone digest, and only theirs', () => {
-  const t = (over) => ({ status: 'open', assigneeUid: 'u1', dueAt: '2026-11-13', ...over });
-  const tasks = [t({ dueAt: '2026-11-12' }), t({}), t({ dueAt: '2026-11-20' }), t({ status: 'done' }), t({ assigneeUid: 'u2' })];
+  const t = (over) => ({ status: 'open', assigneeUid: 'u1', dueAt: '2026-11-12', ...over });
+  const tasks = [t({ dueAt: '2026-11-11' }), t({}), t({ dueAt: '2026-11-20' }), t({ status: 'done' }), t({ assigneeUid: 'u2' })];
   const d = digestFor([], me, { now: NOW, tasks });
   assert.equal(d.tasksLate, 1);
   assert.equal(d.tasksToday, 1);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ownerStats, ownersTable, matchesOwner, formatMins } from '../../src/utils/ownerPerformance.js';
 
-const NOW = Date.parse('2026-11-18T12:00:00Z');
+const NOW = Date.parse('2026-11-18T17:00:00Z'); // 7 pm in Cairo, inside office hours
 const iso = (h) => new Date(NOW - h * 3600000).toISOString();
 const leads = [
   { id: 'a', ownerUid: 'u1', ownerName: 'محمود كمال', status: 'new', createdAt: iso(5) },

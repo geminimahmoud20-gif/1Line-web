@@ -4,12 +4,13 @@ import { silentLeads, silenceLabel, silenceBucket } from '../../utils/silentLead
 import { buildTask, dayKeyFrom } from '../../utils/tasks';
 import { STAGE_LABELS } from '../../utils/performanceReport';
 import { addTask } from '../../firebaseLazy';
+import './silent-leads.css';
 
 const SHOWN = 8;
 const BUCKETS = [
-  { id: 'month', ar: 'أكتر من شهر' },
-  { id: 'fortnight', ar: 'أسبوعين لشهر' },
-  { id: 'week', ar: '٣ أيام لأسبوعين' }
+  { id: 'month', ar: 'أكتر من شهر', en: 'Over a month' },
+  { id: 'fortnight', ar: 'أسبوعين لشهر', en: 'Two weeks to a month' },
+  { id: 'week', ar: '٣ أيام لأسبوعين', en: '3 days to two weeks' }
 ];
 
 /**
@@ -50,7 +51,7 @@ export default function SilentLeads({ leads = [], tasks = [], uid = '', me, isAr
             if (!group.length) return null;
             return (
               <div key={b.id} className="tk-silent__group">
-                <h4>{b.ar} <span>{group.length}</span></h4>
+                <h4>{isAr ? b.ar : b.en} <span>{group.length}</span></h4>
                 <ul className="tk-list">
                   {group.map(({ lead, days }) => {
                     const phone = lead.phone || lead.whatsapp;

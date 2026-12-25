@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { replyState, replyTally, rateText, shareText } from '../../src/utils/replyStats.js';
 
-const NOW = Date.parse('2026-11-20T10:00:00Z');
+const NOW = Date.parse('2026-11-18T19:00:00Z'); // Wednesday 9 pm in Cairo: the end of a full office day
 const MIN = 60_000;
 const at = (minAgo) => new Date(NOW - minAgo * MIN).toISOString();
 const lead = (o) => ({ status: 'new', createdAt: at(600), source: 'manual', ...o });

@@ -48,6 +48,9 @@ export const CONTACT = {
 /** The same office hours as numbers (Cairo time), for "open now" and the search-engine card */
 export const OFFICE_HOURS = { open: 13, close: 21, closedDays: ['Fri'] };
 
+/** Days the office is closed besides the weekly one: ['2027-01-07', …]. The reply deadline does not run on them */
+export const OFFICE_HOLIDAYS = [];
+
 /** Viewing time slots offered to visitors, inside the office hours */
 export const VIEWING_SLOTS = {
   morning: { ar: 'بعد الضهر (1 – 5 م)', en: 'Afternoon (1–5 pm)' },

@@ -3,30 +3,31 @@
 //  its «i» (docs/REPORT-METRICS.md in short) and which clients it opens. Pure: tests/unit/side-report.test.mjs
 // =============================================================
 import { shareText, MIN_RATE_SAMPLE } from './replyStats.js';
+import { OFFICE_DAY_MS } from './officeTime.js';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
 
 export const REPORT_METRICS = {
   newLeads: { ar: 'عملاء جدد', en: 'New clients', tone: 'info', list: 'newLeads', info_ar: 'كل عميل وصل في الفترة دي، من غير المؤرشفين.', info_en: 'Every client who arrived in the period, archived ones left out.' },
-  inTimePct: { ar: 'الرد في الميعاد', en: 'Replied in time', list: 'late', share: ['inTime', 'judged'], list_ar: 'اتأخر الرد عليهم أو لسه مستنيين', list_en: 'Replied late or still waiting', info_ar: 'اللي اتردّ عليهم خلال المهلة (15 دقيقة لعميل الإعلان، ساعتين للباقي) من كل عملاء الفترة اللي ينفع نحكم عليهم. الضغط على الرقم بيفتح المتأخرين.', info_en: 'Clients answered within the limit (15 minutes for ad clients, 2 hours for the rest) out of those we can judge. The number opens the late ones.' },
+  inTimePct: { ar: 'الرد في الميعاد', en: 'Replied in time', list: 'late', share: ['inTime', 'judged'], list_ar: 'اتأخر الرد عليهم أو لسه مستنيين', list_en: 'Replied late or still waiting', info_ar: 'اللي اتردّ عليهم خلال المهلة (15 دقيقة لعميل الإعلان، ساعتين للباقي، من مواعيد العمل بس) من كل عملاء الفترة اللي ينفع نحكم عليهم. الضغط على الرقم بيفتح المتأخرين.', info_en: 'Clients answered within the limit (15 minutes for ad clients, 2 hours for the rest, office hours only) out of those we can judge. The number opens the late ones.' },
   viewings: { ar: 'وصلوا لمعاينة', en: 'Reached a viewing', tone: 'accent', list: 'viewings', info_ar: 'عملاء دخلوا مرحلة المعاينة لأول مرة في الفترة، حتى لو وصلوا قبلها.', info_en: 'Clients who first reached a viewing in the period, even if they arrived before it.' },
   closed: { ar: 'صفقات اتقفلت', en: 'Deals closed', tone: 'success', list: 'closed', info_ar: 'عملاء اتقفلوا في الفترة ولسه مقفولين، مهما كان وقت وصولهم.', info_en: 'Clients closed in the period and still closed, whenever they arrived.' },
   conversionPct: { ar: 'نسبة التحويل', en: 'Conversion', tone: 'primary', list: 'converted', share: ['converted', 'newLeads'], list_ar: 'عملاء الفترة اللي اتقفلوا', list_en: 'Clients of the period who closed', info_ar: 'من العملاء اللي وصلوا في الفترة، كام واحد اتقفل لحد دلوقتي.', info_en: 'Of the clients who arrived in the period, how many have closed by now.' },
   commission: { ar: 'العمولة', en: 'Commission', tone: 'accent', list: 'closed', money: true, list_ar: 'الصفقات اللي جابت العمولة', list_en: 'The deals behind the commission', info_ar: 'إجمالي عمولة الصفقات اللي اتقفلت في الفترة.', info_en: 'Total commission of the deals closed in the period.' },
   replied: { ar: 'اتردّ عليهم', en: 'Answered', tone: 'info', list: 'replied', info_ar: 'عملاء الفترة اللي وقت أول رد عليهم متسجّل، في الميعاد أو متأخر.', info_en: 'Clients of the period with a recorded first reply, in time or late.' },
-  medianReplyMs: { ar: 'وقت الرد (الوسيط)', en: 'Reply time (median)', tone: 'neutral', list: 'replied', time: true, lowerBetter: true, info_ar: 'نص العملاء اتردّ عليهم أسرع من كده والنص التاني أبطأ.', info_en: 'Half of the clients were answered faster than this, half slower.' },
+  medianReplyMs: { ar: 'وقت الرد (الوسيط)', en: 'Reply time (median)', tone: 'neutral', list: 'replied', time: true, lowerBetter: true, info_ar: 'نص العملاء اتردّ عليهم أسرع من كده والنص التاني أبطأ. بيتحسب من مواعيد العمل بس: الليل والجمعة والإجازات مش داخلين.', info_en: 'Half of the clients were answered faster than this, half slower. Office hours only: nights, Fridays and holidays are left out.' },
   lost: { ar: 'عملاء خسرناهم', en: 'Clients lost', tone: 'danger', list: 'lost', lowerBetter: true, info_ar: 'عملاء اتسجّلت خسارتهم في الفترة ولسه مخسورين.', info_en: 'Clients marked lost in the period and still lost.' },
   tasksDone: { ar: 'مهام خلصت', en: 'Tasks done', tone: 'neutral', list: 'tasksDone', info_ar: 'مهام مربوطة بعملاء وخلصت في الفترة.', info_en: 'Client tasks finished in the period.' }
 };
 
-/** 90000 → { value: 2, unit: 'د' }: minutes, then hours, then days */
+/** Office time (utils/officeTime). 90000 → { value: 2, unit: 'د' }: minutes, then hours, then working days */
 export function durationParts(ms, isAr = true) {
   if (!ms) return { value: null, unit: '', digits: 0 };
-  const m = Math.round(ms / 60000);
+  const m = Math.max(1, Math.round(ms / 60000));
   if (m < 60) return { value: m, unit: isAr ? 'د' : 'min', digits: 0 };
   const h = Math.round(m / 6) / 10;
   if (h < 48) return { value: h, unit: isAr ? 'س' : 'h', digits: Number.isInteger(h) ? 0 : 1 };
-  return { value: Math.round(h / 24), unit: isAr ? 'يوم' : 'days', digits: 0 };
+  return { value: Math.round(ms / OFFICE_DAY_MS), unit: isAr ? 'يوم عمل' : 'working days', digits: 0 };
 }
 export const durationText = (ms, isAr = true) => {
   const d = durationParts(ms, isAr);

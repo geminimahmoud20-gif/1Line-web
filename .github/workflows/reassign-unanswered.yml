@@ -1,6 +1,6 @@
 # An auto-assigned client nobody answered in 15 minutes moves once to another salesperson
 # (scripts/reassign-unanswered.mjs). Does nothing unless CRM → الأتمتة has the option switched on, and only
-# between 09:00 and 21:00 Cairo time. Run it once with «dry run» to see what it would move.
+# while the office is open (OFFICE_HOURS in src/config/siteConfig.js). Run it once with «dry run» to see what it would move.
 #
 # Needs the repository secret FIREBASE_SERVICE_ACCOUNT (already used by the other workflows).
 name: Reassign unanswered clients

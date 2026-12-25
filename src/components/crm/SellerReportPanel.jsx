@@ -3,6 +3,7 @@ import { Gauge } from 'lucide-react';
 import { sellerReport } from '../../utils/sellerReport';
 import { resolveRange } from '../../utils/reportPeriods';
 import { rateText } from '../../utils/replyStats';
+import { durationText } from '../../utils/reportMetrics';
 import { getLiveLeadDesks } from '../../utils/rbacRules';
 import { getActiveAccessConfig } from '../../services/accessConfig';
 import { EmptyState } from '../ui';
@@ -53,7 +54,7 @@ export default function SellerReportPanel({ leads = [], lang = 'ar', externalRan
               </div>
               <dl className="sr-nums">
                 <div><dt>{L('عملاء', 'Leads')}</dt><dd>{r.leads}</dd></div>
-                <div><dt>{L('وقت الرد (الوسيط)', 'Reply time (median)')}</dt><dd>{r.replied ? L(`${Math.round(r.medianReplyMs / 60000)} د`, `${Math.round(r.medianReplyMs / 60000)} min`) : '—'}</dd></div>
+                <div><dt>{L('وقت الرد (الوسيط)', 'Reply time (median)')}</dt><dd>{r.replied ? durationText(r.medianReplyMs, isAr) : '—'}</dd></div>
                 <div><dt>{L('رد في المهلة', 'In time')}</dt><dd>{rateText(r.inTime, r.judged, isAr)}</dd></div>
                 <div><dt>{L('معاينة', 'Visits')}</dt><dd>{r.visits}<small> ({r.visitRate}%)</small></dd></div>
                 <div><dt>{L('اتقفل', 'Closed')}</dt><dd>{r.closed}</dd></div>
@@ -66,7 +67,7 @@ export default function SellerReportPanel({ leads = [], lang = 'ar', externalRan
           ))}
         </ul>
       )}
-      <p className="sr-note">{L('المهلة المطلوبة للرد: 15 دقيقة لعملاء الإعلانات، وساعتين للباقي. اللي لسه مستني بعد المهلة بيتحسب متأخر.', 'Reply target: 15 minutes for ad clients, 2 hours for the rest. Anyone still waiting past it counts as late.')}</p>
+      <p className="sr-note">{L('المهلة المطلوبة للرد: 15 دقيقة لعملاء الإعلانات، وساعتين للباقي. اللي لسه مستني بعد المهلة بيتحسب متأخر. الليل والجمعة والإجازات مش محسوبين.', 'Reply target: 15 minutes for ad clients, 2 hours for the rest. Anyone still waiting past it counts as late. Office hours only.')}</p>
     </section>
   );
 }

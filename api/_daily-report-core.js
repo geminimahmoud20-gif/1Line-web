@@ -14,6 +14,7 @@ import {
 } from '../src/utils/crmLeadViews.js';
 import { propertyTypeLabel } from '../src/utils/placeLabels.js';
 import { replyTally, shareText } from '../src/utils/replyStats.js';
+import { OFFICE_DAY_MS } from '../src/utils/officeTime.js';
 import { outcomeMs } from '../src/utils/stageHistory.js';
 
 const HOUR = 3600 * 1000;
@@ -71,6 +72,8 @@ export function trend(value, average) {
   return pct > 0 ? `(↑${pct}%)` : `(↓${Math.abs(pct)}%)`;
 }
 
+/** Reply times are office hours, so a long one is told in working days */
+const replyText = (ms) => (ms < 48 * HOUR ? hoursText(ms) : `${Math.round(ms / OFFICE_DAY_MS)} يوم عمل`);
 const hoursText = (ms) => {
   const h = ms / HOUR;
   if (h < 1) return `${Math.max(1, Math.round(ms / 60000))} دقيقة`;
@@ -268,7 +271,7 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
 
   L.push('⏱️ الأداء (آخر 8 أيام)');
   if (reply.judged) L.push(`• الرد في الميعاد: ${reply.inTimePct}% (${shareText(reply.inTime, reply.judged)})`);
-  if (reply.replied) L.push(`• وقت أول رد (الوسيط): ${hoursText(reply.medianReplyMs)} (على ${reply.replied} طلب)`);
+  if (reply.replied) L.push(`• وقت أول رد (الوسيط): ${replyText(reply.medianReplyMs)} (على ${reply.replied} طلب)`);
   L.push(`• صفقات اتقفلت: ${wonRecent} · اتخسرت: ${lostRecent.length}`);
   const lr = topEntries(lostReasons, 2);
   if (lr.length) L.push(`• أسباب الخسارة: ${lr.map(([k, v]) => `${k} (${v})`).join('، ')}`);
@@ -294,7 +297,7 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   if (cold) ideas.push(`«${titleOf(cold.id)}» اتشاف ${cold.week} مرة في 8 أيام ومفيش حد اتواصل: راجع السعر أو الصور.`);
   const sessAvg = avgOf((d) => n(d.sessions));
   if (sessAvg >= 20 && sessions < sessAvg * 0.7) ideas.push(`الزيارات قلّت ${Math.round((1 - sessions / sessAvg) * 100)}% عن المعتاد: راجع الإعلانات والبوستات.`);
-  if (reply.replied >= 3 && reply.medianReplyMs > 2 * HOUR) ideas.push(`وقت أول رد ${hoursText(reply.medianReplyMs)}: حاول تنزّله تحت الساعتين.`);
+  if (reply.replied >= 3 && reply.medianReplyMs > 2 * HOUR) ideas.push(`وقت أول رد ${replyText(reply.medianReplyMs)}: حاول تنزّله تحت الساعتين.`);
   const lostTop = lr[0];
   if (lostTop && lostTop[1] >= 2 && /السعر/.test(lostTop[0])) ideas.push('أكتر سبب خسارة هو السعر: راجع تسعير العقارات المعروضة أو اعرض بدائل أرخص.');
   if (unassigned >= 3) ideas.push(`وزّع الـ${unassigned} طلب اللي من غير مسؤول على الفريق.`);

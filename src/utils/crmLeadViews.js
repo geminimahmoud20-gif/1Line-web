@@ -6,6 +6,7 @@
 
 import { STAGE_RANK } from './stages.js';
 import { assigneeValue } from './assignees.js';
+import { officeElapsedMs, OFFICE_DAY_MS } from './officeTime.js';
 import { normalizeArabicText } from './semanticSearchEngine.js';
 
 export function getNormalizedPropertyStatus(prop) {
@@ -453,16 +454,25 @@ export const AD_RESPONSE_SLA_MS = 15 * 60 * 1000;
 export const responseSlaMs = (l = {}) => (leadSourceKey(l) === 'ads' || leadCampaign(l) ? AD_RESPONSE_SLA_MS : RESPONSE_SLA_MS);
 
 /**
- * A client still unanswered after this long goes up to the managers: a day for ordinary clients,
+ * The part of a new client's wait that counts against the reply deadline: office hours only, so nights, Fridays
+ * and holidays are free. waitingMs stays the real time gone, which is what the client felt.
+ */
+export const replyClockMs = (l, now = Date.now()) => (waitingMs(l, now) ? officeElapsedMs(leadCreatedMs(l), now) : 0);
+
+/** Nobody has replied and the reply target has passed */
+export const isReplyLate = (l, now = Date.now()) => replyClockMs(l, now) > responseSlaMs(l);
+
+/**
+ * A client still unanswered after this much office time goes up to the managers: a working day for ordinary clients,
  * 2 hours for ad clients (who by then have usually called someone else).
  */
-export const ESCALATE_AFTER_MS = 24 * 60 * 60 * 1000;
+export const ESCALATE_AFTER_MS = OFFICE_DAY_MS;
 export const AD_ESCALATE_AFTER_MS = 2 * 60 * 60 * 1000;
 export const escalateAfterMs = (l = {}) => (responseSlaMs(l) === AD_RESPONSE_SLA_MS ? AD_ESCALATE_AFTER_MS : ESCALATE_AFTER_MS);
 
 /** 0 = fine, 1 = past the reply target, 2 = escalated to the managers */
 export function escalationLevel(l, now = Date.now()) {
-  const waited = waitingMs(l, now);
+  const waited = replyClockMs(l, now);
   if (!waited) return 0;
   if (waited > escalateAfterMs(l)) return 2;
   return waited > responseSlaMs(l) ? 1 : 0;

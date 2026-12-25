@@ -3,7 +3,8 @@
 //  An auto-assigned client nobody answered in 15 minutes moves once to another salesperson.
 //
 //    • Off unless settings/automation has reassignUnanswered: true (CRM → الأتمتة).
-//    • Only 09:00–21:00 Cairo time (at night nobody is answering, so moving clients would just shuffle them).
+//    • Only while the office is open (src/utils/officeTime.js: nights, Fridays and holidays are out). When nobody is
+//      answering, moving clients would just shuffle them.
 //    • Only clients the SYSTEM assigned (autoAssigned: true), still «new», with no contact, call outcome or
 //      earlier automatic move (api/_assign-core.js needsReassign). A manager's choice is never undone.
 //    • The new person is picked by the same rule as the first assignment, never the current owner.
@@ -17,6 +18,7 @@
 import { initAdmin } from './backup-format.mjs';
 import { needsReassign, chooseReplacement, reassignFields, sellersOf, loadOf, OPEN_STAGES, MAX_OPEN_COUNT } from '../api/_assign-core.js';
 import { toMember } from '../api/_team-core.js';
+import { isOfficeOpen } from '../src/utils/officeTime.js';
 import { cadenceTasks, cadenceTaskIds } from '../src/utils/followUpCadence.js';
 
 const dryRun = process.argv.includes('--dry-run');
@@ -25,9 +27,8 @@ const force = process.argv.includes('--force');
 const admin = await initAdmin();
 const db = admin.firestore();
 const now = new Date();
-const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }).format(now));
-if (!force && (hour < 9 || hour >= 21)) {
-  console.log(`outside 09:00–21:00 Cairo (${hour}h): nothing moved`);
+if (!force && !isOfficeOpen(now.getTime())) {
+  console.log('the office is closed: nothing moved');
   process.exit(0);
 }
 const flags = (await db.doc('settings/automation').get()).data() || {};

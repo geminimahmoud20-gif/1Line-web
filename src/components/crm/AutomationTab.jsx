@@ -336,7 +336,7 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
             </label>
             <label className="crm-auto-assign__row">
               <input type="checkbox" checked={reassign === true} disabled={reassign === null} onChange={toggleReassign} />
-              <span>{isAr ? 'لو عميل اتوزّع تلقائي ومحدش رد عليه خلال ١٥ دقيقة (من 9 صباحًا لـ 9 مساءً)، حوّله مرة واحدة لبياع تاني وسجّل السبب في ملفه' : 'If an auto-assigned client is not answered in 15 minutes (9am–9pm), move it once to another salesperson and log why'}</span>
+              <span>{isAr ? 'لو عميل اتوزّع تلقائي ومحدش رد عليه خلال ١٥ دقيقة من مواعيد العمل، حوّله مرة واحدة لبياع تاني وسجّل السبب في ملفه' : 'If an auto-assigned client is not answered in 15 minutes of office hours, move it once to another salesperson and log why'}</span>
             </label>
             {sellerCount > 0 && (
               <p className="crm-auto-assign__note">

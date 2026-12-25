@@ -53,12 +53,12 @@ test('the owner fields match what the CRM writes when someone is picked by name'
 
 import { needsReassign, chooseReplacement, reassignFields, REASSIGN_AFTER_MS } from '../../api/_assign-core.js';
 test('an untouched auto-assigned client moves once, after 15 minutes, to someone else', () => {
-  const now = Date.parse('2026-11-17T10:00:00Z');
-  const base = { id: 'L', status: 'new', autoAssigned: true, ownerUid: 'a', ownerName: 'أمل', assignedAt: '2026-11-17T09:40:00Z', assignedTo: 'Sales Team A' };
+  const now = Date.parse('2026-11-17T12:00:00Z'); // Tuesday 2 pm in Cairo: the office is open
+  const base = { id: 'L', status: 'new', autoAssigned: true, ownerUid: 'a', ownerName: 'أمل', assignedAt: '2026-11-17T11:40:00Z', assignedTo: 'Sales Team A' };
   assert.equal(needsReassign(base, now), true);
-  assert.equal(needsReassign({ ...base, assignedAt: '2026-11-17T09:50:00Z' }, now), false); // only 10 minutes
+  assert.equal(needsReassign({ ...base, assignedAt: '2026-11-17T11:50:00Z' }, now), false); // only 10 minutes
   assert.equal(needsReassign({ ...base, autoAssigned: false }, now), false); // a manager gave it
-  assert.equal(needsReassign({ ...base, firstContactedAt: '2026-11-17T09:45:00Z' }, now), false);
+  assert.equal(needsReassign({ ...base, firstContactedAt: '2026-11-17T11:45:00Z' }, now), false);
   assert.equal(needsReassign({ ...base, outcomes: [{ id: 'no_answer' }] }, now), false);
   assert.equal(needsReassign({ ...base, status: 'contacted' }, now), false);
   assert.equal(needsReassign({ ...base, autoReassignCount: 1 }, now), false);
@@ -86,20 +86,24 @@ test('load counts untouched clients extra, so the lightest load gets the next cl
   assert.equal(chooseSeller({ assignedTo: 'T' }, sellers, counts, []).uid, 'b');
 });
 
-test('overnight auto-assigned lead is not yanked at 09:07 AM Cairo; agent activityLogs also prevent reassign', () => {
-  // 2026-11-17 in Cairo is UTC+2: 23:00 Cairo = 21:00Z, 09:07 Cairo = 07:07Z, 09:20 Cairo = 07:20Z
+test('overnight auto-assigned lead waits for the office to open; agent activityLogs also prevent reassign', () => {
+  // 2026-11-17 in Cairo is UTC+2: 23:00 Cairo = 21:00Z, and the office opens at 13:00 Cairo = 11:00Z
   const overnightLead = {
     id: 'L_night', status: 'new', autoAssigned: true, ownerUid: 'a',
     assignedAt: '2026-11-16T21:00:00Z', assignedTo: 'Sales Team A'
   };
-  assert.equal(needsReassign(overnightLead, Date.parse('2026-11-17T07:07:00Z')), false);
-  assert.equal(needsReassign(overnightLead, Date.parse('2026-11-17T07:20:00Z')), true);
+  assert.equal(needsReassign(overnightLead, Date.parse('2026-11-17T07:20:00Z')), false, '9:20 am: still closed');
+  assert.equal(needsReassign(overnightLead, Date.parse('2026-11-17T11:07:00Z')), false);
+  assert.equal(needsReassign(overnightLead, Date.parse('2026-11-17T11:20:00Z')), true);
+  const thursdayNight = { ...overnightLead, assignedAt: '2026-11-19T21:00:00Z' };
+  assert.equal(needsReassign(thursdayNight, Date.parse('2026-11-20T15:00:00Z')), false, 'Friday is off');
+  assert.equal(needsReassign(thursdayNight, Date.parse('2026-11-21T11:20:00Z')), true, 'Saturday, 20 minutes after opening');
 
   const agentWorked = {
     ...overnightLead,
-    assignedAt: '2026-11-17T07:00:00Z',
-    activityLogs: [{ timestamp: '2026-11-17T07:05:00Z', action: 'تم إضافة ملاحظة', agent: 'أمل' }]
+    assignedAt: '2026-11-17T11:00:00Z',
+    activityLogs: [{ timestamp: '2026-11-17T11:05:00Z', action: 'تم إضافة ملاحظة', agent: 'أمل' }]
   };
-  assert.equal(needsReassign(agentWorked, Date.parse('2026-11-17T07:25:00Z')), false);
+  assert.equal(needsReassign(agentWorked, Date.parse('2026-11-17T11:25:00Z')), false);
 });
 

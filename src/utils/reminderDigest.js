@@ -4,7 +4,7 @@
 //  message per client. Pure: scripts/send-followup-reminders.mjs (hourly) and
 //  tests/unit/reminder-digest.test.mjs use it.
 // =============================================================
-import { waitingMs, responseSlaMs, escalationLevel, isOverdue, isDueToday, localDayKey } from './crmLeadViews.js';
+import { isReplyLate, escalationLevel, isOverdue, isDueToday, localDayKey } from './crmLeadViews.js';
 import { taskCounts, delegatedLate } from './tasks.js';
 
 const isOpen = (l) => !l.isArchived && l.status !== 'lost' && l.status !== 'closed' && l.status !== 'inactive';
@@ -46,17 +46,17 @@ export function digestFor(leads = [], member = {}, { now = Date.now(), tasks = [
   for (const l of leads) {
     if (!l || !isOpen(l)) continue;
     const mine = ownedBy(l, member);
-    const waited = waitingMs(l, now);
+    const waitedTooLong = isReplyLate(l, now);
     if (mine) {
-      if (waited > responseSlaMs(l)) late += 1;
+      if (waitedTooLong) late += 1;
       if (escalationLevel(l, now) === 2) escalatedMine += 1;
       if (isDueToday(l, today) || isOverdue(l, today)) due += 1;
       if (isOverdue(l, today)) overdue += 1;
-    } else if (member.manager && NO_OWNER(l) && waited > responseSlaMs(l)) {
+    } else if (member.manager && NO_OWNER(l) && waitedTooLong) {
       unassignedLate += 1;
     } else if (member.manager && !NO_OWNER(l)) {
       if (escalationLevel(l, now) === 2) escalatedOthers += 1;
-      if (waited > responseSlaMs(l)) {
+      if (waitedTooLong) {
         const who = l.ownerName || l.claimedBy || '';
         if (who) pile.set(who, (pile.get(who) || 0) + 1);
       }

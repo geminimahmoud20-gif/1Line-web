@@ -140,7 +140,7 @@ test('findings about this minute are marked apart from the ones about the period
 });
 
 test('the team average comes from the clients, not from each seller\'s rounded percentage', () => {
-  const made = NOW - 3 * DAY;
+  const made = NOW - 3 * DAY + 2 * HOUR; // 2 pm in Cairo: the office is open
   const mk = (owner, id, mins) => ({ id: `${owner}${id}`, ownerUid: owner, ownerName: owner, source: 'manual', status: 'contacted', createdAt: iso(made), firstContactedAt: iso(made + mins * 60_000) });
   const list = [mk('a', 1, 10), mk('a', 2, 20), mk('a', 3, 30), mk('b', 1, 300)];
   const { avg } = teamComparison(sellerPerformance(list, [], resolveRange('7', NOW), NOW));
