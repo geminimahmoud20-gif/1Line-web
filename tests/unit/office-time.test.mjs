@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { officeElapsedMs, isOfficeOpen, OFFICE_DAY_MS } from '../../src/utils/officeTime.js';
-import { OFFICE_HOURS } from '../../src/config/siteConfig.js';
+import { OFFICE_HOURS, OFFICE_HOLIDAYS } from '../../src/config/siteConfig.js';
 import { waitingMs, replyClockMs, isReplyLate, escalationLevel } from '../../src/utils/crmLeadViews.js';
 import { replyState } from '../../src/utils/replyStats.js';
 
@@ -29,6 +29,15 @@ test('a holiday is free, and one that falls on a Friday is not taken off twice',
   assert.equal(officeElapsedMs(at('2026-12-24T20:50'), at('2026-12-26T13:05'), ['2026-12-25']), 15 * M);
 });
 
+test('the official holidays in the settings are real days, in order, and stop the clock', () => {
+  for (const d of OFFICE_HOLIDAYS) assert.equal(new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10), d);
+  assert.deepEqual(OFFICE_HOLIDAYS, [...new Set(OFFICE_HOLIDAYS)].sort());
+  assert.equal(isOfficeOpen(at('2027-01-07T15:00')), false, 'Christmas, a Thursday');
+  assert.equal(isOfficeOpen(at('2026-10-06T15:00', '+03:00')), true, 'in 2026 the 6 October holiday was moved');
+  assert.equal(isOfficeOpen(at('2026-10-08T15:00', '+03:00')), false, 'to Thursday the 8th');
+  assert.equal(officeElapsedMs(at('2027-01-06T20:50'), at('2027-01-09T13:05')), 15 * M, 'Wednesday night to Saturday');
+});
+
 test('open or closed right now', () => {
   const open = (s) => isOfficeOpen(at(s));
   assert.deepEqual(['2026-12-23T12:59', '2026-12-23T13:00', '2026-12-23T20:59', '2026-12-23T21:00', '2026-12-25T15:00'].map(open), [false, true, true, false, false]);
@@ -40,12 +49,12 @@ test('Cairo summer time is followed', () => {
 });
 
 test('it agrees with counting minute by minute', () => {
-  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', weekday: 'short', hour: 'numeric', hourCycle: 'h23' });
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: 'numeric', hourCycle: 'h23' });
   const openAt = (t) => {
     const p = Object.fromEntries(fmt.formatToParts(t).map((x) => [x.type, x.value]));
-    return !OFFICE_HOURS.closedDays.includes(p.weekday) && Number(p.hour) >= OFFICE_HOURS.open && Number(p.hour) < OFFICE_HOURS.close;
+    return !OFFICE_HOURS.closedDays.includes(p.weekday) && !OFFICE_HOLIDAYS.includes(`${p.year}-${p.month}-${p.day}`) && Number(p.hour) >= OFFICE_HOURS.open && Number(p.hour) < OFFICE_HOURS.close;
   };
-  for (const start of [at('2026-04-20T09:17'), at('2026-10-26T18:43'), at('2026-12-24T19:01')]) { // both clock changes, and a Friday
+  for (const start of [at('2026-04-20T09:17'), at('2026-10-26T18:43'), at('2026-12-24T19:01')]) { // both clock changes, a holiday, and Fridays
     let open = 0;
     for (let i = 0; i < 9 * 24 * 60; i += 1) {
       if (i % 997 === 0) assert.equal(officeElapsedMs(start, start + i * M), open * M, new Date(start + i * M).toISOString());
