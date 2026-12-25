@@ -7,6 +7,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
 import { notifyStaff, requestAutoAssign } from './staffNotify.js';
 import { submitPublicLead } from './publicLead.js';
+import { asVisitorLead } from '../utils/visitorLead.js';
 import { phoneVariants } from '../utils/phoneVariants.js';
 import { CONTACT_FIELDS, withoutContactFields } from '../utils/leadContactFields.js';
 import { isOfflineReady, offlineNow } from '../utils/offlineSession.js';
@@ -22,7 +23,7 @@ let isSyncingPendingLeads = false;
 // not on the lead itself, which read-only roles can list. Keep in sync with contactFields() in
 // firestore.rules. The contact doc mirrors the lead's desk in assignedTo.
 export const LEAD_CONTACT_FIELDS = CONTACT_FIELDS;
-const CLIENT_ONLY_FIELDS = ['_cloud', '_inlineContact', 'queuedAt', 'id'];
+const CLIENT_ONLY_FIELDS = ['_cloud', '_inlineContact', 'queuedAt', 'syncTries', 'id'];
 
 const splitLeadFields = (fields) => {
   const lead = {};
@@ -67,12 +68,14 @@ const writeLead = async (rawLead, extra = {}) => {
     // falling back to it here used to create one fresh, never-merged lead per extra tap. There is
     // already a request to answer, so nothing new needs to be written.
     if (sent.reason === 'slow-down-repeat') {
+      // …except for a request still waiting in this device's queue: those recent tries are its own failed ones
+      if (extra.syncedFromOfflineQueue) throw new Error('slow-down-repeat');
       return { ...rawLead, id: rawLead?.id || '', duplicate: true };
     }
   }
   const { lead, contact } = splitLeadFields(rawLead);
-  const payload = { ...lead, ...extra, createdAt: serverTimestamp() };
-  const write = async (id) => {
+  const asSent = { ...lead, ...extra, createdAt: serverTimestamp() };
+  const write = async (id, payload) => {
     const batch = writeBatch(db);
     batch.set(doc(db, 'leads', id), payload);
     batch.set(doc(db, 'lead_contacts', id), { ...contact, assignedTo: deskOf(payload) });
@@ -81,24 +84,28 @@ const writeLead = async (rawLead, extra = {}) => {
     requestAutoAssign(id);
     return { ...rawLead, id };
   };
+  const first = auth?.currentUser ? asSent : asVisitorLead(asSent);
   const appId = rawLead?.id;
   if (appId !== undefined && appId !== null && appId !== '') {
     try {
-      return await write(String(appId));
+      return await write(String(appId), first);
     } catch (error) {
-      // A visitor re-submitting (merged into an existing lead id) is an update, which the
-      // rules reserve for staff — store it as a fresh inquiry instead of dropping it.
+      // A visitor re-submitting (merged into an existing lead id) is an update, and a client signed in to
+      // their account may not choose a stage: both are reserved for staff. Store it as a fresh inquiry at
+      // the first stage instead of dropping it.
       if (error?.code !== 'permission-denied') throw error;
+      return write(doc(collection(db, 'leads')).id, asVisitorLead(asSent));
     }
   }
-  return write(doc(collection(db, 'leads')).id);
+  return write(doc(collection(db, 'leads')).id, first);
 };
+
+const MAX_SYNC_TRIES = 20;
 
 /**
  * Synchronizes all locally queued leads to Firebase Firestore when connection is live.
- * Guarded against duplicate concurrent task executions. A lead the rules reject outright
- * (permission-denied / invalid-argument) can never succeed, so it is dropped instead of
- * blocking the queue on every visit; anything else stays for the next attempt.
+ * Guarded against duplicate concurrent task executions. A lead the rules reject is a real client all the
+ * same, so it stays for later visits (a fixed site may accept it) and is only given up after MAX_SYNC_TRIES.
  */
 export const syncPendingLeads = async () => {
   if (!isFirebaseConfigured() || !db || isSyncingPendingLeads) return 0;
@@ -115,7 +122,9 @@ export const syncPendingLeads = async () => {
         synced++;
       } catch (error) {
         if (['permission-denied', 'invalid-argument'].includes(error?.code)) {
-          console.error('Dropping queued lead the server rejects:', error.code);
+          const syncTries = (Number(lead.syncTries) || 0) + 1;
+          console.error(`Queued lead rejected (${syncTries}/${MAX_SYNC_TRIES}):`, error.code);
+          if (syncTries < MAX_SYNC_TRIES) remaining.push({ ...lead, syncTries });
         } else {
           remaining.push(lead);
         }

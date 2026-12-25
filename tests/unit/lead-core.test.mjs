@@ -19,13 +19,12 @@ test('staff-only and server fields are stripped, not trusted', () => {
   for (const k of ['id', 'ownerUid', 'createdAt', 'isAdmin', 'role', 'outcomes', 'a/b']) assert.equal(k in r.lead, false, k);
 });
 
-test('rejects a bad name, no phone, a long note, a non-new status, an oversize body', () => {
+test('rejects a bad name, no phone, a long note, an oversize body', () => {
   assert.equal(sanitizePublicLead({ ...good, name: 'أ' }).error, 'bad-name');
   assert.equal(sanitizePublicLead({ ...good, name: 'x'.repeat(101) }).error, 'bad-name');
   assert.equal(sanitizePublicLead({ name: 'محمد', notes: 'x' }).error, 'bad-phone');
   assert.equal(sanitizePublicLead({ ...good, phone: '123' }).error, 'bad-phone');
   assert.equal(sanitizePublicLead({ ...good, notes: 'x'.repeat(LEAD_LIMITS.textMax + 1) }).error, 'bad-text');
-  assert.equal(sanitizePublicLead({ ...good, status: 'closed' }).error, 'bad-status');
   assert.equal(sanitizePublicLead({ ...good, details: { blob: 'x'.repeat(LEAD_LIMITS.jsonMax) } }).error, 'too-large');
   assert.equal(sanitizePublicLead(null).error, 'bad-lead');
   assert.equal(sanitizePublicLead([]).error, 'bad-lead');

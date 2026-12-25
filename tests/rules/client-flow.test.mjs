@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { connectFirestoreEmulator, doc, getDoc } from 'firebase/firestore';
 import { connectAuthEmulator, signInWithCustomToken, signOut } from 'firebase/auth';
+import { siteLead, HOT_REQUESTS } from '../unit/_site-lead.mjs';
 
 globalThis.localStorage ??= (() => {
   const m = new Map();
@@ -94,6 +95,44 @@ test('a manager session migrates an inline (legacy) phone', async () => {
   assert.equal(moved, 1);
   assert.equal((await raw('leads/legacy-1')).phone, undefined);
   assert.equal((await raw('lead_contacts/legacy-1')).phone, '+201055555555');
+});
+
+test('a booked viewing, a reservation and a finished quiz are saved when the site writes them itself', async () => {
+  const { setDoc } = await import('firebase/firestore');
+  for (const [who, uid] of [['signed out', null], ['signed in to a client account', 'client-1']]) {
+    if (uid) await signInAs(uid, {}); else await signOut(auth);
+    for (const hot of HOT_REQUESTS) {
+      const label = `${hot.type}, ${who}`;
+      const { phone, whatsapp, email, id, ...bare } = siteLead(hot);
+      await assert.rejects(setDoc(doc(db, 'leads', `raw-${uid}-${hot.type}`), { ...bare, phone, whatsapp }), { code: 'permission-denied' }, `the rules refuse the stage: ${label}`);
+      const saved = await svc.saveLead(siteLead({ ...hot, id: `hot-${uid}-${hot.type}` }));
+      const lead = await raw(`leads/${saved.id}`);
+      assert.ok(lead, `saved: ${label}`);
+      assert.equal(lead.status, 'new');
+      assert.equal(lead.type, hot.type);
+      assert.equal((await raw(`lead_contacts/${saved.id}`)).phone, phone);
+    }
+  }
+});
+
+test('a request a page queued with a refused stage is uploaded on the next visit, not dropped', async () => {
+  await signOut(auth);
+  localStorage.setItem('oneline_pending_leads_queue', JSON.stringify([
+    siteLead({ ...HOT_REQUESTS[0], id: 'queued-1', queuedAt: 1 }),
+    siteLead({ id: 'queued-bad', name: 'x' })
+  ]));
+  assert.equal(await svc.syncPendingLeads(), 1);
+  assert.equal((await raw('leads/queued-1')).status, 'new');
+  const left = JSON.parse(localStorage.getItem('oneline_pending_leads_queue'));
+  assert.deepEqual(left.map((l) => [l.id, l.syncTries]), [['queued-bad', 1]], 'a refused one waits for a later visit');
+  localStorage.removeItem('oneline_pending_leads_queue');
+});
+
+test('the team still adds a client at the stage they chose', async () => {
+  await signInAs('manager-stage', { role: 'sales_manager' });
+  const saved = await svc.saveLead(siteLead({ ...HOT_REQUESTS[0], id: 'staff-viewing' }));
+  assert.equal(saved.id, 'staff-viewing');
+  assert.equal((await raw('leads/staff-viewing')).status, 'contacted');
 });
 
 const nextList = (subscribe, pred) => new Promise((resolve, reject) => {
