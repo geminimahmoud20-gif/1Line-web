@@ -17,6 +17,7 @@ import { eligible, sellersOf, chooseSeller, ownerFields, loadOf, OPEN_STAGES, MA
 import { lookupReturning, withContact } from './_returning-core.js';
 import { mergeIntoOpen, plain } from './_merge-run.js';
 import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { tellOwner } from './_push-core.js';
 import { cadenceTasks } from '../src/utils/followUpCadence.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
@@ -71,7 +72,7 @@ const sameSite = (request) => {
 
 /**
  * Gives one fresh client to a salesperson: { assigned: true, tasks } or { assigned: false, reason }, with the client's
- * team and owner as they stand ({ team, owner }) once the record was read.
+ * team and owner as they stand ({ team, owner, ownerUid }) once the record was read.
  * Called by the route below and by api/lead.js right after it saves a request.
  * merged: the caller already looked for an open request of the same client. unitAgent: who the listing names.
  */
@@ -83,6 +84,7 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
     headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
     body: payload ? JSON.stringify(payload) : undefined
   });
+  fs.projectId = projectId;
   const auth = async (method, path, payload) => fetch(`https://identitytoolkit.googleapis.com/v1/projects/${projectId}/${path}`, {
     method,
     headers: { authorization: `Bearer ${await accessToken(sa)}`, 'content-type': 'application/json' },
@@ -102,7 +104,7 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
   if (!res.ok) throw new Error(`read ${res.status}`);
   let doc = await res.json();
   let lead = plain(doc);
-  const now = () => ({ team: lead.assignedTo || '', owner: lead.ownerName || '' });
+  const now = () => ({ team: lead.assignedTo || '', owner: lead.ownerName || '', ownerUid: lead.ownerUid || '' });
   if (!eligible(lead)) return { assigned: false, reason: 'not-eligible', ...now() };
 
   // The same person filling a second form while their first request is still open: the new request goes into
@@ -202,6 +204,8 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
     if (!eligible(lead)) return { assigned: false, reason: 'taken', ...now() };
   }
   if (!write.ok) throw new Error(`write ${write.status}`);
+  // On the salesperson's phone now, not at the next reminder run: an ad client expects an answer within 15 minutes
+  const told = tellOwner({ fs, id, uid: seller.uid, lead });
   // The audit log: written here with the service account, as «النظام» (no staff member did it)
   const nowIso = new Date().toISOString();
   const entry = {
@@ -240,7 +244,8 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
       console.error('assign: follow-up tasks failed:', e?.message || e);
     }
   }
-  return { assigned: true, tasks, team: fields.assignedTo, owner: fields.ownerName };
+  await told;
+  return { assigned: true, tasks, team: fields.assignedTo, owner: fields.ownerName, ownerUid: seller.uid };
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
@@ -258,7 +263,7 @@ export async function POST(request) {
 
   try {
     // Who has the client is the team's business, not the visitor's
-    const { team: _team, owner: _owner, ...out } = await assignLead({ sa, id });
+    const { team: _team, owner: _owner, ownerUid: _uid, ...out } = await assignLead({ sa, id });
     return json(out.reason === 'not-saved-yet' ? 404 : 200, out);
   } catch (err) {
     console.error('assign failed:', err?.message || err);

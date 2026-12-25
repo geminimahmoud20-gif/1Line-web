@@ -587,7 +587,7 @@ function inDateRange(l, range, now) {
  * Leads table filter.
  * opts: { myDealsOnly, activeRole, agentName, leadFilter, temperatureFilter, areaFilter, sourceFilter,
  *         dateFilter, searchQuery, today, now, duplicateIds }
- * leadFilter: 'all' | 'archived' | 'lost' | 'inactive' | 'won' | 'new' | 'awaiting' | 'replied' | 'dupes' | 'due' | 'overdue' | 'unassigned'
+ * leadFilter: 'all' | 'archived' | 'lost' | 'inactive' | 'won' | 'new' | 'awaiting' | 'replied' | 'dupes' | 'due' | 'overdue' | 'late' | 'unassigned'
  *   | 'stale' | 'qualified' | a lead type.
  * Archived and lost leads only show under their own filter. today (YYYY-MM-DD) and now (ms)
  * default to the current time; tests pass them in.
@@ -686,6 +686,8 @@ export function filterLeads(leads = [], opts = {}) {
       if (!isOverdue(l, todayKey)) return false;
     } else if (leadFilter === 'unassigned') {
       if (!isUnassigned(l)) return false;
+    } else if (leadFilter === 'late') {
+      if (!isReplyLate(l, now)) return false;
     } else if (leadFilter === 'stale') {
       if (!isStale(l, now)) return false;
     } else if (leadFilter === 'qualified') {

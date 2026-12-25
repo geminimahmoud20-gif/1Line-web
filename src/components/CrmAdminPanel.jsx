@@ -67,6 +67,7 @@ import { areaFamily } from '../utils/areaLookup';
 import { useConfirm, Skeleton } from './ui';
 import { phoneProblem, nameProblem } from '../utils/contactValidation';
 import { userDisplayName } from '../utils/assignees';
+import { ownerFilterFor } from '../utils/leadListLink';
 import { deletePrompt } from '../utils/deleteConfirm';
 import { defaultLeadFilter } from '../utils/crmLeadViews';
 import { setPhonePolicy } from '../utils/phoneReveal';
@@ -91,6 +92,7 @@ export const CrmAdminPanel = ({
   onUpdateLead: rawUpdateLead,
   onDeleteLead,
   onAddNewLead,
+  leadList = null,
   onImportLeads,
   demands = [],
   intake = [],
@@ -208,6 +210,17 @@ export const CrmAdminPanel = ({
   const [ownerFilter, setOwnerFilter] = useState('all');
   // The oldest client still waiting for a reply comes first; everyone already answered follows, newest first
   const [leadSort, setLeadSort] = useState('waiting');
+  // A tapped notification asked for a list: only its own filters stay on. (The role arriving late resets the view, so again then)
+  const [shownList, setShownList] = useState('');
+  const listKey = leadList ? `${leadList.seq}|${activeRole}|${currentUser?.uid || ''}` : '';
+  if (listKey !== shownList) {
+    setShownList(listKey);
+    if (leadList) {
+      setLeadFilter(leadList.list);
+      setOwnerFilter(ownerFilterFor(leadList.who, currentUser?.uid));
+      setTemperatureFilter('all'); setAreaFilter('all'); setSourceFilter('all'); setDateFilter('all'); setSearchQuery('');
+    }
+  }
 
   // Customer 360 & Add Lead Modal States
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
@@ -250,6 +263,8 @@ export const CrmAdminPanel = ({
   }, [leads, adminTab, setAdminTab]);
   // Whoever opened it (a report, the accounts list, a task): an older client joins the list, so edits start from a real copy
   useEffect(() => { if (quickDrawerLead?.id) keepLead?.(quickDrawerLead); }, [quickDrawerLead, keepLead]);
+  // …and it is no longer new in the bell (CrmTopbar)
+  useEffect(() => { if (quickDrawerLead?.id) window.dispatchEvent(new CustomEvent('oneline_lead_opened', { detail: { leadId: quickDrawerLead.id } })); }, [quickDrawerLead?.id]);
   // A client asked for before this screen was open (a team mention): open it once the list is here
   useEffect(() => {
     const t = setTimeout(() => {
@@ -1384,7 +1399,8 @@ export const CrmAdminPanel = ({
           leads={allLeads}
           onAddLead={(newLeadPayload) => {
             if (onAddNewLead) {
-              onAddNewLead(newLeadPayload);
+              // Who added them, so the phone alert «عميل جديد ليك» does not tell a person about their own entry
+              onAddNewLead({ ...newLeadPayload, lastEditedBy: userDisplayName(currentUser, 'مستخدم 1Line'), lastEditedUid: currentUser?.uid || null });
             } else {
               // Local-only fallback: give the lead an id so it can be opened, edited and moved
               setLeads(prev => [{ id: newLeadPayload.id || `lead-${Date.now()}`, ...newLeadPayload }, ...prev]);

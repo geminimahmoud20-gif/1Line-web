@@ -15,10 +15,10 @@
 import webpush from 'web-push';
 import { needsReassign, chooseReplacement, reassignFields, sellersOf, loadOf, OPEN_STAGES, MAX_OPEN_COUNT } from './_assign-core.js';
 import { toMember } from './_team-core.js';
+import { SUBJECT, sendToDevices } from './_push-core.js';
+import { newClientPayload, toldMark } from '../src/utils/clientPush.js';
 import { isOfficeOpen } from '../src/utils/officeTime.js';
 import { cadenceTasks, cadenceTaskIds } from '../src/utils/followUpCadence.js';
-
-const SUBJECT = 'https://www.1lineestate.com';
 
 export async function reassignUnanswered({ db, admin, now = new Date(), dryRun = false, force = false, log = console.log }) {
   if (!force && !isOfficeOpen(now.getTime())) {
@@ -133,17 +133,10 @@ export async function reassignUnanswered({ db, admin, now = new Date(), dryRun =
 
     if (canPush) {
       try {
-        const subDoc = await db.doc(`push_subscriptions/${to.uid}`).get();
-        const subs = Array.isArray(subDoc.data()?.subs) ? subDoc.data().subs : [];
-        if (subs.length) {
-          const msg = JSON.stringify({
-            title: 'عميل جديد اتحوّل لك تلقائياً',
-            body: `${lead.name || 'عميل'} — لم يتم الرد عليه خلال 15 دقيقة`,
-            url: `/crm?tab=leads&lead=${lead.id}`,
-            leadId: lead.id
-          });
-          await Promise.allSettled(subs.map((sub) => webpush.sendNotification(sub, msg, { TTL: 3600 })));
-        }
+        const subs = (await db.doc(`push_subscriptions/${to.uid}`).get()).data()?.subs || [];
+        const { delivered } = await sendToDevices(subs, newClientPayload(lead, nowMs), { urgent: true, who: to.uid });
+        // Not told: the reminder job finds the client by assignedAt and tries again
+        if (delivered) await db.doc('push_state/_newclients').set({ told: { [lead.id]: toldMark(to.uid, nowMs) } }, { merge: true });
       } catch { /* non-fatal: push failure should not block reassignment */ }
     }
   }

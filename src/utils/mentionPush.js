@@ -40,7 +40,7 @@ export function pushPlan(mentions = [], { now = Date.now(), lookbackMs = LOOKBAC
       body: one ? noteSnippet(sentBack ? latest.snippet.slice(REJECT_MARK.length) : latest.snippet, 110) : `${senders.slice(0, 3).join('، ')}: ${noteSnippet(latest.snippet, 80)}`,
       url: `/crm?tab=${TAB[latest.entityType] || 'chat'}`,
       leadId: latest.entityType === 'lead' ? latest.entityId : '',
-      tag: 'oneline-mentions'
+      tag: `mention-${latest.id}`
     });
   }
   return out;

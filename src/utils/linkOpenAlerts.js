@@ -51,7 +51,7 @@ export function linkOpenAlerts(opens = [], leads = new Map(), titles = {}, notif
 
 const titleOf = (it) => (it.title ? String(it.title).slice(0, 50) : 'عقار');
 
-/** The push for one salesperson: { title, body, url } or null */
+/** The push for one salesperson: { title, body, url, tag } or null */
 export function linkOpenPayload(entries = []) {
   if (!entries.length) return null;
   if (entries.length === 1) {
@@ -62,14 +62,17 @@ export function linkOpenPayload(entries = []) {
     return {
       title: `${e.name} فتح الرابط اللي بعتّه`,
       body: `${titleOf(first)}${times}${more}. وقت مناسب تكلمه دلوقتي.`,
-      url: '/crm?tab=leads'
+      url: `/crm?lead=${encodeURIComponent(e.leadId)}`,
+      leadId: String(e.leadId),
+      tag: `link-${e.leadId}`
     };
   }
   const names = entries.slice(0, 3).map((e) => e.name).join('، ');
   return {
     title: `${entries.length} عملاء فتحوا الروابط اللي بعتّها`,
     body: `${names}${entries.length > 3 ? ` و${entries.length - 3} غيرهم` : ''}. وقت مناسب تكلمهم.`,
-    url: '/crm?tab=leads'
+    url: '/crm?tab=leads&who=me',
+    tag: `link-${entries[0].leadId}`
   };
 }
 

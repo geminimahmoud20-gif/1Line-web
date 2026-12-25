@@ -37,6 +37,7 @@ export const ownedBy = (l, member = {}) => Boolean(
 export function digestFor(leads = [], member = {}, { now = Date.now(), tasks = [] } = {}) {
   const today = localDayKey(now);
   let late = 0;
+  let lateId = '';
   let due = 0;
   let overdue = 0;
   let unassignedLate = 0;
@@ -48,7 +49,7 @@ export function digestFor(leads = [], member = {}, { now = Date.now(), tasks = [
     const mine = ownedBy(l, member);
     const waitedTooLong = isReplyLate(l, now);
     if (mine) {
-      if (waitedTooLong) late += 1;
+      if (waitedTooLong) { late += 1; lateId = String(l.id || ''); }
       if (escalationLevel(l, now) === 2) escalatedMine += 1;
       if (isDueToday(l, today) || isOverdue(l, today)) due += 1;
       if (isOverdue(l, today)) overdue += 1;
@@ -78,8 +79,16 @@ export function digestFor(leads = [], member = {}, { now = Date.now(), tasks = [
   if (escalatedOthers) parts.push(`${escalatedOthers} عميل اتأخر الرد عليه عند بياعين`);
   if (piled.length) parts.push(`عملاء متأخرين عند: ${piled.slice(0, 3).map((p) => `${p.name} (${p.n})`).join('، ')}`);
   if (givenLate) parts.push(`${givenLate} مهمة كلّفت بيها اتأخرت`);
+  // Tapping it opens the clients it counts, the most urgent part first
+  const url = late === 1 && lateId && parts.length === 1 ? `/crm?lead=${encodeURIComponent(lateId)}`
+    : late ? '/crm?tab=leads&list=late&who=me'
+      : due ? '/crm?tab=leads&list=due&who=me'
+        : unassignedLate ? '/crm?tab=leads&list=late&who=none'
+          : tasksLate || tasksToday ? '/crm?tab=tasks'
+            : escalatedOthers || piled.length ? '/crm?tab=leads&list=late'
+              : '/crm?tab=tasks';
   return {
-    late, due, overdue, unassignedLate, escalatedMine, escalatedOthers, tasksLate, tasksToday, givenLate, piled,
+    url, tag: 'oneline-digest', late, due, overdue, unassignedLate, escalatedMine, escalatedOthers, tasksLate, tasksToday, givenLate, piled,
     sig: `${late}|${due}|${unassignedLate}|${escalatedMine}|${escalatedOthers}|${tasksLate}|${tasksToday}|${givenLate}|${piled.map((p) => `${p.name}:${p.n}`).join(',')}`,
     title: 'عندك شغل مستني في 1Line',
     body: parts.join(' · ')

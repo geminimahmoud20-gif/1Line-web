@@ -493,7 +493,8 @@ export function assignmentPayload(task) {
   return {
     title: `كلّفك ${who} بمهمة`.slice(0, 120),
     body: [task.title, task.leadName, [day, time].filter(Boolean).join(' ')].filter(Boolean).join(' · '),
-    url: '/crm?tab=tasks'
+    url: '/crm?tab=tasks',
+    tag: `assigned-${task.id}`
   };
 }
 

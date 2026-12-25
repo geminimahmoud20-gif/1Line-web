@@ -8,7 +8,9 @@ import { canUnlockOffline } from '../../utils/offlineSession';
 import { LOCK_OPTIONS, getLockMinutes, setLockMinutes, lockLabel, markCrmActive } from '../../utils/idleLock';
 import { getActiveAccessConfig, subscribeToAccessConfig } from '../../services/accessConfig';
 import { desktopAlertsState, enableDesktopAlerts, describeDownload, panelHeadline, intakeHeadline, INTAKE_KINDS } from '../../utils/newLeadAlerts';
-import { loadAlertsSeenAt, saveAlertsSeenAt } from '../../firebaseLazy';
+import { loadAlertsSeenAt, saveAlertsSeenAt, enablePushReminders } from '../../firebaseLazy';
+import { addOpened, unseenOf, loadOpened, saveOpened } from '../../utils/bellSeen';
+import PushToggleItem from './PushToggleItem';
 import { ageLabel } from '../../utils/inboxView';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import PhoneText from './PhoneText';
@@ -54,6 +56,7 @@ export default function CrmTopbar({
   onRequestOpen,
   canAdd = {},
   onOpenCommandPalette,
+  pushProfile = {},
   triggerToast
 }) {
   const [showQuickActionMenu, setShowQuickActionMenu] = useState(false);
@@ -92,7 +95,7 @@ export default function CrmTopbar({
 
   const pendingDemands = useMemo(() => demands.filter(d => d.status === 'pending'), [demands]);
 
-  // Downloads since the bell was last opened count towards the badge
+  // Downloads since the panel was last closed (they are only read, not opened) count towards the badge
   const [downloadsSeenAt, setDownloadsSeenAt] = useState(() => {
     try { return Number(localStorage.getItem('oneline_crm_downloads_seen_at')) || 0; } catch { return 0; }
   });
@@ -122,13 +125,22 @@ export default function CrmTopbar({
   };
   // The clock the bell's «منذ …» ages count from: read when the panel opens
   const [bellNow, setBellNow] = useState(() => Date.now());
+  const [opened, setOpened] = useState(loadOpened);
+  const markOpened = (ids) => setOpened((cur) => addOpened(cur, ids));
+  useEffect(() => { saveOpened(opened); }, [opened]);
+  // A client's file opened from anywhere in the CRM is not new any more
+  useEffect(() => {
+    const onOpened = (e) => { if (e.detail?.leadId) markOpened([e.detail.leadId]); };
+    window.addEventListener('oneline_lead_opened', onOpened);
+    return () => window.removeEventListener('oneline_lead_opened', onOpened);
+  }, []);
   const unseenNewLeads = useMemo(
-    () => leads.filter((l) => (!l.status || l.status === 'new') && createdMs(l) > leadsSeenAt),
-    [leads, leadsSeenAt]
+    () => unseenOf(leads, { seenAt: leadsSeenAt, opened, timeOf: createdMs }),
+    [leads, leadsSeenAt, opened]
   );
   const unseenIntake = useMemo(
-    () => intakeRequests.filter((r) => (!r.status || r.status === 'new') && createdMs(r) > leadsSeenAt),
-    [intakeRequests, leadsSeenAt]
+    () => unseenOf(intakeRequests, { seenAt: leadsSeenAt, opened, timeOf: createdMs }),
+    [intakeRequests, leadsSeenAt, opened]
   );
 
   // One row per customer, not one per request: the same phone showing up 5 times (several taps of
@@ -158,10 +170,14 @@ export default function CrmTopbar({
     saveAlertsSeenAt(now).catch(() => {});
   };
 
-  // Everything counts as seen when the panel closes, not when it opens (it used to empty itself first)
+  // Closing the panel is not reading it: a request stays until it is opened or «تحديد الكل كمقروء» is pressed
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !showNotifMenu) markAllSeen();
+    if (wasOpen.current && !showNotifMenu) {
+      const now = Date.now();
+      setDownloadsSeenAt(now);
+      try { localStorage.setItem('oneline_crm_downloads_seen_at', String(now)); } catch { /* not remembered */ }
+    }
     wasOpen.current = showNotifMenu;
     if (!showNotifMenu) return undefined;
     const timer = setInterval(() => setBellNow(Date.now()), 30_000);
@@ -533,7 +549,7 @@ export default function CrmTopbar({
                   <button
                     type="button"
                     className="crm-topbar-tool-btn"
-                    onClick={async () => { await enableDesktopAlerts(); setAlertsState(desktopAlertsState()); }}
+                    onClick={async () => { if (await enableDesktopAlerts()) await enablePushReminders(pushProfile).catch(() => {}); setAlertsState(desktopAlertsState()); }}
                     style={{ width: '100%', justifyContent: 'center' }}
                   >
                     <Bell size={13} /> {isAr ? 'فعّل الإشعارات على الجهاز ده' : 'Turn on alerts on this device'}
@@ -557,7 +573,7 @@ export default function CrmTopbar({
                       <span>{isAr ? 'طلبات جديدة مستنية رد' : 'New requests to answer'}</span>
                       <b>{unseenNewLeads.length}</b>
                     </header>
-                    {groupedUnseenLeads.slice(0, NOTIF_LIMIT).map(({ latest: l, count }) => {
+                    {groupedUnseenLeads.slice(0, NOTIF_LIMIT).map(({ latest: l, count, ids }) => {
                       const kind = leadKind(l);
                       const Icon = KIND_ICON[kind];
                       const age = createdMs(l) ? ageLabel(bellNow - createdMs(l), isAr) : '';
@@ -580,6 +596,7 @@ export default function CrmTopbar({
                               setShowNotifMenu(false);
                               return;
                             }
+                            markOpened(ids);
                             window.dispatchEvent(new CustomEvent('oneline_open_lead', { detail: { leadId: l.id, lead: l } }));
                             setShowNotifMenu(false);
                           }}
@@ -614,7 +631,7 @@ export default function CrmTopbar({
                         type="button"
                         key={`${r._kind}-${r.id}`}
                         className="crm-notif-row is-intake"
-                        onClick={() => { setActiveTab((INTAKE_KINDS[r._kind] || INTAKE_KINDS.remote_inspections).tab); setShowNotifMenu(false); }}
+                        onClick={() => { markOpened([r.id]); setActiveTab((INTAKE_KINDS[r._kind] || INTAKE_KINDS.remote_inspections).tab); setShowNotifMenu(false); }}
                       >
                         <span className="crm-notif-row__icon" aria-hidden="true"><Globe size={16} /></span>
                         <span className="crm-notif-row__text"><strong>{intakeHeadline(r, isAr)}</strong></span>
@@ -713,6 +730,7 @@ export default function CrmTopbar({
                   <span>{isAr ? (activeRoleObj?.label_ar || activeRole) : (activeRoleObj?.label_en || activeRole)}</span>
                 </div>
               )}
+              <PushToggleItem isAr={isAr} profile={pushProfile} triggerToast={triggerToast} />
               <button type="button" role="menuitem" className="crm-user-menu__item" onClick={() => { setShowGoLiveWizard(true); setShowUserMenu(false); }}>
                 <Rocket size={16} aria-hidden="true" />
                 <span>{isAr ? 'جاهزية الإطلاق' : 'Launch readiness'}</span>

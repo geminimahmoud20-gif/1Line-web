@@ -163,7 +163,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 // Phone reminder from the hourly job (api/_job-reminders.js): a short digest of late
-// replies and follow-ups due; also a team @mention (api/_job-mentions.js, its own tag). Tapping it opens the clients list (notificationclick below).
+// replies and follow-ups due; also a team @mention (api/_job-mentions.js), a new client (api/_push-core.js)… Tapping it opens what it is about (notificationclick below).
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { /* plain text or empty */ }
@@ -171,8 +171,8 @@ self.addEventListener('push', (event) => {
     body: String(data.body || ''),
     icon: '/icon-192.png',
     badge: '/icon-192.png',
-    tag: typeof data.tag === 'string' && data.tag ? data.tag : 'oneline-followups',
-    renotify: true,
+    // Only a message about the same thing replaces an earlier one; the browser refuses renotify without a tag
+    ...(typeof data.tag === 'string' && data.tag ? { tag: data.tag, renotify: true } : {}),
     data: { url: typeof data.url === 'string' ? data.url : '/crm?tab=leads', leadId: typeof data.leadId === 'string' ? data.leadId : '' }
   }));
 });

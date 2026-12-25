@@ -64,6 +64,7 @@ import { getAreas } from '../utils/areasData';
 import { findExistingLeadListing } from '../utils/listingDedupe';
 import { buildPrepopulatedPropertyFromLead, mergeInspectionDataIntoListing } from '../utils/supplyGapMatcher';
 import { userDisplayName } from '../utils/assignees';
+import { leadListFromUrl } from '../utils/leadListLink';
 import { checkPasswordOffline, canUnlockOffline, offlineNow, unlockDevice, OFFLINE_DAYS } from '../utils/offlineSession';
 import { prepareOfflineCrm } from '../utils/offlineShell';
 import { useLeadCountsSync } from '../hooks/useLeadCounts';
@@ -138,6 +139,9 @@ export default function CrmPage({
   // The target panel opens it once (useOpenRequest); leaving that tab drops the request.
   const [openRequest, setOpenRequest] = useState(null);
   if (openRequest && openRequest.tab !== activeTab) setOpenRequest(null);
+  // A tapped notification opens the clients it counted: /crm?tab=leads&list=late&who=me (utils/reminderDigest.js)
+  const [leadList, setLeadList] = useState(() => leadListFromUrl(typeof window !== 'undefined' ? window.location.search : ''));
+  if (leadList && activeTab !== 'leads') setLeadList(null);
   const requestOpen = (type) => {
     // Never open a form the role can't save (the same checks guard the handlers themselves)
     const allowed = { add_lead: can.editLeads, add_property: can.editListings, add_demand: can.manageDemands, add_project: can.editProjects }[type];
@@ -432,7 +436,10 @@ export default function CrmPage({
       const params = new URLSearchParams(String(e.data.url || '').split('?')[1] || '');
       const lead = e.data.leadId || params.get('lead');
       if (lead) setLeadToOpen(String(lead));
-      else if (URL_TABS.includes(params.get('tab'))) setActiveTab(params.get('tab'));
+      else if (URL_TABS.includes(params.get('tab'))) {
+        setActiveTab(params.get('tab'));
+        setLeadList(leadListFromUrl(params));
+      }
     };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
@@ -1056,6 +1063,7 @@ export default function CrmPage({
           onOpenCommandPalette={() => setShowCommandPalette(true)}
           onRequestOpen={requestOpen}
           canAdd={canAddMap}
+          pushProfile={{ manager: Boolean(can.campaigns), name: userDisplayName(currentUser) }}
         />
 
         {/* Role Simulation Mode Alert Banner */}
@@ -1110,7 +1118,7 @@ export default function CrmPage({
             <OfflineBar isAr={isAr} />
             <LeadsLoadError />
             {can.editLeads && (
-              <PushReminderPrompt manager={Boolean(can.campaigns)} name={userDisplayName(currentUser)} />
+              <PushReminderPrompt manager={Boolean(can.campaigns)} name={userDisplayName(currentUser)} isAr={isAr} />
             )}
             {activeRole === 'super_admin' && (
               <AlertHealthBanner onOpen={() => { setSystemSubTab('alerts'); setActiveTab('system'); }} />
@@ -1264,6 +1272,7 @@ export default function CrmPage({
               onRoleChange={setSelectedRole}
               adminTab={activeTab}
               onSwitchTab={setActiveTab}
+              leadList={leadList}
               handleCrmLogout={onLogout || (() => setCrmAuthenticated(false))}
               triggerToast={triggerToast}
               properties={properties}

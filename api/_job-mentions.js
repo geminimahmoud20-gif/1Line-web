@@ -8,9 +8,8 @@
 //  Run every 10 minutes by api/jobs.js, or by hand: node scripts/run-job.mjs mention-pushes [--dry-run] [--force]
 // =============================================================
 import webpush from 'web-push';
+import { SUBJECT, sendToDevices } from './_push-core.js';
 import { pushPlan, LOOKBACK_MS } from '../src/utils/mentionPush.js';
-
-const SUBJECT = 'https://www.1lineestate.com';
 
 export async function sendMentions({ db, now = new Date(), dryRun = false, force = false, log = console.log }) {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }).format(now));
@@ -18,7 +17,6 @@ export async function sendMentions({ db, now = new Date(), dryRun = false, force
     log(`outside 08:00–23:00 Cairo (${hour}h): nothing sent`);
     return;
   }
-
 
   const since = new Date(now.getTime() - LOOKBACK_MS).toISOString();
   const snap = await db.collection('crm_mentions').where('createdAt', '>=', since).get();
@@ -43,20 +41,7 @@ export async function sendMentions({ db, now = new Date(), dryRun = false, force
     const subs = Array.isArray(data?.subs) ? data.subs : [];
     if (!subs.length) continue; // no phone: the in-app bell is enough, and it stays unmarked in case they subscribe later
     if (dryRun) { log(`[dry run] ${data?.name || p.toUid}: ${p.title} — ${p.body}`); continue; }
-    const payload = JSON.stringify({ title: p.title, body: p.body, url: p.url, leadId: p.leadId, tag: p.tag });
-    const alive = [];
-    let delivered = 0;
-    for (const sub of subs) {
-      try {
-        await webpush.sendNotification(sub, payload, { TTL: 6 * 3600 });
-        alive.push(sub);
-        delivered += 1;
-      } catch (err) {
-        if (err.statusCode === 404 || err.statusCode === 410) continue; // the device unsubscribed
-        alive.push(sub);
-        console.error(`push failed (${err.statusCode || err.message}) for ${p.toUid}`);
-      }
-    }
+    const { alive, delivered } = await sendToDevices(subs, { title: p.title, body: p.body, url: p.url, leadId: p.leadId, tag: p.tag }, { who: p.toUid });
     if (alive.length !== subs.length) await ref.update({ subs: alive });
     if (delivered) {
       const at = now.toISOString();

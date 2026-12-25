@@ -544,7 +544,7 @@
 }
 @media (max-width: 420px) {
   /* The labels of the top bar's own buttons (not the items of the «+» menu, which are buttons in it too) */
-  .crm-topbar-right button:not(.crm-quick-action-item):not(.crm-btn-primary-gold) > span:not([class]) { display: none; }
+  .crm-topbar-right button:not(.crm-quick-action-item):not(.crm-btn-primary-gold):not(.crm-user-menu__item) > span:not([class]) { display: none; }
 }
 
 
