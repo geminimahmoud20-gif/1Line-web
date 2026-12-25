@@ -117,6 +117,7 @@ export const saveDepartmentOps = lazyCall('saveDepartmentOps');
 export const loadDecisionSnapshots = lazyCall('loadDecisionSnapshots');
 export const saveDecisionSnapshot = lazyCall('saveDecisionSnapshot');
 export const updateLeadField = lazyCall('updateLeadField');
+export const countLeads = lazyCall('countLeads');
 export const deleteLead = lazyCall('deleteLead');
 export const deleteLeads = lazyCall('deleteLeads');
 export const saveDemand = lazyCall('saveDemand');

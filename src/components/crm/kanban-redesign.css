@@ -1227,3 +1227,5 @@
 
 
 
+
+.crm-kanban__loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); margin: 0 0 var(--ui-s-3); padding: var(--ui-s-1) var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-info-tint); color: var(--ui-info); font: var(--ui-fw-medium) var(--ui-fs-2) / var(--ui-lh) var(--ui-font); }

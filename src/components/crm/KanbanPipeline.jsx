@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, ChevronRight, ChevronLeft, AlertTriangle, Search, ShieldAlert, TrendingUp, Users, ArrowLeft, ArrowRight, Zap, Filter, Plus, Sparkles, CheckCircle2, MapPin, Handshake, CheckCheck, PauseCircle, XCircle } from 'lucide-react';
+import { useProperties } from '../../context/PropertiesContext';
 import SiteVisitModal from './SiteVisitModal';
 import FieldInspectionModal from './FieldInspectionModal';
 import KanbanCard from './KanbanCard';
@@ -498,6 +499,9 @@ export default function KanbanPipeline({
     };
   }, [filteredLeads, BASE_OR_SELLER, isAllSplitView, onlyAttention, now, boardSort]);
 
+  const { leadsHasMore, loadMoreLeads } = useProperties();
+  // Only the newest clients are loaded: a count of them is «at least»
+  const shown = (n) => (leadsHasMore && n > 0 ? `${n}+` : n);
   // Clients who only registered an account: counted apart so none is forgotten
   const accountCount = useMemo(() => leads.filter((l) => !l.isArchived && isOpenLead(l) && matchesType(l, 'account')).length, [leads]);
 
@@ -731,6 +735,12 @@ export default function KanbanPipeline({
 
   return (
     <div className="kanban-pipeline-wrapper crm-kanban">
+      {leadsHasMore && (
+        <p className="crm-kanban__loaded" role="note">
+          <span>{isAr ? `المسار بيعرض ويحسب أحدث ${leads.length} عميل بس.` : `The board shows and adds up the newest ${leads.length} clients only.`}</span>
+          <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={loadMoreLeads}>{isAr ? 'حمّل عملاء أقدم' : 'Load older clients'}</button>
+        </p>
+      )}
 
       {showExecutiveSummary && (
         <div className="crm-kanban__exec-summary">
@@ -847,7 +857,7 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('buyer')}
           >
             <span>{isAr ? 'المشترين' : 'Buyers'}</span>
-            <b>{leads.filter((l) => isOpenLead(l) && matchesType(l, 'buyer')).length}</b>
+            <b>{shown(leads.filter((l) => isOpenLead(l) && matchesType(l, 'buyer')).length)}</b>
           </button>
           <button
             type="button"
@@ -857,7 +867,7 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('seller')}
           >
             <span>{isAr ? 'الملاك والعروض' : 'Sellers'}</span>
-            <b>{leads.filter((l) => isOpenLead(l) && matchesType(l, 'seller')).length}</b>
+            <b>{shown(leads.filter((l) => isOpenLead(l) && matchesType(l, 'seller')).length)}</b>
           </button>
           <button
             type="button"
@@ -867,7 +877,7 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('all')}
           >
             <span>{isAr ? 'الكل' : 'All'}</span>
-            <b>{leads.filter((l) => isOpenLead(l)).length}</b>
+            <b>{shown(leads.filter((l) => isOpenLead(l)).length)}</b>
           </button>
         </div>
 
@@ -1097,7 +1107,7 @@ export default function KanbanPipeline({
         <div className="crm-kanban__stagepick" role="tablist" aria-label={isAr ? 'المراحل' : 'Stages'}>
           {BASE_OR_SELLER.map((st) => (
             <button key={st.id} type="button" role="tab" aria-selected={phoneStageId === st.id} className={phoneStageId === st.id ? 'is-on' : ''} onClick={() => setPhoneStage(st.id)}>
-              {isAr ? st.title_ar : st.title_en}<b>{(leadsByStage[st.id] || []).length}</b>
+              {isAr ? st.title_ar : st.title_en}<b>{shown((leadsByStage[st.id] || []).length)}</b>
             </button>
           ))}
         </div>
@@ -1166,7 +1176,7 @@ export default function KanbanPipeline({
                 </button>
 
                 <span className="kanban-stage-collapsed-count">
-                  {count}
+                  {shown(count)}
                 </span>
 
                 <div className="kanban-stage-collapsed-title">
@@ -1195,7 +1205,7 @@ export default function KanbanPipeline({
                   <div className="kb-col-bar__start">
                     <span className="kb-col-bar__icon">{stageIcon(stage.id)}</span>
                     <h2 className="kanban-stage-title" title={isAr ? stage.title_ar : stage.title_en}>{isAr ? stage.title_ar : stage.title_en}</h2>
-                    <span className="kanban-stage-count-pill">{count}</span>
+                    <span className="kanban-stage-count-pill">{shown(count)}</span>
                   </div>
                   <div className="kanban-stage-actions">
                     {onAddLeadClick && (

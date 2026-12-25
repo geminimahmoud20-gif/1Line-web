@@ -66,6 +66,7 @@ import { buildPrepopulatedPropertyFromLead, mergeInspectionDataIntoListing } fro
 import { userDisplayName } from '../utils/assignees';
 import { checkPasswordOffline, canUnlockOffline, offlineNow, unlockDevice, OFFLINE_DAYS } from '../utils/offlineSession';
 import { prepareOfflineCrm } from '../utils/offlineShell';
+import { useLeadCountsSync } from '../hooks/useLeadCounts';
 import OfflineBar from '../components/crm/OfflineBar';
 import { setActorName } from '../utils/actorName';
 import './CrmPage.app.css';
@@ -100,7 +101,7 @@ export default function CrmPage({
   onUnpublishDemand
 }) {
   const { isAuthInitializing, authSlow, currentUser, userRole, lockCrm, unlockCrm } = useAuth();
-  const { handleImportProperties, handleImportLeads, requestLiveCatalog } = useProperties();
+  const { handleImportProperties, handleImportLeads, requestLiveCatalog, leadsHasMore } = useProperties();
   // Staff edit the catalog: switch from the cached public copy to the live listener
   useEffect(() => { if (currentUser) requestLiveCatalog(); }, [currentUser, requestLiveCatalog]);
   // The activity log names who did each thing
@@ -201,6 +202,8 @@ export default function CrmPage({
     () => scopeLeadsForAccess(leads, { role: activeRole, perms: userPerms, desk: userDesk }),
     [leads, activeRole, userPerms, userDesk]
   );
+  const seesEveryLead = activeRole === 'super_admin' || Boolean(userPerms?.includes('ld.all') || userPerms?.includes('ld.manage'));
+  useLeadCountsSync(visibleLeads, { enabled: Boolean(crmAuthenticated && currentUser && leadsHasMore && (seesEveryLead || userDesk)), desk: seesEveryLead ? '' : userDesk || '' });
   const can = {
     // Inventory by kind of item; «ينشر» (inv.publish) also edits what it approves, and
     // only «ينشر» takes a save live, anyone else's waits for approval
