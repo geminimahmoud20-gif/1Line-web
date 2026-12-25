@@ -19,7 +19,7 @@ import { validateStageTransition, handoffToCrmTask } from '../../services/stateM
 import { addTask } from '../../firebaseLazy';
 import { useTasks } from '../../hooks/useTasks';
 import { nextTaskFor, generatePlaybookTasksForStage } from '../../utils/tasks';
-import { needsDetails, LEAD_SOURCES, LEAD_SORTS, waitingMs, responseSlaMs, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, isViewingLead, isSellerLead, isAccountLead, leadShowsAccount, isBuyingClient } from '../../utils/crmLeadViews';
+import { needsDetails, LEAD_SOURCES, LEAD_SORTS, awaitingReplyMs, waitingMs, responseSlaMs, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, isViewingLead, isSellerLead, isAccountLead, leadShowsAccount, isBuyingClient } from '../../utils/crmLeadViews';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useProperties } from '../../context/PropertiesContext';
 import { PageHeader, Button, Chip, Select, EmptyState, SegmentedControl, Skeleton } from '../ui';
@@ -266,6 +266,7 @@ export default function LeadsTab({
       buyers: open.filter(isBuyingClient).length,
       hot: open.filter((l) => l.temperature === 'hot' && l.status !== 'closed').length,
       awaiting: open.filter((l) => waitingMs(l, now) > 0).length,
+      replied: leads.filter((l) => awaitingReplyMs(l, now) > 0).length,
       late: open.filter((l) => waitingMs(l, now) > responseSlaMs(l)).length,
       dupes: open.filter((l) => duplicateIds.has(l.id)).length,
       overdue: open.filter((l) => isOverdue(l, localDayKey(now))).length,
@@ -666,6 +667,7 @@ export default function LeadsTab({
       </div>
       <div className="crm-leads__views" role="group" aria-label={isAr ? 'عرض العملاء' : 'Client views'}>
         <Chip pressed={leadFilter === 'all'} count={real('open', counts.all)} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
+        {(counts.replied > 0 || leadFilter === 'replied') && <Chip pressed={leadFilter === 'replied'} count={shown(counts.replied)} onClick={() => setLeadFilter('replied')}>{isAr ? 'بعتوا ومستنيين رد' : 'Wrote, waiting'}</Chip>}
         <Chip pressed={leadFilter === 'buyer'} count={shown(counts.buyers)} onClick={() => setLeadFilter('buyer')}>{isAr ? 'شراء' : 'Buyers'}</Chip>
         <Chip pressed={leadFilter === 'viewing_request'} count={shown(counts.viewings)} onClick={() => { setLeadFilter('viewing_request'); setLeadSort?.('visit_date'); }}>
           {isAr ? 'طلبات معاينة' : 'Viewings'}

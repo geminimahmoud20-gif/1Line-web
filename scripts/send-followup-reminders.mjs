@@ -33,7 +33,7 @@ import { initAdmin } from './backup-format.mjs';
 import { digestFor, endOfDayIso, shouldSend } from '../src/utils/reminderDigest.js';
 import { dueSoonFor, taskAlertPayload } from '../src/utils/nextStep.js';
 import { assignmentPayload, autoCompletion, tasksOfEndedLeads } from '../src/utils/tasks.js';
-import { cadenceTasks, leadsNeedingCadence } from '../src/utils/followUpCadence.js';
+import { cadenceTasks, cadenceToStop, leadsNeedingCadence } from '../src/utils/followUpCadence.js';
 import { freshListings, matchAlerts, matchAlertPayload, freshBuyers, buyerMatchAlerts, buyerMatchAlertPayload, OPEN_BUYER_STAGES } from '../src/utils/matchAlerts.js';
 import { linkOpenAlerts, linkOpenPayload, linkOpenLogEntry, linkOpenFollowUpTask } from '../src/utils/linkOpenAlerts.js';
 import { logsOf } from '../src/utils/leadHistoryMerge.js';
@@ -96,6 +96,7 @@ const taskSnap = await db.collection('crm_tasks').where('status', '==', 'open').
 let tasks = taskSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
 
 let leads = [];
+let autoCfg = null; // settings/automation, read with the digest
 // The digest goes out about once an hour per person (shouldSend's gap), so the clients are read only when someone
 // is due one: this job runs every 15 minutes, and reading every new and due client each time was most of its cost.
 const GAP_MS = 55 * 60 * 1000;
@@ -106,6 +107,7 @@ const digestDue = force || subscribers.some((d) => {
 // Server-side task cleanup: auto-close open tasks of closed or lost clients. It reads each task's client, so it runs with
 // the digest (about hourly), not every time
 const taskLeadIds = [...new Set(tasks.map((t) => t.leadId).filter(Boolean))];
+if (digestHours && digestDue) autoCfg = (await db.doc('settings/automation').get()).data();
 if (digestHours && digestDue && taskLeadIds.length) {
   const refLeads = [];
   for (let i = 0; i < taskLeadIds.length; i += 100) {
@@ -113,7 +115,8 @@ if (digestHours && digestDue && taskLeadIds.length) {
     const snaps = await db.getAll(...chunk);
     for (const s of snaps) if (s.exists) refLeads.push({ id: s.id, ...s.data() });
   }
-  const ended = tasksOfEndedLeads(tasks, refLeads);
+  // …and the automatic follow-ups of a client who has answered
+  const ended = [...new Set([...tasksOfEndedLeads(tasks, refLeads), ...cadenceToStop(tasks, refLeads, autoCfg)])];
   if (ended.length) {
     const endedIds = new Set(ended.map((t) => t.id));
     if (!dryRun) {
@@ -123,7 +126,7 @@ if (digestHours && digestDue && taskLeadIds.length) {
       }
     }
     tasks = tasks.filter((t) => !endedIds.has(t.id));
-    console.log(`auto-closed ${ended.length} open task(s) of ended leads${dryRun ? ' (dry-run)' : ''}`);
+    console.log(`auto-closed ${ended.length} open task(s) of ended or answered leads${dryRun ? ' (dry-run)' : ''}`);
   }
 }
 
@@ -140,7 +143,6 @@ if (digestHours && digestDue) {
   leads = [...byId.values()];
 
   // Server-side cadence backfill: create follow-up tasks for newly assigned untouched leads even if the rep hasn't opened CRM
-  const autoCfg = (await db.doc('settings/automation').get()).data();
   if (autoCfg?.cadence !== false) {
     const owners = new Set(leads.map((l) => l.ownerUid).filter(Boolean));
     let createdCadence = 0;
@@ -148,7 +150,7 @@ if (digestHours && digestDue) {
       const todo = leadsNeedingCadence(leads, tasks, ownerUid, nowMs);
       for (const l of todo.slice(0, 10)) {
         const seller = { uid: ownerUid, name: l.ownerName || l.claimedBy || '' };
-        for (const { id, task } of cadenceTasks({ lead: l, seller, now: nowMs, createdBy: 'system' })) {
+        for (const { id, task } of cadenceTasks({ lead: l, seller, now: nowMs, createdBy: 'system', settings: autoCfg })) {
           if (dryRun) { createdCadence += 1; continue; }
           try {
             await db.doc(`crm_tasks/${id}`).create(task);

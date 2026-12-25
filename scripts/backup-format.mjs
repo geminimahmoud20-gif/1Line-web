@@ -84,6 +84,8 @@ export function decodeValue(v, admin, db) {
  */
 export const PARENTS = new Set(['chats', 'ad_stats', 'analytics_visitors']);
 export const SAMPLE = 20;
+/** Parents too many to ask one by one: their sub-collection is read by its own name (backup-firestore.mjs dumpGroup) */
+export const GROUPS = { leads: 'wa_messages' };
 
 /** firebase-admin from GOOGLE_APPLICATION_CREDENTIALS, or the emulator when FIRESTORE_EMULATOR_HOST is set */
 export async function initAdmin() {

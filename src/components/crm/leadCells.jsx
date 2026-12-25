@@ -8,7 +8,7 @@ import { VIEWING_SLOTS } from '../../config/siteConfig';
 import { requestKind } from '../../utils/clientFile';
 import { campaignLabel, formatFollowUp } from '../../utils/crmLabels';
 import {
-  LEAD_SOURCES, LOST_REASONS, escalationLevel, getLeadVisitDate, getLeadVisitSlot, isDueToday, isOverdue, leadCampaign, leadCreatedMs,
+  LEAD_SOURCES, LOST_REASONS, awaitingReplyMs, escalationLevel, getLeadVisitDate, getLeadVisitSlot, isDueToday, isOverdue, leadCampaign, leadCreatedMs,
   leadSourceKey, localDayKey, responseSlaMs, waitingMs
 } from '../../utils/crmLeadViews';
 import { getLiveLeadDesks } from '../../utils/rbacRules';
@@ -56,6 +56,13 @@ export function WaitBadge({ lead, now, isAr }) {
       {isAr ? `بدون رد ${waitText(waited, true)}` : `No reply ${waitText(waited, false)}`}
     </Badge>
   );
+}
+
+/** A client we know wrote on WhatsApp and nobody has answered yet */
+export function ReplyBadge({ lead, now, isAr }) {
+  const waited = awaitingReplyMs(lead, now);
+  if (!waited) return null;
+  return <Badge tone="danger" icon={<MessageCircle size={12} aria-hidden="true" />} title={lead.lastWhatsAppMessage || undefined}>{isAr ? `بعت ومستني رد ${waitText(waited, true)}` : `Wrote, waiting ${waitText(waited, false)}`}</Badge>;
 }
 
 export function VisitBadge({ lead, now, isAr }) {

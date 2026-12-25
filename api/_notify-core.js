@@ -76,6 +76,8 @@ export function buildMessage(kind, id, rec, siteUrl, extra = {}) {
     const when = (d.visitDate || rec.date) ? ` ${clean(d.visitDate || rec.date, 15)}` : '';
     const slot = (d.visitSlot || rec.slot) ? ` ${clean(d.visitSlot || rec.slot, 15)}` : '';
     headline = `👁 طلب معاينة: كود ${code}${when}${slot} — 1Line`;
+  } else if (rec.type === 'whatsapp_message') {
+    headline = '💬 عميل عندنا بعت واتساب — 1Line';
   } else if (rec.type === 'seller' || rec.type === 'valuation') {
     const area = clean(areaLabel(rec.area || d.area), 40);
     const kind = clean(propertyTypeLabel(d.propertyType || rec.propertyType), 30) || 'عقار';
@@ -90,15 +92,15 @@ export function buildMessage(kind, id, rec, siteUrl, extra = {}) {
 
   const lines = [
     headline,
-    `رقم الطلب: ${id}`
+    ...(rec.type === 'whatsapp_message' ? [] : [`رقم الطلب: ${id}`])
   ];
-  if (extra.openId) lines.push('عميل موجود عندنا: الطلب اتضاف لملفه المفتوح');
+  if (extra.openId && rec.type !== 'whatsapp_message') lines.push('عميل موجود عندنا: الطلب اتضاف لملفه المفتوح');
   const received = formatReceived(extra.receivedMs);
   if (received) lines.push(`وقت الاستلام: ${received}`);
   lines.push(`الاسم: ${clean(rec.name || rec.clientName || '—', 60)}`);
   const tail = maskPhone(extra.phone);
   if (tail) lines.push(`الموبايل: ${tail}`);
-  const type = TYPE_LABELS[rec.type] || clean(rec.purpose || (rec.type ? propertyTypeLabel(rec.type) : '') || propertyTypeLabel(rec.propertyType), 40);
+  const type = rec.type === 'whatsapp_message' ? '' : TYPE_LABELS[rec.type] || clean(rec.purpose || (rec.type ? propertyTypeLabel(rec.type) : '') || propertyTypeLabel(rec.propertyType), 40);
   if (type) lines.push(`النوع: ${type}`);
   const what = clean(propertyTypeLabel(d.propertyType), 30);
   if (what && what !== type) lines.push(`العقار: ${what}`);

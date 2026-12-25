@@ -52,7 +52,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTasks, useTasksSync } from '../hooks/useTasks';
 import { usePrivateChats, usePrivateChatsSync } from '../hooks/usePrivateChats';
 import { taskCounts, tasksOfEndedLeads, autoCompletion } from '../utils/tasks';
-import { cadenceTasks, leadsNeedingCadence } from '../utils/followUpCadence';
+import { cadenceTasks, cadenceToStop, leadsNeedingCadence } from '../utils/followUpCadence';
 import { matchLeadForDownload, downloadLogEntry, downloadFollowUpTask } from '../utils/downloadLeadLink';
 import CallOutcomePrompt from '../components/crm/CallOutcomePrompt';
 import { useProperties } from '../context/PropertiesContext';
@@ -262,6 +262,14 @@ export default function CrmPage({
       updateTask(t.id, autoCompletion());
     }
   }, [allTasks, leads, crmAuthenticated]);
+  // The automatic follow-ups stop once the client has answered (CRM → الأتمتة can keep them going)
+  useEffect(() => {
+    if (!crmAuthenticated || !can.editLeads) return;
+    const todo = cadenceToStop(allTasks, leads).filter((t) => !autoClosed.current.has(t.id));
+    if (!todo.length) return;
+    todo.forEach((t) => autoClosed.current.add(t.id));
+    loadSettings('automation').catch(() => null).then((s) => { if (s?.cadenceStop !== false) todo.forEach((t) => updateTask(t.id, autoCompletion())); });
+  }, [allTasks, leads, crmAuthenticated, can.editLeads]);
   // A client who was given to this person by hand (or by a manager) gets the same first-week follow-up the
   // automatic assignment makes, once the server's own list of the person's tasks shows none for him
   const cadenced = useRef(new Set());
@@ -276,7 +284,7 @@ export default function CrmPage({
       if (s?.cadence === false) return;
       const seller = { uid, name: userDisplayName(currentUser) };
       for (const l of todo.slice(0, 10)) {
-        for (const { id, task } of cadenceTasks({ lead: l, seller, createdBy: uid })) await addTaskWithId(id, task);
+        for (const { id, task } of cadenceTasks({ lead: l, seller, createdBy: uid, settings: s })) await addTaskWithId(id, task);
       }
     })();
   }, [allTasks, tasksSynced, leads, crmAuthenticated, currentUser, can.editLeads]);

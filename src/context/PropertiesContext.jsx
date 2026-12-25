@@ -1178,7 +1178,9 @@ export function PropertiesProvider({ children }) {
 
     if (isFirebaseActive()) {
       try {
-        const ok = await deleteLeads(ids);
+        const messagesOf = previousLeads.filter((l) => idsSet.has(String(l.id)) && l.whatsappMessages)
+          .flatMap((l) => [l.id, ...(Array.isArray(l.mergedFrom) ? l.mergedFrom : [])]);
+        const ok = await deleteLeads(ids, messagesOf);
         if (!ok) {
           throw new Error('Delete operation rejected by cloud');
         }

@@ -418,6 +418,18 @@ export function waitingMs(l, now = Date.now()) {
   return created ? Math.max(0, now - created) : 0;
 }
 
+/**
+ * A client we already spoke to wrote on WhatsApp and nobody has contacted them since: ms they have waited, else 0.
+ * (A brand-new client waiting for a first reply is waitingMs, not this.)
+ */
+export function awaitingReplyMs(l, now = Date.now()) {
+  const wrote = toMs(l?.lastWhatsAppAt);
+  if (!wrote || l.isArchived || waitingMs(l, now)) return 0;
+  const outcomes = Array.isArray(l.outcomes) ? l.outcomes : [];
+  const touched = Math.max(toMs(l.lastContactedAt), ...outcomes.map((o) => toMs(o?.at)));
+  return touched >= wrote ? 0 : Math.max(1, now - wrote);
+}
+
 /** Leads waiting longer than this without a first reply are flagged */
 export const RESPONSE_SLA_MS = 2 * 60 * 60 * 1000;
 
@@ -427,7 +439,8 @@ export const RESPONSE_SLA_MS = 2 * 60 * 60 * 1000;
  * (utils/stageGate). Null once contact is recorded, so repeat taps write nothing.
  */
 export function firstContactPatch(l, nowIso = new Date().toISOString()) {
-  if (!l || l.firstContactedAt || l.lastContactedAt) return null;
+  // Later contacts count too when the client is waiting for an answer to a message
+  if (!l || ((l.firstContactedAt || l.lastContactedAt) && !awaitingReplyMs(l))) return null;
   return { lastContactedAt: nowIso, lastActivityAt: nowIso };
 }
 
@@ -530,6 +543,13 @@ export function buildMergedLead(primary, others = [], nowIso = new Date().toISOS
     activityLogs: [{ timestamp: nowIso, action: `دمج ${others.length} سجل مكرر في هذا العميل` }, ...logs].slice(0, MAX_LOGS),
     mergedFrom: [...new Set([...(primary.mergedFrom || []), ...others.map((l) => String(l.id))])]
   };
+  // WhatsApp messages stay under the record they arrived in and are read through mergedFrom; the kept one shows the total
+  const wrote = all.filter((l) => toMs(l.lastWhatsAppAt)).sort((a, b) => toMs(b.lastWhatsAppAt) - toMs(a.lastWhatsAppAt));
+  if (wrote.length) {
+    fields.lastWhatsAppAt = wrote[0].lastWhatsAppAt;
+    fields.lastWhatsAppMessage = wrote[0].lastWhatsAppMessage || '';
+    fields.whatsappMessages = wrote.reduce((n, l) => n + (Number(l.whatsappMessages) || 0), 0);
+  }
   if (assigned) fields.assignedTo = assigned;
   if (all.some(leadShowsAccount)) fields.hasAccount = true;
   if (created.length) fields.createdAt = new Date(Math.min(...created)).toISOString();
@@ -555,7 +575,7 @@ function inDateRange(l, range, now) {
  * Leads table filter.
  * opts: { myDealsOnly, activeRole, agentName, leadFilter, temperatureFilter, areaFilter, sourceFilter,
  *         dateFilter, searchQuery, today, now, duplicateIds }
- * leadFilter: 'all' | 'archived' | 'lost' | 'inactive' | 'won' | 'new' | 'awaiting' | 'dupes' | 'due' | 'overdue' | 'unassigned'
+ * leadFilter: 'all' | 'archived' | 'lost' | 'inactive' | 'won' | 'new' | 'awaiting' | 'replied' | 'dupes' | 'due' | 'overdue' | 'unassigned'
  *   | 'stale' | 'qualified' | a lead type.
  * Archived and lost leads only show under their own filter. today (YYYY-MM-DD) and now (ms)
  * default to the current time; tests pass them in.
@@ -643,6 +663,8 @@ export function filterLeads(leads = [], opts = {}) {
       if (l.status !== 'new' && l.status) return false;
     } else if (leadFilter === 'awaiting') {
       if (!waitingMs(l, now)) return false;
+    } else if (leadFilter === 'replied') {
+      if (!awaitingReplyMs(l, now)) return false;
     } else if (leadFilter === 'dupes') {
       if (!dupes.has(l.id)) return false;
     } else if (leadFilter === 'due') {

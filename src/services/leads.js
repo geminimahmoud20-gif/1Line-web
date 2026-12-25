@@ -401,11 +401,24 @@ export const migrateInlineLeadContacts = async (leads) => {
 
 /**
  * Delete one or multiple leads from Firestore using atomic batched writes.
+ * messagesOf: the records whose WhatsApp messages go too (a deleted document does not take its sub-collections with it).
  */
-export const deleteLeads = async (leadIds) => {
+export const deleteLeads = async (leadIds, messagesOf = []) => {
   const ids = Array.isArray(leadIds) ? leadIds : [leadIds];
   if (!isFirebaseConfigured() || !db || ids.length === 0) return false;
   try {
+    // Messages first: once the client is gone nobody could find them. A refusal does not hold the deletion
+    for (const id of messagesOf) {
+      try {
+        const snap = await getDocs(query(collection(db, 'leads', String(id), 'wa_messages'), limit(450)));
+        if (snap.empty) continue;
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+      } catch (error) {
+        console.error('Firebase deleteLeads messages error:', error?.code || error);
+      }
+    }
     // 2 writes per lead (leads + lead_contacts); 200 per batch <= 500 limit
     for (let i = 0; i < ids.length; i += 200) {
       const chunk = ids.slice(i, i + 200);
