@@ -13,6 +13,8 @@ import {
   LOST_REASONS, isViewingLead, isSellerLead, getNormalizedPropertyStatus, localDayKey
 } from '../src/utils/crmLeadViews.js';
 import { propertyTypeLabel } from '../src/utils/placeLabels.js';
+import { replyTally, shareText } from '../src/utils/replyStats.js';
+import { outcomeMs } from '../src/utils/stageHistory.js';
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -176,10 +178,8 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   const overdue = leads.filter((l) => isOverdue(l, todayKey)).length;
   const unassigned = leads.filter(isUnassigned).length;
 
-  // First reply time, leads of the last 7 days that got one
-  const replyTimes = [...weekLeads, ...dayLeads]
-    .map((l) => { const first = toMs(l.firstContactedAt); const made = leadCreatedMs(l); return first && made && first >= made ? first - made : 0; })
-    .filter((ms) => ms > 0);
+  // First reply, for the clients of the last 8 days (utils/replyStats: the same numbers as the reports center)
+  const reply = replyTally([...weekLeads, ...dayLeads], now);
 
   // Team, last 7 days + yesterday
   const team = {};
@@ -191,10 +191,10 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
     if (l.status === 'closed') team[d].won += 1;
   }
 
-  // Won and lost during the last 8 days (by last change)
-  const changedRecently = (l) => { const t = toMs(l.statusChangedAt) || toMs(l.updatedAt) || toMs(l.lastActivityAt); return t >= weekStart && t < end; };
-  const wonRecent = leads.filter((l) => l.status === 'closed' && changedRecently(l)).length;
-  const lostRecent = leads.filter((l) => l.status === 'lost' && !l.isArchived && changedRecently(l));
+  // Won and lost during the last 8 days (by the day it closed or was lost, not the last edit)
+  const endedRecently = (l, outcome) => { const t = outcomeMs(l, outcome); return t >= weekStart && t < end; };
+  const wonRecent = leads.filter((l) => !l.isArchived && endedRecently(l, 'closed')).length;
+  const lostRecent = leads.filter((l) => !l.isArchived && endedRecently(l, 'lost'));
   const lostReasons = {};
   for (const l of lostRecent) { const r = lostAr(l.lostReason); lostReasons[r] = (lostReasons[r] || 0) + 1; }
 
@@ -267,7 +267,8 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   L.push('');
 
   L.push('⏱️ الأداء (آخر 8 أيام)');
-  if (replyTimes.length) L.push(`• متوسط أول رد: ${hoursText(avg(replyTimes))} (على ${replyTimes.length} طلب)`);
+  if (reply.judged) L.push(`• الرد في الميعاد: ${reply.inTimePct}% (${shareText(reply.inTime, reply.judged)})`);
+  if (reply.replied) L.push(`• وقت أول رد (الوسيط): ${hoursText(reply.medianReplyMs)} (على ${reply.replied} طلب)`);
   L.push(`• صفقات اتقفلت: ${wonRecent} · اتخسرت: ${lostRecent.length}`);
   const lr = topEntries(lostReasons, 2);
   if (lr.length) L.push(`• أسباب الخسارة: ${lr.map(([k, v]) => `${k} (${v})`).join('، ')}`);
@@ -293,7 +294,7 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   if (cold) ideas.push(`«${titleOf(cold.id)}» اتشاف ${cold.week} مرة في 8 أيام ومفيش حد اتواصل: راجع السعر أو الصور.`);
   const sessAvg = avgOf((d) => n(d.sessions));
   if (sessAvg >= 20 && sessions < sessAvg * 0.7) ideas.push(`الزيارات قلّت ${Math.round((1 - sessions / sessAvg) * 100)}% عن المعتاد: راجع الإعلانات والبوستات.`);
-  if (replyTimes.length >= 3 && avg(replyTimes) > 2 * HOUR) ideas.push(`متوسط أول رد ${hoursText(avg(replyTimes))}: حاول تنزّله تحت الساعتين.`);
+  if (reply.replied >= 3 && reply.medianReplyMs > 2 * HOUR) ideas.push(`وقت أول رد ${hoursText(reply.medianReplyMs)}: حاول تنزّله تحت الساعتين.`);
   const lostTop = lr[0];
   if (lostTop && lostTop[1] >= 2 && /السعر/.test(lostTop[0])) ideas.push('أكتر سبب خسارة هو السعر: راجع تسعير العقارات المعروضة أو اعرض بدائل أرخص.');
   if (unassigned >= 3) ideas.push(`وزّع الـ${unassigned} طلب اللي من غير مسؤول على الفريق.`);

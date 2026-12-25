@@ -5,7 +5,7 @@ import {
   ChevronLeft, ChevronRight, Banknote, LayoutDashboard, Plus, X, Bookmark,
   Printer, Hourglass, Network, Gauge, Compass, RefreshCw, Link2, AlertTriangle, Check
 } from 'lucide-react';
-import { resolveRange, comparisonRange, rangeText } from '../../utils/reportPeriods';
+import { resolveRange, comparisonRange, isRolling, rangeText } from '../../utils/reportPeriods';
 import { loadViews, saveView, removeView } from '../../utils/reportViews';
 import { collectReport, row } from '../../utils/reportExport';
 import { getAreas } from '../../utils/areasData';
@@ -117,7 +117,7 @@ export default function ReportsHub({
   const [mode, setMode] = useState(initial.mode);
 
   const range = useMemo(() => resolveRange(preset, now, custom), [preset, now, custom]);
-  const prevRange = useMemo(() => comparisonRange(range, mode), [range, mode]);
+  const prevRange = useMemo(() => comparisonRange(range, mode, { now, rolling: isRolling(preset) }), [range, mode, now, preset]);
   const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
   const current = TABS.find((t) => t.id === tab) || TABS[0];
   const Go = isAr ? ChevronLeft : ChevronRight;
@@ -168,7 +168,7 @@ export default function ReportsHub({
         'التقرير',
         isAr ? current.ar : current.en,
         NO_RANGE.has(tab) ? '' : rangeText(range),
-        prevRange && !NO_RANGE.has(tab) ? `مقابل ${rangeText(prevRange)}` : ''
+        prevRange && !NO_RANGE.has(tab) ? `مقابل ${rangeText(prevRange)}${prevRange.until ? ' (لحد نفس الساعة)' : ''}` : ''
       )
     ];
     if (isPartialCoverage) {
@@ -444,7 +444,7 @@ export default function ReportsHub({
                 </div>
                 <MarketingMonthlyPanel leads={leads} lang={lang} canManage={canManage} triggerToast={triggerToast} />
               </section>
-              <MarketingReportPanel leads={leads} range={range} lang={lang} onOpenTab={onOpenTab} />
+              <MarketingReportPanel leads={leads} range={range} now={now} lang={lang} onOpenTab={onOpenTab} />
               <details className="xs-card pr-collapse">
                 <summary className="pr-collapse__sum">
                   <span>{L('تقرير الحملات التفصيلي (UTM و Meta Ads)', 'Detailed campaign report (UTM & Meta Ads)')}</span>

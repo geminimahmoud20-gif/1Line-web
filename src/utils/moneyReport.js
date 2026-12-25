@@ -21,7 +21,7 @@ const pct = (part, whole) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
  */
 export function funnelSteps(leads = []) {
   const list = leads.filter((l) => l && !l.isArchived);
-  const steps = ORDER.map((id, i) => ({ id, reached: i === 0 ? list.length : list.filter((l) => reachedAny(l, ORDER.slice(i))).length }))
+  const steps = ORDER.map((id, i) => ({ id, reached: i === 0 ? list.length : list.filter((l) => (id === 'closed' ? l.status === 'closed' : reachedAny(l, ORDER.slice(i)))).length }))
     .map((s, i, all) => ({ ...s, ofPrevious: i === 0 ? 100 : pct(s.reached, all[i - 1].reached) }));
   let weakest = null;
   for (let i = 1; i < steps.length; i += 1) {

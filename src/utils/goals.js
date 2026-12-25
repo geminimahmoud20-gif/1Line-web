@@ -11,6 +11,7 @@
 // =============================================================
 import { leadCreatedMs, isSellerLead } from './crmLeadViews.js';
 import { leadCommission } from './commission.js';
+import { outcomeMs } from './stageHistory.js';
 import { enteredAt } from './performanceReport.js';
 import { dayOf, inRange } from './reportPeriods.js';
 
@@ -80,7 +81,7 @@ const emptyCount = () => ({ leads: 0, viewings: 0, closed: 0, commission: 0 });
 const add = (acc, l, win) => {
   if (inRange(leadCreatedMs(l), win)) acc.leads += 1;
   if (inRange(enteredAt(l, VISITED), win)) acc.viewings += 1;
-  if (inRange(enteredAt(l, ['closed']), win)) { acc.closed += 1; acc.commission += leadCommission(l).gross; }
+  if (inRange(outcomeMs(l, 'closed'), win)) { acc.closed += 1; acc.commission += leadCommission(l).gross; }
 };
 
 /** This month's counts per side, for the whole team and per owner: { team: { buyer, seller }, people: { uid: { name, buyer, seller } } } */

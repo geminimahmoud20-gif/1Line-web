@@ -1,15 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Users, Clock, Eye, Handshake, Percent, Banknote, AlertTriangle, CheckCircle2, Lightbulb, ChevronLeft, ChevronRight, Building } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
-import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights, metricLeads, biggestDrop, STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
+import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, insights, coverageNotes, looseTasks, metricLeads, biggestDrop, STAGE_LABELS, STAGE_LABELS_SELLER } from '../../utils/performanceReport';
 import { dateText } from '../../utils/reportPeriods';
+import { shareText, MIN_RATE_SAMPLE } from '../../utils/replyStats';
+import RightNow from './RightNow';
 import { isSellerLead } from '../../utils/crmLeadViews';
 import { KpiRow, KpiTile, AreaChart, Donut, BarList, Drawer, EmptyState } from '../ui';
 import ExecutiveDigestWidget from './ExecutiveDigestWidget';
 import './executive-summary.css';
 
 // Points change for a percentage, % change for a count; null when there is nothing to compare with
-const pointsDelta = (v) => (v.prev == null ? undefined : v.cur - v.prev);
+// (a percentage of nobody is not 0%, so no change either)
+const pointsDelta = (v, base) => (v.prev == null || !base.cur || !base.prev ? undefined : v.cur - v.prev);
 const pctDelta = (v) => (v.prev == null ? undefined : v.change ?? undefined);
 
 // Always shown as two separate reports — a buyer and an owner go through different stages at a
@@ -35,11 +38,12 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
     const build = (subset, labels) => {
       const subsetIds = new Set(subset.map((l) => l.id));
       const sideTasks = tasks.filter((t) => t?.leadId && subsetIds.has(t.leadId));
-      const cur = periodMetrics(subset, sideTasks, range);
-      const prev = prevRange ? periodMetrics(subset, sideTasks, prevRange) : null;
-      const reports = cohortReports(subset, range);
+      const cur = periodMetrics(subset, sideTasks, range, now);
+      const prev = prevRange ? periodMetrics(subset, sideTasks, prevRange, now) : null;
+      const reports = cohortReports(subset, range, now);
       const sellers = sellerPerformance(subset, sideTasks, range, now);
       const trend = dailySeries(subset, range);
+      const findings = insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks: sideTasks, range, now, stageLabels: labels });
       return {
         v: compareMetrics(cur, prev),
         trend,
@@ -47,17 +51,20 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
         sources: reports.sources,
         sellers,
         drop: biggestDrop(reports.funnel),
-        findings: insights({ metrics: cur, prev, funnel: reports.funnel, sources: reports.sources, sellers, leads: subset, tasks: sideTasks, range, now, stageLabels: labels })
+        notes: coverageNotes(cur, isAr),
+        liveFindings: findings.filter((f) => f.live),
+        periodFindings: findings.filter((f) => !f.live)
       };
     };
     return SIDES.map((side) => {
       const subset = leads.filter(side.filter);
       return { side, subset, data: build(subset, side.labels) };
     });
-  }, [leads, tasks, range, prevRange, now]);
+  }, [leads, tasks, range, prevRange, now, isAr]);
+  const loose = useMemo(() => looseTasks(tasks, leads, now), [tasks, leads, now]);
 
   const open = (subset, id, title) => setListOf({ id, title, subset });
-  const list = useMemo(() => (listOf ? metricLeads(listOf.subset, range, listOf.id) : []), [listOf, range]);
+  const list = useMemo(() => (listOf ? metricLeads(listOf.subset, range, listOf.id, now) : []), [listOf, range, now]);
   const vsText = prevRange ? L('عن الفترة المقارنة', 'vs comparison') : undefined;
   const toneIcon = { warn: AlertTriangle, good: CheckCircle2, info: Lightbulb };
   const Go = isAr ? ChevronLeft : ChevronRight;
@@ -79,6 +86,8 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
         ))}
       </div>
 
+      <RightNow findings={visibleSides.map(({ side, data }) => ({ side, list: data.liveFindings }))} loose={loose} isAr={isAr} />
+
       {visibleSides.map(({ side, subset, data: d }) => {
         const newSeries = d.trend.buckets.map((b) => b.newLeads);
         const closedSeries = d.trend.buckets.map((b) => b.closed);
@@ -90,14 +99,14 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
             <KpiRow label={L('أهم الأرقام', 'Key figures')}>
               <KpiTile label={L('عملاء جدد', 'New clients')} value={d.v.newLeads.cur} tone="info" icon={<Users size={16} />}
                 delta={pctDelta(d.v.newLeads)} deltaLabel="%" hint={vsText} trend={newSeries} onClick={() => open(subset, 'newLeads', L('العملاء الجدد', 'New clients'))} />
-              <KpiTile label={L('الرد في الميعاد', 'Replied in time')} value={d.v.inTimePct.cur} unit="%" tone={d.v.inTimePct.cur >= 80 ? 'success' : d.v.inTimePct.cur >= 60 ? 'warning' : 'danger'} icon={<Clock size={16} />}
-                delta={pointsDelta(d.v.inTimePct)} hint={L(`نقطة · من ${d.v.replied.cur} رد`, `pts · of ${d.v.replied.cur} replies`)} onClick={() => open(subset, 'late', L('اتردّ عليهم متأخر', 'Replied late'))} />
+              <KpiTile label={L('الرد في الميعاد', 'Replied in time')} value={d.v.judged.cur ? d.v.inTimePct.cur : null} unit="%" emptyText={L('مفيش حد يتحسب', 'Nobody to judge')} tone={d.v.judged.cur < MIN_RATE_SAMPLE ? 'neutral' : d.v.inTimePct.cur >= 80 ? 'success' : d.v.inTimePct.cur >= 60 ? 'warning' : 'danger'} icon={<Clock size={16} />}
+                delta={pointsDelta(d.v.inTimePct, d.v.judged)} deltaLabel={L('نقطة', 'pts')} hint={shareText(d.v.inTime.cur, d.v.judged.cur, isAr)} onClick={() => open(subset, 'late', L('اتأخر الرد عليهم أو لسه مستنيين', 'Replied late or still waiting'))} />
               <KpiTile label={L('وصلوا لمعاينة', 'Reached a viewing')} value={d.v.viewings.cur} tone="accent" icon={<Eye size={16} />}
                 delta={pctDelta(d.v.viewings)} deltaLabel="%" hint={vsText} onClick={() => open(subset, 'viewings', L('وصلوا لمعاينة', 'Reached a viewing'))} />
               <KpiTile label={L('صفقات اتقفلت', 'Deals closed')} value={d.v.closed.cur} tone="success" icon={<Handshake size={16} />}
                 delta={pctDelta(d.v.closed)} deltaLabel="%" hint={vsText} trend={closedSeries} onClick={() => open(subset, 'closed', L('الصفقات المقفولة', 'Closed deals'))} />
-              <KpiTile label={L('نسبة التحويل', 'Conversion')} value={d.v.conversionPct.cur} unit="%" tone="primary" icon={<Percent size={16} />}
-                delta={pointsDelta(d.v.conversionPct)} hint={L('نقطة · من الجديد للإقفال', 'pts · new → closed')} />
+              <KpiTile label={L('نسبة التحويل', 'Conversion')} value={d.v.newLeads.cur ? d.v.conversionPct.cur : null} unit="%" tone="primary" icon={<Percent size={16} />}
+                delta={pointsDelta(d.v.conversionPct, d.v.newLeads)} deltaLabel={L('نقطة', 'pts')} hint={`${shareText(d.v.converted.cur, d.v.newLeads.cur, isAr)} ${L('من عملاء الفترة اتقفلوا', 'of the period closed')}`} onClick={() => open(subset, 'converted', L('عملاء الفترة اللي اتقفلوا', 'Clients of the period who closed'))} />
               <KpiTile
                 label={L('العمولة', 'Commission')}
                 value={d.v.commission.cur > 0 ? (d.v.commission.cur >= 1000 ? d.v.commission.cur / 1000 : d.v.commission.cur) : null}
@@ -111,11 +120,13 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
               />
             </KpiRow>
 
-            {d.findings.length > 0 && (
+            {d.notes.map((t) => <p key={t} className="xs-note">{t}</p>)}
+
+            {d.periodFindings.length > 0 && (
               <section className="xs-card" aria-labelledby={`xs-why-${side.id}`}>
                 <h2 id={`xs-why-${side.id}`} className="xs-h">{L('إيه اللي اتغيّر وتعمل إيه', 'What changed and what to do')}</h2>
                 <ul className="xs-findings">
-                  {d.findings.slice(0, 4).map((f) => {
+                  {d.periodFindings.slice(0, 4).map((f) => {
                     const FIcon = toneIcon[f.tone];
                     return <li key={f.text} className={`is-${f.tone}`}><FIcon size={16} aria-hidden="true" /><span>{f.text}</span></li>;
                   })}
@@ -178,9 +189,9 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
 
               <section className="xs-card" aria-labelledby={`xs-team-${side.id}`}>
                 <h2 id={`xs-team-${side.id}`} className="xs-h">{L('أداء الفريق', 'Team performance')}</h2>
-                {d.sellers.filter((s) => s.leads > 0).length === 0 ? <EmptyState title={L('مفيش نشاط فريق في الفترة دي', 'No team activity in this period')} /> : (
+                {d.sellers.filter((s) => s.leads > 0 || s.closed > 0).length === 0 ? <EmptyState title={L('مفيش نشاط فريق في الفترة دي', 'No team activity in this period')} /> : (
                   <BarList
-                    items={d.sellers.filter((s) => s.leads > 0).slice(0, 5).map((s) => ({
+                    items={d.sellers.filter((s) => s.leads > 0 || s.closed > 0).slice(0, 5).map((s) => ({
                       id: s.key,
                       label: s.name || L('غير معيّن', 'Unassigned'),
                       value: s.leads,

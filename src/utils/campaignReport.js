@@ -54,7 +54,7 @@ export function campaignReport(leads = [], { by = 'campaign', range = null, days
       if (reqs.some((l) => reachedAny(l, CONTACTED))) row.contacted += 1;
       const visited = reqs.filter((l) => reachedAny(l, VISITED));
       if (visited.length) { row.visits += 1; row.toVisit.push(Math.min(...visited.map((l) => msToReach(l, VISITED)))); }
-      if (reqs.some((l) => reachedAny(l, ['closed']))) row.closed += 1;
+      if (reqs.some((l) => l.status === 'closed')) row.closed += 1;
       // Lost only when every one of their requests is lost (one still open means the person is still being worked)
       const allLost = reqs.every((l) => l.status === 'lost');
       let lostReason = null;

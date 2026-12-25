@@ -5,6 +5,7 @@
 //  (tasks/{id}) hold the same shape, and src/services/tasks.js stores it.
 // =============================================================
 import { localDayKey } from './crmLeadViews.js';
+import { bucketAt, localClock } from './taskDue.js';
 import { mainAreaOf, recordInArea } from './areaLookup.js';
 import { normalizeAreaKey } from './areasData.js';
 
@@ -98,22 +99,7 @@ export function buildTask({ title, note = '', dueAt = '', priority = 'normal', k
 }
 
 /** 'overdue' | 'today' | 'upcoming' | 'nodate' | 'done' */
-export function bucketOf(task, now = Date.now()) {
-  if (task.status === 'done') return 'done';
-  const due = String(task.dueAt || '');
-  if (!due) return 'nodate';
-  const today = dayKeyFrom(now);
-  const day = due.slice(0, 10);
-  if (day < today) return 'overdue';
-  if (day > today) return 'upcoming';
-  // Today with a time that has passed counts as late
-  if (due.length > 10) {
-    const [h, m] = due.slice(11).split(':').map(Number);
-    const d = new Date(now);
-    if (h * 60 + m < d.getHours() * 60 + d.getMinutes()) return 'overdue';
-  }
-  return 'today';
-}
+export const bucketOf = (task, now = Date.now()) => bucketAt(task, localClock(now));
 
 const byDue = (a, b) => String(a.dueAt || '9999').localeCompare(String(b.dueAt || '9999'));
 const byUrgency = (a, b) => rank(a.priority) - rank(b.priority) || byDue(a, b);

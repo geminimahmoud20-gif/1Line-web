@@ -6,6 +6,7 @@ import { DESK_BY_ROLE } from '../../utils/rbacRules';
 import { Users, Briefcase, Clock, Target, AlertTriangle, CheckCircle2, TrendingUp, Phone, Sparkles, Award, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { leadScore, LEAD_SCORE_HIGH } from '../../utils/crmLeadViews';
 import { PageHeader, KpiRow, KpiTile, Card, CardHeader, Button, Badge, Avatar, AreaChart, Donut, BarList } from '../ui';
+import { rateText } from '../../utils/replyStats';
 import { dashboardView, MIN_FOR_CHARTS } from '../../utils/dashboardView';
 import { TeamGoals } from './GoalsPanel';
 import './dashboard.css';
@@ -181,7 +182,7 @@ export default function CrmExecutiveDashboard({
           delta={view.metrics.replied > 0 ? (change('medianReplyMs') ?? undefined) : undefined}
           deltaLabel="%"
           invertDelta
-          hint={view.metrics.replied > 0 ? L(`${view.metrics.inTimePct}% في الميعاد`, `${view.metrics.inTimePct}% on time`) : undefined}
+          hint={view.metrics.judged > 0 ? L(`في الميعاد ${rateText(view.metrics.inTime, view.metrics.judged)}`, `On time ${rateText(view.metrics.inTime, view.metrics.judged, false)}`) : undefined}
           icon={<Clock size={16} />}
           tone="warning"
         />
@@ -190,7 +191,7 @@ export default function CrmExecutiveDashboard({
           value={view.metrics.closed}
           delta={change('closed') ?? undefined}
           deltaLabel="%"
-          hint={L(`تحويل ${view.metrics.conversionPct}%`, `${view.metrics.conversionPct}% conversion`)}
+          hint={L(`تحويل ${rateText(view.metrics.converted, view.metrics.newLeads)}`, `Conversion ${rateText(view.metrics.converted, view.metrics.newLeads, false)}`)}
           trend={view.trend.closed}
           icon={<Briefcase size={16} />}
           tone="success"

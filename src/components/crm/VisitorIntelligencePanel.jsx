@@ -7,7 +7,7 @@ import { leadCreatedMs } from '../../utils/crmLeadViews';
 import {
   sumDays, kpis, funnel, demand, periodDelta, topEntries, visitorInterests, formatSeconds, bandLabel, sourceLabel,
 } from '../../utils/analyticsSummary';
-import { resolveRange, comparisonRange, dayOf, addDays, eachDay } from '../../utils/reportPeriods';
+import { resolveRange, comparisonRange, isRolling, dayOf, addDays, eachDay } from '../../utils/reportPeriods';
 import { loadAnalyticsDays, loadTopAnalyticsProperties, loadHotVisitors, loadRecentSessions } from '../../firebaseLazy';
 import { Section, Kpi, BarList, DayColumns, LevelBadge } from './analytics/AnalyticsBits';
 import { card } from './analytics/analyticsStyles';
@@ -29,7 +29,7 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
   const [custom, setCustom] = useState({ from: '', to: '' });
   const [mode, setMode] = useState('previous');
   const range = useMemo(() => resolveRange(preset, anchorNow, custom), [preset, anchorNow, custom]);
-  const prevRange = useMemo(() => comparisonRange(range, mode), [range, mode]);
+  const prevRange = useMemo(() => comparisonRange(range, mode, { rolling: isRolling(preset) }), [range, mode, preset]);
   const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
   const [state, setState] = useState({ loading: true, error: null, days: [], prevDays: [], props: [], visitors: [], sessions: [] });
   const [refreshTick, setRefreshTick] = useState(0);

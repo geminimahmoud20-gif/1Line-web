@@ -63,23 +63,43 @@ export function resolveRange(preset = '30', now = Date.now(), custom = {}) {
   return { from, to, days: spanDays(from, to) };
 }
 
-/** The range to compare with, or null when no comparison is wanted */
-export function comparisonRange(range, mode = 'previous') {
+const lastOfMonth = (key) => addDays(addMonths(`${key.slice(0, 7)}-01`, 1), -1);
+/** How many whole calendar months the range is made of (1–30 November → 1), 0 when it is not */
+const wholeMonths = ({ from, to }) => {
+  if (!from.endsWith('-01') || to !== lastOfMonth(to)) return 0;
+  const n = (k) => Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7));
+  return n(to) - n(from) + 1;
+};
+
+/**
+ * The range to compare with, or null when no comparison is wanted. Whole months are compared with whole months
+ * (November with all 31 days of October), except for a rolling preset («آخر ٣٠ يوم») that happens to line up.
+ * `now`: when the range ends today, today is not over, so the other range stops at the same time of its last day (`until`, ms).
+ */
+export function comparisonRange(range, mode = 'previous', { now = 0, rolling = false } = {}) {
   if (!range || mode === 'none') return null;
+  const months = wholeMonths(range);
+  let from;
+  let to;
   if (mode === 'lastMonth') {
-    const from = addMonths(range.from, -1);
-    const to = addMonths(range.to, -1);
-    return { from, to, days: spanDays(from, to) };
+    from = addMonths(range.from, -1);
+    to = months ? lastOfMonth(addMonths(`${range.to.slice(0, 7)}-01`, -1)) : addMonths(range.to, -1);
+  } else {
+    to = addDays(range.from, -1);
+    from = months && !rolling ? addMonths(range.from, -months) : addDays(to, -(range.days - 1));
   }
-  const to = addDays(range.from, -1);
-  const from = addDays(to, -(range.days - 1));
-  return { from, to, days: range.days };
+  const out = { from, to, days: spanDays(from, to) };
+  if (now && range.to === dayOf(now)) out.until = now - (spanDays(to, range.to) - 1) * DAY;
+  return out;
 }
 
-/** Does this timestamp (ms) fall on a day of the range? */
+/** The rolling presets («آخر ٧ أيام»), for comparisonRange */
+export const isRolling = (preset) => /^\d+$/.test(String(preset));
+
+/** Does this timestamp (ms) fall on a day of the range (and not after the moment it is cut at)? */
 export function inRange(ms, range) {
   const d = dayOf(ms);
-  return Boolean(d) && d >= range.from && d <= range.to;
+  return Boolean(d) && d >= range.from && d <= range.to && !(range.until && ms > range.until);
 }
 
 /** '14 نوفمبر 2026' style, in Latin digits */

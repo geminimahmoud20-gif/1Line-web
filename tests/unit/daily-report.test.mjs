@@ -31,9 +31,9 @@ const data = () => ({
     { id: 'a', name: 'زينب', phone: '01011112222', type: 'buyer', source: 'website', area: 'new_sohag', status: 'new', createdAt: yest(10), assignedTo: 'Sales A' },
     { id: 'b', name: 'مرتضى', type: 'seller', source: 'facebook ads', area: 'new_sohag', status: 'contacted', createdAt: yest(12), firstContactedAt: yest(13), assignedTo: 'Sales A' },
     { id: 'c', type: 'visit', details: { propertyId: 'p1', visitDate: '2026-11-01' }, status: 'new', createdAt: yest(20) },
-    { id: 'd', type: 'buyer', status: 'lost', lostReason: 'price', createdAt: daysAgo(5), updatedAt: daysAgo(1), assignedTo: 'Sales B' },
-    { id: 'e', type: 'buyer', status: 'lost', lostReason: 'price', createdAt: daysAgo(6), updatedAt: daysAgo(2), assignedTo: 'Sales B' },
-    { id: 'f', type: 'buyer', status: 'closed', createdAt: daysAgo(4), updatedAt: daysAgo(1), firstContactedAt: daysAgo(3.9), assignedTo: 'Sales B' },
+    { id: 'd', type: 'buyer', status: 'lost', lostReason: 'price', createdAt: daysAgo(5), lostAt: daysAgo(1), assignedTo: 'Sales B' },
+    { id: 'e', type: 'buyer', status: 'lost', lostReason: 'price', createdAt: daysAgo(6), lostAt: daysAgo(2), assignedTo: 'Sales B' },
+    { id: 'f', type: 'buyer', status: 'closed', createdAt: daysAgo(4), closedAt: daysAgo(1), firstContactedAt: daysAgo(3.9), assignedTo: 'Sales B' },
     { id: 'g', type: 'buyer', status: 'contacted', createdAt: daysAgo(3), nextFollowUpAt: daysAgo(2), assignedTo: 'Sales A' }
   ],
   demands: [{ createdAt: yest(9) }],

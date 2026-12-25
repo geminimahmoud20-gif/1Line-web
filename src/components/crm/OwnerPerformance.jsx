@@ -2,7 +2,8 @@ import { OPEN_STAGES, STAGE_NAMES } from '../../utils/stages';
 import { useMemo, useState } from 'react';
 import { BarChart3, X, ChevronDown } from 'lucide-react';
 import { ownerStats, matchesOwner, formatMins, ownersPeriodTable, recentContacts } from '../../utils/ownerPerformance';
-import { PRESETS, resolveRange, comparisonRange, rangeText } from '../../utils/reportPeriods';
+import { PRESETS, resolveRange, comparisonRange, isRolling, rangeText } from '../../utils/reportPeriods';
+import { rateText } from '../../utils/replyStats';
 import { cx } from '../ui/cx';
 import './owner-performance.css';
 
@@ -161,7 +162,7 @@ function Period({ isAr, leads, tasks, people, ownerFilter, onPickOwner }) {
   const [preset, setPreset] = useState('30');
   const [now] = useState(() => Date.now());
   const range = useMemo(() => resolveRange(preset, now), [preset, now]);
-  const prev = useMemo(() => comparisonRange(range, 'previous'), [range]);
+  const prev = useMemo(() => comparisonRange(range, 'previous', { now, rolling: isRolling(preset) }), [range, now, preset]);
   const picked = ownerFilter && ownerFilter !== 'all';
   const rows = useMemo(() => {
     const all = ownersPeriodTable(leads, people, tasks, range, prev, now);
@@ -205,7 +206,7 @@ function Period({ isAr, leads, tasks, people, ownerFilter, onPickOwner }) {
                   <th scope="row">{r.key === 'none' ? (isAr ? 'من غير مسؤول' : 'No owner') : r.name}</th>
                   {cell(r, 'newLeads')}
                   {cell(r, 'replied')}
-                  <td>{r.cur.replied ? `${r.cur.inTimePct}%` : '—'}</td>
+                  <td>{rateText(r.cur.inTime, r.cur.judged, isAr)}</td>
                   <td>{r.cur.replied ? formatMins(r.cur.medianReplyMs / 60000, isAr) : '—'}</td>
                   {cell(r, 'viewings')}
                   {cell(r, 'closed')}
@@ -217,7 +218,7 @@ function Period({ isAr, leads, tasks, people, ownerFilter, onPickOwner }) {
           </table>
         </div>
       )}
-      <p className="op__note">{isAr ? 'العميل بيتحسب على المسؤول الحالي عنه. الأسهم مقارنة بالفترة اللي قبلها بنفس الطول.' : 'Clients count under their current owner. Arrows compare with the period before.'}</p>
+      <p className="op__note">{isAr ? 'العميل بيتحسب على المسؤول الحالي عنه. الرد محسوب على العملاء اللي وصلوا في الفترة، واللي لسه مستني بعد المهلة بيتحسب متأخر. الأسهم مقارنة بالفترة اللي قبلها.' : 'Clients count under their current owner. Arrows compare with the period before.'}</p>
     </div>
   );
 }

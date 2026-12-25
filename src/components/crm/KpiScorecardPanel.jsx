@@ -5,6 +5,7 @@ import { useGoals } from '../../hooks/useGoals';
 import { useKpiTargets } from '../../hooks/useKpiTargets';
 import { loadMonthlySpend } from '../../firebaseLazy';
 import { kpiScorecard, KPI_TARGETS, KPI_TARGETS_SELLER } from '../../utils/kpiScorecard';
+import { MIN_RATE_SAMPLE } from '../../utils/replyStats';
 import { CONVERSION_KEYS, applyKpiOverrides } from '../../utils/kpiTargets';
 import { isSellerLead } from '../../utils/crmLeadViews';
 import { RingGauge, Badge, IconBadge } from '../ui';
@@ -58,7 +59,7 @@ function KpiCard({ k, group, isAr }) {
   const m = META[k.id] || { ar: k.id, en: k.id, icon: Gauge };
   const Icon = m.icon;
   const tone = TONE[k.colour];
-  const word = WORD[k.colour] || WORD.none;
+  const word = k.sample < MIN_RATE_SAMPLE ? { ar: 'بيانات قليلة', en: 'Few data' } : WORD[k.colour] || WORD.none;
   return (
     <div className={`rd-card rd-kpi ui-tone-${tone}`} title={isAr ? m.hint : (m.hint_en || m.hint)}>
       {k.unit === '%'

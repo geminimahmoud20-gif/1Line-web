@@ -47,6 +47,7 @@ export default function LostReportPanel({ leads = [], range, prevRange = null, l
         return (
           <div key={side.id} className="pr-side">
             <h2 className="pr-side__title"><Icon size={18} aria-hidden="true" /> {L(side.ar, side.en)}</h2>
+            {r.undated > 0 && <p className="pr-note">{L(`${num(r.undated)} عميل مخسور تاريخ خسارته مش متسجّل، فمش محسوب في أي فترة.`, `${num(r.undated)} lost clients have no recorded date, so they count in no period.`)}</p>}
             {r.total === 0 ? (
               <EmptyState title={L('ماضيعناش عملاء في الفترة دي', 'No clients lost in this period')} description={prevRange && r.prevTotal ? L(`الفترة المقارنة كان فيها ${r.prevTotal}.`, `The comparison had ${r.prevTotal}.`) : undefined} />
             ) : (
