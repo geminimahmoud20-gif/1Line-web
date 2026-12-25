@@ -6,11 +6,10 @@ import { setDoc, writeBatch } from './offlineWrites.js';
 import { getUserClaims } from './auth.js';
 
 // ── Request contacts (demands, remote inspections, trade-ins) ───────────────────
-// The client's phone/whatsapp/email go to request_contacts/{kind}__{id}, readable only by roles
-// that may see client phones (firestore.rules seesClientContacts); the request itself keeps the
+// The client's phone/whatsapp/email go to request_contacts/{kind}__{id}, readable only by lead
+// managers (firestore.rules); the request itself keeps the
 // rest, which every CRM role can read. Written in one batch with the request.
 export const REQUEST_CONTACT_FIELDS = ['phone', 'whatsapp', 'email'];
-const CONTACT_ROLES = ['admin', 'super_admin', 'sales_manager', 'sales_agent', 'agent_east', 'agent_new_sohag'];
 const MANAGER_ROLES = ['admin', 'super_admin', 'sales_manager'];
 
 export const requestContactRef = (kind, id) => doc(db, 'request_contacts', `${kind}__${id}`);
@@ -29,16 +28,16 @@ export const splitRequestFields = (record) => {
   return { rest, contact };
 };
 
-/** The signed-in user's CRM claims: { seesContacts, isManager }. */
+/** The signed-in user's CRM claims: { isManager }. */
 export const contactAccess = async () => {
   const user = auth?.currentUser;
-  if (!user) return { seesContacts: false, isManager: false };
+  if (!user) return { isManager: false };
   try {
     const claims = await getUserClaims(user);
     const isManager = claims.admin === true || MANAGER_ROLES.includes(claims.role) || claims.perms?.includes('ld.manage');
-    return { seesContacts: isManager || CONTACT_ROLES.includes(claims.role) || Boolean(claims.perms?.includes('ld.phone')), isManager };
+    return { isManager };
   } catch {
-    return { seesContacts: false, isManager: false };
+    return { isManager: false };
   }
 };
 
@@ -52,7 +51,7 @@ export const createRequestWithContact = async (kind, id, record) => {
   return id;
 };
 
-/** Contact edits made from the CRM go to the contact doc (best effort: roles that can't see phones can't write them either). */
+/** Contact edits made from the CRM go to the contact doc (best effort: only managers can write them). */
 export const updateRequestContact = async (kind, id, contact) => {
   if (Object.keys(contact).length === 0) return;
   try {
@@ -63,8 +62,8 @@ export const updateRequestContact = async (kind, id, contact) => {
 };
 
 /**
- * Wrap a staff list listener: merge contact docs in for roles allowed to see them, and let a
- * manager's session move phones still stored on the request (older records, older builds)
+ * Wrap a staff list listener: merge contact docs in for managers, and let their
+ * session move phones still stored on the request (older records, older builds)
  * into request_contacts. `start(emit)` must start the list listener and return its unsubscribe.
  */
 export const withRequestContacts = (kind, callback, start) => {
@@ -72,7 +71,7 @@ export const withRequestContacts = (kind, callback, start) => {
   let meta = {};
   let contacts = new Map();
   let unsubContacts = null;
-  let access = { seesContacts: false, isManager: false };
+  let access = { isManager: false };
   const migrated = new Set();
 
   const emit = () => items && callback(items.map((r) => {
@@ -105,7 +104,7 @@ export const withRequestContacts = (kind, callback, start) => {
   let stopped = false;
   contactAccess().then((a) => {
     access = a;
-    if (stopped || !a.seesContacts) return;
+    if (stopped || !a.isManager) return;
     unsubContacts = onSnapshot(
       query(collection(db, 'request_contacts'), where('kind', '==', kind), limit(1000)),
       (snap) => { contacts = new Map(snap.docs.map((d) => [d.data().parentId, d.data()])); emit(); },

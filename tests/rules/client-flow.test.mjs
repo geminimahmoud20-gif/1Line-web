@@ -154,10 +154,13 @@ test('a visitor\'s demand and trade-in keep the phone in request_contacts', asyn
   assert.equal((await raw(`request_contacts/trade_ins__${t.id}`)).phone, '+201033333333');
 });
 
-test('sales roles get request phones merged in; viewers cannot read the requests at all', async () => {
+test('a manager gets request phones merged in, a salesperson the request without one; viewers cannot read them at all', async () => {
+  await signInAs('manager-req', { role: 'sales_manager' });
+  const forManager = await nextList((cb) => svc.subscribeToIntake('trade_ins', cb), (l) => l.some((r) => r.phone));
+  assert.equal(forManager[0].phone, '+201033333333');
   await signInAs('agent-east-1', { role: 'agent_east' });
-  const forAgent = await nextList((cb) => svc.subscribeToIntake('trade_ins', cb), (l) => l.some((r) => r.phone));
-  assert.equal(forAgent[0].phone, '+201033333333');
+  const forAgent = await nextList((cb) => svc.subscribeToIntake('trade_ins', cb), (l) => l.length > 0);
+  assert.equal(forAgent[0].phone, undefined);
   await signInAs('viewer-1', { role: 'viewer' });
   // Expat / trade-in requests are for the people who follow them up (ld.edit), not viewer/finance
   const denied = await new Promise((resolve) => {

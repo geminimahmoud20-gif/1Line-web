@@ -162,7 +162,7 @@ export default function KanbanCard({
             <button type="button" disabled={stageIndex <= 0 || stageIndex >= PROGRESS_COUNT} onClick={(e) => { closeMenu(e); onMoveToPrevStage(lead); }}>
               {isAr ? <ChevronRight size={14} aria-hidden="true" /> : <ChevronLeft size={14} aria-hidden="true" />}{isAr ? 'إرجاع للمرحلة السابقة' : 'Previous stage'}
             </button>
-            {onUpdateLead && (
+            {onUpdateLead && onArchive && (
               <button type="button" onClick={(e) => { closeMenu(e); onArchive(lead); }}>
                 <Archive size={14} aria-hidden="true" />
                 {isAr ? 'أرشفة (إخفاء، مش مسح)' : 'Archive (hide)'}

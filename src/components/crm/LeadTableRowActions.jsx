@@ -18,6 +18,7 @@ export default function LeadTableRowActions({
   isAr = true,
   canEdit = true,
   isSuperAdmin = false,
+  canArchive = false,
   onWhatsAppClick,
   onViewingProfileLead,
   onOpenEditLead,
@@ -70,7 +71,7 @@ export default function LeadTableRowActions({
           canEdit && { id: 'dispatch', icon: <Send size={13} />, label: isAr ? 'إحالة لمسؤول مبيعات' : 'Dispatch', onSelect: () => onDispatchLeadClick?.(lead) },
           onConvertToProperty && canEdit && isSellerLead(lead) && { id: 'convert', icon: <Building size={13} />, label: isAr ? 'تحويل لعقار معروض' : 'Convert', onSelect: () => onConvertToProperty(lead) },
           canClaimLead?.(lead) && { id: 'claim', icon: <UserPlus size={13} />, label: isAr ? 'استلام العميل' : 'Claim', onSelect: () => handleClaimLead?.(lead.id) },
-          canEdit && {
+          canEdit && canArchive && {
             id: 'archive',
             icon: <Archive size={13} />,
             label: lead.isArchived ? (isAr ? 'استعادة من الأرشيف' : 'Unarchive') : (isAr ? 'أرشفة العميل' : 'Archive'),
