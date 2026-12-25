@@ -258,6 +258,7 @@
   background: var(--ui-primary-tint); color: var(--ui-primary-text);
   font-size: var(--ui-fs-2); font-weight: var(--ui-fw-bold);
 }
+.ui-avatar--toned { background: var(--tone-tint); color: var(--tone); }
 .ui-avatar--sm { width: 28px; height: 28px; font-size: var(--ui-fs-1); }
 .ui-avatar--lg { width: 48px; height: 48px; font-size: var(--ui-fs-4); }
 .ui-avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -305,6 +306,9 @@
 
 /* ── Tones: one colour per series, KPI icon or bar (tokens only) ── */
 .ui-tone-info { --tone: var(--ui-info); --tone-tint: var(--ui-info-tint); }
+.ui-tone-violet { --tone: var(--ui-violet); --tone-tint: var(--ui-violet-tint); }
+.ui-tone-teal { --tone: var(--ui-teal); --tone-tint: var(--ui-teal-tint); }
+.ui-tone-rose { --tone: var(--ui-rose); --tone-tint: var(--ui-rose-tint); }
 .ui-tone-accent { --tone: var(--ui-accent); --tone-tint: var(--ui-accent-tint); }
 .ui-tone-success { --tone: var(--ui-success); --tone-tint: var(--ui-success-tint); }
 .ui-tone-warning { --tone: var(--ui-warning); --tone-tint: var(--ui-warning-tint); }

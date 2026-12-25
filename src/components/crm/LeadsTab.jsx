@@ -19,6 +19,7 @@ import { addTask } from '../../firebaseLazy';
 import { useTasks } from '../../hooks/useTasks';
 import { nextTaskFor, generatePlaybookTasksForStage } from '../../utils/tasks';
 import { needsDetails, LEAD_SOURCES, LEAD_SORTS, waitingMs, responseSlaMs, isOverdue, isDueToday, isUnassigned, isStale, localDayKey, isViewingLead, isSellerLead, isAccountLead, leadShowsAccount, isBuyingClient } from '../../utils/crmLeadViews';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useProperties } from '../../context/PropertiesContext';
 import { PageHeader, Button, Chip, Select, EmptyState, SegmentedControl, Skeleton } from '../ui';
 import { cx } from '../ui/cx';
@@ -30,7 +31,8 @@ import usePlatformAccounts from '../../hooks/usePlatformAccounts';
 import { accountStatus, indexAccounts } from '../../utils/platformAccounts';
 const PlatformAccountsPanel = lazy(() => import('./PlatformAccountsPanel'));
 const MORE_FILTER_KEYS = ['incomplete', 'converted', 'not_fit', 'qualified', 'account', 'stale', 'dupes', 'archived', 'won', 'inactive', 'lost'];
-const PAGE_SIZE = 50;
+const DESK_PAGE = 50;
+const CARD_PAGE = 20;
 
 const COLUMN_OPTIONS = [
   { key: 'requirements', ar: 'المواصفات والميزانية', en: 'Requirements & budget' },
@@ -120,6 +122,9 @@ export default function LeadsTab({
   const [blockerModal, setBlockerModal] = useState(null);
   const [mergeGroup, setMergeGroup] = useState(null);
   const [mergeAllOpen, setMergeAllOpen] = useState(false);
+  // Cards are tall: fewer at first, and the next ones come by themselves near the end of the page
+  const cards = useMediaQuery('(max-width: 1023px)');
+  const PAGE_SIZE = cards ? CARD_PAGE : DESK_PAGE;
   const [pageLimit, setPageLimit] = useState(PAGE_SIZE);
   const mergePlans = useMemo(() => (mergeAllOpen ? planDuplicateMerges(leads) : []), [mergeAllOpen, leads]);
 
@@ -129,6 +134,15 @@ export default function LeadsTab({
   if (pagedKey !== listKey) { setPagedKey(listKey); setPageLimit(PAGE_SIZE); }
 
   const visibleLeads = useMemo(() => filteredLeads.slice(0, pageLimit), [filteredLeads, pageLimit]);
+  const moreRef = useRef(null);
+  const hasHidden = filteredLeads.length > pageLimit;
+  useEffect(() => {
+    const el = moreRef.current;
+    if (!cards || !hasHidden || !el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver((entries) => { if (entries.some((x) => x.isIntersecting)) setPageLimit((p) => p + CARD_PAGE); }, { rootMargin: '600px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [cards, hasHidden, pageLimit]);
   const visibleIdSet = useMemo(() => new Set(filteredLeads.map((x) => x.id)), [filteredLeads]);
   const visibleSelectedIds = useMemo(() => selectedLeadIds.filter((id) => visibleIdSet.has(id)), [selectedLeadIds, visibleIdSet]);
 
@@ -373,6 +387,9 @@ export default function LeadsTab({
     triggerToast?.(isAr ? `تم ضبط حرارة ${done} عميل إلى: ${tempLabels[newTemp] || newTemp}` : `Updated temperature for ${done} leads`, done ? 'success' : 'error');
   };
 
+  // Only the newest clients are loaded: a count of them is «at least»
+  const shown = (n) => (leadsHasMore && n > 0 ? `${n}+` : n);
+
   const sectionSwitch = seesAccounts ? (
     <SegmentedControl
       className="crm-leads__section"
@@ -466,13 +483,13 @@ export default function LeadsTab({
       )}
       <PageHeader
         title={isAr ? 'العملاء' : 'Clients'}
-        description={isAr ? `ظاهر ${filteredLeads.length} من ${counts.all} عميل${leadsHasMore ? ' (آخر العملاء المحمّلين)' : ''}` : `${filteredLeads.length} of ${counts.all} clients${leadsHasMore ? ' (newest loaded)' : ''}`}
+        description={isAr ? `ظاهر ${filteredLeads.length} من ${counts.all} عميل${leadsHasMore ? '+ (آخر العملاء المحمّلين)' : ''}` : `${filteredLeads.length} of ${counts.all} clients${leadsHasMore ? ' (newest loaded)' : ''}`}
         actions={(
           <>
             {sectionSwitch}
             {canEdit && (
-              <Button icon={<UserPlus size={16} aria-hidden="true" />} onClick={() => setShowAddLeadModal(true)}>
-                {isAr ? 'عميل جديد' : 'New client'}
+              <Button className="crm-leads__new" icon={<UserPlus size={16} aria-hidden="true" />} onClick={() => setShowAddLeadModal(true)} aria-label={isAr ? 'عميل جديد' : 'New client'}>
+                <span className="crm-leads__lbl">{isAr ? 'عميل جديد' : 'New client'}</span>
               </Button>
             )}
             {onImportLeads && (
@@ -495,50 +512,12 @@ export default function LeadsTab({
         isAr={isAr}
         counts={counts}
         kpiStats={kpiStats}
+        shown={shown}
         leadFilter={leadFilter}
         setLeadFilter={setLeadFilter}
         temperatureFilter={temperatureFilter}
         setTemperatureFilter={setTemperatureFilter}
       />
-
-      <div className="crm-leads__views" role="group" aria-label={isAr ? 'عرض العملاء' : 'Client views'}>
-        <Chip pressed={leadFilter === 'all'} count={counts.all} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
-        <Chip pressed={leadFilter === 'buyer'} count={counts.buyers} onClick={() => setLeadFilter('buyer')}>{isAr ? 'شراء' : 'Buyers'}</Chip>
-        <Chip pressed={leadFilter === 'viewing_request'} count={counts.viewings} onClick={() => { setLeadFilter('viewing_request'); setLeadSort?.('visit_date'); }}>
-          {isAr ? 'طلبات معاينة' : 'Viewings'}
-        </Chip>
-        <Chip pressed={leadFilter === 'seller'} count={counts.sellers} onClick={() => setLeadFilter('seller')}>{isAr ? 'بيع' : 'Sellers'}</Chip>
-        <Chip pressed={leadFilter === 'broker'} count={counts.brokers} onClick={() => setLeadFilter('broker')}>{isAr ? 'وسطاء' : 'Brokers'}</Chip>
-        <Chip pressed={leadFilter === 'investor'} count={counts.investors} onClick={() => setLeadFilter('investor')}>{isAr ? 'مستثمرين' : 'Investors'}</Chip>
-        <Select
-          hideLabel
-          className="crm-leads__more"
-          label={isAr ? 'حالات تانية' : 'More views'}
-          value={MORE_FILTER_KEYS.includes(leadFilter) ? leadFilter : ''}
-          onChange={(e) => e.target.value && setLeadFilter(e.target.value)}
-          placeholder={isAr ? 'حالات تانية' : 'More views'}
-          options={[
-            { value: 'incomplete', label: isAr ? `ملاك بياناتهم ناقصة (${counts.incomplete})` : `Owners missing details (${counts.incomplete})` },
-            { value: 'converted', label: isAr ? `اتحوّلوا لعقارات (${counts.converted})` : `Made into listings (${counts.converted})` },
-            { value: 'not_fit', label: isAr ? `غير مناسب (${counts.notFit})` : `Not a fit (${counts.notFit})` },
-            { value: 'qualified', label: isAr ? 'جدية عالية' : 'High score' },
-            { value: 'account', label: isAr ? `حسابات جديدة (${counts.accounts})` : `Accounts (${counts.accounts})` },
-            ...(counts.stale > 0 ? [{ value: 'stale', label: isAr ? `راكدين (${counts.stale})` : `Stale (${counts.stale})` }] : []),
-            ...(counts.dupes > 0 ? [{ value: 'dupes', label: isAr ? `مكررين بالرقم (${counts.dupes})` : `Duplicates (${counts.dupes})` }] : []),
-            { value: 'archived', label: isAr ? `مؤرشفين (${counts.archived})` : `Archived (${counts.archived})` },
-            { value: 'won', label: isAr ? `صفقات ناجحة (${counts.won})` : `Won (${counts.won})` },
-            { value: 'inactive', label: isAr ? `غير متفاعل (${counts.inactive})` : `Unresponsive (${counts.inactive})` },
-            { value: 'lost', label: isAr ? `خسارة (${counts.lost})` : `Lost (${counts.lost})` }
-          ]}
-        />
-      </div>
-
-      {leadFilter === 'dupes' && canMergeLeads && onMergeAllDuplicates && counts.dupes > 1 && (
-        <div className="crm-leads__dupebar">
-          <span>{isAr ? 'نفس العميل ملا أكتر من فورم؟ ادمجهم في ملف واحد، وكل طلب بيتسجل في سجل أحداثه.' : 'One client, several forms? Merge them into one file; each request goes into its history.'}</span>
-          <Button size="sm" onClick={() => setMergeAllOpen(true)}>{isAr ? 'دمج كل المكرر' : 'Merge all duplicates'}</Button>
-        </div>
-      )}
 
       {setOwnerFilter && owners.length > 1 && (
         <OwnerPerformance
@@ -556,6 +535,7 @@ export default function LeadsTab({
         />
       )}
 
+      <div className="crm-leads__find">
       <div className="crm-leads__toolbar">
         <label className="crm-leads__search">
           <Search size={16} aria-hidden="true" />
@@ -573,6 +553,7 @@ export default function LeadsTab({
             {isAr ? 'دوّر في الكل' : 'Search all'}
           </Button>
         )}
+        <span className="crm-leads__shown">{isAr ? `${shown(filteredLeads.length)} عميل` : `${shown(filteredLeads.length)} clients`}</span>
         {setLeadSort && (
           <Select
             hideLabel
@@ -611,10 +592,11 @@ export default function LeadsTab({
           className="crm-leads__filters-toggle"
           icon={<SlidersHorizontal size={16} aria-hidden="true" />}
           aria-expanded={showFilters}
+          aria-label={isAr ? 'فلاتر' : 'Filters'}
           aria-controls="crm-leads-filters"
           onClick={() => setShowFilters((v) => !v)}
         >
-          {isAr ? 'فلاتر' : 'Filters'}{activeFilterCount ? ` (${activeFilterCount})` : ''}
+          <span className="crm-leads__lbl">{isAr ? 'فلاتر' : 'Filters'}</span>{activeFilterCount ? ` (${activeFilterCount})` : ''}
         </Button>
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" icon={<RotateCcw size={15} aria-hidden="true" />} onClick={resetFilters}>
@@ -678,6 +660,45 @@ export default function LeadsTab({
           />
         </div>
       </div>
+      <div className="crm-leads__views" role="group" aria-label={isAr ? 'عرض العملاء' : 'Client views'}>
+        <Chip pressed={leadFilter === 'all'} count={shown(counts.all)} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
+        <Chip pressed={leadFilter === 'buyer'} count={shown(counts.buyers)} onClick={() => setLeadFilter('buyer')}>{isAr ? 'شراء' : 'Buyers'}</Chip>
+        <Chip pressed={leadFilter === 'viewing_request'} count={shown(counts.viewings)} onClick={() => { setLeadFilter('viewing_request'); setLeadSort?.('visit_date'); }}>
+          {isAr ? 'طلبات معاينة' : 'Viewings'}
+        </Chip>
+        <Chip pressed={leadFilter === 'seller'} count={shown(counts.sellers)} onClick={() => setLeadFilter('seller')}>{isAr ? 'بيع' : 'Sellers'}</Chip>
+        <Chip pressed={leadFilter === 'broker'} count={shown(counts.brokers)} onClick={() => setLeadFilter('broker')}>{isAr ? 'وسطاء' : 'Brokers'}</Chip>
+        <Chip pressed={leadFilter === 'investor'} count={shown(counts.investors)} onClick={() => setLeadFilter('investor')}>{isAr ? 'مستثمرين' : 'Investors'}</Chip>
+        <Select
+          hideLabel
+          className="crm-leads__more"
+          label={isAr ? 'حالات تانية' : 'More views'}
+          value={MORE_FILTER_KEYS.includes(leadFilter) ? leadFilter : ''}
+          onChange={(e) => e.target.value && setLeadFilter(e.target.value)}
+          placeholder={isAr ? 'حالات تانية' : 'More views'}
+          options={[
+            { value: 'incomplete', label: isAr ? `ملاك بياناتهم ناقصة (${counts.incomplete})` : `Owners missing details (${counts.incomplete})` },
+            { value: 'converted', label: isAr ? `اتحوّلوا لعقارات (${counts.converted})` : `Made into listings (${counts.converted})` },
+            { value: 'not_fit', label: isAr ? `غير مناسب (${counts.notFit})` : `Not a fit (${counts.notFit})` },
+            { value: 'qualified', label: isAr ? 'جدية عالية' : 'High score' },
+            { value: 'account', label: isAr ? `حسابات جديدة (${counts.accounts})` : `Accounts (${counts.accounts})` },
+            ...(counts.stale > 0 ? [{ value: 'stale', label: isAr ? `راكدين (${counts.stale})` : `Stale (${counts.stale})` }] : []),
+            ...(counts.dupes > 0 ? [{ value: 'dupes', label: isAr ? `مكررين بالرقم (${counts.dupes})` : `Duplicates (${counts.dupes})` }] : []),
+            { value: 'archived', label: isAr ? `مؤرشفين (${counts.archived})` : `Archived (${counts.archived})` },
+            { value: 'won', label: isAr ? `صفقات ناجحة (${counts.won})` : `Won (${counts.won})` },
+            { value: 'inactive', label: isAr ? `غير متفاعل (${counts.inactive})` : `Unresponsive (${counts.inactive})` },
+            { value: 'lost', label: isAr ? `خسارة (${counts.lost})` : `Lost (${counts.lost})` }
+          ]}
+        />
+      </div>
+      </div>
+
+      {leadFilter === 'dupes' && canMergeLeads && onMergeAllDuplicates && counts.dupes > 1 && (
+        <div className="crm-leads__dupebar">
+          <span>{isAr ? 'نفس العميل ملا أكتر من فورم؟ ادمجهم في ملف واحد، وكل طلب بيتسجل في سجل أحداثه.' : 'One client, several forms? Merge them into one file; each request goes into its history.'}</span>
+          <Button size="sm" onClick={() => setMergeAllOpen(true)}>{isAr ? 'دمج كل المكرر' : 'Merge all duplicates'}</Button>
+        </div>
+      )}
 
       {(searchQuery.trim() || temperatureFilter !== 'all' || ownerFilter !== 'all' || sourceFilter !== 'all' || dateFilter !== 'all' || areaFilter !== 'all') && (
         <div className="crm-leads__active-filters" role="region" aria-label={isAr ? 'الفلاتر النشطة' : 'Active filters'}>
@@ -835,7 +856,7 @@ export default function LeadsTab({
         )}
       />
       {(filteredLeads.length > 0 || leadsHasMore) && (
-        <div className="crm-leads__more-rows">
+        <div className="crm-leads__more-rows" ref={moreRef}>
           <span>
             {isAr
               ? `ظاهر ${visibleLeads.length} من أصل ${filteredLeads.length} عميل`

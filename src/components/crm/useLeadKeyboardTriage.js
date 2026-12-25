@@ -29,7 +29,7 @@ export default function useLeadKeyboardTriage({ list, onOpen, onWhatsApp }) {
       else if (e.code === 'KeyW' && lead) { e.preventDefault(); wa?.(lead); }
       else if (e.code === 'KeyS' && lead) {
         e.preventDefault();
-        document.querySelector(`[data-kbd="leads"] tr[data-lead-id="${CSS.escape(String(lead.id))}"] [data-triage="stage"]`)?.focus();
+        document.querySelector(`[data-kbd="leads"] [data-lead-id="${CSS.escape(String(lead.id))}"] [data-triage="stage"]`)?.focus();
       }
     };
     window.addEventListener('keydown', onKey);

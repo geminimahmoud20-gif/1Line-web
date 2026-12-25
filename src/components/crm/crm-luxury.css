@@ -381,11 +381,9 @@
 }
 .crm-sidebar-item.is-active .crm-item-badge { background: var(--ui-gold) !important; color: var(--ui-navy) !important; }
 
-/* ── Topbar: quiet frosted glass, nothing truncated ── */
+/* ── Topbar: solid (a phone without blur showed the page's text through it), nothing truncated ── */
 .crm-topbar {
-  background: color-mix(in srgb, var(--ui-surface) 90%, transparent) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
+  background: var(--ui-surface) !important;
   border-bottom: 1px solid var(--ui-line) !important;
   box-shadow: none !important;
   gap: 16px;
