@@ -1,7 +1,7 @@
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 import { DESK_BY_ROLE, UNASSIGNED_DESK } from '../utils/rbacRules.js';
 import { enqueuePendingLead, readPendingLeads, writePendingLeads } from '../utils/leadQueue.js';
-import { arrayUnion, increment, collection, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
+import { arrayUnion, collection, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
 import { writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
@@ -13,6 +13,7 @@ import { CONTACT_FIELDS, withoutContactFields } from '../utils/leadContactFields
 import { offlineNow } from '../utils/offlineSession.js';
 import { newestFirst } from '../utils/leadHistoryMerge.js';
 import { planLeadSave } from '../utils/leadSave.js';
+import { increment } from 'firebase/firestore';
 
 // ===================== LEADS & OFFLINE SYNC QUEUE =====================
 
