@@ -1,4 +1,5 @@
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
+import { swapArea } from '../utils/areaLookup.js';
 
 import { collection, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { updateDoc, deleteDoc, setDoc, writeBatch } from './offlineWrites.js';
@@ -222,12 +223,19 @@ export const updateDemandStatus = async (demandId, updates) => {
 export const moveDemandsToArea = async (fromArea, toArea) => {
   if (!isFirebaseConfigured() || !db || !fromArea || !toArea) return { ok: false, moved: 0 };
   try {
-    const snap = await getDocsFromServer(query(collection(db, 'demands'), where('area', '==', fromArea)));
+    const [byArea, byRequest] = await Promise.all([
+      getDocsFromServer(query(collection(db, 'demands'), where('area', '==', fromArea))),
+      getDocsFromServer(query(collection(db, 'demands'), where('matchAnswers.areas', 'array-contains', fromArea)))
+    ]);
+    const changes = new Map();
+    byArea.docs.forEach((d) => changes.set(d.id, { area: toArea }));
+    byRequest.docs.forEach((d) => changes.set(d.id, { ...(changes.get(d.id) || {}), 'matchAnswers.areas': swapArea(d.data().matchAnswers.areas, fromArea, toArea) }));
     let moved = 0;
-    for (const d of snap.docs) {
-      if (await updateDemandStatus(d.id, { area: toArea })) moved += 1;
+    for (const [id, fields] of changes) {
+      if (await updateDemandStatus(id, fields)) moved += 1;
     }
-    return { ok: true, moved };
+    // One left behind keeps the area: the caller deletes it only when everything moved
+    return { ok: moved === changes.size, moved };
   } catch (error) {
     console.error('Firebase moveDemandsToArea error:', error);
     return { ok: false, moved: 0 };

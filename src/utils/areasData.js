@@ -318,6 +318,12 @@ export function getAreas() {
 }
 
 /**
+ * Whether `areas` is the CRM's own list. Until it has loaded, getAreas() is the built-in one, and a real area
+ * the team added looks as if it had been deleted: never call an id removed before this is true.
+ */
+export const areaListLoaded = (areas) => Array.isArray(areas) && areas !== DEFAULT_SOHAG_AREAS && areas.some((a) => a?.id && a.id !== 'all');
+
+/**
  * Get specific area by ID or fallback
  */
 export function getAreaById(areaId) {

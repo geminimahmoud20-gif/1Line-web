@@ -91,6 +91,15 @@ const rentedNow = (p) => (Array.isArray(p.features_ar) ? p.features_ar : []).som
 const bedroomsOf = (p) => num(p.bedrooms ?? p.rooms);
 const handoverOf = (p) => (p.completionStatus === 'ready' || p.completionStatus === 'under_construction' ? p.completionStatus : '');
 
+function againstBudget(total, budget, stretch) {
+  // Well under the budget is still a fit, a little less of one (the buyer may be after something bigger)
+  if (total <= budget) return { score: total / budget < 0.6 ? 0.8 : 1, ok: true, text: `السعر ${fmt(total)} ج.م في حدود ميزانيتك` };
+  const over = total / budget - 1;
+  if (over <= 0.1) return { score: 0.6, ok: false, text: `أعلى من ميزانيتك بـ ${Math.round(over * 100)}% (قابل للتفاوض غالباً)` };
+  if (over <= stretch) return { score: 0.3, ok: false, text: `أعلى من ميزانيتك بـ ${Math.round(over * 100)}%` };
+  return { score: 0, ok: false, text: `السعر ${fmt(total)} ج.م أعلى من ميزانيتك` };
+}
+
 function budgetPart(p, a, { stretch = 0.1 } = {}) {
   const price = num(p.price);
   const terms = paymentTerms(p);
@@ -100,12 +109,7 @@ function budgetPart(p, a, { stretch = 0.1 } = {}) {
     if (!budget) return { score: 1, ok: null, unknown: true, core: true };
     const total = price || (plan ? plan.total : 0);
     if (!total) return { score: 0.5, ok: null, text: 'السعر مش مكتوب' };
-    // Well under the budget is still a fit, a little less of one (the buyer may be after something bigger)
-    if (total <= budget) return { score: total / budget < 0.6 ? 0.8 : 1, ok: true, text: `السعر ${fmt(total)} ج.م في حدود ميزانيتك` };
-    const over = total / budget - 1;
-    if (over <= 0.1) return { score: 0.6, ok: false, text: `أعلى من ميزانيتك بـ ${Math.round(over * 100)}% (قابل للتفاوض غالباً)` };
-    if (over <= stretch) return { score: 0.3, ok: false, text: `أعلى من ميزانيتك بـ ${Math.round(over * 100)}%` };
-    return { score: 0, ok: false, text: `السعر ${fmt(total)} ج.م أعلى من ميزانيتك` };
+    return againstBudget(total, budget, stretch);
   }
   // Installments: the plan's down payment and its monthly equivalent against what the buyer can pay
   const maxDown = num(a.down);
@@ -116,6 +120,8 @@ function budgetPart(p, a, { stretch = 0.1 } = {}) {
     if (maxDown && price && price <= maxDown) return { score: 0.9, ok: true, text: 'كاش، والمقدم اللي معاك يغطيه' };
     return { score: 0.15, ok: false, text: 'الوحدة كاش بس ومفيهاش تقسيط' };
   }
+  // Installments, but only the total he can pay is known: the plan's total has to fit it
+  if (!maxDown && !maxMonthly) return againstBudget(plan.total || price, num(a.budget), stretch);
   const downOk = !maxDown || plan.down <= maxDown;
   const monthlyOk = !maxMonthly || plan.monthly <= maxMonthly;
   if (downOk && monthlyOk) {
@@ -131,6 +137,7 @@ function budgetPart(p, a, { stretch = 0.1 } = {}) {
 
 function areaPart(p, a, areas) {
   const wanted = Array.isArray(a.areas) ? a.areas.filter(Boolean) : [];
+  if (!wanted.length && a.anyArea) return { score: 1, ok: null };
   if (!wanted.length) return { score: 1, ok: null, unknown: true, core: true };
   const hit = wanted.some((id) => inArea(p.areaKey, id, areas));
   return hit ? { score: 1, ok: true, text: 'في المنطقة اللي اخترتها' } : { score: 0, ok: false, text: 'في منطقة تانية غير اللي اخترتها' };

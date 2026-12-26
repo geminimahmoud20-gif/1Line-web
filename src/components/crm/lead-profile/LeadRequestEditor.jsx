@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { ClipboardList, ChevronDown } from 'lucide-react';
 import { Button } from '../../ui';
-import { getAreas } from '../../../utils/areasData';
-import { placeAreas } from '../../../utils/areaLookup';
+import { areaListLoaded } from '../../../utils/areasData';
+import { isKnownArea, placeAreas } from '../../../utils/areaLookup';
 import { KINDS, FAMILY_SIZES, purposesFor, cleanAnswers, kindOf } from '../../../utils/buyerMatch';
 import { requestOf, missingInRequest, validateInstallmentPlan, validateCashBudget } from '../../../utils/buyerRequest';
 import './lead-request.css';
@@ -16,6 +16,7 @@ const DELIVERY = [
 const formFromAnswers = (a) => ({
   kind: a.kind || '',
   areas: a.areas || [],
+  anyArea: Boolean(a.anyArea),
   payment: a.payment === 'installments' ? 'installments' : 'cash',
   budget: a.budget || '',
   down: a.down || '',
@@ -31,17 +32,17 @@ const formFromAnswers = (a) => ({
  * installment, size, rooms, handover, purpose). The matching reads it for the alerts, the matching screen and this
  * client's list, so the more of it is filled in, the closer the listings. Saved in details.matchAnswers.
  */
-export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToast }) {
+export default function LeadRequestEditor({ lead, areas: allAreas = [], isAr, onUpdateLead, triggerToast }) {
   const L = (ar, en) => (isAr ? ar : en);
-  const current = useMemo(() => requestOf(lead).answers, [lead]);
+  const { answers: current, removedAreas } = useMemo(() => requestOf(lead, allAreas), [lead, allAreas]);
   const gaps = missingInRequest(current);
   const [open, setOpen] = useState(gaps.length > 0);
   const [form, setForm] = useState(() => formFromAnswers(current));
   const [busy, setBusy] = useState(false);
 
-  const areas = useMemo(() => placeAreas(getAreas()), []);
+  const areas = useMemo(() => placeAreas(allAreas), [allAreas]);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const toggleArea = (id) => setForm((f) => ({ ...f, areas: f.areas.includes(id) ? f.areas.filter((x) => x !== id) : [...f.areas, id].slice(0, 8) }));
+  const toggleArea = (id) => setForm((f) => ({ ...f, anyArea: false, areas: f.areas.includes(id) ? f.areas.filter((x) => x !== id) : [...f.areas, id].slice(0, 8) }));
   const kind = form.kind ? kindOf(form.kind) : null;
   const num = (v) => String(v || '').replace(/[^\d.]/g, '');
 
@@ -61,7 +62,7 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
       }
     }
     setBusy(true);
-    const clean = cleanAnswers({ ...form, budget: num(form.budget), down: num(form.down), monthly: num(form.monthly), minSize: num(form.minSize), priorities: lead.details?.matchAnswers?.priorities || [] });
+    const clean = cleanAnswers({ ...form, areas: areaListLoaded(allAreas) ? form.areas.filter((id) => isKnownArea(id, allAreas)) : form.areas, budget: num(form.budget), down: num(form.down), monthly: num(form.monthly), minSize: num(form.minSize), priorities: lead.details?.matchAnswers?.priorities || [] });
     // `advisor`: written by hand, so what is left empty is «not asked yet», not «any»
     await onUpdateLead(lead.id, { details: { ...(lead.details || {}), matchAnswers: { ...clean, advisor: true } }, lastActivityAt: new Date().toISOString() }, lead.version);
     setBusy(false);
@@ -90,7 +91,11 @@ export default function LeadRequestEditor({ lead, isAr, onUpdateLead, triggerToa
           </label>
           <fieldset className="lre__field">
             <legend>{L('المنطقة (اختار واحدة أو أكتر)', 'Areas')}</legend>
+            {removedAreas.length > 0 && (
+              <p className="lre__warn">{L('المنطقة اللي كانت متسجّلة اتشالت من القايمة، فمش بنحسبها. اسأله واختار منطقة من دول.', 'His saved area is no longer in the list, so it is not counted. Pick a current one.')}</p>
+            )}
             <div className="lre__chips">
+              <button type="button" className={form.anyArea ? 'is-on' : ''} aria-pressed={form.anyArea} onClick={() => setForm((f) => ({ ...f, anyArea: !f.anyArea, areas: [] }))}>{L('أي منطقة', 'Any area')}</button>
               {areas.map((a) => (
                 <button key={a.id} type="button" className={form.areas.includes(a.id) ? 'is-on' : ''} aria-pressed={form.areas.includes(a.id)} onClick={() => toggleArea(a.id)}>
                   {isAr ? (a.name_ar || a.label_ar) : (a.name_en || a.name_ar)}

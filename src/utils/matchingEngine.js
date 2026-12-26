@@ -84,6 +84,11 @@ const buildPhoneAliasMap = (leads = [], demands = []) => {
   };
 };
 
+// The reasons are written for a buyer talking to us; in the CRM the salesperson reads them about the client
+const aboutClient = (t) => t.replace('ميزانيتك', 'ميزانيته').replace('اللي اخترتها', 'اللي اختارها').replace('اللي حددته', 'اللي حدده')
+  .replace('في حدودك', 'في حدوده').replace('أسرتك', 'أسرته').replace('اللي معاك', 'اللي معاه').replace('مش هتقدر تشغّلها', 'مش هيقدر يشغّلها')
+  .replace('تبدأ فيها', 'يبدأ فيها');
+
 /**
  * How well a listing fits one buyer (a lead or a buyer request), or null when it clearly doesn't. One scoring
  * for everybody (utils/buyerMatch): the buyer's request is read by utils/buyerRequest from his own answers,
@@ -113,15 +118,15 @@ function scorePreparedBuyer(property, parsed, areas) {
   }
   return {
     score: Math.max(0, Math.min(100, Math.round(score))),
-    reasons,
-    misses: fit.misses,
+    reasons: reasons.map(aboutClient),
+    misses: fit.misses.map(aboutClient),
     missing: parsed.missing ?? missingInRequest(answers)
   };
 }
 
 export function scoreForBuyer(property, source, areasCache = null) {
-  const req = requestOf(source);
   const areas = areasCache || getAreas();
+  const req = requestOf(source, areas);
   return scorePreparedBuyer(property, req, areas);
 }
 
@@ -145,9 +150,9 @@ const collectLeadRejectedIds = (lead) => {
   return ids;
 };
 
-const prepareLeadBuyer = (lead, aliasMap) => {
+const prepareLeadBuyer = (lead, aliasMap, areas) => {
   const contactPhone = lead.whatsapp || lead.phone;
-  const req = requestOf(lead);
+  const req = requestOf(lead, areas);
   const { answers } = req;
   const rejected = new Set(collectLeadRejectedIds(lead));
   const dislikedDevs = new Set([
@@ -185,10 +190,10 @@ const demandRequestSource = (demand) => ({
   details: demand.matchAnswers ? { matchAnswers: demand.matchAnswers } : undefined
 });
 
-const prepareDemandBuyer = (demand, dismissedByPhone, aliasMap) => {
+const prepareDemandBuyer = (demand, dismissedByPhone, aliasMap, areas) => {
   const contactPhone = demand.whatsapp || demand.phone;
   const key = aliasMap.keyOf(demand, 'demand');
-  const req = requestOf(demandRequestSource(demand));
+  const req = requestOf(demandRequestSource(demand), areas);
   const rejected = new Set(demand.matchDismissed || []);
   for (const k of aliasMap.allKeysOf(demand)) {
     const phoneRejected = dismissedByPhone.get(k);
@@ -250,7 +255,7 @@ export function findMatchingClientsForProperty(property, leads = [], demands = [
     // A listing or developer the client turned down is not offered again
     if (collectLeadRejectedIds(lead).includes(property.id)) continue;
     if (property.developerId && ((lead.dislikedDeveloperIds || []).includes(property.developerId) || (lead.details?.dislikedDeveloperIds || []).includes(property.developerId))) continue;
-    const req = requestOf(lead);
+    const req = requestOf(lead, areas);
     const fit = scorePreparedBuyer(property, req, areas);
     if (!fit || fit.score < MATCH_THRESHOLD) continue;
     const { answers } = req;
@@ -333,13 +338,13 @@ export function matchBuyersToProperties(leads = [], properties = [], { minScore 
     for (const k of keys) {
       if (!leadByPhone.has(k)) leadByPhone.set(k, lead);
     }
-    preparedBuyers.push(prepareLeadBuyer(lead, aliasMap));
+    preparedBuyers.push(prepareLeadBuyer(lead, aliasMap, areas));
   }
 
   for (const demand of demands) {
     if (!demand || (demand.status !== 'published' && demand.status !== 'pending')) continue;
     if (!(demand.whatsapp || demand.phone)) continue;
-    preparedBuyers.push(prepareDemandBuyer(demand, dismissedByPhone, aliasMap));
+    preparedBuyers.push(prepareDemandBuyer(demand, dismissedByPhone, aliasMap, areas));
   }
 
   const rows = new Map();

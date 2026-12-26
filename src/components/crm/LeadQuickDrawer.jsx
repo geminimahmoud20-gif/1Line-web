@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AlertTriangle, Building, Check, ChevronLeft, ChevronRight, CircleCheckBig, ClipboardCheck, MessageSquare, Phone, ShieldAlert, Trash2, X } from 'lucide-react';
 import { PROPERTY_TYPES } from '../../data/propertiesData';
-import { getAreas } from '../../utils/areasData';
+import { areaListLoaded } from '../../utils/areasData';
 import { areaNameOf } from '../../utils/areaLookup';
 import { trackEvent } from '../../utils/visitorTracker';
 import LeadDrawerOverview from './lead-profile/LeadDrawerOverview';
@@ -26,6 +26,7 @@ import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
 import NextStepSheet from './NextStepSheet';
 import { completion, dayKeyFrom, dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
+import useAreas from '../../hooks/useAreas';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
 import { scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
 import { liveListings } from '../../utils/marketStats';
@@ -105,6 +106,7 @@ export default function LeadQuickDrawer({
   const [inspectionOpen, setInspectionOpen] = useState(false);
   const [localTab, setLocalTab] = useState('work'); // 'work' | 'client' | 'team' | 'history' | 'matching' | 'broker'
   const members = useTeamMembers(allLeads);
+  const areas = useAreas();
   const activeTab = tabProp || localTab;
   const isPhone = useMediaQuery('(max-width: 639px)');
   const tabsTop = useRef(null);
@@ -167,8 +169,8 @@ export default function LeadQuickDrawer({
   const sellerFile = Boolean(lead) && isSellerLead(lead);
   // The same ranking the "matches" tab shows, so the tab count and the list agree
   const matchingResult = useMemo(
-    () => (lead && !sellerFile ? rankAndNominateProperties(lead, liveListings(properties), { scorer: scoreForBuyer, minScore: MATCH_THRESHOLD }) : { matches: [] }),
-    [lead, sellerFile, properties]
+    () => (lead && !sellerFile ? rankAndNominateProperties(lead, liveListings(properties), { scorer: (p, buyer) => scoreForBuyer(p, buyer, areas), minScore: MATCH_THRESHOLD }) : { matches: [] }),
+    [lead, sellerFile, properties, areas]
   );
   const sellerBuyers = useMemo(
     () => (lead && sellerFile ? buyersForSeller(lead, allLeads.length ? allLeads : filteredLeads, demands) : []),
@@ -565,8 +567,10 @@ export default function LeadQuickDrawer({
   // Schedule Viewing Action
   const rawLeadArea = lead.area || lead.details?.area;
   const leadArea = (!rawLeadArea || rawLeadArea === 'undefined' || rawLeadArea === 'null') ? 'سوهاج' : rawLeadArea;
-  // Live list; an id no longer in it shows as «منطقة محذوفة», not a code
-  const areaName = !leadArea || leadArea === 'undefined' ? 'سوهاج' : leadArea === 'all' ? 'كل المناطق' : (areaNameOf(leadArea, getAreas()) || 'منطقة محذوفة');
+  // Live list; an id no longer in it shows as «منطقة محذوفة», not a code. A client with no area is just «سوهاج»
+  const knownArea = areaNameOf(leadArea, areas);
+  const areaName = leadArea === 'سوهاج' ? 'سوهاج' : leadArea === 'all' ? 'كل المناطق' : (knownArea || (areaListLoaded(areas) ? 'منطقة محذوفة' : 'سوهاج'));
+  const areaInMessage = leadArea !== 'all' && knownArea ? knownArea : 'سوهاج'; // never «منطقة محذوفة» to a client
   const rawPropType = lead.propertyType || lead.details?.propertyType;
   const propType = (!rawPropType || rawPropType === 'undefined' || rawPropType === 'null') ? 'عقار' : rawPropType;
   const propTypeName = PROPERTY_TYPES.find(p => p.id === propType)?.name_ar || (propType === 'undefined' ? 'عقار' : propType);
@@ -578,35 +582,35 @@ export default function LeadQuickDrawer({
 
   if (isSeller) {
     // Owner wording and a default that follows the stage (utils/ownerMessages)
-    whatsappTemplates = ownerMessages(lead, { areaName, propTypeName });
+    whatsappTemplates = ownerMessages(lead, { areaName: areaInMessage, propTypeName });
   } else if (isViewingRequest) {
     whatsappTemplates = [
       {
         title: isAr ? 'تأكيد موعد المعاينة وإرسال اللوكيشن' : 'Confirm Viewing & Location',
-        msg: `أهلاً بك أستاذ ${lead.name}، بخصوص طلب معاينة العقار في ${areaName}، يسعدنا تأكيد الموعد المناسب لحضرتك. مستشارك العقاري سيكون بانتظارك في الموقع، ونرسل لحضرتك اللوكيشن وتفاصيل النقطة المحددة.`
+        msg: `أهلاً بك أستاذ ${lead.name}، بخصوص طلب معاينة العقار في ${areaInMessage}، يسعدنا تأكيد الموعد المناسب لحضرتك. مستشارك العقاري سيكون بانتظارك في الموقع، ونرسل لحضرتك اللوكيشن وتفاصيل النقطة المحددة.`
       },
       {
         title: isAr ? 'اقتراح موعد بديل للمعاينة' : 'Reschedule / Alternative Slot',
-        msg: `مرحباً أستاذ ${lead.name}، نتواصل معك بخصوص معاينة ${propTypeName} في ${areaName}. هل يناسبك ترتيب موعد غداً أو في نهاية الأسبوع في الفترة الصباحية أم المسائية؟`
+        msg: `مرحباً أستاذ ${lead.name}، نتواصل معك بخصوص معاينة ${propTypeName} في ${areaInMessage}. هل يناسبك ترتيب موعد غداً أو في نهاية الأسبوع في الفترة الصباحية أم المسائية؟`
       },
       {
         title: isAr ? 'إرسال بروشور وتفاصيل الوحدة' : 'Send Brochure & Specs',
-        msg: `تحياتنا أستاذ ${lead.name}، تجد مرفقاً كافة تفاصيل ومواصفات العقار الذي طلبت معاينته في ${areaName} مع خطة الأسعار وطرق السداد المتاحة.`
+        msg: `تحياتنا أستاذ ${lead.name}، تجد مرفقاً كافة تفاصيل ومواصفات العقار الذي طلبت معاينته في ${areaInMessage} مع خطة الأسعار وطرق السداد المتاحة.`
       }
     ];
   } else {
     whatsappTemplates = [
       {
         title: isAr ? 'ترحيب واستكشاف الاحتياج' : 'Welcome & Discovery',
-        msg: `أهلاً بك أستاذ ${lead.name}، معك فريق 1Line Solutions للاستشارات العقارية بسوهاج. نتابع طلبك بخصوص ${propTypeName} في منطقة ${areaName}. هل يناسبك اتصال سريع لمناقشة أفضل الخيارات المتاحة حالياً؟`
+        msg: `أهلاً بك أستاذ ${lead.name}، معك فريق 1Line Solutions للاستشارات العقارية بسوهاج. نتابع طلبك بخصوص ${propTypeName} في منطقة ${areaInMessage}. هل يناسبك اتصال سريع لمناقشة أفضل الخيارات المتاحة حالياً؟`
       },
       {
         title: isAr ? 'دعوة لمعاينة ميدانية' : 'Viewing Invite',
-        msg: `أستاذ ${lead.name} العزيز، تم تجهيز قائمة وحدات مميزة ومفحوصة قانونياً ومطابقة لطلبك في ${areaName}. يسعدنا ترتيب موعد معاينة ميدانية بصحبة مستشارك العقاري في الموعد الذي يناسبك.`
+        msg: `أستاذ ${lead.name} العزيز، تم تجهيز قائمة وحدات مميزة ومفحوصة قانونياً ومطابقة لطلبك في ${areaInMessage}. يسعدنا ترتيب موعد معاينة ميدانية بصحبة مستشارك العقاري في الموعد الذي يناسبك.`
       },
       {
         title: isAr ? 'عروض وتسهيلات سداد' : 'Financing & Offers',
-        msg: `تحياتنا أستاذ ${lead.name}، لدينا وحدات في ${areaName} يقبل أصحابها التفاوض على طريقة السداد. شروط السداد يتم الاتفاق عليها مع المالك كتابياً، وتقدر تستعرض التفاصيل معنا.`
+        msg: `تحياتنا أستاذ ${lead.name}، لدينا وحدات في ${areaInMessage} يقبل أصحابها التفاوض على طريقة السداد. شروط السداد يتم الاتفاق عليها مع المالك كتابياً، وتقدر تستعرض التفاصيل معنا.`
       }
     ];
   }
@@ -1005,7 +1009,7 @@ export default function LeadQuickDrawer({
 
           {activeTab === 'matching' && !sellerFile && (
             <LeadDrawerMatching
-              areaName={areaName}
+              areas={areas}
               egWhatsapp={hasRealPhone ? egWhatsapp : ''}
               isAr={isAr}
               lead={lead}

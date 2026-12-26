@@ -23,6 +23,9 @@ export const findArea = (id, areas) => {
   return key ? (Array.isArray(areas) ? areas : []).find((a) => a && a.id === key) || null : null;
 };
 
+/** A list of area ids with one replaced by another, without repeats */
+export const swapArea = (ids, from, to) => [...new Set((Array.isArray(ids) ? ids : []).map((id) => (id === from ? to : id)))];
+
 export const isKnownArea = (id, areas) => Boolean(findArea(id, placeAreas(areas)));
 
 /** Display name of an area id, or '' when the id is empty or no longer in the list */

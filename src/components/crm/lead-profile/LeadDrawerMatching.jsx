@@ -1,28 +1,29 @@
 // src/components/crm/lead-profile/LeadDrawerMatching.jsx
 import { useMemo, useState } from 'react';
-import { Building, ExternalLink, Share2, CheckCircle2, Search, RotateCcw, Banknote } from 'lucide-react';
+import { ExternalLink, Share2, CheckCircle2, Search, RotateCcw, Banknote } from 'lucide-react';
 import { SITE_URL } from '../../../config/siteConfig';
 import { rankAndNominateProperties, formatNominationWhatsAppPitch } from '../../../services/matchingEngineV2';
 import { scoreForBuyer, MATCH_THRESHOLD } from '../../../utils/matchingEngine';
 import { liveListings } from '../../../utils/marketStats';
-import { Badge, Button, EmptyState } from '../../ui';
+import { Badge, Button } from '../../ui';
 import LeadRequestEditor from './LeadRequestEditor';
 import { trackedListingUrl } from '../../../utils/linkTracking';
 import { firstContactPatch } from '../../../utils/crmLeadViews';
 import { shortMoney } from '../../../utils/pipelineCards';
 import { BUYER_COMMISSION_PCT } from '../../../utils/commissionRates';
-import { requestOf } from '../../../utils/buyerRequest';
+import { requestOf, requestAreaText, notAskedYet } from '../../../utils/buyerRequest';
+import { kindOf } from '../../../utils/buyerMatch';
+import { explainGap } from '../../../utils/matchGap';
+import { searchState } from '../../../utils/searchRequest';
+import SearchRequestBlock from './SearchRequestBlock';
 
-const TIERS = [
-  { ar: 'الأقرب لطلبه', en: 'Closest', tone: 'info' },
-  { ar: 'أحسن قيمة', en: 'Best value', tone: 'success' },
-  { ar: 'خيار أعلى', en: 'Stretch', tone: 'warning' }
-];
+const TIER_TONES = ['info', 'success', 'neutral'];
+const TIERS_EN = ['Closest', 'Second pick', 'Third pick'];
 
 const SENT_MARK = 'إرسال ترشيح مطابق عبر واتساب للعقار [';
 
 export default function LeadDrawerMatching({
-  areaName,
+  areas = [],
   egWhatsapp,
   isAr,
   lead,
@@ -36,10 +37,10 @@ export default function LeadDrawerMatching({
 
   // The drawer passes the ranking it already computed for the tab count
   const computed = useMemo(
-    () => (givenResult ? null : rankAndNominateProperties(lead, liveListings(properties), { scorer: scoreForBuyer, minScore: MATCH_THRESHOLD })),
-    [givenResult, lead, properties]
+    () => (givenResult ? null : rankAndNominateProperties(lead, liveListings(properties), { scorer: (p, buyer) => scoreForBuyer(p, buyer, areas), minScore: MATCH_THRESHOLD })),
+    [givenResult, lead, properties, areas]
   );
-  const { matches = [], nominationPack = [], canAssemble3TierPack, needsSearchRequest, searchRequestDraft } = givenResult || computed;
+  const { matches = [], nominationPack = [], canAssemble3TierPack} = givenResult || computed;
 
   const propertiesMap = useMemo(() => {
     const map = {};
@@ -88,10 +89,10 @@ export default function LeadDrawerMatching({
 
   const handleSendFullPack = () => {
     if (!canAssemble3TierPack || !egWhatsapp) return;
-    const pitchText = formatNominationWhatsAppPitch(lead, nominationPack, propertiesMap);
+    const pitchText = formatNominationWhatsAppPitch(lead, nominationPack, propertiesMap, (id) => trackedListingUrl(SITE_URL, id, lead.id));
     window.open(`https://wa.me/${egWhatsapp}?text=${encodeURIComponent(pitchText)}`, '_blank', 'noopener,noreferrer');
     const packItems = nominationPack
-      .map((n) => ({ property: propertiesMap[n.propertyId], score: n.matchScore || n.score || 80 }))
+      .map((n) => ({ property: propertiesMap[n.propertyId], score: n.matchScore }))
       .filter((x) => x.property);
     logSentListings(packItems);
     triggerToast?.(L('اتفتح واتساب واتسجّلت الترشيحات التلاتة في سجل العميل', 'WhatsApp opened and 3 picks logged'), 'success');
@@ -129,20 +130,9 @@ export default function LeadDrawerMatching({
     triggerToast?.(L('الترشيحات اتسجّلت في ملف العميل', 'Picks saved to the client file'), 'success');
   };
 
-  const handleOpenSearchRequest = () => {
-    if (!onUpdateLead || !searchRequestDraft) return;
-    onUpdateLead(lead.id, {
-      hasOpenSearchRequest: true,
-      searchRequest: searchRequestDraft,
-      searchRequestOpenedAt: new Date().toISOString(),
-      lastActivityAt: new Date().toISOString()
-    }, lead.version);
-    triggerToast?.(L('اتفتح طلب بحث، قدامكم 7 أيام', 'Search request opened (7 days)'), 'success');
-  };
-
   const hasApprovedNominations = (lead.nominations?.length || 0) >= 3;
-  const hasOpenSearchRequest = Boolean(lead.hasOpenSearchRequest || lead.searchRequest);
-  const parsedReq = useMemo(() => requestOf(lead).answers, [lead]);
+  const request = useMemo(() => requestOf(lead, areas), [lead, areas]);
+  const parsedReq = request.answers;
   const budgetText = () => {
     if (parsedReq.payment === 'installments') {
       const parts = [
@@ -156,6 +146,13 @@ export default function LeadDrawerMatching({
   };
   const budget = budgetText();
   const dismissedIds = lead.details?.matchDismissed || [];
+  const few = matches.length < 3;
+  const gap = useMemo(
+    () => (few ? explainGap({ request, listings: liveListings(properties), areas, skip: matches.map((m) => m.property.id), dismissed: lead.details?.matchDismissed || [] }) : null),
+    [few, request, properties, areas, matches, lead]
+  );
+  const searchOpen = searchState(lead).open;
+  const unasked = matches.length > 0 ? notAskedYet(parsedReq) : [];
   const pct = lead.commissionPct > 0 && lead.commissionPct <= 20 ? lead.commissionPct : BUYER_COMMISSION_PCT;
 
   // The advisor sets a listing aside for this client: it is never offered to him again (here, in the alerts, in the matching screen)
@@ -175,14 +172,12 @@ export default function LeadDrawerMatching({
 
   return (
     <div className="crm-ld__stack">
-      <LeadRequestEditor key={lead.id} lead={lead} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} />
+      <LeadRequestEditor key={lead.id} lead={lead} areas={areas} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} />
       <p className="crm-ld__hint">
-        {L(`بنقارن الميزانية (${budget || 'مش محددة'}) والمنطقة (${areaName}) بالعقارات المتاحة (70%+ توافق)، ومن غير اللي العميل رفضها قبل كده.`,
-          `Matching budget (${budget || 'not set'}) and area (${areaName}) against available listings (70%+ match), skipping dismissed ones.`)}
-        {' '}
-        {hasApprovedNominations
-          ? <Badge tone="success">{L('3 ترشيحات متسجّلة', '3 picks saved')}</Badge>
-          : hasOpenSearchRequest ? <Badge tone="info">{L('طلب بحث مفتوح', 'Search request open')}</Badge> : null}
+        {L(`بنقارن ${parsedReq.kind ? `«${kindOf(parsedReq.kind).ar}»` : 'كل الأنواع'}، المنطقة: ${requestAreaText(request, areas)}، الميزانية: ${budget || 'مش محددة'}.`,
+          `Matching area: ${requestAreaText(request, areas, false)}, budget: ${budget || 'not set'}.`)}
+        {unasked.length > 0 && ` ${L(`النسبة محسوبة على اللي نعرفه بس، اسأله كمان عن: ${unasked.join('، ')}.`, 'The percentage covers only what we know so far.')}`}
+        {hasApprovedNominations && <>{' '}<Badge tone="success">{L('3 ترشيحات متسجّلة', '3 picks saved')}</Badge></>}
       </p>
 
       {canAssemble3TierPack && (
@@ -191,10 +186,9 @@ export default function LeadDrawerMatching({
           <ol className="crm-ld__list">
             {nominationPack.map((nom, idx) => {
               const prop = propertiesMap[nom.propertyId] || {};
-              const tier = TIERS[idx] || TIERS[0];
-              return (
+                            return (
                 <li key={nom.propertyId} className="crm-ld__pick">
-                  <Badge tone={tier.tone}>{isAr ? tier.ar : tier.en}</Badge>
+                  <Badge tone={TIER_TONES[idx]}>{isAr ? nom.title_ar : TIERS_EN[idx]}</Badge>
                   <span className="crm-ld__pick-title">{prop.title_ar || prop.title_en || L('وحدة مختارة', 'Selected unit')}</span>
                   <strong className="crm-ld__price">{prop.price ? `${Number(prop.price).toLocaleString('en-US')} ${L('ج.م', 'EGP')}` : '—'}</strong>
                 </li>
@@ -216,30 +210,51 @@ export default function LeadDrawerMatching({
         </section>
       )}
 
-      {needsSearchRequest && (
+      {(few || searchOpen) && (
         <section className="crm-ld__block crm-ld__block--warn" aria-labelledby="crm-ld-search">
-          <h3 id="crm-ld-search" className="crm-ld__h"><Search size={16} aria-hidden="true" />{L('المتاح أقل من 3 عقارات', 'Fewer than 3 matches')}</h3>
-          <p className="crm-ld__hint">
-            {L(`لقينا ${matches.length} بس. افتح طلب بحث علشان الفريق يدوّر على عقارات تانية خلال 7 أيام.`,
-              `Only ${matches.length} found. Open a search request so the team looks for more within 7 days.`)}
-          </p>
-          <div className="crm-ld__row">
-            {matches.length > 0 && egWhatsapp && (
+          <h3 id="crm-ld-search" className="crm-ld__h">
+            <Search size={16} aria-hidden="true" />
+            {!few ? L('طلب بحث', 'Search request')
+              : !gap.loaded ? L('العقارات لسه ماتحمّلتش', 'Listings not loaded yet')
+                : matches.length === 0 ? L('مفيش عقار مناسب دلوقتي', 'No matching listing now')
+                  : L(matches.length === 1 ? 'لقينا عقار واحد بس' : 'لقينا عقارين بس', `Only ${matches.length} found`)}
+          </h3>
+          {few && !gap.loaded && <p className="crm-ld__hint">{L('استنى ثواني أو راجع الإنترنت، وبعدها هتظهر النتيجة.', 'Wait a moment or check the connection.')}</p>}
+          {few && gap.reasons.length > 0 && (
+            <>
+              <p className="crm-ld__sub">{L('السبب', 'Why')}</p>
+              <ul className="crm-ld__why">{gap.reasons.map((t) => <li key={t}>{t}</li>)}</ul>
+            </>
+          )}
+          {few && gap.nearest.length > 0 && (
+            <>
+              <p className="crm-ld__sub">{L('أقرب عقارات لطلبه', 'Closest listings')}</p>
+              <ul className="crm-ld__list">
+                {gap.nearest.map(({ property: p, why }) => (
+                  <li key={p.id}>
+                    <a className="crm-ld__near" href={`/properties/${p.id}`} target="_blank" rel="noopener noreferrer">
+                      <b>{p.title_ar || p.title_en}</b>
+                      <strong className="crm-ld__price">{`${Number(p.price).toLocaleString('en-US')} ${L('ج.م', 'EGP')}`}</strong>
+                      <small>{why}</small>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {few && matches.length > 0 && egWhatsapp && (
+            <div className="crm-ld__row">
               <Button size="sm" icon={<Share2 size={16} aria-hidden="true" />} onClick={handleSendAvailableMatches}>
                 {L(`ابعت المتاح (${matches.length}) واتساب`, `Send ${matches.length} on WhatsApp`)}
               </Button>
-            )}
-            {onUpdateLead && (
-              <Button variant={matches.length > 0 ? 'secondary' : 'primary'} size="sm" disabled={hasOpenSearchRequest} onClick={handleOpenSearchRequest}>
-                {hasOpenSearchRequest ? L('طلب البحث مفتوح', 'Search request open') : L('افتح طلب بحث', 'Open search request')}
-              </Button>
-            )}
-          </div>
+            </div>
+          )}
+          {(!few || gap.loaded) && <SearchRequestBlock key={lead.id} lead={lead} request={request} areas={areas} found={matches.length} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} />}
         </section>
       )}
 
       <div className="crm-ld__row">
-        <h3 className="crm-ld__h">{L(`العقارات المناسبة (${matches.length})`, `Matching listings (${matches.length})`)}</h3>
+        {matches.length > 0 && <h3 className="crm-ld__h">{L(`العقارات المناسبة (${matches.length})`, `Matching listings (${matches.length})`)}</h3>}
         {dismissedIds.length > 0 && onUpdateLead && (
           <Button variant="ghost" size="sm" icon={<RotateCcw size={13} aria-hidden="true" />} onClick={() => setShowDismissed((v) => !v)}>
             {showDismissed
@@ -267,13 +282,7 @@ export default function LeadDrawerMatching({
         </section>
       )}
 
-      {matches.length === 0 ? (
-        <EmptyState
-          icon={<Building size={22} />}
-          title={L('مفيش عقارات مناسبة دلوقتي', 'No matching listings yet')}
-          description={L('افتح طلب بحث، وأول ما يتضاف عقار مناسب هيظهر هنا.', 'Open a search request; new matches show up here.')}
-        />
-      ) : (
+      {matches.length > 0 && (
         <ul className="crm-ld__list">
           {matches.map(item => {
             const p = item.property;

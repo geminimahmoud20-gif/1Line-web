@@ -420,3 +420,15 @@
   .crm-ld__step { gap: 2px; padding: 0 2px; font-size: var(--ui-fs-1); }
   .crm-ld__side-chip { min-height: 36px; padding: 0 var(--ui-s-2); }
 }
+
+/* «العقارات المناسبة»: why there are none, the nearest ones, and asking a colleague to search */
+.crm-ld__why { margin: 0; padding-inline-start: 18px; display: grid; gap: var(--ui-s-1); font-size: var(--ui-fs-2); line-height: var(--ui-lh); color: var(--ui-text); }
+.crm-ld__sub { margin: 0; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-bold); color: var(--ui-text); }
+.crm-ld__near { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--ui-s-2); padding: var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text); text-decoration: none; }
+.crm-ld__near b { flex: 1 1 180px; min-width: 0; font-size: var(--ui-fs-2); }
+.crm-ld__near small { flex-basis: 100%; font-size: var(--ui-fs-1); color: var(--ui-text-2); }
+.crm-ld__search { display: grid; justify-items: start; gap: var(--ui-s-2); }
+.crm-ld__search .crm-ld__hint { color: var(--ui-text-2); }
+.crm-ld__search .crm-ld__hint svg { vertical-align: middle; }
+.crm-ld__search-to { display: grid; gap: 4px; width: 100%; max-width: 320px; font-size: var(--ui-fs-1); color: var(--ui-text-2); }
+.crm-ld__search-to select { width: 100%; min-height: 44px; padding: 0 var(--ui-s-3); border: 1px solid var(--ui-line-strong); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text); font: inherit; font-size: var(--ui-fs-2); }

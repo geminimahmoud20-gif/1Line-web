@@ -5,6 +5,7 @@
 
 import { createNominationPack, createSearchRequestDraft } from '../models/schema.js';
 import { normalizeAreaKey } from '../utils/areasData.js';
+import { paymentTerms, hasInstallmentPlan } from '../utils/paymentTerms.js';
 
 export const MATCH_THRESHOLDS = {
   EXCELLENT: 85,
@@ -235,6 +236,20 @@ export function calculateMatchScore(buyerProfileOrLead, property, _options = {})
   };
 }
 
+const money = (n) => `${Math.round(Number(n)).toLocaleString('en-US')} ج.م`;
+const perMeter = (p) => (Number(p?.price) > 0 && Number(p?.size) > 0 ? Number(p.price) / Number(p.size) : 0);
+
+/** What a client is told about a pick: only what is written on the listing itself */
+export function listingFacts(p = {}) {
+  const terms = paymentTerms(p);
+  return [
+    p.locationName_ar || '',
+    Number(p.size) > 0 ? `${p.size} م²` : '',
+    perMeter(p) ? `سعر المتر ${money(perMeter(p))}` : '',
+    hasInstallmentPlan(terms) ? `${terms.down ? `مقدم ${money(terms.down)} و` : ''}قسط حوالي ${money(terms.monthly)} شهرياً` : ''
+  ].filter(Boolean).join(' · ');
+}
+
 /**
  * Evaluates all inventory properties for a given lead, filters out exclusions,
  * and generates a 3-tier nomination pack (Closest, Value, Challenge).
@@ -304,21 +319,15 @@ export function rankAndNominateProperties(buyerProfileOrLead, properties = [], o
 
   let nominationPack = [];
   if (canAssemble3TierPack) {
+    const picks = [closestItem, valueItem, challengeItem];
+    const ppm = perMeter(valueItem.property);
+    const cheapestMeter = ppm > 0 && picks.every((x) => !perMeter(x.property) || perMeter(x.property) >= ppm);
+    // The titles say only what the numbers show: «value» is the lowest price per m² when it really is
+    const titles = ['الأقرب لطلبه', cheapestMeter ? 'أقل سعر للمتر' : 'اختيار تاني', 'اختيار تالت'];
     nominationPack = createNominationPack(
       personId,
-      {
-        id: closestItem.property.id,
-        writtenRationale: `الأقرب: يطابق طلبك بنسبة ${closestItem.score}% (${closestItem.reasons.join('، ')})`
-      },
-      {
-        id: valueItem.property.id,
-        writtenRationale: `القيمة: أفضل سعر للمتر المربع وخطة سداد ملائمة (${valueItem.score}%)`
-      },
-      {
-        id: challengeItem.property.id,
-        writtenRationale: `التحدي: خيار استثماري استثنائي بقيمة مضافة وتسهيلات سداد (${challengeItem.score}%)`
-      }
-    );
+      ...picks.map((x) => ({ id: x.property.id, writtenRationale: listingFacts(x.property) || x.property.title_ar || 'وحدة من عقاراتنا' }))
+    ).map((nom, i) => ({ ...nom, title_ar: titles[i], description_ar: '', matchScore: picks[i].score }));
   }
 
   // 5. Automated SearchRequest Detection (7-Day SLA fallback)
@@ -327,8 +336,6 @@ export function rankAndNominateProperties(buyerProfileOrLead, properties = [], o
 
   if (needsSearchRequest) {
     const specs = {
-      leadName: buyerProfileOrLead.name,
-      phone: buyerProfileOrLead.phone,
       targetArea: buyerProfileOrLead.area || buyerProfileOrLead.details?.area || 'سوهاج',
       budget: buyerProfileOrLead.budget || buyerProfileOrLead.details?.budget || 0,
       propertyType: buyerProfileOrLead.propertyType || buyerProfileOrLead.details?.propertyType || 'apartment',
@@ -351,38 +358,27 @@ export function rankAndNominateProperties(buyerProfileOrLead, properties = [], o
 /**
  * Formats a 3-tier nomination pack into a professional client WhatsApp message.
  */
-export function formatNominationWhatsAppPitch(lead, nominationPack, propertiesMap = {}) {
-  const clientName = lead.name || 'العميل الكريم';
-  
+export function formatNominationWhatsAppPitch(lead, nominationPack, propertiesMap = {}, linkFor = null) {
+  const clientName = lead.name || 'عميلنا الكريم';
+
   if (!nominationPack || nominationPack.length < 3) {
-    return `مرحباً أستاذ ${clientName}، نقوم حالياً بالبحث في مخزون 1Line لتجهيز باقة الترشيحات الثلاثية المخصصة لطلبكم بدقة.`;
+    return `أهلاً بحضرتك ${clientName}، بنجهّز لك الترشيحات المناسبة لطلبك من 1Line وهنبعتها لحضرتك.`;
   }
 
-  const [tier1, tier2, tier3] = nominationPack;
-  const prop1 = propertiesMap[tier1.propertyId] || { title_ar: 'الخيار الأقرب', price: 0 };
-  const prop2 = propertiesMap[tier2.propertyId] || { title_ar: 'خيار القيمة', price: 0 };
-  const prop3 = propertiesMap[tier3.propertyId] || { title_ar: 'خيار التحدي', price: 0 };
+  const blocks = nominationPack.slice(0, 3).map((nom, i) => {
+    const p = propertiesMap[nom.propertyId] || {};
+    return [
+      `*${i + 1}. ${p.title_ar || p.title_en || 'وحدة مختارة'}*`,
+      Number(p.price) > 0 ? `💰 السعر: ${money(p.price)}` : '',
+      nom.writtenRationale ? `📍 ${nom.writtenRationale}` : '',
+      linkFor ? `🔗 ${linkFor(nom.propertyId)}` : ''
+    ].filter(Boolean).join('\n');
+  });
 
-  return `🏛️ *شركة 1Line للحلول العقارية — باقة الترشيحات العقارية المعتمدة*
+  return `أهلاً بحضرتك ${clientName}،
+بناءً على طلبك رشّحنا لحضرتك 3 اختيارات من 1Line:
 
-أهلاً بك أستاذ *${clientName}* المحترم،
-بناءً على جلسة التأهيل المسجلة لطلبكم، يسعدنا تقديم باقة الترشيحات الثلاثية الرسمية (قاعدة 1Line الذهبية):
+${blocks.join('\n\n')}
 
-1️⃣ *الخيار الأقرب (طابق المعايير):*
-🏢 ${prop1.title_ar || 'وحدة مطابقة'}
-💰 السعر: ${prop1.price ? prop1.price.toLocaleString('en-US') + ' ج.م' : 'متاح عند المعاينة'}
-📝 ${tier1.writtenRationale}
-
-2️⃣ *خيار القيمة (أفضل عائد وسعر للمتر):*
-🏢 ${prop2.title_ar || 'وحدة القيمة المضافة'}
-💰 السعر: ${prop2.price ? prop2.price.toLocaleString('en-US') + ' ج.م' : 'متاح عند المعاينة'}
-📝 ${tier2.writtenRationale}
-
-3️⃣ *خيار التحدي (أفق استثماري مميز):*
-🏢 ${prop3.title_ar || 'وحدة التحدي'}
-💰 السعر: ${prop3.price ? prop3.price.toLocaleString('en-US') + ' ج.م' : 'متاح عند المعاينة'}
-📝 ${tier3.writtenRationale}
-
-📍 *الخطوة التالية:* يسعدنا ترتيب موعد المعاينة الميدانية للخيارات المناسبة لحضرتك بصحبة المستشار العقاري المعتمد.
-هل يناسبك موعد غداً في الفترة الصباحية أم المسائية؟`;
+تحب نحدد ميعاد معاينة لأي واحد فيهم؟`;
 }

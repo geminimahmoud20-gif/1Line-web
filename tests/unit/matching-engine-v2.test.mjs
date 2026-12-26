@@ -144,6 +144,11 @@ test('matching-engine-v2: rankAndNominateProperties creates 3-tier pack when >= 
   assert.equal(result.nominationPack[0].role, 'closest');
   assert.equal(result.nominationPack[1].role, 'value');
   assert.equal(result.nominationPack[2].role, 'challenge');
+  // Only what the listings say: no payment plan or investment claim on cash units, and the real score of each
+  assert.doesNotMatch(result.nominationPack.map((x) => x.writtenRationale).join(' '), /سداد|استثنائي|قسط/);
+  assert.match(result.nominationPack[1].writtenRationale, /سعر المتر 13,750/);
+  assert.equal(result.nominationPack[1].title_ar, 'أقل سعر للمتر');
+  assert.ok(result.nominationPack.every((x) => x.matchScore === result.matches.find((m) => m.property.id === x.propertyId).score));
 });
 
 test('matching-engine-v2: rankAndNominateProperties generates SearchRequest with 7-day SLA when < 3 matching properties exist', () => {
@@ -169,6 +174,7 @@ test('matching-engine-v2: rankAndNominateProperties generates SearchRequest with
   assert.equal(result.needsSearchRequest, true);
   assert.ok(result.searchRequestDraft);
   assert.equal(result.searchRequestDraft.personId, 'person-6');
+  assert.doesNotMatch(JSON.stringify(result.searchRequestDraft), /01012345678/); // a phone never goes into the client's document
 
   // Verify 7-day SLA
   const opened = new Date(result.searchRequestDraft.openedAt).getTime();
@@ -190,10 +196,9 @@ test('matching-engine-v2: formatNominationWhatsAppPitch produces professional 3-
     'p-3': { title_ar: 'دوبلكس كورنيش النيل', price: 2_600_000 }
   };
 
-  const text = formatNominationWhatsAppPitch(lead, pack, propsMap);
+  const text = formatNominationWhatsAppPitch(lead, pack, propsMap, (id) => `https://x/properties/${id}`);
   assert.match(text, /د\. كريم الشريف/);
-  assert.match(text, /الخيار الأقرب/);
-  assert.match(text, /خيار القيمة/);
-  assert.match(text, /خيار التحدي/);
+  assert.match(text, /1\. شقة فاخرة حي الثقافة/);
+  assert.match(text, /https:\/\/x\/properties\/p-3/);
   assert.match(text, /2,400,000 ج\.م/);
 });
