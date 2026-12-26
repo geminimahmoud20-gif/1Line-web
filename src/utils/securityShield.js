@@ -168,6 +168,9 @@ export function normalizePhoneNumber(phone) {
     clean = '0' + clean.slice(2);
   } else if (clean.startsWith('0020') && clean.length === 14) {
     clean = '0' + clean.slice(4);
+  } else if (clean.startsWith('2020') && clean.length === 14) {
+    // +20 doubled onto a number that already carried it (a past form bug) — same fix as 0020 above
+    clean = '0' + clean.slice(4);
   }
   return clean;
 }

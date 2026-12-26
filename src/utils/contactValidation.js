@@ -156,6 +156,18 @@ export function parsePhone(raw, countryCode = null) {
   return code ? { code, local: digits.slice(code.length - 1).replace(/^0/, '') } : null;
 }
 
+/**
+ * The field's picked country + whatever the visitor typed → one E.164 number, right whether they
+ * typed only the local part («01120109973») or pasted the number with the country code already in
+ * front of it («201120109973», «+201120109973») — a common paste pattern that, left to a plain
+ * "strip a leading 0, then prepend the country code" join, doubles the code («+20201120109973»)
+ * and so never matches the same client's other records. '' when the number doesn't parse at all.
+ */
+export function toFullPhone(raw, countryCode = '+20') {
+  const p = parsePhone(raw, countryCode);
+  return p ? `${p.code}${p.local}` : '';
+}
+
 export function phoneProblem(raw, countryCode = null, isAr = true) {
   const L = (ar, en) => (isAr ? ar : en);
   if (!String(raw ?? '').trim()) return L('اكتب رقم الموبايل', 'Enter your mobile number');

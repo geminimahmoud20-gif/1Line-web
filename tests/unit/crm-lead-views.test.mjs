@@ -113,6 +113,9 @@ test('first-reply wait: only untouched new leads, archived ones ignored', () => 
 test('duplicates match the same number across formats, skipping archived leads', () => {
   assert.equal(phoneKey('+20 101 234 5678'), '01012345678');
   assert.equal(phoneKey('٠١٠١٢٣٤٥٦٧٨'), '01012345678');
+  // A past form bug doubled the +20 onto a number that already carried it (a client who pasted
+  // it in with the code already in front): still keys the same as the clean local number.
+  assert.equal(phoneKey('+20201120109973'), '01120109973');
   const d = duplicatesById(crm);
   assert.deepEqual(d.get('a'), ['b']);
   assert.deepEqual(d.get('b'), ['a']);

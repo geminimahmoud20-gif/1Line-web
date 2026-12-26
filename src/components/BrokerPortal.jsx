@@ -7,7 +7,7 @@ import { SUPPORTED_COUNTRIES } from '../utils/phoneCountries';
 import { getAreas } from '../utils/areasData';
 import { PROPERTY_TYPES } from '../data/propertiesData';
 import AreaOptions from './common/AreaOptions';
-import { nameProblem, phoneProblem } from '../utils/contactValidation';
+import { nameProblem, phoneProblem, toFullPhone } from '../utils/contactValidation';
 
 // What a broker gets from the network. Deliberately no rates or amounts: fees are agreed per deal in writing.
 const BROKER_PERKS = [
@@ -81,14 +81,11 @@ export const BrokerPortal = ({
     const targetArea = brokerForm.area || ''; // required select: no preset area
     const targetType = brokerForm.propertyType || 'apartment';
 
-    const normalizedPhone = cleanPhone.startsWith('0') ? cleanPhone.substring(1) : cleanPhone;
-    const normalizedWhatsapp = cleanWhatsapp.startsWith('0') ? cleanWhatsapp.substring(1) : cleanWhatsapp;
-
     const updatedForm = {
       ...brokerForm,
       name: brokerForm.name.trim(),
-      phone: `${phoneCountry}${normalizedPhone}`,
-      whatsapp: `${whatsappCountry}${normalizedWhatsapp}`,
+      phone: toFullPhone(cleanPhone, phoneCountry) || `${phoneCountry}${cleanPhone.replace(/^0/, '')}`,
+      whatsapp: toFullPhone(cleanWhatsapp, whatsappCountry) || `${whatsappCountry}${cleanWhatsapp.replace(/^0/, '')}`,
       area: targetArea,
       propertyType: targetType,
       type: 'broker',

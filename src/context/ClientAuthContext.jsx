@@ -166,10 +166,9 @@ export function ClientAuthProvider({
       );
     }
 
-    // Format clean international phone number for display & wa.me
-    const normalizedDigits = rawPhoneDigits.startsWith('0') ? rawPhoneDigits.substring(1) : rawPhoneDigits;
-    const cleanDialCode = country.replace('+', '');
-    const fullInternationalPhone = `+${cleanDialCode}${normalizedDigits}`;
+    // Format clean international phone number for display & wa.me (handles a leading 0 and a
+    // pasted number that already carries the country code, so it never doubles it)
+    const fullInternationalPhone = intlPhone(country, rawPhoneDigits);
 
     // Generate a memorable 4-digit code (e.g. 7482)
     const code = String(Math.floor(1000 + Math.random() * 9000));

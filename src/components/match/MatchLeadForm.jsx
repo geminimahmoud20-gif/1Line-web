@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { PhoneCall, Check } from 'lucide-react';
 import PhoneInputField from '../PhoneInputField';
 import ConsentNote from '../common/ConsentNote';
-import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { nameProblem, phoneProblem, toFullPhone } from '../../utils/contactValidation';
 import { useProperties } from '../../context/PropertiesContext';
 import { kindOf, cleanAnswers, quizDemandText } from '../../utils/buyerMatch';
 import { demandTypeFromKind } from '../../utils/buyerRequest';
@@ -43,7 +43,7 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
     if (!spamCheck.allowed) { setError(spamCheck.message_ar); return; }
     setError('');
     setBusy(true);
-    const full = `${country}${raw.startsWith('0') ? raw.slice(1) : raw}`;
+    const full = toFullPhone(raw, country) || `${country}${raw.startsWith('0') ? raw.slice(1) : raw}`;
     const budget = answers.payment === 'cash'
       ? numOf(answers.budget)
       : (numOf(answers.budget) || numOf(answers.down) || numOf(answers.monthly) || 0);

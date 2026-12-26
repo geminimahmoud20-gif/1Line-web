@@ -2,14 +2,21 @@
 // their WhatsApp number instead of registering again (and without a second lead in the CRM).
 // Accounts live only in this browser; nothing here is checked against a server.
 // Pure helpers taking a Storage-like object; unit-tested in tests/unit/client-accounts.test.mjs.
+import { toFullPhone } from './contactValidation.js';
 
 export const ACCOUNTS_KEY = 'oneline_client_accounts';
 export const MAX_ACCOUNTS = 5;
 
 const KEEP = ['id', 'name', 'email', 'whatsapp', 'phone', 'country', 'countryFlag', 'verified', 'verifiedAt', 'verificationMethod', 'role'];
 
-/** "+20" + "01012345678" → "+201012345678" (a leading 0 is dropped) */
+/**
+ * "+20" + "01012345678" → "+201012345678" (a leading 0, or an already-included country code, is
+ * dropped). Falls back to a plain digits join when the number isn't one toFullPhone recognizes,
+ * so a non-Egyptian/Gulf number a caller still wants joined doesn't come back empty.
+ */
 export function intlPhone(country = '+20', raw = '') {
+  const full = toFullPhone(raw, country);
+  if (full) return full;
   const digits = String(raw).replace(/\D/g, '');
   if (!digits) return '';
   const local = digits.startsWith('0') ? digits.slice(1) : digits;

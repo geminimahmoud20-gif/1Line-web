@@ -28,7 +28,7 @@ import NextStepSheet from './NextStepSheet';
 import { completion, dayKeyFrom, dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
 import useAreas from '../../hooks/useAreas';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
-import { scoreForBuyer, MATCH_THRESHOLD } from '../../utils/matchingEngine';
+import { scoreForBuyer, MATCH_THRESHOLD, formatWhatsAppPhone } from '../../utils/matchingEngine';
 import { liveListings } from '../../utils/marketStats';
 import { Avatar, Drawer, Button, IconButton, Badge, Tabs, useConfirm } from '../ui';
 import ClientDetails from './client-file/ClientDetails';
@@ -56,6 +56,7 @@ import { accountStatus } from '../../utils/platformAccounts';
 import { attentionOf, nextStepFor as stepFor } from '../../utils/dealSignals';
 import { clientRoleOf, missingFor } from '../../utils/clientRole';
 import { ownerMessages } from '../../utils/ownerMessages';
+import { buyerMessages } from '../../utils/buyerMessages';
 import { stageSinceMs, toMs, daysLabel, shortMoney } from '../../utils/pipelineCards';
 import { isActiveListing } from '../../utils/listingDedupe';
 
@@ -228,8 +229,10 @@ export default function LeadQuickDrawer({
   const cleanPhone = (lead.phone || '').replace(/[^0-9+]/g, '');
   // Masked numbers (010****78) are shown as text only: no call / WhatsApp link to a broken number
   const hasRealPhone = Boolean(lead.phone || lead.whatsapp) && !/\*/.test(`${lead.phone || ''}${lead.whatsapp || ''}`);
-  const cleanWhatsapp = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
-  const egWhatsapp = cleanWhatsapp.startsWith('0') ? `2${cleanWhatsapp}` : (cleanWhatsapp.startsWith('20') ? cleanWhatsapp : `20${cleanWhatsapp}`);
+  // Shared with every other WhatsApp link in the CRM (utils/matchingEngine): adds Egypt's 20 only to a
+  // bare Egyptian mobile, and leaves an expat's number (already carrying its own country code) alone,
+  // unlike the old inline rule here that forced a 20 prefix onto any number not already starting with it.
+  const egWhatsapp = formatWhatsAppPhone(lead.whatsapp || lead.phone || '');
 
   // Stage Pipeline Steps
   // A buyer's or an owner's stages (same ids, different names and rules)
@@ -600,20 +603,8 @@ export default function LeadQuickDrawer({
       }
     ];
   } else {
-    whatsappTemplates = [
-      {
-        title: isAr ? 'ترحيب واستكشاف الاحتياج' : 'Welcome & Discovery',
-        msg: `أهلاً بك أستاذ ${lead.name}، معك فريق 1Line Solutions للاستشارات العقارية بسوهاج. نتابع طلبك بخصوص ${propTypeName} في منطقة ${areaInMessage}. هل يناسبك اتصال سريع لمناقشة أفضل الخيارات المتاحة حالياً؟`
-      },
-      {
-        title: isAr ? 'دعوة لمعاينة ميدانية' : 'Viewing Invite',
-        msg: `أستاذ ${lead.name} العزيز، تم تجهيز قائمة وحدات مميزة ومفحوصة قانونياً ومطابقة لطلبك في ${areaInMessage}. يسعدنا ترتيب موعد معاينة ميدانية بصحبة مستشارك العقاري في الموعد الذي يناسبك.`
-      },
-      {
-        title: isAr ? 'عروض وتسهيلات سداد' : 'Financing & Offers',
-        msg: `تحياتنا أستاذ ${lead.name}، لدينا وحدات في ${areaInMessage} يقبل أصحابها التفاوض على طريقة السداد. شروط السداد يتم الاتفاق عليها مع المالك كتابياً، وتقدر تستعرض التفاصيل معنا.`
-      }
-    ];
+    // Buyer wording and a default that follows the stage, same as the owner side (utils/buyerMessages)
+    whatsappTemplates = buyerMessages(lead, { areaName: areaInMessage, propTypeName });
   }
 
   const score = leadScore(lead);

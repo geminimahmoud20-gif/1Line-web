@@ -5,7 +5,7 @@ import { SUPPORTED_COUNTRIES } from '../utils/phoneCountries';
 import { getAreas } from '../utils/areasData';
 import useClientDownload from '../hooks/useClientDownload';
 import AreaOptions from './common/AreaOptions';
-import { contactProblem } from '../utils/contactValidation';
+import { contactProblem, toFullPhone } from '../utils/contactValidation';
 import './InvestorCenter.app.css';
 
 // Dynamic ROI Yields based on property type in Sohag
@@ -106,8 +106,6 @@ export const InvestorCenter = ({
     }
 
     const targetArea = investorForm.area || ''; // required select: no preset area
-    const normalizedPhone = cleanPhone.startsWith('0') ? cleanPhone.substring(1) : cleanPhone;
-    const normalizedWhatsapp = cleanWhatsapp.startsWith('0') ? cleanWhatsapp.substring(1) : cleanWhatsapp;
 
     const updatedForm = {
       ...investorForm,
@@ -121,8 +119,8 @@ export const InvestorCenter = ({
       projectedRoi: investmentSim.totalRoiPercent,
       projectedNetProfit: investmentSim.netProfit,
       submittedAt: new Date().toISOString(),
-      phone: `${phoneCountry}${normalizedPhone}`,
-      whatsapp: `${whatsappCountry}${normalizedWhatsapp}`
+      phone: toFullPhone(cleanPhone, phoneCountry) || `${phoneCountry}${cleanPhone.replace(/^0/, '')}`,
+      whatsapp: toFullPhone(cleanWhatsapp, whatsappCountry) || `${whatsappCountry}${cleanWhatsapp.replace(/^0/, '')}`
     };
 
     submitInvestorForm(updatedForm);

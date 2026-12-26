@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nameProblem, phoneProblem, parsePhone, emailProblem, looksLikeFakeNumber, looksLikeGibberishWord, looksLikeJokeWhatsAppName } from '../../src/utils/contactValidation.js';
+import { nameProblem, phoneProblem, parsePhone, toFullPhone, emailProblem, looksLikeFakeNumber, looksLikeGibberishWord, looksLikeJokeWhatsAppName } from '../../src/utils/contactValidation.js';
 
 const ok = (v) => assert.equal(v, '', `expected ok, got: ${v}`);
 const bad = (v) => assert.notEqual(v, '', 'expected a problem');
@@ -29,6 +29,17 @@ test('phones: Egyptian and Gulf mobiles in any common spelling', () => {
   ok(phoneProblem('+968 9864 2179'));
   ok(phoneProblem('+973 3686 4217'));
   assert.deepEqual(parsePhone('+201097531864'), { code: '+20', local: '1097531864' });
+});
+
+test('toFullPhone joins the picked country with what was typed, never doubling a code already pasted in', () => {
+  assert.equal(toFullPhone('01120109973', '+20'), '+201120109973');
+  assert.equal(toFullPhone('1120109973', '+20'), '+201120109973');
+  // The number pasted with the dial code already in front (a client copying their WhatsApp number) —
+  // this used to double to +20201120109973 when a caller joined it with its own naive "strip a
+  // leading 0, then prepend the country code" instead of reusing parsePhone.
+  assert.equal(toFullPhone('201120109973', '+20'), '+201120109973');
+  assert.equal(toFullPhone('+201120109973', '+20'), '+201120109973');
+  assert.equal(toFullPhone('', '+20'), '');
 });
 
 test('phones: other countries, landlines, wrong lengths and placeholders are refused', () => {

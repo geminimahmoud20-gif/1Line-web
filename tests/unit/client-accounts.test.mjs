@@ -13,6 +13,9 @@ test('phone formats: local number with the country code, digits as the key', () 
   assert.equal(intlPhone('+966', '0501234567'), '+966501234567');
   assert.equal(intlPhone('+20', ''), '');
   assert.equal(phoneKey('+20 101-234-5678'), '201012345678');
+  // A client who pastes their number with the dial code already in front used to get it doubled
+  // (+20201120109973): intlPhone now recognizes that shape instead of just stripping a leading 0.
+  assert.equal(intlPhone('+20', '201120109973'), '+201120109973');
 });
 
 test('a remembered account is found by its number in any format; the token is not kept', () => {
