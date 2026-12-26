@@ -25,7 +25,7 @@ import { getAreas } from '../utils/areasData';
 import { getWhatsAppUrl } from '../utils/founderCmsData';
 import SubmissionSuccess from './common/SubmissionSuccess';
 import AreaOptions from './common/AreaOptions';
-import { nameProblem, phoneProblem } from '../utils/contactValidation';
+import { nameProblem, phoneProblem, toFullPhone } from '../utils/contactValidation';
 import './BuyWizard.app.css';
 
 export const BuyWizard = ({ 
@@ -87,17 +87,14 @@ export const BuyWizard = ({
       return;
     }
 
-    const normalizedPhone = cleanPhone.startsWith('0') ? cleanPhone.substring(1) : cleanPhone;
-    const normalizedWhatsapp = cleanWhatsapp.startsWith('0') ? cleanWhatsapp.substring(1) : cleanWhatsapp;
-
     const updatedAnswers = {
       ...buyerAnswers,
       propertyType: buyerAnswers.propertyType || 'apartment',
       // Untouched select = "كل المناطق" (it used to save 'east', an area no longer in the list)
       area: buyerAnswers.area || buyerAnswers.district || 'all',
       location: buyerAnswers.area || buyerAnswers.district || 'all',
-      phone: `${buyerCountry}${normalizedPhone}`,
-      whatsapp: `${whatsappCountry}${normalizedWhatsapp}`
+      phone: toFullPhone(cleanPhone, buyerCountry) || `${buyerCountry}${cleanPhone.replace(/^0/, '')}`,
+      whatsapp: toFullPhone(cleanWhatsapp, whatsappCountry) || `${whatsappCountry}${cleanWhatsapp.replace(/^0/, '')}`
     };
 
     if (isSubmitting) return;
