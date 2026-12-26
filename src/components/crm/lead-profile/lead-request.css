@@ -18,3 +18,4 @@
 .lre__chips button.is-on, .lre__seg button.is-on { background: var(--ui-primary); border-color: var(--ui-primary); color: var(--ui-on-primary); }
 .lre__seg { display: flex; gap: 6px; }
 @media (max-width: 480px) { .lre__two { grid-template-columns: 1fr; } }
+.lre .lre__warn { margin: 0 0 6px; font-size: var(--ui-fs-1); padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-warning-tint); color: var(--ui-text); line-height: var(--ui-lh); }

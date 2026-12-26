@@ -1,3 +1,4 @@
+import { swapArea } from '../utils/areaLookup.js';
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 import { DESK_BY_ROLE, UNASSIGNED_DESK } from '../utils/rbacRules.js';
 import { enqueuePendingLead, readPendingLeads, writePendingLeads } from '../utils/leadQueue.js';
@@ -594,13 +595,16 @@ export const restoreLeads = async (leads = []) => {
 export const moveLeadsToArea = async (fromArea, toArea) => {
   if (!isFirebaseConfigured() || !db || !fromArea || !toArea) return { ok: false, moved: 0 };
   try {
-    const [byArea, byDetails] = await Promise.all([
+    const [byArea, byDetails, byRequest] = await Promise.all([
       getDocsFromServer(query(collection(db, 'leads'), where('area', '==', fromArea))),
       getDocsFromServer(query(collection(db, 'leads'), where('details.area', '==', fromArea))),
+      getDocsFromServer(query(collection(db, 'leads'), where('details.matchAnswers.areas', 'array-contains', fromArea))),
     ]);
     const changes = new Map();
     byArea.docs.forEach((d) => changes.set(d.id, { area: toArea }));
     byDetails.docs.forEach((d) => changes.set(d.id, { ...(changes.get(d.id) || {}), 'details.area': toArea }));
+    // The areas written in the client's request are what the matching reads
+    byRequest.docs.forEach((d) => changes.set(d.id, { ...(changes.get(d.id) || {}), 'details.matchAnswers.areas': swapArea(d.data().details.matchAnswers.areas, fromArea, toArea) }));
     const entries = [...changes];
     for (let i = 0; i < entries.length; i += 400) {
       const batch = writeBatch(db);

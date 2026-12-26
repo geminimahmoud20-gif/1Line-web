@@ -310,6 +310,11 @@ export function teamStore(call, registry = null, accessStorage = null, fs = null
         if (role) await registry.set(uid, role, resolvedDesk);
         else await registry.remove(uid);
       }
+      // Someone who left is not offered in @mentions or to search for a client; back again, their next visit adds them
+      if (fs && (disabled === true || (claims !== undefined && !roleOf(claims)))) {
+        const res = await fs('DELETE', `team_directory/${encodeURIComponent(uid)}`);
+        if (!res.ok && res.status !== 404) console.warn('team_directory delete failed', res.status);
+      }
     },
     /** The member's name and/or sign-in email. A new email signs them out (their token carries the old one) and is unverified until they use it. */
     async updateProfile(uid, { name, email }) {

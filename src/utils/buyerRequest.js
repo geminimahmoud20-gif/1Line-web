@@ -6,8 +6,10 @@
 // =============================================================
 import { assetClass } from './marketStats.js';
 import { KINDS, cleanAnswers, FAMILY_SIZES } from './buyerMatch.js';
-import { normalizeAreaKey } from './areasData.js';
+import { normalizeAreaKey, getAreas, areaListLoaded } from './areasData.js';
+import { areaNameOf, isKnownArea } from './areaLookup.js';
 import { parseMoney } from './crmLeadViews.js';
+import { areaLabel } from './placeLabels.js';
 
 const KIND_IDS = new Set(KINDS.map((k) => k.id));
 const text = (v) => String(v ?? '').trim();
@@ -35,6 +37,10 @@ const kindFrom = (type) => {
   return KIND_IDS.has(t) ? t : '';
 };
 
+// «سوهاج» alone is the whole governorate, not a place to match on; forms also left 'undefined' behind
+const NO_AREA = new Set(['سوهاج', 'محافظة سوهاج', 'sohag', 'undefined', 'null', 'other']);
+const areaKeyOf = (raw) => (NO_AREA.has(text(raw).toLowerCase()) ? '' : normalizeAreaKey(text(raw)));
+
 /** The fields the advisor can fill in «طلب العميل» (what the editor saves into details.matchAnswers) */
 export const REQUEST_EDIT_FIELDS = ['kind', 'areas', 'payment', 'budget', 'down', 'monthly', 'minSize', 'family', 'delivery', 'purpose'];
 
@@ -43,8 +49,10 @@ export const REQUEST_EDIT_FIELDS = ['kind', 'areas', 'payment', 'budget', 'down'
  *   answers  — in the shape utils/buyerMatch scores (kind, areas, payment, budget, down, monthly, minSize, family, delivery, purpose, priorities)
  *   complete — he answered the website's questions himself: what he left out really is «any»
  *   source   — where the answers came from: 'wizard' | 'advisor' | 'fields'
+ *   removedAreas — area ids he asked for that are no longer in the CRM's list: not matched on, shown to the advisor
+ * `areas`: the CRM's live area list.
  */
-export function requestOf(source = {}) {
+export function requestOf(source = {}, areas = getAreas()) {
   const lead = source || {};
   const d = lead.details || {};
   const saved = d.matchAnswers && typeof d.matchAnswers === 'object' ? d.matchAnswers : null;
@@ -52,10 +60,11 @@ export function requestOf(source = {}) {
   // From what a CRM client carries (or a buyer request): the plain fields
   const money = parseMoney(d.budget) || parseMoney(d.expectedPrice) || parseMoney(lead.budget) || parseMoney(d.propertyPrice) || parseMoney(lead.propertyPrice);
   const installments = /تقسيط|installment/i.test(`${d.paymentMethod || lead.paymentMethod || ''} ${d.payment || ''}`);
-  const area = normalizeAreaKey(d.area || lead.area || '');
+  const area = areaKeyOf(d.area) || areaKeyOf(lead.area);
   const base = {
     kind: kindFrom(d.propertyType || lead.propertyType || lead.type_ar || lead.propertyKind || (KIND_IDS.has(text(lead.type)) || assetClass({ type: lead.type }) !== 'other' ? lead.type : '')),
     areas: area && area !== 'all' ? [area] : [],
+    anyArea: area === 'all',
     payment: installments ? 'installments' : 'cash',
     budget: money ? String(money) : '',
     down: text(d.down || lead.down),
@@ -65,7 +74,7 @@ export function requestOf(source = {}) {
     priorities: []
   };
 
-  if (!saved) return { answers: base, complete: false, source: 'fields' };
+  if (!saved) return withLiveAreas({ answers: base, complete: false, source: 'fields' }, areas);
 
   const clean = cleanAnswers(saved);
   const wizard = Boolean(saved.kind && saved.payment && !saved.advisor);
@@ -77,7 +86,37 @@ export function requestOf(source = {}) {
   }
   // payment is always set by cleanAnswers; keep the plain field's reading when the advisor never chose
   if (!saved.payment) merged.payment = base.payment;
-  return { answers: merged, complete: wizard, source: wizard ? 'wizard' : 'advisor' };
+  // «أي منطقة» is an answer: the area on his card must not come back over it, and a chosen area replaces it
+  if (clean.anyArea) merged.areas = clean.areas;
+  merged.anyArea = !merged.areas.length && (clean.anyArea || base.anyArea);
+  return withLiveAreas({ answers: merged, complete: wizard, source: wizard ? 'wizard' : 'advisor' }, areas);
+}
+
+/** The request without the areas that were deleted; when none is left the area is «not known», never «nowhere» */
+function withLiveAreas(req, areas) {
+  const wanted = req.answers.areas;
+  const removedAreas = areaListLoaded(areas) ? wanted.filter((id) => !isKnownArea(id, areas) && !isOutsidePlace(id, areas)) : [];
+  if (!removedAreas.length) return { ...req, removedAreas };
+  const left = wanted.filter((id) => !removedAreas.includes(id));
+  return { ...req, answers: { ...req.answers, areas: left }, complete: req.complete && left.length > 0, removedAreas };
+}
+
+/**
+ * A place the site offers or someone typed that was never in the CRM's list: Greater Cairo, «مدينة ناصر». It is a
+ * real wish, not a deleted area: nothing of ours is there, so nothing matches.
+ */
+export const isOutsidePlace = (id, areas) => !isKnownArea(id, areas) && (String(id).startsWith('cairo_') || /[\u0600-\u06FF]/.test(String(id)));
+/** The name of an area id, in the list or outside it; '' when it is neither */
+export const placeNameOf = (id, areas, isAr = true) => areaNameOf(id, areas, isAr)
+  || (isOutsidePlace(id, areas) ? areaLabel(id, isAr).replace(/_/g, ' ') : '');
+
+/** The areas a request is matched on, in words: names, «أي منطقة», removed from the list, or not set */
+export function requestAreaText({ answers = {}, removedAreas = [] } = {}, areas = [], isAr = true) {
+  const names = (answers.areas || []).map((id) => placeNameOf(id, areas, isAr) || (isAr ? 'منطقة مختارة' : 'chosen area'));
+  if (names.length) return names.join(isAr ? '، ' : ', ');
+  if (answers.anyArea) return isAr ? 'أي منطقة' : 'any area';
+  if (removedAreas.length) return isAr ? 'اتشالت من القايمة' : 'no longer in the list';
+  return isAr ? 'مش محددة' : 'not set';
 }
 
 /** What the request lacks that makes a match uncertain, as readable words (empty when it is complete enough) */
@@ -88,6 +127,16 @@ export function missingInRequest(answers = {}) {
   const priced = answers.payment === 'cash' ? parseMoney(answers.budget) : (parseMoney(answers.down) || parseMoney(answers.monthly) || parseMoney(answers.budget));
   if (!priced) out.push(answers.payment === 'cash' ? 'الميزانية' : 'المقدم أو القسط');
   return out;
+}
+
+/** Questions that change the score but were never asked: the percentage counts them as fitting, so the advisor should know */
+export function notAskedYet(answers = {}) {
+  const home = !answers.kind || KINDS.find((k) => k.id === answers.kind)?.home;
+  return [
+    home && !answers.family ? 'عدد الأفراد' : '',
+    !parseMoney(answers.minSize) ? 'المساحة' : '',
+    !answers.purpose ? 'الغرض' : ''
+  ].filter(Boolean);
 }
 
 export const MIN_INSTALLMENT_DOWN = 250_000;
