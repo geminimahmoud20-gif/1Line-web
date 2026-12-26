@@ -79,6 +79,10 @@ export function phoneKey(phone) {
     .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06F0))
     .replace(/[^0-9]/g, '');
   if (d.startsWith('0020') && d.length === 14) d = '0' + d.slice(4);
+  // +20 prepended to a number that already carried +20 (a past bug in a few forms built the lead's
+  // phone by stripping only a leading 0, so a client who pasted their number with the dial code
+  // already in front ended up with it twice): same fix as the 0020 case above
+  else if (d.startsWith('2020') && d.length === 14) d = '0' + d.slice(4);
   else if (d.startsWith('20') && d.length === 12) d = '0' + d.slice(2);
   return d.length >= 8 ? d : '';
 }
