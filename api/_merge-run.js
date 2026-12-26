@@ -31,7 +31,8 @@ export async function mergeIntoOpen({ fs, id, lead, doc }) {
   try {
     const nowIso = new Date().toISOString();
     const patch = (docId, f, updateTime) => fs('PATCH', `leads/${encodeURIComponent(docId)}?${Object.keys(f).map((k) => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.updateTime=${encodeURIComponent(updateTime)}`, {
-      fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, toFirestore(v)]))
+      // updatedAt as a time, so the CRM's totals see the change (utils/leadStatsSync)
+      fields: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, k === 'updatedAt' ? { timestampValue: v } : toFirestore(v)]))
     });
     // The open client first: if that fails nothing has changed. Then this record; if that fails the client has the
     // entry and the CRM's duplicate view still shows the leftover.

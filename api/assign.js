@@ -188,13 +188,14 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
     ...ownerFields(seller, lead),
     ...(returning ? { returningClient: true, previousLeadId: returning.previousLeadId } : {})
   };
-  const mask = Object.keys(fields).map((f) => `updateMask.fieldPaths=${f}`).join('&');
+  const mask = [...Object.keys(fields), 'updatedAt'].map((f) => `updateMask.fieldPaths=${f}`).join('&');
   // Only if nobody changed the lead since it was read (another assignment, a staff edit)
   // A second form of the same client may have joined this one meanwhile: read again, and if it still has no owner try again.
   let write;
   for (let i = 1; ; i += 1) {
     write = await fs('PATCH', `leads/${encodeURIComponent(id)}?${mask}&currentDocument.updateTime=${encodeURIComponent(doc.updateTime)}`, {
-      fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)]))
+      // updatedAt as a time: the CRM's totals read only the clients changed since they last looked (utils/leadStatsSync)
+      fields: { ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, toValue(v)])), updatedAt: { timestampValue: new Date().toISOString() } }
     });
     if (![400, 409, 412].includes(write.status)) break;
     const again = i < WRITE_TRIES ? await fs('GET', `leads/${encodeURIComponent(id)}`) : null;

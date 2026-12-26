@@ -36,3 +36,16 @@ test('the catalog reads and returns the listings on the site, and says it is com
   assert.deepEqual([body.projects.length, body.demands.length], [1, 1]);
   assert.ok(!asked.some((u) => /\/properties\?/.test(u)), 'the whole collection is never listed');
 });
+
+test('the newest change and the counts tell whether the saved copy still holds', async () => {
+  const { newestQuery, countQuery, newestOf, countOf, siteListingsQuery } = await import('../../api/_catalog-core.js');
+  const ask = async (method, body) => (await fetch(`${HOST}/v1/${NAME}:${method}`, { method: 'POST', headers: owner, body: JSON.stringify(body) })).json();
+  const save = (id, d) => fetch(`${HOST}/v1/${NAME}/${id}`, { method: 'PATCH', headers: owner, body: JSON.stringify({ fields: toFirestore(d).mapValue.fields }) });
+  await save('properties/live', { title_ar: 'شقة', status: 'published', updatedAt: '2026-12-26T10:00:00.000Z' });
+  const marks = async () => [newestOf(await ask('runQuery', newestQuery('properties'))), countOf(await ask('runAggregationQuery', countQuery(siteListingsQuery().structuredQuery)))];
+  assert.deepEqual(await marks(), ['2026-12-26T10:00:00.000Z', 3]);
+  await save('properties/sold', { title_ar: 'شقة', status: 'hidden', updatedAt: '2026-12-26T11:00:00.000Z' });
+  assert.deepEqual(await marks(), ['2026-12-26T11:00:00.000Z', 2]);
+  await fetch(`${HOST}/v1/${NAME}/projects/p1`, { method: 'GET', headers: owner });
+  assert.equal(countOf(await ask('runAggregationQuery', countQuery({ from: [{ collectionId: 'projects' }] }))), 1);
+});

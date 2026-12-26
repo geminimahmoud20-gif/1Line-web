@@ -1,6 +1,7 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
 import { collection, doc, getCountFromServer, getDoc, getDocs, query, where, orderBy, limit, documentId, Timestamp } from 'firebase/firestore';
 import { fetchLeadById } from './leads.js';
+import { addDays, dayOf, eachDay } from '../utils/reportPeriods.js';
 
 // Visitor analytics written by /api/track (see api/_track-core.js). Readable with ld.manage.
 
@@ -17,10 +18,21 @@ const guard = async (fn, fallback) => {
 
 /** Daily counter shards from `fromDay` (YYYY-MM-DD, Cairo) onwards, and before `toDay` when given. */
 export const loadAnalyticsDays = (fromDay, toDay) => guard(async () => {
-  const constraints = [where('date', '>=', fromDay)];
-  if (toDay) constraints.push(where('date', '<', toDay));
-  return plain(await getDocs(query(collection(db, 'analytics_daily'), ...constraints)));
+  // A finished day never changes and is up to eight reads, so this visit keeps the days it has read: another period, a
+  // comparison or coming back to the report reads only what is new. Yesterday is always read again: a visit open at
+  // midnight may still be counted on it.
+  const settledBefore = addDays(dayOf(Date.now()), -1);
+  const wanted = eachDay(fromDay, toDay ? addDays(toDay, -1) : dayOf(Date.now()));
+  const missing = wanted.filter((d) => !finishedDays.has(d));
+  const read = new Map();
+  if (missing.length) {
+    const rows = plain(await getDocs(query(collection(db, 'analytics_daily'), where('date', '>=', missing[0]), where('date', '<=', missing[missing.length - 1]))));
+    for (const row of rows) read.set(row.date, [...(read.get(row.date) || []), row]);
+    for (const d of missing) if (d < settledBefore) finishedDays.set(d, read.get(d) || []);
+  }
+  return wanted.flatMap((d) => read.get(d) || finishedDays.get(d) || []);
 }, []);
+const finishedDays = new Map();
 
 export const loadTopAnalyticsProperties = (max = 15) => guard(async () => plain(await getDocs(
   query(collection(db, 'analytics_properties'), orderBy('views', 'desc'), limit(max))
