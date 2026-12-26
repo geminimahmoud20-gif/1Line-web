@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { PhoneCall, Check } from 'lucide-react';
 import PhoneInputField from '../PhoneInputField';
 import ConsentNote from '../common/ConsentNote';
-import { nameProblem, phoneProblem, toFullPhone } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, toFullPhone } from '../../utils/contactValidation';
 import { useProperties } from '../../context/PropertiesContext';
 import { kindOf, cleanAnswers, quizDemandText } from '../../utils/buyerMatch';
 import { demandTypeFromKind } from '../../utils/buyerRequest';
@@ -34,7 +34,7 @@ export default function MatchLeadForm({ answers, message, areaName, noMatch = fa
 
   const submit = async (e) => {
     e.preventDefault();
-    const nameErr = nameProblem(name.trim(), true);
+    const nameErr = arabicNameProblem(name.trim(), true);
     if (nameErr) { setError(nameErr); return; }
     const raw = phone.trim().replace(/[\s\-()]/g, '');
     const phoneErr = phoneProblem(raw, country, true);

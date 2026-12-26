@@ -9,7 +9,7 @@ import { getWhatsAppUrl } from '../../utils/founderCmsData';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { updatePageSeo, buildBreadcrumbSchema } from '../../utils/seoHelper';
 import '../../styles/expat-suite.css';
-import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem } from '../../utils/contactValidation';
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const numOrEmpty = (v) => (v === '' ? '' : Math.max(0, Number(String(v).replace(/[^\d.]/g, '')) || 0));
@@ -66,7 +66,7 @@ export default function TradeInPortal({ lang = 'ar', properties = [], onCreateLe
       if (!Number(f.offerSize)) return L('اكتب مساحة عقارك', 'Enter your property size');
     }
     if (s === 3) {
-      const nameErr = nameProblem(cleanText(f.name, 100), isAr);
+      const nameErr = arabicNameProblem(cleanText(f.name, 100), isAr);
       if (nameErr) return nameErr;
       const local = normalizeLocalPhone(f.phone);
       if (local.length < 6 || local.length > 13) return L('رقم الهاتف غير مكتمل', 'Phone number looks incomplete');

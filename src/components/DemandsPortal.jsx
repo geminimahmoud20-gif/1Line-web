@@ -285,7 +285,7 @@ export const DemandsPortal = ({
     const trimmedName = referralForm.name.trim();
     const trimmedPhone = referralForm.phone.trim();
 
-    const problem = contactProblem({ name: trimmedName, phone: trimmedPhone }, isAr);
+    const problem = contactProblem({ name: trimmedName, phone: trimmedPhone, arabicName: true }, isAr);
     if (problem) {
       triggerToast?.(problem, 'error');
       return;
