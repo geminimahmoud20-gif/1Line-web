@@ -97,9 +97,22 @@ const toItem = (d) => {
   return { ...f, id: String(f.id || d.name.split('/').pop()) };
 };
 
+// The live site's own cached catalog holds the same listings and projects, at no database read: with many releases a
+// day, each one reading them all again used up a good part of the free daily allowance. The database is the fallback.
+let siteCatalog = null;
+const fetchSiteCatalog = () => {
+  siteCatalog ||= fetch(`${siteUrl}/api/catalog`, { signal: AbortSignal.timeout(15000) })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((c) => (c?.ok && c.complete && Date.now() - Date.parse(c.at || '') < 6 * 3600_000 ? c : null))
+    .catch(() => null);
+  return siteCatalog;
+};
+
 async function fetchCollection(name) {
   const out = [];
   if (!READ_LIVE) return out;
+  const shared = (await fetchSiteCatalog())?.[name];
+  if (Array.isArray(shared) && shared.length) return shared;
   let pageToken = '';
   try {
     const auth = await authFor();

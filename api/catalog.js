@@ -14,7 +14,7 @@
 //    the live listener whenever this route fails.
 // =============================================================
 import { SignJWT, importPKCS8 } from 'jose';
-import { CATALOG_COLLECTIONS, PAGE_SIZE, MAX_DOCS, toCatalogItems, decodeFields, siteListingsQuery, queryDocuments } from './_catalog-core.js';
+import { CATALOG_COLLECTIONS, PAGE_SIZE, MAX_DOCS, toCatalogItems, decodeFields, siteListingsQuery, queryDocuments, newestQuery, countQuery, newestOf, countOf, isUnchanged } from './_catalog-core.js';
 import { saveLastGood, readLastGood, freshFor } from './_catalog-backup.js';
 
 // The Blob store (BLOB_STORE_ID or BLOB_READ_WRITE_TOKEN); null when the project has none or the SDK fails to load
@@ -82,6 +82,27 @@ async function listCollection(base, docRoot, name, headers) {
   return toCatalogItems(documents);
 }
 
+// The newest change and the number of items, for listings and projects: four reads. null = could not tell, read it all
+async function readMarks(base, docRoot, headers) {
+  const ask = async (method, body) => {
+    const res = await fetch(`${base}/v1/${docRoot}:${method}`, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(`marks ${res.status}`);
+    return res.json();
+  };
+  try {
+    const [listings, listingCount, projects, projectCount] = await Promise.all([
+      ask('runQuery', newestQuery('properties')),
+      ask('runAggregationQuery', countQuery(siteListingsQuery().structuredQuery)),
+      ask('runQuery', newestQuery('projects')),
+      ask('runAggregationQuery', countQuery({ from: [{ collectionId: 'projects' }] }))
+    ]);
+    const marks = { listings: newestOf(listings), listingCount: countOf(listingCount), projects: newestOf(projects), projectCount: countOf(projectCount) };
+    return marks.listings && marks.listingCount >= 0 && marks.projectCount >= 0 ? marks : null;
+  } catch {
+    return null;
+  }
+}
+
 // The published, contact-free demands visitors see (public_demands): inside the cached response, so a visit
 // opens no Firestore listener of its own. A missing or unreadable list is not an error for the catalog.
 async function readPublicDemands(base, docRoot, headers) {
@@ -121,14 +142,18 @@ export async function GET() {
     const headers = emulator
       ? { authorization: 'Bearer owner' }
       : (sa?.private_key && sa?.client_email ? { authorization: `Bearer ${await accessToken(sa)}` } : {});
+    // Read before the lists: a change made meanwhile shows as a difference next time, never the other way round
+    const marks = await readMarks(base, docRoot, headers);
+    const same = isUnchanged(saved, marks);
     const [[properties, projects], site, devs, demands] = await Promise.all([
-      Promise.all(CATALOG_COLLECTIONS.map((name) => listCollection(base, docRoot, name, headers))),
+      same ? [saved.properties, saved.projects] : Promise.all(CATALOG_COLLECTIONS.map((name) => listCollection(base, docRoot, name, headers))),
       readSettings(base, docRoot, headers, 'site_cms'),
       readSettings(base, docRoot, headers, 'developers'),
       readPublicDemands(base, docRoot, headers)
     ]);
     const developers = Array.isArray(devs?.list) ? devs.list : [];
-    const body = { ok: true, complete: true, at: new Date().toISOString(), properties, projects, site, developers, demands };
+    const at = new Date().toISOString();
+    const body = { ok: true, complete: true, at, readAt: same ? saved.readAt : at, marks, properties, projects, site, developers, demands };
     if (!emulator) await saveLastGood(body, { put: blob?.put });
     return json(200, body, `public, max-age=0, s-maxage=${FRESH_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`);
   } catch (err) {

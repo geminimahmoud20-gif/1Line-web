@@ -2,7 +2,7 @@ import { swapArea } from '../utils/areaLookup.js';
 import { db, auth, isFirebaseConfigured } from '../firebase.js';
 import { DESK_BY_ROLE, UNASSIGNED_DESK } from '../utils/rbacRules.js';
 import { enqueuePendingLead, readPendingLeads, writePendingLeads } from '../utils/leadQueue.js';
-import { arrayUnion, collection, getCountFromServer, getDocs, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
+import { arrayUnion, collection, getCountFromServer, getDocs, getDocsFromCache, getDocsFromServer, getDoc, doc, query, where, orderBy, limit, onSnapshot, serverTimestamp, deleteField, documentId, Timestamp, startAfter, runTransaction } from 'firebase/firestore';
 import { writeBatch } from './offlineWrites.js';
 import { onAuthStateChanged } from 'firebase/auth';
 import { getUserClaims } from './auth.js';
@@ -750,6 +750,15 @@ export const fetchClientOtherRequests = async (phoneOrWhatsapp, excludeLeadId = 
   }
 };
 
+// Whose leads the totals cover: every lead, or a salesperson's desk and the shared queue
+const statsScope = async () => {
+  let claims = {};
+  try { claims = await getUserClaims(auth.currentUser); } catch { /* rules decide */ }
+  const desk = claims.desk || DESK_BY_ROLE[claims.role] || null;
+  return { desk: desk || '', scope: desk ? [where('assignedTo', 'in', [desk, UNASSIGNED_DESK])] : [] };
+};
+const asStatsLead = (d) => newestFirst({ ...d.data(), id: d.id, _cloud: true });
+
 /**
  * Every lead this account may read (no contact docs), for dashboard totals. The live list only
  * holds the newest 150, so numbers computed from it alone go wrong once there are more.
@@ -757,23 +766,44 @@ export const fetchClientOtherRequests = async (phoneOrWhatsapp, excludeLeadId = 
  */
 export const loadAllLeadsForStats = async (max = 20000) => {
   if (!isFirebaseConfigured() || !db || !auth?.currentUser) return { ok: false, leads: [], truncated: false };
-  let claims = {};
-  try { claims = await getUserClaims(auth.currentUser); } catch { /* rules decide */ }
-  const desk = claims.desk || DESK_BY_ROLE[claims.role] || null;
-  const scope = desk ? [where('assignedTo', 'in', [desk, UNASSIGNED_DESK])] : [];
+  const { scope } = await statsScope();
   const out = [];
   let last = null;
   try {
     while (out.length < max) {
-      const page = await getDocs(query(collection(db, 'leads'), ...scope, orderBy(documentId()), ...(last ? [startAfter(last)] : []), limit(500)));
-      page.docs.forEach((d) => out.push(newestFirst({ ...d.data(), id: d.id, _cloud: true })));
-      if (page.docs.length < 500) return { ok: true, leads: out, truncated: false, scoped: Boolean(desk) };
+      const page = await getDocsFromServer(query(collection(db, 'leads'), ...scope, orderBy(documentId()), ...(last ? [startAfter(last)] : []), limit(500)));
+      page.docs.forEach((d) => out.push(asStatsLead(d)));
+      if (page.docs.length < 500) return { ok: true, leads: out, truncated: false };
       last = page.docs[page.docs.length - 1];
     }
-    return { ok: true, leads: out, truncated: true, scoped: Boolean(desk) };
+    return { ok: true, leads: out, truncated: true };
   } catch (error) {
     console.warn('Firebase loadAllLeadsForStats error:', error?.code || error);
-    return { ok: false, leads: out, truncated: true, scoped: Boolean(desk) };
+    return { ok: false, leads: out, truncated: true };
+  }
+};
+
+/** The same leads as this device kept them (no database read), and whose they are: { key, leads } */
+export const loadKeptLeadsForStats = async () => {
+  if (!isFirebaseConfigured() || !db || !auth?.currentUser) return { key: '', leads: [] };
+  const { desk, scope } = await statsScope();
+  const key = `${auth.currentUser.uid}:${desk}`;
+  try {
+    const snap = await getDocsFromCache(query(collection(db, 'leads'), ...scope));
+    return { key, leads: snap.docs.map(asStatsLead) };
+  } catch {
+    return { key, leads: [] };
+  }
+};
+
+/** How many leads the totals should hold (one read per thousand), or null when it could not be counted */
+export const countLeadsForStats = async () => {
+  if (!isFirebaseConfigured() || !db || !auth?.currentUser) return null;
+  try {
+    const { scope } = await statsScope();
+    return (await getCountFromServer(query(collection(db, 'leads'), ...scope))).data().count;
+  } catch {
+    return null;
   }
 };
 
@@ -800,23 +830,24 @@ export const countLeads = async (desk = '') => {
 };
 
 /**
- * Leads created or changed after `sinceMs` (server time), so the dashboard refreshes its totals
- * by reading only what moved instead of every lead again. For accounts that see all leads: a
- * desk-scoped version would need composite indexes, so those accounts reload in full instead.
+ * Leads created or changed after `sinceMs` (server time), so the dashboard refreshes its totals by reading only what
+ * moved instead of every lead again. A salesperson's query needs the index assignedTo + updatedAt (firestore.indexes.json);
+ * until it is published the answer is { ok: false, noIndex: true } and they read in full, at a slower pace.
  * Returns { ok, leads, truncated }.
  */
 export const loadLeadChangesSince = async (sinceMs, max = 1000) => {
   if (!isFirebaseConfigured() || !db || !auth?.currentUser) return { ok: false, leads: [], truncated: false };
   const since = Timestamp.fromMillis(Math.max(0, Number(sinceMs) || 0));
   try {
+    const { scope } = await statsScope();
     const pages = await Promise.all(['createdAt', 'updatedAt'].map((field) =>
-      getDocs(query(collection(db, 'leads'), where(field, '>', since), limit(max)))));
+      getDocsFromServer(query(collection(db, 'leads'), ...scope, where(field, '>', since), orderBy(field, 'desc'), limit(max)))));
     const byId = new Map();
-    pages.forEach((page) => page.docs.forEach((d) => byId.set(d.id, newestFirst({ ...d.data(), id: d.id, _cloud: true }))));
+    pages.forEach((page) => page.docs.forEach((d) => byId.set(d.id, asStatsLead(d))));
     return { ok: true, leads: [...byId.values()], truncated: pages.some((page) => page.docs.length >= max) };
   } catch (error) {
     console.warn('Firebase loadLeadChangesSince error:', error?.code || error);
-    return { ok: false, leads: [], truncated: false };
+    return { ok: false, leads: [], truncated: false, noIndex: error?.code === 'failed-precondition' };
   }
 };
 

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decodeValue, toCatalogItems } from '../../api/_catalog-core.js';
+import { decodeValue, toCatalogItems, isUnchanged, FULL_EVERY_MS } from '../../api/_catalog-core.js';
 
 test('decodes every Firestore REST value type the catalog uses', () => {
   assert.equal(decodeValue({ stringValue: 'شقة' }), 'شقة');
@@ -71,4 +71,16 @@ test('items waiting for the general manager reach visitors only as tombstones', 
   assert.deepEqual(out[1], { id: 'b', deleted: true, updatedAt: null });
   assert.deepEqual(out[2], { id: 'c', deleted: true, updatedAt: null });
   assert.equal(out[3].title_ar, 'ok');
+});
+
+test('a saved catalog is reused only while the newest change and the counts are the same, for a few hours', () => {
+  const now = Date.parse('2026-12-26T12:00:00Z');
+  const marks = { listings: 'a', listingCount: 41, projects: 'b', projectCount: 14 };
+  const saved = { complete: true, marks, readAt: '2026-12-26T11:00:00Z' };
+  assert.equal(isUnchanged(saved, { ...marks }, now), true);
+  assert.equal(isUnchanged(saved, { ...marks, listings: 'c' }, now), false);
+  assert.equal(isUnchanged(saved, { ...marks, listingCount: 40 }, now), false, 'one removed for good');
+  assert.equal(isUnchanged(saved, null, now), false);
+  assert.equal(isUnchanged({ complete: true, marks }, marks, now), false, 'a copy from before this');
+  assert.equal(isUnchanged(saved, marks, now + FULL_EVERY_MS), false);
 });

@@ -57,6 +57,29 @@ export const siteListingsQuery = () => ({
   }
 });
 
+// ── Has anything changed since the saved copy? ──
+// Refreshing the copy used to read every listing and project each time, though most times nothing had moved. Every
+// save and removal in the CRM stamps updatedAt (services/catalog.js), so the newest stamp and the number of items tell
+// in four reads. A full read still happens every FULL_EVERY_MS, whatever they say.
+export const FULL_EVERY_MS = 3 * 60 * 60 * 1000;
+export const newestQuery = (collectionId) => ({
+  structuredQuery: {
+    from: [{ collectionId }],
+    select: { fields: [{ fieldPath: 'updatedAt' }] },
+    orderBy: [{ field: { fieldPath: 'updatedAt' }, direction: 'DESCENDING' }],
+    limit: 1
+  }
+});
+export const countQuery = (structuredQuery) => ({
+  structuredAggregationQuery: { structuredQuery, aggregations: [{ alias: 'n', count: {} }] }
+});
+export const newestOf = (rows) => String(decodeFields(queryDocuments(rows)[0]?.fields).updatedAt || '');
+export const countOf = (rows) => Number((Array.isArray(rows) ? rows : [])[0]?.result?.aggregateFields?.n?.integerValue ?? -1);
+/** Whether the saved copy still holds the same listings and projects as `marks` describe */
+export const isUnchanged = (saved, marks, now = Date.now()) => Boolean(saved?.complete && saved.marks && marks
+  && now - Date.parse(saved.readAt || '') < FULL_EVERY_MS
+  && JSON.stringify(saved.marks) === JSON.stringify(marks));
+
 /** The documents in a :runQuery reply (rows without a document only report progress) */
 export const queryDocuments = (rows) => (Array.isArray(rows) ? rows.map((r) => r?.document).filter(Boolean) : []);
 export function toCatalogItems(documents = []) {

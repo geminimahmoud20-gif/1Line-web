@@ -106,7 +106,7 @@ export async function reassignUnanswered({ db, admin, now = new Date(), dryRun =
     const ok = await db.runTransaction(async (tx) => {
       const cur = (await tx.get(ref)).data();
       if (!cur || cur.ownerUid !== lead.ownerUid || cur.firstContactedAt || cur.lastContactedAt) return false;
-      tx.update(ref, fields);
+      tx.update(ref, { ...fields, updatedAt: new Date() }); // a time, so the CRM's totals see the change (utils/leadStatsSync)
       return true;
     });
     if (!ok) { log(`${lead.id}: changed meanwhile, left alone`); continue; }

@@ -77,6 +77,9 @@ const update = (name, fields, currentDocument) => ({
 async function writeLead(fs, name, fields, updateTime) {
   const contact = name.replace('/documents/leads/', '/documents/lead_contacts/');
   const lead = update(name, fields, { updateTime });
+  // A time, not text, so the CRM's totals see the change (utils/leadStatsSync)
+  lead.update.fields.updatedAt = { timestampValue: new Date().toISOString() };
+  if (!lead.updateMask.fieldPaths.includes('updatedAt')) lead.updateMask.fieldPaths.push('updatedAt');
   const both = await fs('POST', ':commit', { writes: [lead, update(contact, { assignedTo: fields.assignedTo }, { exists: true })] });
   if (both.ok) return true;
   // An old record keeps its phone on itself and has no contact document
