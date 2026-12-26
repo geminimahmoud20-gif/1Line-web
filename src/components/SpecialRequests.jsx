@@ -17,7 +17,7 @@ import { getAreas } from '../utils/areasData';
 import { getWhatsAppUrl } from '../utils/founderCmsData';
 import { checkFormSpamProtection } from '../utils/securityShield';
 import AreaOptions from './common/AreaOptions';
-import { nameProblem, phoneProblem } from '../utils/contactValidation';
+import { arabicNameProblem, phoneProblem } from '../utils/contactValidation';
 
 export const SpecialRequests = ({
   lang = 'ar',
@@ -76,7 +76,7 @@ export const SpecialRequests = ({
       return;
     }
 
-    const nameErr = nameProblem(form.name, isAr);
+    const nameErr = arabicNameProblem(form.name, isAr);
     if (nameErr) {
       triggerToast?.(nameErr, 'error');
       return;

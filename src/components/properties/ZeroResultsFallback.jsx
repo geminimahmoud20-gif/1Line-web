@@ -4,7 +4,7 @@ import { RotateCcw, Sparkles, SearchX, CheckCircle2, Send, MessageSquare } from 
 import PropertyCard from './PropertyCard';
 import ConsentNote from '../common/ConsentNote';
 import { getWhatsAppUrl } from '../../utils/founderCmsData';
-import { phoneProblem, nameProblem } from '../../utils/contactValidation';
+import { phoneProblem, arabicNameProblem } from '../../utils/contactValidation';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
 import { useProperties } from '../../context/PropertiesContext';
@@ -90,7 +90,7 @@ export default function ZeroResultsFallback({
     e.preventDefault();
     if (saving) return;
     if (clientName.trim()) {
-      const nErr = nameProblem(clientName.trim(), isAr);
+      const nErr = arabicNameProblem(clientName.trim(), isAr);
       if (nErr) { setPhoneError(nErr); return; }
     }
     const phoneErr = phoneProblem(demandPhone, null, isAr);

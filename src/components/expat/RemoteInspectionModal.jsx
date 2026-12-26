@@ -7,7 +7,7 @@ import { EXPAT_COUNTRIES, getCountry, cleanText, normalizeLocalPhone, clockIn } 
 import '../../styles/expat-suite.css';
 import DayChips from '../common/DayChips';
 import { thumbUrl } from '../../utils/imageThumbs';
-import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem } from '../../utils/contactValidation';
 import { unitDisplayCode } from '../../utils/propertyCode';
 
 const COVERAGE = [
@@ -114,7 +114,7 @@ export default function RemoteInspectionModal({ property, isOpen, onClose, lang 
     if (!spam.allowed) { setError(isAr ? spam.message_ar : spam.message_en); return; }
 
     const cleanName = cleanText(name, 100);
-    const nameErr = nameProblem(cleanName, isAr);
+    const nameErr = arabicNameProblem(cleanName, isAr);
     if (nameErr) { setError(nameErr); return; }
 
     const local = normalizeLocalPhone(phone);

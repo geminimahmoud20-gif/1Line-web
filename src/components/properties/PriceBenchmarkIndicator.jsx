@@ -5,7 +5,7 @@ import { formatCurrencyPrice, isMultiUnitOrBuilding, parseUnitBreakdown, isResid
 import { getAreaById, getAreas } from '../../utils/areasData';
 import { useProperties } from '../../context/PropertiesContext';
 import { evaluateListingPricing, resolveReferencePrice, ABOVE_MARKET_THRESHOLD, BELOW_MARKET_THRESHOLD } from '../../utils/pricingEvaluation';
-import { nameProblem, phoneProblem, normalizeBookingPhone } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, normalizeBookingPhone } from '../../utils/contactValidation';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
 import './PriceBenchmarkIndicator.app.css';
@@ -51,7 +51,7 @@ export default function PriceBenchmarkIndicator({ property, lang = 'ar', currenc
       setOfferErr(isAr ? spam.message_ar : spam.message_en);
       return;
     }
-    const nErr = nameProblem(offerForm.name, isAr);
+    const nErr = arabicNameProblem(offerForm.name, isAr);
     if (nErr) {
       setOfferErr(nErr);
       return;
