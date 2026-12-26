@@ -15,6 +15,7 @@ import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { pipelineKind, askingPriceOf } from '../../utils/leadPipeline';
 import { ownerMessageFor } from '../../utils/ownerMessages';
+import { buyerMessageFor } from '../../utils/buyerMessages';
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import StageDeliverableModal from './StageDeliverableModal';
@@ -704,13 +705,11 @@ export default function KanbanPipeline({
     auditContactUse(lead, 'whatsapp');
     const contactPatch = firstContactPatch(lead);
     if (contactPatch && onUpdateLead) onUpdateLead(lead.id, contactPatch, lead.version);
-    // An owner gets an owner's message for his stage (valuation, exclusive contract…), not a buyer's request wording
-    const requestSummary = propTitle ? `${propTitle} في ${areaTitle}` : `طلبكم العقاري في ${areaTitle}`;
+    // An owner gets an owner's message for his stage (valuation, exclusive contract…); a buyer gets a
+    // buyer's message for his own stage (shortlist, viewing, negotiation…), not one flat request wording
     const text = isSellerLead(lead)
       ? ownerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property') }).msg
-      : isAr
-      ? `مرحباً أ. ${lead.name || 'العميل الكريم'}، معك مستشار شركة 1Line للحلول العقارية بسوهاج بخصوص ${requestSummary}. يسعدنا تزويدك بالتفاصيل.`
-      : `Hello ${lead.name || ''}, this is 1Line Real Estate following up on your request${propTitle ? ` for ${propTitle}` : ''} in ${areaTitle}.`;
+      : buyerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property') }).msg;
     window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
   };
 
