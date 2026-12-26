@@ -1439,6 +1439,7 @@ export const CrmAdminPanel = ({
         }}
         onDeleteLead={mayDeleteLeads ? onDeleteLead : undefined}
         canDeleteLeads={mayDeleteLeads}
+        canEditClient={canEditLeads}
         canSeeMoney={isSuperRole || canViewFinance(perms)}
         canRecordMoney={isSuperRole || canEditFinance(perms)}
         onConvertToProperty={onConvertToProperty}

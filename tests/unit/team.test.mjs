@@ -165,6 +165,9 @@ test('signout: validated, blocked on yourself, revokes and stamps the marker', a
   assert.equal(fsCalls[0][0], 'PATCH');
   assert.equal(fsCalls[0][1], 'session_revocations/nada');
   assert.ok(fsCalls[0][2].fields.at.timestampValue);
+  // Someone whose account is stopped is no longer offered to colleagues in @mentions
+  await store.updateUser('nada', { disabled: true });
+  assert.ok(fsCalls.some(([m, path]) => m === 'DELETE' && path === 'team_directory/nada'));
   const self = await handleTeam({ method: 'POST', body: { action: 'signout', uid: 'boss' }, callerUid: 'boss', store });
   assert.equal(self.status, 409);
 });

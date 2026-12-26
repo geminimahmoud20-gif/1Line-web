@@ -4,7 +4,7 @@ import { Button } from '../../ui';
 import { areaListLoaded } from '../../../utils/areasData';
 import { isKnownArea, placeAreas } from '../../../utils/areaLookup';
 import { KINDS, FAMILY_SIZES, purposesFor, cleanAnswers, kindOf } from '../../../utils/buyerMatch';
-import { requestOf, missingInRequest, validateInstallmentPlan, validateCashBudget } from '../../../utils/buyerRequest';
+import { requestOf, isOutsidePlace, placeNameOf, missingInRequest, validateInstallmentPlan, validateCashBudget } from '../../../utils/buyerRequest';
 import './lead-request.css';
 
 const DELIVERY = [
@@ -62,7 +62,7 @@ export default function LeadRequestEditor({ lead, areas: allAreas = [], isAr, on
       }
     }
     setBusy(true);
-    const clean = cleanAnswers({ ...form, areas: areaListLoaded(allAreas) ? form.areas.filter((id) => isKnownArea(id, allAreas)) : form.areas, budget: num(form.budget), down: num(form.down), monthly: num(form.monthly), minSize: num(form.minSize), priorities: lead.details?.matchAnswers?.priorities || [] });
+    const clean = cleanAnswers({ ...form, areas: areaListLoaded(allAreas) ? form.areas.filter((id) => isKnownArea(id, allAreas) || isOutsidePlace(id, allAreas)) : form.areas, budget: num(form.budget), down: num(form.down), monthly: num(form.monthly), minSize: num(form.minSize), priorities: lead.details?.matchAnswers?.priorities || [] });
     // `advisor`: written by hand, so what is left empty is «not asked yet», not «any»
     await onUpdateLead(lead.id, { details: { ...(lead.details || {}), matchAnswers: { ...clean, advisor: true } }, lastActivityAt: new Date().toISOString() }, lead.version);
     setBusy(false);
@@ -96,6 +96,9 @@ export default function LeadRequestEditor({ lead, areas: allAreas = [], isAr, on
             )}
             <div className="lre__chips">
               <button type="button" className={form.anyArea ? 'is-on' : ''} aria-pressed={form.anyArea} onClick={() => setForm((f) => ({ ...f, anyArea: !f.anyArea, areas: [] }))}>{L('أي منطقة', 'Any area')}</button>
+              {form.areas.filter((id) => isOutsidePlace(id, allAreas)).map((id) => (
+                <button key={id} type="button" className="is-on" aria-pressed="true" onClick={() => toggleArea(id)}>{placeNameOf(id, allAreas, isAr)}</button>
+              ))}
               {areas.map((a) => (
                 <button key={a.id} type="button" className={form.areas.includes(a.id) ? 'is-on' : ''} aria-pressed={form.areas.includes(a.id)} onClick={() => toggleArea(a.id)}>
                   {isAr ? (a.name_ar || a.label_ar) : (a.name_en || a.name_ar)}

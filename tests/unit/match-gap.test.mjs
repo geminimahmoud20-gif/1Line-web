@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DEFAULT_SOHAG_AREAS } from '../../src/utils/areasData.js';
 import { swapArea } from '../../src/utils/areaLookup.js';
 import { requestOf, missingInRequest, requestAreaText } from '../../src/utils/buyerRequest.js';
-import { scoreForBuyer } from '../../src/utils/matchingEngine.js';
+import { scoreForBuyer, findMatchingClientsForProperty } from '../../src/utils/matchingEngine.js';
 import { explainGap } from '../../src/utils/matchGap.js';
 
 const AREAS = [{ id: 'all', name_ar: 'كل المناطق' }, { id: 'new_sohag', name_ar: 'سوهاج الجديدة' }, { id: 'area_1', name_ar: 'ش الجمهورية' }];
@@ -81,4 +81,16 @@ test('why there are none on installments: the down payment gap in pounds, and ca
 
 test('deleting an area swaps it inside the client\'s list without repeats', () => {
   assert.deepEqual(swapArea(['old', 'b', 'c'], 'old', 'b'), ['b', 'c']);
+});
+
+test('a buyer who wants Cairo or a place we typed is not offered Sohag, and his wish is kept', () => {
+  for (const [area, name] of [['cairo_zayed', 'الشيخ زايد'], ['مدينة ناصر', 'مدينة ناصر']]) {
+    const l = lead(null, { area, propertyType: 'apartment', budget: 1_500_000, phone: '01012345678', status: 'new' });
+    const r = requestOf(l, AREAS);
+    assert.deepEqual([r.removedAreas, r.answers.areas.length], [[], 1]);
+    assert.equal(score(l), null);
+    assert.equal(findMatchingClientsForProperty(flat, [l], [], AREAS).length, 0);
+    assert.equal(requestAreaText(r, AREAS), name);
+    assert.match(explainGap({ request: r, listings: [flat], areas: AREAS }).reasons[0], new RegExp(`طالب ${name}، ومفيش عقارات عندنا هناك`));
+  }
 });

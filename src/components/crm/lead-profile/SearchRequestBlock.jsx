@@ -7,7 +7,7 @@ import { completion } from '../../../utils/tasks';
 import { buildSearch, closeSearchPatch, searchersOf, searchState } from '../../../utils/searchRequest';
 
 /** Asks a colleague to find listings for this client: who was asked, until when, and closing it */
-export default function SearchRequestBlock({ lead, request, areas, found, isAr, onUpdateLead, triggerToast }) {
+export default function SearchRequestBlock({ lead, request, areas, found, canEdit = true, isAr, onUpdateLead, triggerToast }) {
   const L = (ar, en) => (isAr ? ar : en);
   const { self, people } = useTeamDirectory();
   const searchers = useMemo(() => searchersOf(people, self?.uid), [people, self?.uid]);
@@ -16,7 +16,9 @@ export default function SearchRequestBlock({ lead, request, areas, found, isAr, 
   const [now] = useState(() => Date.now());
   const state = searchState(lead, now);
   const to = searchers.find((p) => p.uid === picked) || searchers[0] || null;
-  if (!onUpdateLead) return null;
+  const mayWrite = Boolean(onUpdateLead) && canEdit;
+  // Someone who can't edit the client (the listings manager) still reads what he was asked to find
+  if (!mayWrite && !state.sent) return null;
 
   const send = async () => {
     if (busy || !to || !self?.uid) return;
@@ -29,7 +31,7 @@ export default function SearchRequestBlock({ lead, request, areas, found, isAr, 
         return;
       }
       if (s.task) addTaskWithId(s.taskId, s.task).catch(() => {});
-      await onUpdateLead(lead.id, s.patch, lead.version);
+      if ((await onUpdateLead(lead.id, s.patch, lead.version)) === false) return;
       triggerToast?.(L(`طلب البحث وصل ${to.name}، قدامكم 7 أيام`, `Sent to ${to.name} (7 days)`), 'success');
     } finally {
       setBusy(false);
@@ -40,8 +42,8 @@ export default function SearchRequestBlock({ lead, request, areas, found, isAr, 
     if (busy) return;
     setBusy(true);
     try {
-      await onUpdateLead(lead.id, closeSearchPatch(lead, self), lead.version);
-      if (lead.searchRequest?.taskId && lead.searchRequest.openedBy === self?.uid) updateTask(lead.searchRequest.taskId, completion(self)).catch(() => {});
+      if ((await onUpdateLead(lead.id, closeSearchPatch(lead, self), lead.version)) === false) return;
+      if (lead.searchRequest?.taskId && (lead.searchRequest.openedBy === self?.uid || self?.canManage)) updateTask(lead.searchRequest.taskId, completion(self)).catch(() => {});
       triggerToast?.(L('طلب البحث اتقفل', 'Search closed'), 'success');
     } finally {
       setBusy(false);
@@ -58,7 +60,8 @@ export default function SearchRequestBlock({ lead, request, areas, found, isAr, 
             {state.late ? L('عدّى ميعاده', 'Overdue') : L(state.daysLeft === 1 ? 'باقي يوم' : state.daysLeft === 2 ? 'باقي يومين' : `باقي ${state.daysLeft} أيام`, `${state.daysLeft} days left`)}
           </Badge>
         </p>
-        <Button variant="secondary" size="sm" icon={<CheckCircle2 size={16} aria-hidden="true" />} disabled={busy} onClick={close}>{L('اقفل طلب البحث', 'Close search')}</Button>
+        {lead.searchRequest.wanted && <p className="crm-ld__hint">{lead.searchRequest.wanted}</p>}
+        {mayWrite && <Button variant="secondary" size="sm" icon={<CheckCircle2 size={16} aria-hidden="true" />} disabled={busy} onClick={close}>{L('اقفل طلب البحث', 'Close search')}</Button>}
       </div>
     );
   }

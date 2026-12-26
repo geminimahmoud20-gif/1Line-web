@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { AlertTriangle, Building, Check, ChevronLeft, ChevronRight, CircleCheckBig, ClipboardCheck, MessageSquare, Phone, ShieldAlert, Trash2, X } from 'lucide-react';
 import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { areaListLoaded } from '../../utils/areasData';
-import { areaNameOf } from '../../utils/areaLookup';
+import { placeNameOf } from '../../utils/buyerRequest';
 import { trackEvent } from '../../utils/visitorTracker';
 import LeadDrawerOverview from './lead-profile/LeadDrawerOverview';
 import LeadDrawerMatching from './lead-profile/LeadDrawerMatching';
@@ -97,6 +97,7 @@ export default function LeadQuickDrawer({
   seesAccounts = false,
   canSeeMoney = false,
   canRecordMoney = false,
+  canEditClient = true,
   intake = []
 }) {
   const platform = usePlatformAccounts(seesAccounts && Boolean(lead));
@@ -568,7 +569,7 @@ export default function LeadQuickDrawer({
   const rawLeadArea = lead.area || lead.details?.area;
   const leadArea = (!rawLeadArea || rawLeadArea === 'undefined' || rawLeadArea === 'null') ? 'سوهاج' : rawLeadArea;
   // Live list; an id no longer in it shows as «منطقة محذوفة», not a code. A client with no area is just «سوهاج»
-  const knownArea = areaNameOf(leadArea, areas);
+  const knownArea = placeNameOf(leadArea, areas);
   const areaName = leadArea === 'سوهاج' ? 'سوهاج' : leadArea === 'all' ? 'كل المناطق' : (knownArea || (areaListLoaded(areas) ? 'منطقة محذوفة' : 'سوهاج'));
   const areaInMessage = leadArea !== 'all' && knownArea ? knownArea : 'سوهاج'; // never «منطقة محذوفة» to a client
   const rawPropType = lead.propertyType || lead.details?.propertyType;
@@ -1014,6 +1015,7 @@ export default function LeadQuickDrawer({
               isAr={isAr}
               lead={lead}
               matchingResult={matchingResult}
+              canEdit={canEditClient}
               properties={properties}
               onUpdateLead={onUpdateLead}
               triggerToast={triggerToast}

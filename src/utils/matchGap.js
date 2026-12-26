@@ -8,6 +8,7 @@ import { hardFit, isKind, kindOf } from './buyerMatch.js';
 import { paymentTerms, hasInstallmentPlan } from './paymentTerms.js';
 import { areaNameOf } from './areaLookup.js';
 import { parseMoney } from './crmLeadViews.js';
+import { isOutsidePlace, placeNameOf } from './buyerRequest.js';
 import { BUDGET_STRETCH } from './matchingEngine.js';
 
 const STRETCH = BUDGET_STRETCH - 1;
@@ -53,6 +54,9 @@ export function explainGap({ request, listings = [], areas = [], skip = [], dism
   const ofKind = listings.filter((p) => !a.kind || isKind(p, a.kind));
   const reasons = [];
   if (!ofKind.length) return { loaded: true, reasons: [`مفيش ${kind} منشور دلوقتي خالص.`], nearest: [] };
+
+  const outside = (a.areas || []).filter((id) => isOutsidePlace(id, areas));
+  if (outside.length) reasons.push(`طالب ${outside.map((id) => placeNameOf(id, areas)).join('، ')}، ومفيش عقارات عندنا هناك.`);
 
   const rows = ofKind.filter((p) => !skipIds.has(String(p.id))).map((property) => {
     const hard = hardFit(property, a, areas, { stretch: STRETCH });

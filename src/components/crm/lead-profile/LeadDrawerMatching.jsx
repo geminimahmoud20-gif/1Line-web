@@ -29,6 +29,7 @@ export default function LeadDrawerMatching({
   lead,
   matchingResult: givenResult,
   properties = [],
+  canEdit = true,
   onUpdateLead,
   triggerToast
 }) {
@@ -249,7 +250,7 @@ export default function LeadDrawerMatching({
               </Button>
             </div>
           )}
-          {(!few || gap.loaded) && <SearchRequestBlock key={lead.id} lead={lead} request={request} areas={areas} found={matches.length} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} />}
+          {(!few || gap.loaded) && <SearchRequestBlock key={lead.id} lead={lead} request={request} areas={areas} found={matches.length} canEdit={canEdit} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} />}
         </section>
       )}
 

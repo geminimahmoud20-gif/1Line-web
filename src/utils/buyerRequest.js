@@ -9,6 +9,7 @@ import { KINDS, cleanAnswers, FAMILY_SIZES } from './buyerMatch.js';
 import { normalizeAreaKey, getAreas, areaListLoaded } from './areasData.js';
 import { areaNameOf, isKnownArea } from './areaLookup.js';
 import { parseMoney } from './crmLeadViews.js';
+import { areaLabel } from './placeLabels.js';
 
 const KIND_IDS = new Set(KINDS.map((k) => k.id));
 const text = (v) => String(v ?? '').trim();
@@ -94,15 +95,24 @@ export function requestOf(source = {}, areas = getAreas()) {
 /** The request without the areas that were deleted; when none is left the area is «not known», never «nowhere» */
 function withLiveAreas(req, areas) {
   const wanted = req.answers.areas;
-  const removedAreas = areaListLoaded(areas) ? wanted.filter((id) => !isKnownArea(id, areas)) : [];
+  const removedAreas = areaListLoaded(areas) ? wanted.filter((id) => !isKnownArea(id, areas) && !isOutsidePlace(id, areas)) : [];
   if (!removedAreas.length) return { ...req, removedAreas };
   const left = wanted.filter((id) => !removedAreas.includes(id));
   return { ...req, answers: { ...req.answers, areas: left }, complete: req.complete && left.length > 0, removedAreas };
 }
 
+/**
+ * A place the site offers or someone typed that was never in the CRM's list: Greater Cairo, «مدينة ناصر». It is a
+ * real wish, not a deleted area: nothing of ours is there, so nothing matches.
+ */
+export const isOutsidePlace = (id, areas) => !isKnownArea(id, areas) && (String(id).startsWith('cairo_') || /[\u0600-\u06FF]/.test(String(id)));
+/** The name of an area id, in the list or outside it; '' when it is neither */
+export const placeNameOf = (id, areas, isAr = true) => areaNameOf(id, areas, isAr)
+  || (isOutsidePlace(id, areas) ? areaLabel(id, isAr).replace(/_/g, ' ') : '');
+
 /** The areas a request is matched on, in words: names, «أي منطقة», removed from the list, or not set */
 export function requestAreaText({ answers = {}, removedAreas = [] } = {}, areas = [], isAr = true) {
-  const names = (answers.areas || []).map((id) => areaNameOf(id, areas, isAr) || (isAr ? 'منطقة مختارة' : 'chosen area'));
+  const names = (answers.areas || []).map((id) => placeNameOf(id, areas, isAr) || (isAr ? 'منطقة مختارة' : 'chosen area'));
   if (names.length) return names.join(isAr ? '، ' : ', ');
   if (answers.anyArea) return isAr ? 'أي منطقة' : 'any area';
   if (removedAreas.length) return isAr ? 'اتشالت من القايمة' : 'no longer in the list';
