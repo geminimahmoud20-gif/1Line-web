@@ -439,10 +439,14 @@ export default function LeadQuickDrawer({
     }
   };
 
+  // firstContactPatch only sets lastContactedAt on the first tap (or to stop the "waiting for reply" clock);
+  // every tap still belongs in the client's history, so a plain lastActivityAt bump logs it when that patch is null.
   const markContacted = (channel) => {
     auditContactUse(lead, channel);
-    const patch = firstContactPatch(lead);
-    if (patch && onUpdateLead) onUpdateLead(lead.id, { ...patch, _logAction: channel === 'whatsapp' ? 'تواصل بالواتساب' : 'اتصال بالعميل' }, lead.version);
+    if (!onUpdateLead) return;
+    const at = new Date().toISOString();
+    const patch = firstContactPatch(lead, at) || { lastActivityAt: at };
+    onUpdateLead(lead.id, { ...patch, _logAction: channel === 'whatsapp' ? 'تواصل بالواتساب' : 'اتصال بالعميل' }, lead.version);
   };
 
   const handleWhatsAppClick = () => {

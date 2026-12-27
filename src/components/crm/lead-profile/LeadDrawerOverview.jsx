@@ -134,11 +134,13 @@ export default function LeadDrawerOverview({
     triggerToast?.(L(`تم تسجيل المساحة: ${cleanSize} م²`, `Size saved: ${cleanSize} m²`), 'success');
   };
 
-  // Sending a message counts as the first reply: the "no reply" clock stops
+  // Sending a message counts as the first reply: the "no reply" clock stops; every tap still logs, even once that's already true
   const markContacted = () => {
     auditContactUse(lead, 'whatsapp');
-    const patch = firstContactPatch(lead);
-    if (patch && onUpdateLead) onUpdateLead(lead.id, patch, lead.version);
+    if (!onUpdateLead) return;
+    const at = new Date().toISOString();
+    const patch = firstContactPatch(lead, at) || { lastActivityAt: at };
+    onUpdateLead(lead.id, { ...patch, _logAction: 'تواصل بالواتساب' }, lead.version);
   };
   // «ابعتله صفحة»: a page of the site on WhatsApp, owners' pages first for an owner
   const pages = sharePagesFor(isSeller);

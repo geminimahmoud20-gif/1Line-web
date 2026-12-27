@@ -703,8 +703,11 @@ export default function KanbanPipeline({
     const propTitle = getLocalizedPropertyType(lead.propertyType || lead.details?.propertyType);
     const areaTitle = getLocalizedArea(lead.area || lead.details?.area || lead.location);
     auditContactUse(lead, 'whatsapp');
-    const contactPatch = firstContactPatch(lead);
-    if (contactPatch && onUpdateLead) onUpdateLead(lead.id, contactPatch, lead.version);
+    if (onUpdateLead) {
+      const at = new Date().toISOString();
+      const contactPatch = firstContactPatch(lead, at) || { lastActivityAt: at };
+      onUpdateLead(lead.id, { ...contactPatch, _logAction: 'تواصل بالواتساب' }, lead.version);
+    }
     // An owner gets an owner's message for his stage (valuation, exclusive contract…); a buyer gets a
     // buyer's message for his own stage (shortlist, viewing, negotiation…), not one flat request wording
     const text = isSellerLead(lead)

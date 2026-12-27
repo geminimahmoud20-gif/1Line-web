@@ -1246,8 +1246,10 @@ export default function TasksPanel({
 
   const call = (lead) => {
     auditContactUse(lead, 'call');
-    const patch = firstContactPatch(lead);
-    if (patch && onUpdateLead) onUpdateLead(lead.id, patch, lead.version);
+    if (!onUpdateLead) return;
+    const at = new Date().toISOString();
+    const patch = firstContactPatch(lead, at) || { lastActivityAt: at };
+    onUpdateLead(lead.id, { ...patch, _logAction: 'اتصال بالعميل' }, lead.version);
   };
 
   const whatsapp = (lead) => { if (onWhatsApp) onWhatsApp(lead); };
