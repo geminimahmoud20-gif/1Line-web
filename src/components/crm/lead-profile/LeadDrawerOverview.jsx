@@ -25,6 +25,7 @@ export default function LeadDrawerOverview({
   lead,
   egWhatsapp,
   handleLogCall,
+  markContacted: markContactedProp,
   onBookViewing,
   isAr,
   properties = [],
@@ -134,12 +135,8 @@ export default function LeadDrawerOverview({
     triggerToast?.(L(`تم تسجيل المساحة: ${cleanSize} م²`, `Size saved: ${cleanSize} m²`), 'success');
   };
 
-  // Sending a message counts as the first reply: the "no reply" clock stops
-  const markContacted = () => {
-    auditContactUse(lead, 'whatsapp');
-    const patch = firstContactPatch(lead);
-    if (patch && onUpdateLead) onUpdateLead(lead.id, patch, lead.version);
-  };
+  // The drawer's own markContacted('whatsapp'): same logging, SLA-clock and task-completion rules as its other WhatsApp buttons
+  const markContacted = () => markContactedProp?.();
   // «ابعتله صفحة»: a page of the site on WhatsApp, owners' pages first for an owner
   const pages = sharePagesFor(isSeller);
   const [pagePath, setPagePath] = useState(pages[0].path);

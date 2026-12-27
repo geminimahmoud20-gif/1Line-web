@@ -9,7 +9,9 @@ import { exportToCsv } from '../utils/exportCsv';
 import { exportRows } from '../utils/transfer/exportTable';
 import { leadToRow } from '../utils/transfer/leadSchema';
 
-import { mergeLeads, mergeDuplicateGroups, fetchLeadById, fetchFullBackupSnapshot, restoreFullBackupSnapshot, logBackupEvent, fetchBackupHistory } from '../firebaseLazy';
+import { mergeLeads, mergeDuplicateGroups, fetchLeadById, fetchFullBackupSnapshot, restoreFullBackupSnapshot, logBackupEvent, fetchBackupHistory, updateTask } from '../firebaseLazy';
+import { useTasks } from '../hooks/useTasks';
+import { completion, dayKeyFrom } from '../utils/tasks';
 import { encryptBackup, decryptBackup, isEncryptedBackup } from '../utils/backupCrypto';
 import BackupPassphrasePrompt from './crm/BackupPassphrasePrompt';
 import { auditLeadDeleted, auditContactUse, auditBackupRestored } from '../utils/contactAudit';
@@ -278,6 +280,7 @@ export const CrmAdminPanel = ({
   const [editingLead, setEditingLead] = useState(null);
   // People on the team, for «المستشار المسؤول» by name in the edit form
   const teamMembers = useTeamMembers(leads);
+  const { tasks: allTasks } = useTasks();
   const [leadFormData, setLeadFormData] = useState({
     name: '',
     phone: '',
@@ -862,12 +865,19 @@ export const CrmAdminPanel = ({
   // Quick Action Handler (WhatsApp Direct Contact)
 
   const onWhatsAppClick = (lead) => {
-    // Counts as contacting the client (first reply time, last contact)
+    // Counts as contacting the client (first reply time, last contact), and every tap logs — not just the first.
+    // All we actually know is that the app opened WhatsApp for this client, not what got typed or sent, so an
+    // open «واتساب» task due today or earlier is closed on that honest wording, never with a made-up outcome.
     if (onUpdateLead && lead?.id) {
+      const at = new Date().toISOString();
+      const today = dayKeyFrom();
+      const dueTask = allTasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === 'whatsapp' && String(t.dueAt || '').slice(0, 10) <= today);
       onUpdateLead(lead.id, {
-        ...(firstContactPatch(lead) || {}),
-        lastContactedAt: new Date().toISOString()
+        ...(firstContactPatch(lead, at) || { lastActivityAt: at }),
+        lastContactedAt: at,
+        _logAction: dueTask ? `تواصل بالواتساب — اتقفلت مهمة: ${dueTask.title}` : 'تواصل بالواتساب'
       }, lead.version);
+      if (dueTask) updateTask(dueTask.id, completion({ uid: currentUser?.uid, name: userDisplayName(currentUser) }));
     }
     auditContactUse(lead, 'whatsapp');
     if (handleWhatsAppAction) {

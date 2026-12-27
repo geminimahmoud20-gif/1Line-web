@@ -41,8 +41,11 @@ export default function LeadTableRowActions({
           onClick={(e) => {
             e.stopPropagation();
             auditContactUse(lead, 'call');
-            const patch = firstContactPatch(lead);
-            if (patch && onUpdateLead) onUpdateLead(lead.id, patch, lead.version);
+            if (onUpdateLead) {
+              const at = new Date().toISOString();
+              const patch = firstContactPatch(lead, at) || { lastActivityAt: at };
+              onUpdateLead(lead.id, { ...patch, _logAction: 'اتصال بالعميل' }, lead.version);
+            }
           }}
           title={isAr ? 'اتصل بالعميل' : 'Call'}
           aria-label={isAr ? `اتصل بـ ${lead.name || 'العميل'}` : `Call ${lead.name || 'client'}`}

@@ -439,10 +439,20 @@ export default function LeadQuickDrawer({
     }
   };
 
+  // firstContactPatch only sets lastContactedAt on the first tap (or to stop the "waiting for reply" clock);
+  // every tap still belongs in the client's history, so a plain lastActivityAt bump logs it when that patch is null.
+  // All the app actually knows is that it opened WhatsApp/the dialer, not what got said, so an open task of the
+  // same kind due today or earlier is closed on that honest wording rather than a guessed outcome.
   const markContacted = (channel) => {
     auditContactUse(lead, channel);
-    const patch = firstContactPatch(lead);
-    if (patch && onUpdateLead) onUpdateLead(lead.id, { ...patch, _logAction: channel === 'whatsapp' ? 'تواصل بالواتساب' : 'اتصال بالعميل' }, lead.version);
+    if (!onUpdateLead) return;
+    const at = new Date().toISOString();
+    const today = dayKeyFrom();
+    const dueTask = tasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === channel && String(t.dueAt || '').slice(0, 10) <= today);
+    const patch = firstContactPatch(lead, at) || { lastActivityAt: at };
+    const label = channel === 'whatsapp' ? 'تواصل بالواتساب' : 'اتصال بالعميل';
+    onUpdateLead(lead.id, { ...patch, _logAction: dueTask ? `${label} — اتقفلت مهمة: ${dueTask.title}` : label }, lead.version);
+    if (dueTask) updateTask(dueTask.id, completion({ uid: currentUser?.uid, name: userDisplayName(currentUser) }));
   };
 
   const handleWhatsAppClick = () => {
@@ -917,6 +927,7 @@ export default function LeadQuickDrawer({
               lead={lead}
               egWhatsapp={hasRealPhone ? egWhatsapp : ''}
               handleLogCall={handleLogCall}
+              markContacted={() => markContacted('whatsapp')}
               agentName={userDisplayName(currentUser)}
               onBookViewing={() => setBookingOpen(true)}
               isAr={isAr}

@@ -20,7 +20,9 @@ import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import StageDeliverableModal from './StageDeliverableModal';
 import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } from '../../services/stateMachineEngine';
-import { addTask } from '../../firebaseLazy';
+import { addTask, updateTask } from '../../firebaseLazy';
+import { useTasks } from '../../hooks/useTasks';
+import { userDisplayName } from '../../utils/assignees';
 import { KpiRow, KpiTile, Chip, Field, Input, useConfirm } from '../ui';
 import { archivePrompt } from '../../utils/deleteConfirm';
 import './kanban-redesign.css';
@@ -30,7 +32,7 @@ import './client-card.css';
 import { stageSinceMs, isStalled, daysLabel, shortMoney, moneyScale } from '../../utils/pipelineCards';
 import { attentionOf, decisionList, attentionSummary, sortByAttention } from '../../utils/dealSignals';
 import { leadSituation, listingByLead } from '../../utils/leadSituation';
-import { generatePlaybookTasksForStage } from '../../utils/tasks';
+import { generatePlaybookTasksForStage, completion, dayKeyFrom } from '../../utils/tasks';
 
 const CARDS_PER_STAGE = 5;
 
@@ -147,6 +149,7 @@ export default function KanbanPipeline({
     setFilterTypeState(next);
   };
   const isPhone = useMediaQuery('(max-width: 640px)');
+  const { tasks: allTasks } = useTasks();
   const [phoneStage, setPhoneStage] = useState('new');
   // Columns read as an owner's pipeline when only owners or brokers are shown
   const [showEndColumns, setShowEndColumns] = useState(() => {
@@ -703,8 +706,16 @@ export default function KanbanPipeline({
     const propTitle = getLocalizedPropertyType(lead.propertyType || lead.details?.propertyType);
     const areaTitle = getLocalizedArea(lead.area || lead.details?.area || lead.location);
     auditContactUse(lead, 'whatsapp');
-    const contactPatch = firstContactPatch(lead);
-    if (contactPatch && onUpdateLead) onUpdateLead(lead.id, contactPatch, lead.version);
+    if (onUpdateLead) {
+      const at = new Date().toISOString();
+      const today = dayKeyFrom();
+      // All we know is that the app opened WhatsApp, not what got sent, so an open «واتساب» task
+      // due today or earlier is closed on that honest wording rather than a guessed outcome.
+      const dueTask = allTasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === 'whatsapp' && String(t.dueAt || '').slice(0, 10) <= today);
+      const contactPatch = firstContactPatch(lead, at) || { lastActivityAt: at };
+      onUpdateLead(lead.id, { ...contactPatch, _logAction: dueTask ? `تواصل بالواتساب — اتقفلت مهمة: ${dueTask.title}` : 'تواصل بالواتساب' }, lead.version);
+      if (dueTask) updateTask(dueTask.id, completion({ uid: currentUser?.uid, name: userDisplayName(currentUser) }));
+    }
     // An owner gets an owner's message for his stage (valuation, exclusive contract…); a buyer gets a
     // buyer's message for his own stage (shortlist, viewing, negotiation…), not one flat request wording
     const text = isSellerLead(lead)
