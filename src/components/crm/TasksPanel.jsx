@@ -1244,12 +1244,17 @@ export default function TasksPanel({
     }
   };
 
+  // All the app knows is that it opened the dialer, not what was said, so an open «اتصال» task due today or
+  // earlier is closed on that honest wording rather than a guessed outcome.
   const call = (lead) => {
     auditContactUse(lead, 'call');
     if (!onUpdateLead) return;
     const at = new Date().toISOString();
+    const today = dayKeyFrom();
+    const dueTask = tasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === 'call' && String(t.dueAt || '').slice(0, 10) <= today);
     const patch = firstContactPatch(lead, at) || { lastActivityAt: at };
-    onUpdateLead(lead.id, { ...patch, _logAction: 'اتصال بالعميل' }, lead.version);
+    onUpdateLead(lead.id, { ...patch, _logAction: dueTask ? `اتصال بالعميل — اتقفلت مهمة: ${dueTask.title}` : 'اتصال بالعميل' }, lead.version);
+    if (dueTask) updateTask(dueTask.id, completion(me));
   };
 
   const whatsapp = (lead) => { if (onWhatsApp) onWhatsApp(lead); };
