@@ -1240,6 +1240,7 @@
 }
 /* The filter lists sit side by side, each as wide as its words */
 .crm-layout .tk-panel .tk-filter-selects select.tk-select-filter { width: auto; min-width: 130px; }
+.tk-date-error { color: var(--ui-danger); font-size: var(--crm-text-xs); margin: 6px 0 0; }
 
 /* The «المتابعة» window: title, when, details, then the rest */
 .tk-form--quick { display: flex; flex-direction: column; }

@@ -34,6 +34,19 @@ export function sellersOf(members = []) {
 }
 
 /**
+ * `sellers`, with anyone piling up critical overdue tasks (settings/automation.slaLockedUids, kept by
+ * api/_job-reminders.js's SLA check) taken out of the round-robin — a new client never lands on someone already
+ * behind on 3+ urgent ones. Never empties the pool: if excluding them would leave nobody, the lock is ignored for
+ * this assignment rather than leaving the client with no one at all.
+ */
+export function withoutLocked(sellers = [], lockedUids = []) {
+  if (!lockedUids.length) return sellers;
+  const locked = new Set(lockedUids);
+  const left = sellers.filter((m) => !locked.has(m.uid));
+  return left.length ? left : sellers;
+}
+
+/**
  * How loaded a salesperson is: their open clients, and the clients still waiting for a first reply count three
  * times as much (a person with five untouched clients is busier than one with five clients being worked).
  * `open` = open clients, `fresh` = those still in the «new» stage.

@@ -130,10 +130,11 @@ export function reportStore(sa) {
       const days = [...before, target];
       const optional = (p, fallback) => p.catch((err) => { console.warn('daily report: part skipped', err?.message); return fallback; });
 
-      const [leads, properties, demands, remoteInspections, tradeIns, intents, errors, dailyDocs, propertyStats, notify, areas] = await Promise.all([
+      const [leads, tasks, properties, demands, remoteInspections, tradeIns, intents, errors, dailyDocs, propertyStats, notify, areas] = await Promise.all([
         list('leads', ['createdAt', 'timestamp', 'status', 'type', 'source', 'utmSource', 'landingPage', 'notes', 'area', 'details', 'propertyId',
           'assignedTo', 'firstContactedAt', 'lastContactedAt', 'lastActivityAt', 'updatedAt', 'stageHistory', 'closedAt', 'lostAt', 'statusUpdatedAt', 'lastStatusUpdate', 'utmCampaign', 'marketingAttribution', 'nextFollowUpAt', 'followUp',
-          'isArchived', 'isDeleted', 'lostReason']),
+          'isArchived', 'isDeleted', 'lostReason', 'budget', 'dealValue']),
+        optional(list('crm_tasks', ['title', 'status', 'dueAt', 'leadId', 'priority', 'assigneeUid', 'assigneeName'], 3000), []),
         optional(list('properties', ['title_ar', 'type', 'price', 'size', 'areaKey', 'area', 'status', 'isDeleted', 'isArchived', 'createdAt']), []),
         optional(since('demands', weekStart), []),
         optional(since('remote_inspections', weekStart), []),
@@ -151,6 +152,7 @@ export function reportStore(sa) {
       const ms = (v) => Date.parse(v || '') || 0;
       return {
         leads,
+        tasks,
         properties,
         demands,
         remoteInspections,

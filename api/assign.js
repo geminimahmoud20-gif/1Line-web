@@ -13,7 +13,7 @@
 // =============================================================
 import { SignJWT, importPKCS8 } from 'jose';
 import { teamStore, staffRegistry, accessStore } from './_team-core.js';
-import { eligible, sellersOf, chooseSeller, ownerFields, loadOf, OPEN_STAGES, MAX_OPEN_COUNT } from './_assign-core.js';
+import { eligible, sellersOf, withoutLocked, chooseSeller, ownerFields, loadOf, OPEN_STAGES, MAX_OPEN_COUNT } from './_assign-core.js';
 import { lookupReturning, withContact } from './_returning-core.js';
 import { mergeIntoOpen, plain } from './_merge-run.js';
 import { createRateLimiter, clientIp } from './_rate-limit.js';
@@ -117,7 +117,7 @@ export async function assignLead({ sa, id, merged = false, unitAgent = '' }) {
 
   const store = teamStore(auth, staffRegistry(fs), accessStore(fs), fs);
   const [members, config] = await Promise.all([store.listMembers(), store.getAccess()]);
-  const sellers = sellersOf(members);
+  const sellers = withoutLocked(sellersOf(members), Array.isArray(flags.slaLockedUids) ? flags.slaLockedUids : []);
   if (!sellers.length) return { assigned: false, reason: 'no-sellers', ...now() };
 
   // Each person's load (open clients, the untouched ones counting extra). A COUNT query bills one read per

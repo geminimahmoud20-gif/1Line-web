@@ -36,7 +36,7 @@
 import webpush from 'web-push';
 import { digestFor, endOfDayIso, shouldSend } from '../src/utils/reminderDigest.js';
 import { dueSoonFor, taskAlertPayload } from '../src/utils/nextStep.js';
-import { assignmentPayload, autoCompletion, tasksOfEndedLeads } from '../src/utils/tasks.js';
+import { assignmentPayload, autoCompletion, tasksOfEndedLeads, checkSlaEscalations, slaEscalationPayload } from '../src/utils/tasks.js';
 import { isSignupOnly } from '../src/utils/crmLeadViews.js';
 import { cadenceTasks, cadenceToStop, leadsNeedingCadence } from '../src/utils/followUpCadence.js';
 import { freshListings, matchAlerts, matchAlertPayload, freshBuyers, buyerMatchAlerts, buyerMatchAlertPayload, OPEN_BUYER_STAGES } from '../src/utils/matchAlerts.js';
@@ -125,9 +125,9 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
   // Server-side task cleanup: auto-close open tasks of closed or lost clients. It reads each task's client, so it runs with
   // the digest (about hourly), not every time
   const taskLeadIds = [...new Set(tasks.map((t) => t.leadId).filter(Boolean))];
+  let refLeads = [];
   if (digestHours && digestDue) autoCfg = (await db.doc('settings/automation').get()).data();
   if (digestHours && digestDue && taskLeadIds.length) {
-    const refLeads = [];
     for (let i = 0; i < taskLeadIds.length; i += 100) {
       const chunk = taskLeadIds.slice(i, i + 100).map((id) => db.doc(`leads/${id}`));
       const snaps = await db.getAll(...chunk);
@@ -146,6 +146,19 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
       tasks = tasks.filter((t) => !endedIds.has(t.id));
       log(`auto-closed ${ended.length} open task(s) of ended or answered leads${dryRun ? ' (dry-run)' : ''}`);
     }
+  }
+
+  // ── Task SLA escalations: a big-deal or urgent task overdue past its own threshold "locks" its owner out of new
+  // leads (settings/automation.slaLockedUids, read by api/assign.js) and the managers hear about it this run,
+  // instead of only seeing it if someone opens the team tasks view or the executive digest by hand.
+  let slaPayload = null;
+  if (digestHours && digestDue) {
+    const slaStatus = checkSlaEscalations(tasks, refLeads, nowMs);
+    if (!dryRun) await db.doc('settings/automation').set({ slaLockedUids: [...slaStatus.lockedAssignees] }, { merge: true });
+    if (slaStatus.criticalCount || slaStatus.lockedAssignees.size) {
+      log(`${slaStatus.criticalCount} critical task(s), ${slaStatus.lockedAssignees.size} assignee(s) now locked from new leads`);
+    }
+    slaPayload = slaEscalationPayload(slaStatus.escalatedTasks, new Map(refLeads.map((l) => [String(l.id), l])));
   }
 
   if (digestHours && digestDue) {
@@ -414,6 +427,10 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
 
     // 6. An exclusive agreement is about to end (managers only)
     if (member.manager) await sendOrKeep(exclusivePayload);
+
+    // 7. A task crossed into "critical" — a big-deal or urgent task overdue past its own threshold (managers only;
+    // the assignee already hears about their own overdue count in the digest line above)
+    if (member.manager) await sendOrKeep(slaPayload, { urgent: true });
 
     if (!dryRun && (subs.length !== data.subs.length || Object.keys(patch).length)) await doc.ref.update({ subs, ...patch });
   }

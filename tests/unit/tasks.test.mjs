@@ -161,7 +161,7 @@ test('editPatch validates like a new task', () => {
   const p = editPatch({ title: '  اتصل   بسعيد ', dueAt: '2026-11-15T10:30', priority: 'x', kind: 'call', note: 'ملاحظة' }, N2);
   assert.deepEqual([p.title, p.dueAt, p.priority, p.kind], ['اتصل بسعيد', '2026-11-15T10:30', 'normal', 'call']);
   assert.equal(editPatch({ title: 'a', dueAt: 'soon' }), null); // never without a date
-  assert.equal(editPatch({ title: 'a', dueAt: '2026-11-15' }).dueAt, '2026-11-15');
+  assert.equal(editPatch({ title: 'a', dueAt: '2026-11-15' }, N2).dueAt, '2026-11-15');
   assert.ok(TEMPLATES.every((t) => t.ar && t.kind && t.due) && SNOOZE_OPTIONS.length === 3);
 });
 
@@ -302,10 +302,21 @@ test('filterTasks\' area filter covers a main area\'s sub-areas, like the Kanban
 });
 
 test('editPatch carries the area the form was given, or clears it when left blank', () => {
-  const p = editPatch({ title: 'x', dueAt: '2026-11-14', priority: 'normal', kind: 'visit', note: '', area: 'd5' });
+  const p = editPatch({ title: 'x', dueAt: '2026-11-14', priority: 'normal', kind: 'visit', note: '', area: 'd5' }, NOW);
   assert.equal(p.area, 'd5');
-  const cleared = editPatch({ title: 'x', dueAt: '2026-11-14', priority: 'normal', kind: 'visit', note: '' });
+  const cleared = editPatch({ title: 'x', dueAt: '2026-11-14', priority: 'normal', kind: 'visit', note: '' }, NOW);
   assert.equal(cleared.area, '');
+});
+
+test('editPatch blocks moving the due date into the past, but not editing an already-late task\'s other fields', () => {
+  // Moving the date itself behind today is refused, the same rule a new task follows
+  assert.equal(editPatch({ title: 'x', dueAt: '2026-11-10', priority: 'normal', kind: 'call', note: '' }, NOW, '2026-11-15'), null);
+  // An already-overdue task (its own due date already in the past) can still be edited as long as the date is untouched
+  const kept = editPatch({ title: 'عنوان جديد', dueAt: '2026-11-01', priority: 'high', kind: 'call', note: '' }, NOW, '2026-11-01');
+  assert.equal(kept.title, 'عنوان جديد');
+  // Pushing it forward out of the past is fine (that is the normal «أجّلها» move)
+  const pushed = editPatch({ title: 'x', dueAt: '2026-11-20', priority: 'normal', kind: 'call', note: '' }, NOW, '2026-11-01');
+  assert.equal(pushed.dueAt, '2026-11-20');
 });
 
 test('resolveTaskArea resolves area from linked property, seller listing, lead inquiry, or text mention', () => {
@@ -336,4 +347,58 @@ test('resolveTaskArea resolves area from linked property, seller listing, lead i
   // 4. Task mentioning area in title
   const t4 = { id: 't4', title: 'معاينة شقة الكورنيش' };
   assert.equal(resolveTaskArea(t4, { getLead, properties, areas: [{ id: 'corniche', name_ar: 'الكورنيش' }] }), 'corniche');
+});
+
+import { archiveTaskPatch, isArchivedDone, taskEditLogText, taskDeleteLogText, DEFERRAL_REASONS, deferralDue, deferralLogText, checkSlaEscalations, slaEscalationPayload } from '../../src/utils/tasks.js';
+
+test('archiveTaskPatch closes a task as done-by-archive, not a real completion, and keeps how late it was', () => {
+  const task = { title: 'اتصال بالعميل', dueAt: '2026-11-10', note: 'ملاحظة' };
+  const p = archiveTaskPatch(task, { uid: 'u1' }, N2);
+  assert.equal(p.status, 'done');
+  assert.equal(p.doneBy, 'archived:u1');
+  assert.match(p.note, /متأخرة 3 يوم/);
+  assert.ok(isArchivedDone({ doneBy: p.doneBy }));
+  assert.ok(!isArchivedDone({ doneBy: 'u1' }));
+});
+
+test('taskEditLogText says what changed, in words, and nothing when only the note changed', () => {
+  const before = { title: 'اتصل بسعيد', dueAt: '2026-11-10', priority: 'normal' };
+  const dateChange = taskEditLogText(before, { dueAt: '2026-11-20' });
+  assert.match(dateChange, /2026-11-10.*2026-11-20/);
+  const priorityChange = taskEditLogText(before, { priority: 'high' });
+  assert.match(priorityChange, /عاجلة/);
+  assert.equal(taskEditLogText(before, { note: 'حاجة تانية' }), '');
+});
+
+test('taskDeleteLogText names the task and how late it was', () => {
+  assert.match(taskDeleteLogText({ title: 'اتصال', dueAt: '2026-11-10' }, N2), /اتصال.*متأخرة 3 يوم/);
+  assert.doesNotMatch(taskDeleteLogText({ title: 'اتصال', dueAt: '2026-11-20' }, N2), /متأخرة/);
+});
+
+test('a deferral («لسه ما نفذتهاش») pushes the task to tomorrow and logs its reason, without completing it', () => {
+  assert.ok(DEFERRAL_REASONS.length >= 3);
+  assert.equal(deferralDue({ dueAt: '2026-11-10' }, N2), '2026-11-14');
+  assert.match(deferralLogText('busy'), /لسه ما نُفّذتش/);
+  assert.match(deferralLogText('busy'), /كنت مشغول/);
+});
+
+test('slaEscalationPayload names buyer and owner tasks separately, and is null with nothing critical', () => {
+  const now = Date.parse('2026-12-20T12:00:00Z');
+  const tasks = [
+    { id: 'b1', leadId: 'B1', title: 'اتصال مشتري', priority: 'high', status: 'open', dueAt: '2026-12-18' },
+    { id: 's1', leadId: 'S1', title: 'اتصال مالك', priority: 'high', status: 'open', dueAt: '2026-12-18' }
+  ];
+  const leads = [
+    { id: 'B1', budget: 1000000 },
+    { id: 'S1', type: 'seller', details: { askingPrice: 1000000 } }
+  ];
+  const sla = checkSlaEscalations(tasks, leads, now);
+  assert.equal(sla.criticalCount, 2);
+  const leadsById = new Map(leads.map((l) => [String(l.id), l]));
+  const payload = slaEscalationPayload(sla.escalatedTasks, leadsById);
+  assert.match(payload.body, /شراء/);
+  assert.match(payload.body, /بيع/);
+  // deep-links straight into TasksPanel's existing critical-only filter, not just the tab
+  assert.equal(payload.url, '/crm?tab=tasks&sla=1');
+  assert.equal(slaEscalationPayload([], leadsById), null);
 });
