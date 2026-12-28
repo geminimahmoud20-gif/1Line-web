@@ -26,32 +26,44 @@ export function buyerMessages(lead = {}, { areaName = 'سوهاج', propTypeName
     {
       id: 'welcome',
       title: 'ترحيب بحساب جديد',
-      msg: `${hello} 🌿 نورت 1Line.\n${us}، وحبيت أرحب بحضرتك بعد ما فتحت حسابك على موقعنا.\nلو بتدور على شقة أو أرض أو محل، ابعتلي المنطقة والميزانية التقريبية بس، وأنا أرشحلك المناسب من غير لف.\nولو لسه بتتفرج، خد راحتك خالص، وأنا موجود وقت ما تحتاج.`
+      msg: `${hello} 🌿 نورت 1Line.\n${us}، وحبينا نرحب بحضرتك بعد ما فتحت حسابك على موقعنا.\nلو بتدور على شقة أو أرض أو محل، ابعتلنا المنطقة والميزانية التقريبية بس، وإحنا نرشحلك المناسب من غير لف.\nولو لسه بتتفرج، خد راحتك خالص، وإحنا موجودين وقت ما تحتاج.`
     },
     {
       id: 'wish',
       title: 'سجّل علشان يكلمنا',
-      msg: `${hello}، ${us}.\nوصلني إن حضرتك حبيت تكلمنا${about ? ` بخصوص «${about}»` : ''}، وأنا تحت أمرك.\nتحب أبعتلك التفاصيل هنا على واتساب، ولا أكلمك في وقت يناسبك؟`
+      msg: `${hello}، ${us}.\nوصلني إن حضرتك حبيت تكلمنا${about ? ` بخصوص «${about}»` : ''}، وإحنا تحت أمرك.\nتحب نبعتلك التفاصيل هنا على واتساب، ولا نكلمك في وقت يناسبك؟`
     },
     {
       id: 'discover',
       title: 'نعرف محتاج إيه',
-      msg: `${hello}، علشان ما أبعتش لحضرتك حاجات مش مناسبة، محتاج أعرف ٣ حاجات بس:\n١) شقة ولا أرض ولا محل؟\n٢) أنهي منطقة؟\n٣) الميزانية التقريبية كام؟\nرد بسطر واحد وأنا أرشحلك على أساسه.`
+      msg: `${hello}، علشان ما نبعتش لحضرتك حاجات مش مناسبة، محتاجين نعرف ٣ حاجات بس:\n١) شقة ولا أرض ولا محل؟\n٢) أنهي منطقة؟\n٣) الميزانية التقريبية كام؟\nرد بسطر واحد وإحنا نرشحلك على أساسه.`
     },
     {
       id: 'unit',
       title: 'سأل عن وحدة معينة',
-      msg: `${hello}، ${us}.\nبخصوص ${unit ? `«${unit}»` : `الوحدة اللي سألت عنها`}: أقدر أبعتلك السعر وطريقة السداد وصور أكتر، ونرتب معاينة على الطبيعة لو حابب.\nتحب نبدأ بإيه؟`
+      msg: `${hello}، ${us}.\nبخصوص ${unit ? `«${unit}»` : `الوحدة اللي سألت عنها`}: نقدر نبعتلك السعر وطريقة السداد وصور أكتر، ونرتب معاينة على الطبيعة لو حابب.\nتحب نبدأ بإيه؟`
     },
     {
       id: 'intro',
       title: 'ترحيب بطلب جديد',
-      msg: `${hello}، ${us}.\nطلبك وصلنا: ${propTypeName} في ${areaName}${budgetText(lead)}.\nعلشان أرشحلك الأنسب: الشرا للسكن ولا للاستثمار؟ ومحتاج تستلم إمتى؟`
+      msg: `${hello}، ${us}.\nطلبك وصلنا: ${propTypeName} في ${areaName}${budgetText(lead)}.\n${lead.type === 'investor'
+        ? 'علشان نرشحلك الأنسب: الأهم عند حضرتك عائد إيجار شهري ولا زيادة سعر على المدى؟ وناوي على المبلغ لمدة قد إيه؟'
+        : 'علشان نرشحلك الأنسب: الشرا للسكن ولا للاستثمار؟ ومحتاج تستلم إمتى؟'}`
     },
     {
       id: 'shortlist',
       title: 'ترشيحات مناسبة',
-      msg: `${hello}، راجعت طلبك (${propTypeName} في ${areaName}${budgetText(lead)}) وعندي ترشيحات حابب أعرضها على حضرتك.\nأبعتهالك هنا على واتساب ولا أشرحها في مكالمة ٥ دقايق؟`
+      msg: `${hello}، راجعنا طلبك (${propTypeName} في ${areaName}${budgetText(lead)}) وعندنا ترشيحات حابين نعرضها على حضرتك.\nنبعتهالك هنا على واتساب ولا نشرحها في مكالمة ٥ دقايق؟`
+    },
+    {
+      id: 'confirm',
+      title: 'تأكيد المعاينة',
+      msg: `${hello}، ${us}.\nبخصوص المعاينة اللي طلبتها${unit ? ` لـ«${unit}»` : ` في ${areaName}`}: محتاجين نأكد اليوم والساعة المناسبين ليك، ونبعتلك اللوكيشن. يناسبك إمتى؟`
+    },
+    {
+      id: 'reschedule',
+      title: 'اقتراح ميعاد تاني للمعاينة',
+      msg: `${hello}، لو ميعاد المعاينة مش مناسب ولا يهمك. تحب نخليها بكرة ولا آخر الأسبوع، الصبح ولا بعد العصر؟`
     },
     {
       id: 'viewing',
@@ -61,45 +73,51 @@ export function buyerMessages(lead = {}, { areaName = 'سوهاج', propTypeName
     {
       id: 'negotiate',
       title: 'متابعة بعد المعاينة',
-      msg: `${hello}، يا رب المعاينة تكون عجبتك.\nقولي بصراحة: إيه أكتر حاجة شدتك، وإيه اللي مقلقك؟ ولو السعر أو السداد محتاج كلام، أنا أتكلم مع المالك بالنيابة عنك.`
+      msg: `${hello}، يا رب المعاينة تكون عجبتك.\nقولنا بصراحة: إيه أكتر حاجة شدتك، وإيه اللي مقلقك؟ ولو السعر أو السداد محتاج كلام، إحنا نتكلم مع المالك بالنيابة عنك.`
     },
     {
       id: 'financing',
       title: 'طريقة السداد',
-      msg: `${hello}، لو طريقة السداد هي اللي موقفة القرار، قولي المقدم المناسب ليك والقسط اللي يريحك، وأنا أشوف مين من أصحاب الوحدات في ${areaName} يقبل بيه. وأي اتفاق بيتكتب في العقد.`
+      msg: `${hello}، لو طريقة السداد هي اللي موقفة القرار، قولنا المقدم المناسب ليك والقسط اللي يريحك، وإحنا نشوف مين من أصحاب الوحدات في ${areaName} يقبل بيه. وأي اتفاق بيتكتب في العقد.`
     },
     {
       id: 'closing',
       title: 'خطوات التعاقد',
-      msg: `${hello}، مبروك الاختيار مقدماً.\nعلشان نثبت الاتفاق محتاجين نراجع الأوراق ونحدد ميعاد التوقيع. يناسب حضرتك إمتى؟ وأنا أجهز لك قايمة المطلوب.`
+      msg: `${hello}، مبروك الاختيار مقدماً.\nعلشان نثبت الاتفاق محتاجين نراجع الأوراق ونحدد ميعاد التوقيع. يناسب حضرتك إمتى؟ ونجهز لك قايمة المطلوب.`
     },
     {
       id: 'thanks',
       title: 'شكر بعد الصفقة',
-      msg: `${hello}، ألف مبروك، وشكراً على ثقتك في 1Line.\nلو احتجت أي حاجة بعد الاستلام أنا موجود. ولو حد من معارفك بيدور على عقار، يشرفنا نخدمه بنفس الاهتمام.`
+      msg: `${hello}، ألف مبروك، وشكراً على ثقتك في 1Line.\nلو احتجت أي حاجة بعد الاستلام إحنا موجودين. ولو حد من معارفك بيدور على عقار، يشرفنا نخدمه بنفس الاهتمام.`
     },
     {
       id: 'followup',
       title: 'ما ردّش',
-      msg: `${hello}، حاولت أوصل لحضرتك ومحصلش نصيب، وما حبيتش أزعجك بمكالمات كتير.\nلو لسه مهتم، ابعتلي «أيوه» بس، أو قولي الوقت اللي يناسبك وأكلمك فيه.`
+      msg: `${hello}، حاولنا نوصل لحضرتك ومحصلش نصيب، وما حبيناش نزعجك بمكالمات كتير.\nلو لسه مهتم، ابعتلنا «أيوه» بس، أو قولنا الوقت اللي يناسبك ونكلمك فيه.`
     },
     {
       id: 'checkin',
       title: 'سكت من فترة',
       // Someone with no request is not told we will «update» one
       msg: isAccountLead(lead)
-        ? `${hello}، بطمن على حضرتك 🌿\nلو بتفكر في شقة أو أرض أو محل، قولي المنطقة والميزانية التقريبية وأنا أرشحلك المناسب. ولو مش دلوقتي، مفيش أي مشكلة.`
-        : `${hello}، بطمن على حضرتك 🌿\nلسه بتدور على ${propTypeName} في ${areaName}، ولا الخطة اتغيرت؟ لو الميزانية أو المنطقة اختلفت قولي، وأنا أحدث طلبك وأرشحلك على الجديد.`
+        ? `${hello}، بنطمن على حضرتك 🌿\nلو بتفكر في شقة أو أرض أو محل، قولنا المنطقة والميزانية التقريبية وإحنا نرشحلك المناسب. ولو مش دلوقتي، مفيش أي مشكلة.`
+        : `${hello}، بنطمن على حضرتك 🌿\nلسه بتدور على ${propTypeName} في ${areaName}، ولا الخطة اتغيرت؟ لو الميزانية أو المنطقة اختلفت قولنا، ونحدث طلبك ونرشحلك على الجديد.`
     },
     {
       id: 'reengage',
       title: 'إحياء عميل قديم',
-      msg: `${hello}، ${us}.\nفات وقت على آخر كلام بينا، والمعروض بيتغير. لو لسه فكرة الشرا عندك، ابعتلي ميزانيتك الحالية وأنا أشوفلك إيه المتاح دلوقتي، من غير أي التزام.`
+      msg: `${hello}، ${us}.\nفات وقت على آخر كلام بينا، والمعروض بيتغير. لو لسه فكرة الشرا عندك، ابعتلنا ميزانيتك الحالية ونشوفلك إيه المتاح دلوقتي، من غير أي التزام.`
     }
   ];
-  if (!isAccountLead(lead)) return all.filter((m) => !['welcome', 'wish', 'discover'].includes(m.id) && (m.id !== 'unit' || unit));
+  if (!isAccountLead(lead)) {
+    return all.filter((m) => !['welcome', 'wish', 'discover'].includes(m.id) && (m.id !== 'unit' || unit)
+      && (!['confirm', 'reschedule'].includes(m.id) || askedViewing(lead)));
+  }
   return all.filter((m) => ['welcome', 'wish', 'discover', 'followup', 'checkin'].includes(m.id));
 }
+
+const askedViewing = (lead) => ['viewing_request', 'visit'].includes(lead.type) || Boolean(lead.details?.visitDate || lead.viewingPropertyId);
+const cairoDay = (now) => new Date(now).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
 /** Which message fits this client now */
 export function buyerScenario(lead = {}, now = Date.now()) {
@@ -113,8 +131,11 @@ export function buyerScenario(lead = {}, now = Date.now()) {
   if (silence === 'quiet') return 'checkin';
   if (isAccountLead(lead)) {
     if (lead.firstContactedAt || lead.lastContactedAt || status !== 'new') return 'discover';
-    return WANTED_CONTACT.test(String(lead.notes || '')) || Number(lead.requestCount) > 1 ? 'wish' : 'welcome';
+    return WANTED_CONTACT.test(String(lead.notes || '')) || Number(lead.requestCount) > 1 || lead.lastWhatsAppAt ? 'wish' : 'welcome';
   }
+  // A viewing still ahead is confirmed before anything else
+  const visit = String(lead.siteVisit?.visitDate || lead.details?.visitDate || '');
+  if ((status === 'new' || status === 'contacted') && askedViewing(lead) && (!visit || visit >= cairoDay(now))) return 'confirm';
   if (status === 'site_visit') return 'viewing';
   if (status === 'contacted') return 'shortlist';
   if (status === 'new') return String(lead.propertyTitle || '').trim() ? 'unit' : 'intro';

@@ -57,3 +57,21 @@ test('the sender signs with an Arabic name, never a login taken from an e-mail',
   assert.match(buyerMessages({ name: 'عبد الرحمن علي', type: 'account' }, { agentName: 'سارة' })[0].msg, /يا عبد الرحمن.*[\s\S]*أنا سارة من فريق 1Line/);
   assert.ok(!buyerMessages({ type: 'account' }, { agentName: 'sara.team22' })[0].msg.includes('sara'));
 });
+
+test('titles stay with their name, and a placeholder is not a name', () => {
+  const hello = (name) => buyerMessages({ name })[0].msg.split('،')[0].replace(' 🌿', '');
+  assert.match(hello('د. محمود الباز'), /يا د\. محمود/);
+  assert.match(hello('الحاج محمد علي'), /يا الحاج محمد/);
+  assert.match(hello('م/ أحمد'), /يا م\/ أحمد/);
+  assert.match(hello('عميل واتساب'), /^أهلاً بحضرتك$/);
+});
+
+test('a viewing ahead is confirmed; a client who wrote back is not treated as silent', () => {
+  const now = Date.parse('2026-12-28T10:00:00Z');
+  const at = (lead) => buyerMessageFor(lead, {}, now).id;
+  assert.equal(at({ type: 'viewing_request', status: 'new', details: { visitDate: '2026-12-30' } }), 'confirm');
+  assert.equal(at({ type: 'viewing_request', status: 'negotiating' }), 'negotiate');
+  assert.equal(at({ status: 'contacted', outcomes: [{ id: 'no_answer', at: '2026-12-26T10:00:00Z' }], lastWhatsAppAt: '2026-12-27T10:00:00Z' }), 'shortlist');
+  assert.equal(at({ type: 'account', status: 'new', lastWhatsAppAt: '2026-12-27T10:00:00Z' }), 'wish');
+  assert.match(buyerMessageFor({ type: 'investor', status: 'new' }, {}, now).msg, /عائد إيجار/);
+});

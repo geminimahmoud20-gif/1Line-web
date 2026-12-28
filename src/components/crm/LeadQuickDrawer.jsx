@@ -55,16 +55,9 @@ import usePlatformAccounts from '../../hooks/usePlatformAccounts';
 import { accountStatus } from '../../utils/platformAccounts';
 import { attentionOf, nextStepFor as stepFor } from '../../utils/dealSignals';
 import { clientRoleOf, missingFor } from '../../utils/clientRole';
-import { ownerMessages, ownerMessageFor } from '../../utils/ownerMessages';
-import { buyerMessages, buyerMessageFor } from '../../utils/buyerMessages';
+import { clientMessages } from '../../utils/clientMessage';
 import { stageSinceMs, toMs, daysLabel, shortMoney } from '../../utils/pipelineCards';
 import { isActiveListing } from '../../utils/listingDedupe';
-
-/** The message that fits this client now, first and marked; the others follow */
-const fitFirst = (all, fit, isAr) => [
-  { ...fit, title: `${fit.title} · ${isAr ? 'المناسبة دلوقتي' : 'suggested'}` },
-  ...all.filter((m) => m.id !== fit.id)
-];
 
 const SHORT_STEPPER_LABELS = {
   seller: {
@@ -590,41 +583,16 @@ export default function LeadQuickDrawer({
   // Live list; an id no longer in it shows as «منطقة محذوفة», not a code. A client with no area is just «سوهاج»
   const knownArea = placeNameOf(leadArea, areas);
   const areaName = leadArea === 'سوهاج' ? 'سوهاج' : leadArea === 'all' ? 'كل المناطق' : (knownArea || (areaListLoaded(areas) ? 'منطقة محذوفة' : 'سوهاج'));
-  const areaInMessage = leadArea !== 'all' && knownArea ? knownArea : 'سوهاج'; // never «منطقة محذوفة» to a client
   const rawPropType = lead.propertyType || lead.details?.propertyType;
   const propType = (!rawPropType || rawPropType === 'undefined' || rawPropType === 'null') ? 'عقار' : rawPropType;
   const propTypeName = PROPERTY_TYPES.find(p => p.id === propType)?.name_ar || (propType === 'undefined' ? 'عقار' : propType);
 
   const isSeller = sellerFile;
-  const isViewingRequest = lead.type === 'viewing_request' || lead.type === 'visit' || Boolean(lead.details?.visitDate) || Boolean(lead.viewingPropertyId);
 
-  let whatsappTemplates;
+  const whatsappTemplates = clientMessages(lead, { areas, agentName: userDisplayName(currentUser) })
+    .map((m, i) => (i ? m : { ...m, title: `${m.title} · ${isAr ? 'المناسبة دلوقتي' : 'suggested'}` }));
 
-  if (isSeller) {
-    // Owner wording and a default that follows the stage (utils/ownerMessages)
-    const ctx = { areaName: areaInMessage, propTypeName, agentName: userDisplayName(currentUser) };
-    whatsappTemplates = fitFirst(ownerMessages(lead, ctx), ownerMessageFor(lead, ctx), isAr);
-  } else if (isViewingRequest) {
-    whatsappTemplates = [
-      {
-        title: isAr ? 'تأكيد موعد المعاينة وإرسال اللوكيشن' : 'Confirm Viewing & Location',
-        msg: `أهلاً بك أستاذ ${lead.name}، بخصوص طلب معاينة العقار في ${areaInMessage}، يسعدنا تأكيد الموعد المناسب لحضرتك. مستشارك العقاري سيكون بانتظارك في الموقع، ونرسل لحضرتك اللوكيشن وتفاصيل النقطة المحددة.`
-      },
-      {
-        title: isAr ? 'اقتراح موعد بديل للمعاينة' : 'Reschedule / Alternative Slot',
-        msg: `مرحباً أستاذ ${lead.name}، نتواصل معك بخصوص معاينة ${propTypeName} في ${areaInMessage}. هل يناسبك ترتيب موعد غداً أو في نهاية الأسبوع في الفترة الصباحية أم المسائية؟`
-      },
-      {
-        title: isAr ? 'إرسال بروشور وتفاصيل الوحدة' : 'Send Brochure & Specs',
-        msg: `تحياتنا أستاذ ${lead.name}، تجد مرفقاً كافة تفاصيل ومواصفات العقار الذي طلبت معاينته في ${areaInMessage} مع خطة الأسعار وطرق السداد المتاحة.`
-      }
-    ];
-  } else {
-    // Buyer wording and a default that follows the stage, same as the owner side (utils/buyerMessages)
-    const ctx = { areaName: areaInMessage, propTypeName, agentName: userDisplayName(currentUser) };
-    whatsappTemplates = fitFirst(buyerMessages(lead, ctx), buyerMessageFor(lead, ctx), isAr);
-  }
-
+  const waWithMessage = `https://wa.me/${egWhatsapp}?text=${encodeURIComponent(whatsappTemplates[0].msg)}`;
   const score = leadScore(lead);
   const temperature = { hot: { ar: 'ساخن', en: 'Hot', tone: 'danger' }, warm: { ar: 'دافئ', en: 'Warm', tone: 'warning' }, cold: { ar: 'بارد', en: 'Cold', tone: 'info' } }[lead.temperature];
   const phoneText = formatPhoneNumber(lead.phone || lead.whatsapp) || '—';
@@ -733,7 +701,7 @@ export default function LeadQuickDrawer({
         footer={isPhone ? (
           <div className="crm-ld__bar">
             {hasRealPhone && <a href={`tel:${cleanPhone}`} onClick={handleCallClick} className="ui-btn ui-btn--primary"><Phone size={18} aria-hidden="true" />{isAr ? 'اتصال' : 'Call'}</a>}
-            {hasRealPhone && <a href={`https://wa.me/${egWhatsapp}`} target="_blank" rel="noopener noreferrer" onClick={handleWhatsAppClick} className="ui-btn ui-btn--secondary crm-ld__wa"><MessageSquare size={18} aria-hidden="true" />{isAr ? 'واتساب' : 'WhatsApp'}</a>}
+            {hasRealPhone && <a href={waWithMessage} target="_blank" rel="noopener noreferrer" onClick={handleWhatsAppClick} className="ui-btn ui-btn--secondary crm-ld__wa"><MessageSquare size={18} aria-hidden="true" />{isAr ? 'واتساب' : 'WhatsApp'}</a>}
             <Button variant="secondary" icon={<ClipboardCheck size={18} aria-hidden="true" />} onClick={goToOutcome}>{isAr ? 'النتيجة' : 'Result'}</Button>
           </div>
         ) : null}
@@ -744,7 +712,7 @@ export default function LeadQuickDrawer({
             isAr={isAr}
             phoneText={phoneText === '—' ? '' : phoneText}
             callHref={hasRealPhone ? `tel:${cleanPhone}` : ''}
-            waHref={hasRealPhone ? `https://wa.me/${egWhatsapp}` : ''}
+            waHref={hasRealPhone ? waWithMessage : ''}
             onCall={handleCallClick}
             onWhatsApp={handleWhatsAppClick}
             holder={cleanHolder}
