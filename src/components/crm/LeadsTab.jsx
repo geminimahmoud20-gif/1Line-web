@@ -3,6 +3,8 @@ import { ALL_STATUSES, STAGE_NAMES } from '../../utils/stages';
 import { Trash2, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown, Upload, Columns3, Rows3, CalendarClock } from 'lucide-react';
 import BulkTaskModal from './BulkTaskModal';
 import FollowUpModal from './FollowUpModal';
+import QuickFilters from './QuickFilters';
+import { NO_QUICK } from '../../utils/leadQuickFilters';
 import { userDisplayName } from '../../utils/assignees';
 import DeskOptions from './DeskOptions';
 import useTeamMembers from '../../hooks/useTeamMembers';
@@ -110,6 +112,9 @@ export default function LeadsTab({
   setLeadSort,
   canEdit = true,
   mayAssignTasks = false,
+  quick = NO_QUICK,
+  setQuick = null,
+  loadingAll = false,
   canExport = false,
   canClaimLead = () => false,
   canCloseDeals = true,
@@ -135,7 +140,7 @@ export default function LeadsTab({
   const mergePlans = useMemo(() => (mergeAllOpen ? planDuplicateMerges(leads) : []), [mergeAllOpen, leads]);
 
   // A new filter, search or order starts from the first page again
-  const listKey = [leadFilter, temperatureFilter, sourceFilter, dateFilter, areaFilter, ownerFilter, searchQuery, leadSort].join('|');
+  const listKey = [leadFilter, temperatureFilter, sourceFilter, dateFilter, areaFilter, ownerFilter, searchQuery, leadSort, ...Object.values(quick)].join('|');
   const [pagedKey, setPagedKey] = useState(listKey);
   if (pagedKey !== listKey) { setPagedKey(listKey); setPageLimit(PAGE_SIZE); }
 
@@ -331,7 +336,7 @@ export default function LeadsTab({
       : (isAr ? 'مفيش عميل بالاسم أو الرقم ده' : 'No client matches'), res.leads.length ? 'success' : 'info');
   };
 
-  const hasActiveFilters = (ownerFilter && ownerFilter !== 'all') || leadFilter !== 'all' || temperatureFilter !== 'all' || (sourceFilter && sourceFilter !== 'all') || (dateFilter && dateFilter !== 'all') || (areaFilter && areaFilter !== 'all') || Boolean(searchQuery);
+  const hasActiveFilters = (ownerFilter && ownerFilter !== 'all') || leadFilter !== 'all' || temperatureFilter !== 'all' || (sourceFilter && sourceFilter !== 'all') || (dateFilter && dateFilter !== 'all') || (areaFilter && areaFilter !== 'all') || Boolean(searchQuery) || Object.values(quick).some(Boolean);
   // Dropdown filters set (the views row and search show their own state)
   const activeFilterCount = [ownerFilter && ownerFilter !== 'all', temperatureFilter !== 'all', sourceFilter && sourceFilter !== 'all', dateFilter && dateFilter !== 'all', areaFilter && areaFilter !== 'all'].filter(Boolean).length;
   const resetFilters = () => {
@@ -342,6 +347,7 @@ export default function LeadsTab({
     setAreaFilter?.('all');
     setOwnerFilter?.('all');
     setSearchQuery?.('');
+    setQuick?.(NO_QUICK);
   };
   const [showFilters, setShowFilters] = useState(false);
   // Who holds the clients: the owner filter's options, with how many open clients each has
@@ -706,6 +712,7 @@ export default function LeadsTab({
           />
         </div>
       </div>
+      {setQuick && <QuickFilters quick={quick} setQuick={setQuick} sort={leadSort} setSort={setLeadSort} loading={loadingAll} isAr={isAr} />}
       <div className="crm-leads__views" role="group" aria-label={isAr ? 'عرض العملاء' : 'Client views'}>
         <Chip pressed={leadFilter === 'all'} count={real('open', counts.all)} onClick={() => setLeadFilter('all')}>{isAr ? 'الكل' : 'All'}</Chip>
         {(counts.replied > 0 || leadFilter === 'replied') && <Chip pressed={leadFilter === 'replied'} count={shown(counts.replied)} onClick={() => setLeadFilter('replied')}>{isAr ? 'بعتوا ومستنيين رد' : 'Wrote, waiting'}</Chip>}

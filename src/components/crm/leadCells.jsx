@@ -7,6 +7,7 @@ import { assigneeLabel, assigneeValue } from '../../utils/assignees';
 import { VIEWING_SLOTS } from '../../config/siteConfig';
 import { requestKind } from '../../utils/clientFile';
 import { campaignLabel, formatFollowUp } from '../../utils/crmLabels';
+import { outcomesOf } from '../../utils/stageGate';
 import {
   LEAD_SOURCES, LOST_REASONS, awaitingReplyMs, escalationLevel, isReplyLate, getLeadVisitDate, getLeadVisitSlot, isDueToday, isOverdue, leadCampaign, leadCreatedMs,
   leadSourceKey, localDayKey, responseSlaMs, waitingMs
@@ -86,7 +87,7 @@ export function VisitBadge({ lead, now, isAr }) {
 
 // A brand-new client starts with this placeholder note; once he has clearly moved past «new», it no longer
 // means anything (he was long since contacted) and must not be shown as if it were still true.
-const isStalePendingContact = (lead) => lead.followUp === 'Pending Contact' && !lead.nextActionNote && lead.status && lead.status !== 'new';
+const isStalePendingContact = (lead) => lead.followUp === 'Pending Contact' && !lead.nextActionNote && ((lead.status && lead.status !== 'new') || outcomesOf(lead).length > 0);
 
 /** Is there anything for NextStep to say */
 export const hasNextStep = (lead, task, now, isAr) => Boolean(task || lead.nextFollowUpAt || isOverdue(lead, localDayKey(now)) || (!isStalePendingContact(lead) && formatFollowUp(lead.nextActionNote || lead.followUp, isAr)));
