@@ -1,6 +1,8 @@
 import { useLeadCounts } from '../../hooks/useLeadCounts';
 import { ALL_STATUSES, STAGE_NAMES } from '../../utils/stages';
-import { Trash2, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown, Upload, Columns3, Rows3 } from 'lucide-react';
+import { Trash2, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown, Upload, Columns3, Rows3, CalendarClock } from 'lucide-react';
+import BulkTaskModal from './BulkTaskModal';
+import { userDisplayName } from '../../utils/assignees';
 import DeskOptions from './DeskOptions';
 import useTeamMembers from '../../hooks/useTeamMembers';
 import OwnerPerformance from './OwnerPerformance';
@@ -299,6 +301,12 @@ export default function LeadsTab({
   const [importOpen, setImportOpen] = useState(false);
   const { leadsHasMore, loadMoreLeads, searchAllLeads } = useProperties();
   const { currentUser } = useAuth();
+  const me = useMemo(() => ({ uid: currentUser?.uid, name: userDisplayName(currentUser) }), [currentUser]);
+  const [bulkTaskOpen, setBulkTaskOpen] = useState(false);
+  const selectedLeadsFull = useMemo(
+    () => leads.filter((l) => visibleSelectedIds.includes(l.id)),
+    [leads, visibleSelectedIds]
+  );
   // People on the team, for «المسؤول» by name (falls back to the names already holding leads)
   const teamMembers = useTeamMembers(leads);
   const [serverSearching, setServerSearching] = useState(false);
@@ -491,6 +499,18 @@ export default function LeadsTab({
           onClose={() => setImportOpen(false)}
         />
       )}
+      <BulkTaskModal
+        open={bulkTaskOpen}
+        onClose={() => setBulkTaskOpen(false)}
+        isAr={isAr}
+        leads={selectedLeadsFull}
+        allTasks={allTasks}
+        me={me}
+        members={teamMembers}
+        canAssign={canEdit}
+        triggerToast={triggerToast}
+        onDone={() => setSelectedLeadIds([])}
+      />
       <PageHeader
         title={isAr ? 'العملاء' : 'Clients'}
         description={isAr ? `ظاهر ${filteredLeads.length} من ${real('open', counts.all)} عميل${leadsHasMore ? ` · محمّل أحدث ${leads.length}` : ''}` : `${filteredLeads.length} of ${real('open', counts.all)} clients${leadsHasMore ? ` · newest ${leads.length} loaded` : ''}`}
@@ -796,6 +816,11 @@ export default function LeadsTab({
                 { value: 'cold', label: isAr ? 'بارد' : 'Cold' }
               ]}
             />
+          )}
+          {canEdit && (
+            <Button variant="secondary" size="sm" icon={<CalendarClock size={16} aria-hidden="true" />} onClick={() => setBulkTaskOpen(true)}>
+              {isAr ? 'مهمة جماعية' : 'Bulk task'}
+            </Button>
           )}
           {canExport && (
             <ExportMenu
