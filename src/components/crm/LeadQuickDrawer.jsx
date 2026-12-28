@@ -55,10 +55,16 @@ import usePlatformAccounts from '../../hooks/usePlatformAccounts';
 import { accountStatus } from '../../utils/platformAccounts';
 import { attentionOf, nextStepFor as stepFor } from '../../utils/dealSignals';
 import { clientRoleOf, missingFor } from '../../utils/clientRole';
-import { ownerMessages } from '../../utils/ownerMessages';
-import { buyerMessages } from '../../utils/buyerMessages';
+import { ownerMessages, ownerMessageFor } from '../../utils/ownerMessages';
+import { buyerMessages, buyerMessageFor } from '../../utils/buyerMessages';
 import { stageSinceMs, toMs, daysLabel, shortMoney } from '../../utils/pipelineCards';
 import { isActiveListing } from '../../utils/listingDedupe';
+
+/** The message that fits this client now, first and marked; the others follow */
+const fitFirst = (all, fit, isAr) => [
+  { ...fit, title: `${fit.title} · ${isAr ? 'المناسبة دلوقتي' : 'suggested'}` },
+  ...all.filter((m) => m.id !== fit.id)
+];
 
 const SHORT_STEPPER_LABELS = {
   seller: {
@@ -596,7 +602,8 @@ export default function LeadQuickDrawer({
 
   if (isSeller) {
     // Owner wording and a default that follows the stage (utils/ownerMessages)
-    whatsappTemplates = ownerMessages(lead, { areaName: areaInMessage, propTypeName });
+    const ctx = { areaName: areaInMessage, propTypeName, agentName: userDisplayName(currentUser) };
+    whatsappTemplates = fitFirst(ownerMessages(lead, ctx), ownerMessageFor(lead, ctx), isAr);
   } else if (isViewingRequest) {
     whatsappTemplates = [
       {
@@ -614,7 +621,8 @@ export default function LeadQuickDrawer({
     ];
   } else {
     // Buyer wording and a default that follows the stage, same as the owner side (utils/buyerMessages)
-    whatsappTemplates = buyerMessages(lead, { areaName: areaInMessage, propTypeName });
+    const ctx = { areaName: areaInMessage, propTypeName, agentName: userDisplayName(currentUser) };
+    whatsappTemplates = fitFirst(buyerMessages(lead, ctx), buyerMessageFor(lead, ctx), isAr);
   }
 
   const score = leadScore(lead);

@@ -5,7 +5,7 @@ import { buyerMessages, buyerMessageFor } from '../../src/utils/buyerMessages.js
 test('buyer messages are about buying, never about selling', () => {
   const lead = { name: 'سامي', budget: '2,500,000' };
   const all = buyerMessages(lead, { areaName: 'سوهاج الجديدة', propTypeName: 'شقة' });
-  assert.deepEqual(all.map((m) => m.id), ['intro', 'shortlist', 'viewing', 'financing', 'negotiate', 'closing', 'thanks', 'followup']);
+  assert.deepEqual(all.map((m) => m.id), ['intro', 'shortlist', 'viewing', 'negotiate', 'financing', 'closing', 'thanks', 'followup', 'checkin', 'reengage']);
   for (const m of all) {
     assert.ok(m.msg.includes('سامي'), m.id);
   }
@@ -27,7 +27,33 @@ test('the default message follows the stage of the deal', () => {
   assert.equal(at('closed'), 'thanks');
 });
 
-test('a lead gone quiet (lost / inactive / no status) gets a follow-up, not a mid-deal message', () => {
-  assert.equal(buyerMessageFor({ name: 'س', status: 'lost' }).id, 'followup');
-  assert.equal(buyerMessageFor({ name: 'س', status: 'inactive' }).id, 'followup');
+test('a lead gone quiet (lost / inactive / no status) is written to again, not a mid-deal message', () => {
+  assert.equal(buyerMessageFor({ name: 'س', status: 'lost' }).id, 'reengage');
+  assert.equal(buyerMessageFor({ name: 'س', status: 'inactive' }).id, 'reengage');
+});
+
+test('a sign-up with no request is welcomed, and is never told about a request they did not make', () => {
+  const lead = { name: 'منى حسن', type: 'account', status: 'new', notes: 'سجّل حساب عميل على الموقع.' };
+  const all = buyerMessages(lead);
+  assert.deepEqual(all.map((m) => m.id), ['welcome', 'wish', 'discover', 'followup', 'checkin']);
+  assert.equal(buyerMessageFor(lead).id, 'welcome');
+  assert.match(buyerMessageFor(lead).msg, /يا منى/);
+  for (const m of all) assert.ok(!m.msg.includes('طلبك'), m.id);
+});
+
+test('one who signed up to talk, one who asked about a unit, no answer, and a quiet week each get their own', () => {
+  const now = Date.parse('2026-12-28T10:00:00Z');
+  const at = (lead) => buyerMessageFor(lead, {}, now);
+  const wish = at({ type: 'account', status: 'new', notes: 'كان عايز يكلمنا واتساب عن «شقة الكوثر». عنده حساب على الموقع.' });
+  assert.equal(wish.id, 'wish');
+  assert.match(wish.msg, /«شقة الكوثر»/);
+  assert.equal(at({ status: 'new', propertyTitle: 'محل شارع 15' }).id, 'unit');
+  assert.equal(at({ status: 'contacted', outcomes: [{ id: 'no_answer', at: '2026-12-27T10:00:00Z' }] }).id, 'followup');
+  assert.equal(at({ status: 'contacted', lastContactedAt: '2026-12-10T10:00:00Z' }).id, 'checkin');
+  assert.equal(at({ status: 'contacted', lastContactedAt: '2026-12-27T10:00:00Z' }).id, 'shortlist');
+});
+
+test('the sender signs with an Arabic name, never a login taken from an e-mail', () => {
+  assert.match(buyerMessages({ name: 'عبد الرحمن علي', type: 'account' }, { agentName: 'سارة' })[0].msg, /يا عبد الرحمن.*[\s\S]*أنا سارة من فريق 1Line/);
+  assert.ok(!buyerMessages({ type: 'account' }, { agentName: 'sara.team22' })[0].msg.includes('sara'));
 });

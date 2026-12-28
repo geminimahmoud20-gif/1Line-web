@@ -270,7 +270,7 @@ export function isAccountLead(l = {}) {
 }
 
 // What the sign-up's note says when it was made to call or message us (context/ClientAuthContext)
-const WANTED_CONTACT = /كان عايز (يتصل بينا|يكلمنا)/;
+export const WANTED_CONTACT = /كان عايز (يتصل بينا|يكلمنا)/;
 
 /**
  * Someone who only opened an account: they asked for nothing, did not ask to call or message us, and nobody has

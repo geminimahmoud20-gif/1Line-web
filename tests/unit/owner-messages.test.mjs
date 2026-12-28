@@ -5,7 +5,7 @@ import { ownerMessages, ownerMessageFor } from '../../src/utils/ownerMessages.js
 test('owner messages are about selling, never about buying', () => {
   const lead = { name: 'سامي', type: 'seller', details: { sellerRole: 'owner', size: 120 } };
   const all = ownerMessages(lead, { areaName: 'سوهاج الجديدة', propTypeName: 'شقة' });
-  assert.deepEqual(all.map((m) => m.id), ['intro', 'valuation', 'exclusive', 'price', 'buyers', 'docs', 'decline']);
+  assert.deepEqual(all.map((m) => m.id), ['intro', 'valuation', 'exclusive', 'price', 'buyers', 'docs', 'followup', 'checkin', 'decline']);
   for (const m of all) {
     assert.ok(m.msg.includes('سامي'), m.id);
     assert.ok(!/وحدات مميزة|قائمة وحدات|ميزانيتك|اشتري/.test(m.msg), m.id);
@@ -25,4 +25,7 @@ test('the default message follows the stage of the sale', () => {
   assert.equal(at('contacted'), 'valuation');
   assert.equal(at('site_visit'), 'exclusive');
   assert.equal(at('negotiating'), 'buyers');
+  assert.equal(at('lost'), 'checkin');
+  const noAnswer = { name: 'س', type: 'seller', status: 'contacted', outcomes: [{ id: 'no_answer', at: '2026-12-27T10:00:00Z' }] };
+  assert.equal(ownerMessageFor(noAnswer).id, 'followup');
 });

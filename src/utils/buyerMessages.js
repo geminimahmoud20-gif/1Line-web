@@ -1,10 +1,12 @@
 // =============================================================
 //  WhatsApp messages for a buyer client (someone looking to buy or rent a unit).
 //  Symmetric to utils/ownerMessages.js: one richer list for the client file and the pipeline card,
-//  with a default that follows the stage of the deal instead of three fixed, stage-blind messages.
+//  with a default that follows what this client did (signed up only, asked to talk, asked about a unit,
+//  went quiet…) and the stage of the deal. Nothing here promises a price, a date or a unit we may not have.
 //  Pure: tests/unit/buyer-messages.test.mjs
 // =============================================================
-import { parseMoney } from './crmLeadViews.js';
+import { parseMoney, isAccountLead, WANTED_CONTACT } from './crmLeadViews.js';
+import { helloTo, fromUs, silenceOf } from './messageContext.js';
 
 const budgetText = (lead) => {
   const n = parseMoney(lead?.budget) || parseMoney(lead?.details?.budget);
@@ -12,59 +14,114 @@ const budgetText = (lead) => {
 };
 
 /**
- * [{ id, title, msg }]. ctx: { areaName, propTypeName }.
+ * [{ id, title, msg }]. ctx: { areaName, propTypeName, agentName }.
+ * A sign-up with no request gets only the messages that fit someone who has asked for nothing yet.
  */
-export function buyerMessages(lead = {}, { areaName = 'سوهاج', propTypeName = 'عقار' } = {}) {
-  const name = lead.name || 'العميل الكريم';
-  const hello = `أهلاً بك أستاذ ${name}`;
-  return [
+export function buyerMessages(lead = {}, { areaName = 'سوهاج', propTypeName = 'عقار', agentName = '' } = {}) {
+  const hello = helloTo(lead);
+  const us = fromUs(agentName);
+  const unit = String(lead.propertyTitle || '').trim();
+  const about = /عن «([^»]+)»/.exec(String(lead.notes || ''))?.[1] || unit;
+  const all = [
+    {
+      id: 'welcome',
+      title: 'ترحيب بحساب جديد',
+      msg: `${hello} 🌿 نورت 1Line.\n${us}، وحبيت أرحب بحضرتك بعد ما فتحت حسابك على موقعنا.\nلو بتدور على شقة أو أرض أو محل، ابعتلي المنطقة والميزانية التقريبية بس، وأنا أرشحلك المناسب من غير لف.\nولو لسه بتتفرج، خد راحتك خالص، وأنا موجود وقت ما تحتاج.`
+    },
+    {
+      id: 'wish',
+      title: 'سجّل علشان يكلمنا',
+      msg: `${hello}، ${us}.\nوصلني إن حضرتك حبيت تكلمنا${about ? ` بخصوص «${about}»` : ''}، وأنا تحت أمرك.\nتحب أبعتلك التفاصيل هنا على واتساب، ولا أكلمك في وقت يناسبك؟`
+    },
+    {
+      id: 'discover',
+      title: 'نعرف محتاج إيه',
+      msg: `${hello}، علشان ما أبعتش لحضرتك حاجات مش مناسبة، محتاج أعرف ٣ حاجات بس:\n١) شقة ولا أرض ولا محل؟\n٢) أنهي منطقة؟\n٣) الميزانية التقريبية كام؟\nرد بسطر واحد وأنا أرشحلك على أساسه.`
+    },
+    {
+      id: 'unit',
+      title: 'سأل عن وحدة معينة',
+      msg: `${hello}، ${us}.\nبخصوص ${unit ? `«${unit}»` : `الوحدة اللي سألت عنها`}: أقدر أبعتلك السعر وطريقة السداد وصور أكتر، ونرتب معاينة على الطبيعة لو حابب.\nتحب نبدأ بإيه؟`
+    },
     {
       id: 'intro',
-      title: 'ترحيب واستكشاف الاحتياج',
-      msg: `${hello}، معك فريق 1Line Solutions للاستشارات العقارية بسوهاج. نتابع طلبك بخصوص ${propTypeName} في منطقة ${areaName}${budgetText(lead)}. هل يناسبك اتصال سريع لمناقشة أفضل الخيارات المتاحة حالياً؟`
+      title: 'ترحيب بطلب جديد',
+      msg: `${hello}، ${us}.\nطلبك وصلنا: ${propTypeName} في ${areaName}${budgetText(lead)}.\nعلشان أرشحلك الأنسب: الشرا للسكن ولا للاستثمار؟ ومحتاج تستلم إمتى؟`
     },
     {
       id: 'shortlist',
-      title: 'عرض قائمة وحدات مطابقة',
-      msg: `${hello}، جهّزنا لحضرتك قائمة وحدات مفحوصة قانونياً ومطابقة لطلبك في ${areaName}${budgetText(lead)}. حابب نبعتلك التفاصيل على واتساب ولا نرتب اتصال؟`
+      title: 'ترشيحات مناسبة',
+      msg: `${hello}، راجعت طلبك (${propTypeName} في ${areaName}${budgetText(lead)}) وعندي ترشيحات حابب أعرضها على حضرتك.\nأبعتهالك هنا على واتساب ولا أشرحها في مكالمة ٥ دقايق؟`
     },
     {
       id: 'viewing',
-      title: 'دعوة لمعاينة ميدانية',
-      msg: `أستاذ ${name} العزيز، يسعدنا ترتيب موعد معاينة ميدانية لوحدات ${propTypeName} في ${areaName} بصحبة مستشارك العقاري في الموعد الذي يناسبك.`
-    },
-    {
-      id: 'financing',
-      title: 'عروض وتسهيلات سداد',
-      msg: `تحياتنا أستاذ ${name}، لدينا وحدات في ${areaName} يقبل أصحابها التفاوض على طريقة السداد. شروط السداد يتم الاتفاق عليها مع المالك كتابياً، وتقدر تستعرض التفاصيل معنا.`
+      title: 'دعوة لمعاينة',
+      msg: `${hello}، الصور لوحدها ما بتكفيش، والمعاينة على الطبيعة بتفرق جداً.\nيناسب حضرتك نعاين ${propTypeName} في ${areaName} آخر الأسبوع ده، الصبح ولا بعد العصر؟`
     },
     {
       id: 'negotiate',
       title: 'متابعة بعد المعاينة',
-      msg: `${hello}، بعد المعاينة حابين نعرف رأي حضرتك في الوحدة، وهل السعر والموقع ناسبوك؟ يسعدنا التفاوض مع المالك لصالحك للوصول لأفضل سعر وشروط سداد.`
+      msg: `${hello}، يا رب المعاينة تكون عجبتك.\nقولي بصراحة: إيه أكتر حاجة شدتك، وإيه اللي مقلقك؟ ولو السعر أو السداد محتاج كلام، أنا أتكلم مع المالك بالنيابة عنك.`
+    },
+    {
+      id: 'financing',
+      title: 'طريقة السداد',
+      msg: `${hello}، لو طريقة السداد هي اللي موقفة القرار، قولي المقدم المناسب ليك والقسط اللي يريحك، وأنا أشوف مين من أصحاب الوحدات في ${areaName} يقبل بيه. وأي اتفاق بيتكتب في العقد.`
     },
     {
       id: 'closing',
-      title: 'استكمال إجراءات التعاقد',
-      msg: `${hello}، بعد الاتفاق على الوحدة في ${areaName}، نحتاج استكمال بيانات التعاقد (المستندات والعربون) لتثبيت الحجز باسمك. هل يناسبك موعد لاستكمال الإجراءات؟`
+      title: 'خطوات التعاقد',
+      msg: `${hello}، مبروك الاختيار مقدماً.\nعلشان نثبت الاتفاق محتاجين نراجع الأوراق ونحدد ميعاد التوقيع. يناسب حضرتك إمتى؟ وأنا أجهز لك قايمة المطلوب.`
     },
     {
       id: 'thanks',
-      title: 'شكر بعد إتمام الصفقة',
-      msg: `${hello}، تهانينا على إتمام صفقتك معنا! يشرّفنا خدمتك دايماً، ولو حد من معارفك محتاج عقار أو استشارة، إحنا في خدمتكم.`
+      title: 'شكر بعد الصفقة',
+      msg: `${hello}، ألف مبروك، وشكراً على ثقتك في 1Line.\nلو احتجت أي حاجة بعد الاستلام أنا موجود. ولو حد من معارفك بيدور على عقار، يشرفنا نخدمه بنفس الاهتمام.`
     },
     {
       id: 'followup',
-      title: 'متابعة بعد عدم الرد',
-      msg: `${hello}، حاولنا التواصل معك بخصوص طلبك العقاري في ${areaName} ولم نحظَ بالرد. لو لسه حضرتك مهتم، تواصل معنا في أي وقت يناسبك وهنكمل معاك فوراً.`
+      title: 'ما ردّش',
+      msg: `${hello}، حاولت أوصل لحضرتك ومحصلش نصيب، وما حبيتش أزعجك بمكالمات كتير.\nلو لسه مهتم، ابعتلي «أيوه» بس، أو قولي الوقت اللي يناسبك وأكلمك فيه.`
+    },
+    {
+      id: 'checkin',
+      title: 'سكت من فترة',
+      // Someone with no request is not told we will «update» one
+      msg: isAccountLead(lead)
+        ? `${hello}، بطمن على حضرتك 🌿\nلو بتفكر في شقة أو أرض أو محل، قولي المنطقة والميزانية التقريبية وأنا أرشحلك المناسب. ولو مش دلوقتي، مفيش أي مشكلة.`
+        : `${hello}، بطمن على حضرتك 🌿\nلسه بتدور على ${propTypeName} في ${areaName}، ولا الخطة اتغيرت؟ لو الميزانية أو المنطقة اختلفت قولي، وأنا أحدث طلبك وأرشحلك على الجديد.`
+    },
+    {
+      id: 'reengage',
+      title: 'إحياء عميل قديم',
+      msg: `${hello}، ${us}.\nفات وقت على آخر كلام بينا، والمعروض بيتغير. لو لسه فكرة الشرا عندك، ابعتلي ميزانيتك الحالية وأنا أشوفلك إيه المتاح دلوقتي، من غير أي التزام.`
     }
   ];
+  if (!isAccountLead(lead)) return all.filter((m) => !['welcome', 'wish', 'discover'].includes(m.id) && (m.id !== 'unit' || unit));
+  return all.filter((m) => ['welcome', 'wish', 'discover', 'followup', 'checkin'].includes(m.id));
 }
 
-/** The message to open by default at this stage of the deal (lost/inactive/unknown fall back to a follow-up) */
-export function buyerMessageFor(lead = {}, ctx = {}) {
+/** Which message fits this client now */
+export function buyerScenario(lead = {}, now = Date.now()) {
   const status = lead.status || 'new';
-  const id = ({ new: 'intro', contacted: 'shortlist', site_visit: 'viewing', negotiating: 'negotiate', closing: 'closing', closed: 'thanks' })[status] || 'followup';
+  if (status === 'closed') return 'thanks';
+  const silence = silenceOf(lead, now);
+  if (status === 'lost' || status === 'inactive') return isAccountLead(lead) ? 'checkin' : 'reengage';
+  if (silence === 'no_answer') return 'followup';
+  if (status === 'closing') return 'closing';
+  if (status === 'negotiating') return 'negotiate';
+  if (silence === 'quiet') return 'checkin';
+  if (isAccountLead(lead)) {
+    if (lead.firstContactedAt || lead.lastContactedAt || status !== 'new') return 'discover';
+    return WANTED_CONTACT.test(String(lead.notes || '')) || Number(lead.requestCount) > 1 ? 'wish' : 'welcome';
+  }
+  if (status === 'site_visit') return 'viewing';
+  if (status === 'contacted') return 'shortlist';
+  if (status === 'new') return String(lead.propertyTitle || '').trim() ? 'unit' : 'intro';
+  return 'followup';
+}
+
+export function buyerMessageFor(lead = {}, ctx = {}, now = Date.now()) {
   const all = buyerMessages(lead, ctx);
-  return all.find((m) => m.id === id) || all[0];
+  return all.find((m) => m.id === buyerScenario(lead, now)) || all[0];
 }

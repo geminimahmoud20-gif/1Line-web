@@ -721,8 +721,8 @@ export default function KanbanPipeline({
     // An owner gets an owner's message for his stage (valuation, exclusive contract…); a buyer gets a
     // buyer's message for his own stage (shortlist, viewing, negotiation…), not one flat request wording
     const text = isSellerLead(lead)
-      ? ownerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property') }).msg
-      : buyerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property') }).msg;
+      ? ownerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property'), agentName: userDisplayName(currentUser) }).msg
+      : buyerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property'), agentName: userDisplayName(currentUser) }).msg;
     window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
   };
 

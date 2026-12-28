@@ -4,6 +4,7 @@
 //  Pure: tests/unit/owner-messages.test.mjs
 // =============================================================
 import { sellerRoleOf } from './sellerRole.js';
+import { helloTo, fromUs, silenceOf } from './messageContext.js';
 
 const sizeText = (lead) => {
   const n = Number(lead?.details?.size);
@@ -11,19 +12,18 @@ const sizeText = (lead) => {
 };
 
 /**
- * [{ id, title, msg }]. ctx: { areaName, propTypeName }.
+ * [{ id, title, msg }]. ctx: { areaName, propTypeName, agentName }.
  * The wording stays neutral between an owner and a broker («وحدتكم»), and never promises a price or a date.
  */
-export function ownerMessages(lead = {}, { areaName = 'سوهاج', propTypeName = 'عقار' } = {}) {
-  const name = lead.name || 'العميل الكريم';
+export function ownerMessages(lead = {}, { areaName = 'سوهاج', propTypeName = 'عقار', agentName = '' } = {}) {
   const broker = sellerRoleOf(lead) === 'broker';
   const unit = broker ? 'الوحدة اللي حضرتك بتعرضها' : 'عقاركم';
-  const hello = `أهلاً بك أستاذ ${name}`;
+  const hello = helloTo(lead);
   return [
     {
       id: 'intro',
       title: 'ترحيب أول تواصل',
-      msg: `${hello}، معك فريق 1Line للاستشارات والتسويق العقاري بسوهاج. وصلنا طلب عرض ${propTypeName} للبيع في ${areaName}${sizeText(lead)}. نحب نتأكد من بيانات ${unit} والسعر المطلوب، هل يناسبك اتصال سريع؟`
+      msg: `${hello} 🌿 ${fromUs(agentName)}.\nوصلنا عرض حضرتك: ${propTypeName} في ${areaName}${sizeText(lead)}، وشكراً على ثقتك.\nعلشان نبدأ صح محتاج أتأكد من السعر المطلوب وبيانات ${unit}. يناسبك مكالمة سريعة إمتى؟`
     },
     {
       id: 'valuation',
@@ -48,7 +48,17 @@ export function ownerMessages(lead = {}, { areaName = 'سوهاج', propTypeName
     {
       id: 'docs',
       title: 'طلب مستندات وصور',
-      msg: `تحياتنا أستاذ ${name}، لاستكمال ملف تسويق ${unit} على منصة 1Line، هل يمكن إرسال صور واضحة للوحدة ومستندات الملكية؟`
+      msg: `${hello}، لاستكمال ملف تسويق ${unit} على منصة 1Line، هل يمكن إرسال صور واضحة للوحدة ومستندات الملكية؟`
+    },
+    {
+      id: 'followup',
+      title: 'ما ردّش',
+      msg: `${hello}، حاولت أوصل لحضرتك بخصوص ${unit} ومحصلش نصيب.\nقولي الوقت اللي يناسبك وأكلمك فيه، أو ابعتلي هنا السعر والصور لو أسهل.`
+    },
+    {
+      id: 'checkin',
+      title: 'سكت من فترة',
+      msg: `${hello}، بطمن على حضرتك 🌿\nلسه ${unit} في ${areaName} متاحة للبيع؟ لو السعر أو أي تفصيلة اتغيرت قولي، علشان نعرضها على المشترين بالمعلومة الصح.`
     },
     {
       id: 'decline',
@@ -58,10 +68,12 @@ export function ownerMessages(lead = {}, { areaName = 'سوهاج', propTypeName
   ];
 }
 
-/** The message to open by default at this stage of the sale */
-export function ownerMessageFor(lead = {}, ctx = {}) {
+/** The message to open by default: silence first, then the stage of the sale */
+export function ownerMessageFor(lead = {}, ctx = {}, now = Date.now()) {
   const status = lead.status || 'new';
-  const id = ({ new: 'intro', contacted: 'valuation', site_visit: 'exclusive', negotiating: 'buyers', closing: 'docs' })[status] || 'docs';
+  const silence = silenceOf(lead, now);
+  const stage = ({ new: 'intro', contacted: 'valuation', site_visit: 'exclusive', negotiating: 'buyers', closing: 'docs', closed: 'docs' })[status] || 'checkin';
+  const quiet = status === 'closed' ? '' : silence === 'no_answer' ? 'followup' : silence === 'quiet' ? 'checkin' : '';
   const all = ownerMessages(lead, ctx);
-  return all.find((m) => m.id === id) || all[0];
+  return all.find((m) => m.id === (quiet || stage)) || all[0];
 }

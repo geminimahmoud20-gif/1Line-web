@@ -69,6 +69,10 @@ import { areaFamily } from '../utils/areaLookup';
 import { useConfirm, Skeleton } from './ui';
 import { phoneProblem, nameProblem } from '../utils/contactValidation';
 import { userDisplayName } from '../utils/assignees';
+import { isSellerLead } from '../utils/crmLeadViews';
+import { buyerMessageFor } from '../utils/buyerMessages';
+import { ownerMessageFor } from '../utils/ownerMessages';
+import { PROPERTY_TYPES } from '../data/propertiesData';
 import { ownerFilterFor } from '../utils/leadListLink';
 import { deletePrompt } from '../utils/deleteConfirm';
 import { defaultLeadFilter } from '../utils/crmLeadViews';
@@ -887,8 +891,15 @@ export const CrmAdminPanel = ({
       if (cleanPhone.startsWith('0') && cleanPhone.length === 11) {
         cleanPhone = '2' + cleanPhone;
       }
-      const text = isAr 
-        ? `مرحباً أ. ${lead.name || ''}، معك مستشار شركة 1Line للحلول العقارية بسوهاج. نود متابعة طلبك العقاري ومساعدتك في أفضل الفرص المتاحة.` 
+      // The message that fits this client now (utils/buyerMessages, utils/ownerMessages)
+      const areaId = lead.details?.area || lead.area;
+      const ctx = {
+        areaName: areaId && areaId !== 'all' && areaNames[areaId] ? areaNames[areaId] : 'سوهاج',
+        propTypeName: PROPERTY_TYPES.find((t) => t.id === (lead.propertyType || lead.details?.propertyType))?.name_ar || 'عقار',
+        agentName: userDisplayName(currentUser)
+      };
+      const text = isAr
+        ? (isSellerLead(lead) ? ownerMessageFor : buyerMessageFor)(lead, ctx).msg
         : `Hello ${lead.name || ''}, this is 1Line Real Estate following up on your property request in Sohag.`;
       window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
     }
