@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   CheckCircle2, Circle, Clock, Trash2, Plus, Users, ListChecks, ChevronDown, Phone,
   MessageSquare, Search, CalendarClock, X, Send, Repeat, ShieldAlert,
-  Check, List, LayoutGrid, ExternalLink, Calendar,
+  Check, List, LayoutGrid, ExternalLink, Calendar, SlidersHorizontal,
   MapPin, Map as MapIcon
 } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
@@ -10,7 +10,7 @@ import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLa
 import {
   PRIORITIES, KINDS, DUE_PRESETS, TEMPLATES, SNOOZE_OPTIONS, RECURRENCE_OPTIONS, kindNeedsLead,
   buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, resolveTaskArea, dayProgress, filterTasks,
-  dueFromPreset, dayKeyFrom, snoozed, pushAllPatch, completion, reopening, dueLabel,
+  dueFromPreset, dayKeyFrom, snoozed, completion, reopening, dueLabel,
   assignedByMe,
   daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
 } from '../../utils/tasks';
@@ -26,7 +26,8 @@ import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
 import Drawer from '../ui/Drawer';
 import Modal from '../ui/Modal';
-import { PageHeader, useConfirm } from '../ui';
+import { useConfirm } from '../ui';
+import { selectableIds, pickState, toggleGroup, toTomorrow } from '../../utils/taskSelection';
 import './tasks-panel.css';
 
 const SECTIONS = [
@@ -40,6 +41,13 @@ const dayOnly = (v) => String(v || '').slice(0, 10);
 const timeOnly = (v) => (String(v || '').length > 10 ? String(v).slice(11, 16) : '');
 const allAreas = getAreas();
 const areaLabel = (id, areas, isAr) => shortAreaName(areas.find((a) => a.id === id), areas, isAr) || id;
+
+/** A checkbox for a group of tasks: ticked, empty, or partly ticked */
+function GroupCheck({ state, onChange, label }) {
+  const ref = useRef(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = state === 'some'; }, [state]);
+  return <input ref={ref} type="checkbox" className="tk-checkbox" checked={state === 'all'} onChange={onChange} aria-label={label} />;
+}
 
 /**
  * 1-Click Interactive Priority Picker
@@ -528,26 +536,17 @@ function TaskCard({
       className={`tk-card ${done ? 'is-done' : ''} ${isSelected ? 'is-selected' : ''}`}
       onClick={() => onOpenDetail(t)}
     >
-      {/* Checkbox for Bulk Actions */}
       <div className="tk-card__select" onClick={(e) => e.stopPropagation()}>
-        <input
-          type="checkbox"
-          className="tk-checkbox"
-          checked={isSelected}
-          onChange={() => onToggleSelect(t.id)}
-          aria-label={isAr ? 'تحديد' : 'Select'}
-        />
+        {!done && (
+          <input
+            type="checkbox"
+            className="tk-checkbox"
+            checked={isSelected}
+            onChange={() => onToggleSelect(t.id)}
+            aria-label={isAr ? `تحديد: ${t.title}` : `Select: ${t.title}`}
+          />
+        )}
       </div>
-
-      {/* Done Tick Button */}
-      <button
-        type="button"
-        className="tk-card__tick"
-        onClick={(e) => { e.stopPropagation(); onTick(t); }}
-        aria-label={done ? (isAr ? 'إعادة فتح' : 'Reopen') : (isAr ? 'إنجاز' : 'Done')}
-      >
-        {done ? <CheckCircle2 size={22} /> : <Circle size={22} />}
-      </button>
 
       {/* Main Content */}
       <div className="tk-card__body">
@@ -636,6 +635,15 @@ function TaskCard({
             onSnooze={(days) => onMove(t, days)}
           />
         )}
+        <button
+          type="button"
+          className="tk-card__tick"
+          onClick={() => onTick(t)}
+          title={done ? (isAr ? 'إعادة فتح' : 'Reopen') : (isAr ? 'تم' : 'Done')}
+          aria-label={done ? (isAr ? 'إعادة فتح' : 'Reopen') : (isAr ? 'إنجاز' : 'Done')}
+        >
+          {done ? <CheckCircle2 size={22} /> : <Circle size={22} />}
+        </button>
       </div>
     </li>
   );
@@ -1018,7 +1026,10 @@ export default function TasksPanel({
   const [activeTask, setActiveTask] = useState(null); // Task detail drawer
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [flowTask, setFlowTask] = useState(null);
-  const [selectedIds, setSelectedIds] = useState([]);
+  // What is picked, and for which screen: another tab, view or filter starts empty
+  const [selection, setSelection] = useState({ key: '', ids: [] });
+  const [showFilters, setShowFilters] = useState(false);
+  const [slaOnly, setSlaOnly] = useState(false);
   const [showAuxTools, setShowAuxTools] = useState(false);
 
   // Time ticker
@@ -1085,14 +1096,27 @@ export default function TasksPanel({
     });
   }, [mine, q, kind, priorityFilter, person, areaFilter, view]);
 
-  const groups = useMemo(() => groupTasks(shown, now), [shown, now]);
-  const areaGroups = useMemo(() => groupTasksByArea(shown, allAreas, { getLead, properties: allProperties, areas: allAreas }), [shown, getLead, allProperties]);
   const progress = useMemo(() => dayProgress(mine, scopeUid, now), [mine, scopeUid, now]);
   const progressPercent = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
   // Scoped to `mine` (the active tab - مهامي/كلفت بيها/كل الفريق), same as every count around it
   // (كل الأولويات, عاجلة...). Counting the whole team's `tasks` regardless of tab made this banner
   // contradict the "عاجلة: 0" pill right under it whenever the viewer wasn't on the team-wide tab.
   const slaStatus = useMemo(() => checkSlaEscalations(mine, leads, now), [mine, leads, now]);
+  const lateCritical = useMemo(() => new Set(slaStatus.escalatedTasks.filter((t) => t.severity === 'critical').map((t) => t.id)), [slaStatus]);
+  // The red chip shows exactly the tasks it counts
+  const onlyLate = slaOnly && lateCritical.size > 0;
+  const listed = useMemo(() => (onlyLate ? shown.filter((t) => lateCritical.has(t.id)) : shown), [shown, onlyLate, lateCritical]);
+  const groups = useMemo(() => groupTasks(listed, now), [listed, now]);
+  const areaGroups = useMemo(() => groupTasksByArea(listed, allAreas, { getLead, properties: allProperties, areas: allAreas }), [listed, getLead, allProperties]);
+
+  const screenKey = JSON.stringify([view, viewMode, q, kind, priorityFilter, person, areaFilter, onlyLate]);
+  const openIds = useMemo(() => selectableIds(listed), [listed]);
+  const selectedIds = selection.key === screenKey ? selection.ids.filter((id) => openIds.includes(id)) : [];
+  const setSelectedIds = (next) => setSelection((prev) => ({
+    key: screenKey,
+    ids: typeof next === 'function' ? next(prev.key === screenKey ? prev.ids : []) : next
+  }));
+  const activeFilters = [kind, priorityFilter, areaFilter, person].filter(Boolean).length;
 
   // Priority Update Handler (1-Click or Drawer)
   const handleUpdatePriority = async (taskId, newPriority) => {
@@ -1117,32 +1141,58 @@ export default function TasksPanel({
     setSelectedIds((prev) => (prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]));
   };
 
-  const handleBulkPriority = async (newPriority) => {
-    if (selectedIds.length === 0) return;
-    const updates = selectedIds.map((id) => updateTask(id, { priority: newPriority, updatedAt: new Date().toISOString() }));
-    const results = await Promise.all(updates);
-    if (results.every(Boolean)) {
-      triggerToast?.(isAr ? `تم تعيين أولوية ${selectedIds.length} مهام بنجاح` : 'Priorities updated', 'success');
-      setSelectedIds([]);
-    } else {
-      triggerToast?.(isAr ? 'حدث خطأ في تحديث بعض المهام' : 'Error updating some tasks', 'error');
-    }
+  const picked = () => mine.filter((t) => selectedIds.includes(t.id));
+
+  /** Writes one patch per task, keeps only the ones that failed selected, and offers to undo the rest */
+  const applyMany = async (changes, doneText, undoOf) => {
+    const results = await Promise.all(changes.map(({ task, patch }) => updateTask(task.id, patch)));
+    const failed = changes.filter((_, i) => !results[i]).map((c) => c.task.id);
+    setSelectedIds(failed);
+    const moved = changes.filter((_, i) => results[i]);
+    if (failed.length) triggerToast?.(isAr ? `${failed.length} مهمة ماتحدّثتش، لسه متحددة` : `${failed.length} tasks were not updated`, 'error');
+    if (!moved.length) return;
+    triggerToast?.(doneText(moved.length), 'success', undoOf ? {
+      onUndo: () => Promise.all(moved.map(({ task }) => updateTask(task.id, { ...undoOf(task), updatedAt: new Date().toISOString() }))),
+      undoLabel: isAr ? 'تراجع' : 'Undo',
+      duration: 8000
+    } : undefined);
   };
 
-  const handleBulkSnooze = async (days = 1) => {
-    if (selectedIds.length === 0) return;
-    const tasksToSnooze = mine.filter((t) => selectedIds.includes(t.id));
-    const updates = tasksToSnooze.map((t) => updateTask(t.id, { dueAt: snoozed(t, days), updatedAt: new Date().toISOString() }));
-    const results = await Promise.all(updates);
-    if (results.every(Boolean)) {
-      triggerToast?.(isAr ? `تم تأجيل ${selectedIds.length} مهام` : 'Tasks snoozed', 'success');
-      setSelectedIds([]);
+  const handleBulkPriority = (newPriority) => applyMany(
+    picked().map((task) => ({ task, patch: { priority: newPriority, updatedAt: new Date().toISOString() } })),
+    (n) => (isAr ? `اتغيّرت أولوية ${n} مهمة` : `Priority changed for ${n}`),
+    (task) => ({ priority: task.priority || 'normal' })
+  );
+
+  const moveToTomorrow = (tasksToMove) => {
+    const { moves, skipped } = toTomorrow(tasksToMove);
+    if (!moves.length) {
+      triggerToast?.(isAr ? 'المهام المحددة ميعادها بعد النهارده، فضلت زي ما هي' : 'Those are already due later', 'info');
+      return undefined;
     }
+    const kept = skipped ? (isAr ? `، و${skipped} ميعادها أبعد فضلت` : `, ${skipped} due later kept`) : '';
+    return applyMany(moves, (n) => (isAr ? `اتأجّلت ${n} مهمة لبكرة${kept}` : `${n} moved to tomorrow${kept}`), (task) => ({ dueAt: task.dueAt || '' }));
+  };
+
+  const handleBulkDone = async () => {
+    const list = picked();
+    if (!list.length) return;
+    const ok = await confirm({
+      title: isAr ? `تم إنجاز ${list.length} مهمة؟` : `Mark ${list.length} tasks done?`,
+      message: isAr ? 'هتتقفل من غير ما نسجّل نتيجة المكالمة أو الواتساب في ملف العميل.' : 'No call or WhatsApp result will be recorded on the client files.',
+      confirmLabel: isAr ? 'اقفلهم' : 'Mark done'
+    });
+    if (!ok) return;
+    const results = await Promise.all(list.map((t) => updateTask(t.id, completion(me))));
+    list.forEach((t, i) => { if (results[i]) scheduleNext(t); });
+    const failed = list.filter((_, i) => !results[i]).map((t) => t.id);
+    setSelectedIds(failed);
+    if (failed.length) triggerToast?.(isAr ? `${failed.length} مهمة ماتقفلتش، لسه متحددة` : `${failed.length} tasks were not closed`, 'error');
+    else triggerToast?.(isAr ? `اتقفلت ${list.length} مهمة` : `${list.length} tasks done`, 'success');
   };
 
   const handleBulkDelete = async () => {
-    if (selectedIds.length === 0) return;
-    const selectedTasks = mine.filter((t) => selectedIds.includes(t.id));
+    const selectedTasks = picked();
     const deletable = selectedTasks.filter((t) => canManage || t.createdBy === me?.uid);
     const skipped = selectedTasks.length - deletable.length;
     if (deletable.length === 0) {
@@ -1157,17 +1207,35 @@ export default function TasksPanel({
     });
     if (!ok) return;
     const results = await Promise.all(deletable.map((t) => removeTask(t.id)));
-    if (results.every(Boolean)) {
-      triggerToast?.(
-        skipped > 0
-          ? (isAr ? `اتحذفت ${deletable.length} مهمة، و${skipped} مش بتاعتك فضلت زي ما هي` : `${deletable.length} deleted, ${skipped} skipped (not yours)`)
-          : (isAr ? `تم حذف ${deletable.length} مهمة` : `${deletable.length} tasks deleted`),
-        'success'
-      );
-      setSelectedIds([]);
-    } else {
-      triggerToast?.(isAr ? 'حصل خطأ وبعض المهام ماتحذفتش' : 'Error deleting some tasks', 'error');
+    const failed = deletable.filter((_, i) => !results[i]).map((t) => t.id);
+    setSelectedIds(failed);
+    if (failed.length) {
+      triggerToast?.(isAr ? `${failed.length} مهمة ماتحذفتش` : `${failed.length} were not deleted`, 'error');
+      return;
     }
+    triggerToast?.(
+      skipped > 0
+        ? (isAr ? `اتحذفت ${deletable.length} مهمة، و${skipped} مش بتاعتك فضلت زي ما هي` : `${deletable.length} deleted, ${skipped} skipped (not yours)`)
+        : (isAr ? `تم حذف ${deletable.length} مهمة` : `${deletable.length} tasks deleted`),
+      'success'
+    );
+  };
+
+  // A repeating task makes its next one when it closes
+  const scheduleNext = (t) => {
+    const parsed = parseTaskNote(t.note);
+    if (!parsed.recurrence || parsed.recurrence === 'none') return;
+    const nextPayload = buildTask({
+      title: t.title,
+      note: t.note,
+      dueAt: nextRecurringDue(t.dueAt, parsed.recurrence),
+      priority: t.priority,
+      kind: t.kind,
+      lead: t.leadId ? { id: t.leadId, name: t.leadName } : null,
+      assignee: { uid: t.assigneeUid, name: t.assigneeName },
+      me
+    });
+    if (nextPayload) addTask(nextPayload);
   };
 
   // Task Completion
@@ -1185,21 +1253,7 @@ export default function TasksPanel({
       return;
     }
     if (!done) {
-      const parsed = parseTaskNote(t.note);
-      if (parsed.recurrence && parsed.recurrence !== 'none') {
-        const nextDue = nextRecurringDue(t.dueAt, parsed.recurrence);
-        const nextPayload = buildTask({
-          title: t.title,
-          note: t.note,
-          dueAt: nextDue,
-          priority: t.priority,
-          kind: t.kind,
-          lead: t.leadId ? { id: t.leadId, name: t.leadName } : null,
-          assignee: { uid: t.assigneeUid, name: t.assigneeName },
-          me
-        });
-        if (nextPayload) addTask(nextPayload);
-      }
+      scheduleNext(t);
       triggerToast?.(isAr ? 'تم إنجاز المهمة بنجاح' : 'Task completed', 'success');
     }
   };
@@ -1259,10 +1313,25 @@ export default function TasksPanel({
 
   const whatsapp = (lead) => { if (onWhatsApp) onWhatsApp(lead); };
 
+  const cardProps = {
+    isAr, team: view !== 'mine', me, onTick: tick, onMove: move, onUpdatePriority: handleUpdatePriority,
+    onOpenDetail: (item) => setActiveTask(item), onCall: call, onWhatsApp: whatsapp, onToggleSelect: handleToggleSelect, now
+  };
+  const rows = (list) => (
+    <ul className="tk-cards-list">
+      {list.map((t) => <TaskCard key={t.id} t={t} lead={t.leadId ? getLead(t.leadId) : null} isSelected={selectedIds.includes(t.id)} {...cardProps} />)}
+    </ul>
+  );
+  const groupBox = (list, name) => {
+    const ids = selectableIds(list);
+    return <GroupCheck state={pickState(selectedIds, ids)} onChange={() => setSelectedIds((prev) => toggleGroup(prev, ids))} label={isAr ? `تحديد كل ${name}` : `Select all ${name}`} />;
+  };
+  const allState = pickState(selectedIds, openIds);
+
   const urgentTasksCount = useMemo(() => mine.filter((t) => t.status !== 'done' && t.priority === 'high').length, [mine]);
 
   return (
-    <div className="crm-table-container tk-panel">
+    <div className="tk-panel">
       {/* Flow modal for call/visit completion */}
       {flowTask && getLead(flowTask.leadId) && (
         <TaskDoneFlow
@@ -1312,199 +1381,121 @@ export default function TasksPanel({
         />
       </Modal>
 
-      {/* Top Header & View Modes */}
-      <PageHeader
-        title={view === 'team' ? (isAr ? 'مهام الفريق' : 'Team tasks') : view === 'assigned' ? (isAr ? 'المهام التي كلّفت بها' : 'Tasks I assigned') : (isAr ? 'إدارة المهام اليومية' : 'My Tasks')}
-        description={isAr ? 'متابعة وإنجاز مهام المبيعات مع مرونة تامة في تحديد الأولويات' : 'Sales task management with 1-click priority switching'}
-        actions={
-          <div className="tk-header-actions">
-            {canManage && (
-              <div className="tk-view-mode" role="group">
-                <button type="button" className={view === 'mine' ? 'is-active' : ''} onClick={() => setView('mine')}>{isAr ? 'مهامي' : 'Mine'}</button>
-                <button type="button" className={view === 'assigned' ? 'is-active' : ''} onClick={() => setView('assigned')}><Send size={13} /> {isAr ? 'كلّفت بيها' : 'Assigned'}</button>
-                <button type="button" className={view === 'team' ? 'is-active' : ''} onClick={() => setView('team')}><Users size={13} /> {isAr ? 'كل الفريق' : 'Team'}</button>
-              </div>
-            )}
-            <button
-              type="button"
-              className="ui-btn ui-btn--primary ui-btn--sm tk-new-task-btn"
-              onClick={() => { setDefaultAddPriority('normal'); setIsAddModalOpen(true); }}
-            >
-              <Plus size={16} /> {isAr ? 'مهمة جديدة' : 'New Task'}
-            </button>
+      {/* One line: how today is going, what is urgently late, whose tasks, and a new one */}
+      <div className="tk-head">
+        <h2 className="tk-sr">{view === 'team' ? (isAr ? 'مهام الفريق' : 'Team tasks') : view === 'assigned' ? (isAr ? 'المهام التي كلّفت بها' : 'Tasks I assigned') : (isAr ? 'مهامي' : 'My Tasks')}</h2>
+        {progress.total > 0 && (
+          <div className="tk-today">
+            <span>{progress.done === progress.total
+              ? (isAr ? 'خلّصت مهام النهارده 🎉' : 'All done today 🎉')
+              : (isAr ? `إنجاز النهارده ${progress.done} من ${progress.total}` : `Today ${progress.done} of ${progress.total}`)}</span>
+            <div className="tk-progress-bar-track" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100}>
+              <div className={`tk-progress-bar-fill ${progress.done === progress.total ? 'is-complete' : ''}`} style={{ width: `${progressPercent}%` }} />
+            </div>
           </div>
-        }
-      />
-
-      {/* Daily Progress Motivator */}
-      {progress.total > 0 && (
-        <div className="tk-progress-bar-wrap">
-          <div className="tk-progress-bar-head">
-            <span>
-              {isAr ? '🎯 إنجاز مهام اليوم:' : '🎯 Today\'s Task Progress:'} {progress.done} {isAr ? 'من' : 'of'} {progress.total} {isAr ? 'مهمة' : 'tasks'} ({progressPercent}%)
-            </span>
-            {progress.done === progress.total && (
-              <span className="tk-progress-bar-done-note">
-                {isAr ? '🎉 ممتاز! تم إنجاز كل مهام اليوم' : '🎉 Outstanding! All done for today'}
-              </span>
-            )}
-          </div>
-          <div className="tk-progress-bar-track">
-            <div
-              className={`tk-progress-bar-fill ${progress.done === progress.total ? 'is-complete' : ''}`}
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
+        )}
+        {slaStatus.criticalCount > 0 && (
+          <button type="button" className={`tk-late-chip ${onlyLate ? 'is-on' : ''}`} aria-pressed={onlyLate} onClick={() => setSlaOnly((v) => !v)} title={isAr ? 'اعرض المهام دي بس' : 'Show only these'}>
+            <ShieldAlert size={15} aria-hidden="true" />
+            {isAr ? `${slaStatus.criticalCount} عاجلة متأخرة` : `${slaStatus.criticalCount} urgent and late`}
+            {onlyLate && <X size={13} aria-hidden="true" />}
+          </button>
+        )}
+        <div className="tk-head__end">
+          {canManage && (
+            <div className="tk-view-mode" role="group">
+              <button type="button" className={view === 'mine' ? 'is-active' : ''} onClick={() => setView('mine')}>{isAr ? 'مهامي' : 'Mine'}</button>
+              <button type="button" className={view === 'assigned' ? 'is-active' : ''} onClick={() => setView('assigned')}><Send size={13} /> {isAr ? 'كلّفت بيها' : 'Assigned'}</button>
+              <button type="button" className={view === 'team' ? 'is-active' : ''} onClick={() => setView('team')}><Users size={13} /> {isAr ? 'الفريق' : 'Team'}</button>
+            </div>
+          )}
+          <button
+            type="button"
+            className="ui-btn ui-btn--primary ui-btn--sm tk-new-task-btn"
+            onClick={() => { setDefaultAddPriority('normal'); setIsAddModalOpen(true); }}
+            aria-label={isAr ? 'مهمة جديدة' : 'New Task'}
+          >
+            <Plus size={16} /> <span>{isAr ? 'مهمة جديدة' : 'New Task'}</span>
+          </button>
         </div>
-      )}
+      </div>
 
-      {/* SLA Alert Banner if critical */}
-      {slaStatus.criticalCount > 0 && (
-        <div className="tk-sla-alert">
-          <ShieldAlert size={22} className="tk-sla-alert__icon" aria-hidden="true" />
-          <div className="tk-sla-alert__text">
-            <strong>{isAr ? `تنبيه تصعيد إداري (SLA): ${slaStatus.criticalCount} مهام عاجلة متأخرة` : `SLA Alert: ${slaStatus.criticalCount} overdue critical tasks`}</strong>
-          </div>
+      <div className="tk-bar">
+        <div className="tk-search-box">
+          <Search size={15} aria-hidden="true" />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={isAr ? 'بحث في المهام أو العملاء...' : 'Search tasks...'} aria-label={isAr ? 'بحث' : 'Search'} />
         </div>
-      )}
+        <div className="tk-view-mode tk-view-mode--shape" role="group" aria-label={isAr ? 'طريقة العرض' : 'View'}>
+          {[['list', List, 'قائمة', 'List'], ['board', LayoutGrid, 'أولويات', 'Board'], ['area', MapIcon, 'مناطق', 'Areas']].map(([id, Icon, ar, en]) => (
+            <button key={id} type="button" className={viewMode === id ? 'is-active' : ''} aria-pressed={viewMode === id} onClick={() => setViewMode(id)} title={isAr ? ar : en}>
+              <Icon size={14} aria-hidden="true" /> <span>{isAr ? ar : en}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" className={`tk-filter-toggle ${activeFilters ? 'is-on' : ''}`} aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}>
+          <SlidersHorizontal size={14} aria-hidden="true" /> {isAr ? 'فلاتر' : 'Filters'}
+          {activeFilters > 0 && <b>{activeFilters}</b>}
+        </button>
+      </div>
 
-      {/* Modern Toolbar (View Switcher + Fast Filters) */}
-      <div className="tk-toolbar">
-        <div className="tk-toolbar__left">
-          {/* List vs Priority Board vs Area Switcher */}
-          <div className="tk-view-mode">
-            <button
-              type="button"
-              className={viewMode === 'list' ? 'is-active' : ''}
-              onClick={() => setViewMode('list')}
-            >
-              <List size={14} /> {isAr ? 'عرض القائمة' : 'List View'}
-            </button>
-            <button
-              type="button"
-              className={viewMode === 'board' ? 'is-active' : ''}
-              onClick={() => setViewMode('board')}
-            >
-              <LayoutGrid size={14} /> {isAr ? 'لوحة الأولويات' : 'Priority Board'}
-            </button>
-            <button
-              type="button"
-              className={viewMode === 'area' ? 'is-active' : ''}
-              onClick={() => setViewMode('area')}
-            >
-              <MapIcon size={14} /> {isAr ? 'بالمناطق' : 'By Area'}
-            </button>
-          </div>
-
-          {/* Quick Priority Filter Pills */}
+      {showFilters && (
+        <div className="tk-filters">
           <div className="tk-filter-tabs">
-            <button
-              type="button"
-              className={`tk-filter-pill ${!priorityFilter ? 'is-active' : ''}`}
-              onClick={() => setPriorityFilter('')}
-            >
-              {isAr ? 'كل الأولويات' : 'All'}
-              <span className="tk-count-badge">{mine.filter((t) => t.status !== 'done').length}</span>
-            </button>
-            <button
-              type="button"
-              className={`tk-filter-pill is-danger-tab ${priorityFilter === 'high' ? 'is-active' : ''}`}
-              onClick={() => setPriorityFilter(priorityFilter === 'high' ? '' : 'high')}
-            >
-              <span className="tk-priority-dot is-high" />
-              {isAr ? 'عاجلة' : 'High'}
-              <span className="tk-count-badge">{urgentTasksCount}</span>
-            </button>
-            <button
-              type="button"
-              className={`tk-filter-pill ${priorityFilter === 'normal' ? 'is-active' : ''}`}
-              onClick={() => setPriorityFilter(priorityFilter === 'normal' ? '' : 'normal')}
-            >
-              <span className="tk-priority-dot is-normal" />
-              {isAr ? 'عادية' : 'Normal'}
-            </button>
-            <button
-              type="button"
-              className={`tk-filter-pill ${priorityFilter === 'low' ? 'is-active' : ''}`}
-              onClick={() => setPriorityFilter(priorityFilter === 'low' ? '' : 'low')}
-            >
-              <span className="tk-priority-dot is-low" />
-              {isAr ? 'منخفضة' : 'Low'}
-            </button>
+            {[['', 'كل الأولويات', 'All', mine.filter((t) => t.status !== 'done').length], ['high', 'عاجلة', 'High', urgentTasksCount], ['normal', 'عادية', 'Normal'], ['low', 'منخفضة', 'Low']].map(([id, ar, en, count]) => (
+              <button key={id || 'all'} type="button" className={`tk-filter-pill ${id === 'high' ? 'is-danger-tab' : ''} ${priorityFilter === id ? 'is-active' : ''}`} onClick={() => setPriorityFilter(id)}>
+                {id && <span className={`tk-priority-dot is-${id}`} />}
+                {isAr ? ar : en}
+                {count !== undefined && <span className="tk-count-badge">{count}</span>}
+              </button>
+            ))}
           </div>
-        </div>
-
-        <div className="tk-toolbar__right">
-          {/* Dropdown Filters: Kind, Area, Member */}
           <div className="tk-filter-selects">
-            <select
-              className="tk-select-filter"
-              value={kind}
-              onChange={(e) => setKind(e.target.value)}
-              aria-label={isAr ? 'تصفية بالنوع' : 'Filter by kind'}
-            >
+            <select className="tk-select-filter" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={isAr ? 'تصفية بالنوع' : 'Filter by kind'}>
               <option value="">{isAr ? 'كل الأنواع' : 'All kinds'}</option>
-              {KINDS.map((k) => (
-                <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>
-              ))}
+              {KINDS.map((k) => <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>)}
             </select>
-
-            <select
-              className="tk-select-filter"
-              value={areaFilter}
-              onChange={(e) => setAreaFilter(e.target.value)}
-              aria-label={isAr ? 'تصفية بالمنطقة' : 'Filter by area'}
-            >
+            <select className="tk-select-filter" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} aria-label={isAr ? 'تصفية بالمنطقة' : 'Filter by area'}>
               <option value="">{isAr ? 'كل المناطق' : 'All areas'}</option>
               <AreaOptions areas={allAreas} isAr={isAr} />
             </select>
-
             {view !== 'mine' && members.length > 0 && (
-              <select
-                className="tk-select-filter"
-                value={person}
-                onChange={(e) => setPerson(e.target.value)}
-                aria-label={isAr ? 'تصفية بالمسؤول' : 'Filter by assignee'}
-              >
+              <select className="tk-select-filter" value={person} onChange={(e) => setPerson(e.target.value)} aria-label={isAr ? 'تصفية بالمسؤول' : 'Filter by assignee'}>
                 <option value="">{isAr ? 'كل المسؤولين' : 'All assignees'}</option>
-                {members.filter((m) => m.uid).map((m) => (
-                  <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>
-                ))}
+                {members.filter((m) => m.uid).map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>)}
               </select>
             )}
-
-            {/* Clear Filters Button */}
-            {(q || kind || priorityFilter || areaFilter || person) && (
-              <button
-                type="button"
-                className="tk-clear-filters-btn"
-                onClick={() => {
-                  setQ('');
-                  setKind('');
-                  setPriorityFilter('');
-                  setAreaFilter('');
-                  setPerson('');
-                }}
-                title={isAr ? 'إلغاء كل الفلاتر' : 'Clear all filters'}
-              >
+            {(q || activeFilters > 0) && (
+              <button type="button" className="tk-clear-filters-btn" onClick={() => { setQ(''); setKind(''); setPriorityFilter(''); setAreaFilter(''); setPerson(''); }}>
                 <X size={13} /> {isAr ? 'إلغاء الفلاتر' : 'Clear'}
               </button>
             )}
           </div>
-
-          {/* Search Box */}
-          <div className="tk-search-box">
-            <Search size={14} />
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder={isAr ? 'بحث في المهام أو العملاء...' : 'Search tasks...'}
-            />
-            {q && <button type="button" onClick={() => setQ('')} style={{ border: 0, background: 'none', cursor: 'pointer' }}><X size={12} /></button>}
-          </div>
         </div>
-      </div>
+      )}
+
+      {/* Select everything on screen; with a selection this line holds what can be done to it, and stays in view */}
+      {ready && viewMode !== 'board' && openIds.length > 0 && (
+        <div className={`tk-select-row ${selectedIds.length ? 'is-picking' : ''}`}>
+          <label>
+            <GroupCheck state={allState} onChange={() => setSelectedIds(allState === 'all' ? [] : openIds)} label={isAr ? 'تحديد كل المهام' : 'Select all tasks'} />
+            <span>{selectedIds.length
+              ? (isAr ? `محدد ${selectedIds.length} من ${openIds.length}` : `${selectedIds.length} of ${openIds.length} selected`)
+              : (isAr ? `تحديد الكل (${openIds.length})` : `Select all (${openIds.length})`)}</span>
+          </label>
+          {selectedIds.length > 0 && (
+            <div className="tk-bulk-actions">
+              <button type="button" className="tk-bulk-btn is-primary" onClick={handleBulkDone}><Check size={14} aria-hidden="true" /> {isAr ? 'تم' : 'Done'}</button>
+              <button type="button" className="tk-bulk-btn" onClick={() => moveToTomorrow(picked())}><CalendarClock size={14} aria-hidden="true" /> {isAr ? 'لبكرة' : 'Tomorrow'}</button>
+              <select className="tk-bulk-btn" value="" onChange={(e) => e.target.value && handleBulkPriority(e.target.value)} aria-label={isAr ? 'تغيير الأولوية' : 'Set priority'}>
+                <option value="">{isAr ? 'الأولوية…' : 'Priority…'}</option>
+                {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{isAr ? p.ar : p.en}</option>)}
+              </select>
+              <button type="button" className="tk-bulk-btn is-danger" onClick={handleBulkDelete}><Trash2 size={14} aria-hidden="true" /> {isAr ? 'حذف' : 'Delete'}</button>
+              <button type="button" className="tk-bulk-cancel" onClick={() => setSelectedIds([])} aria-label={isAr ? 'إلغاء التحديد' : 'Clear selection'}><X size={16} aria-hidden="true" /></button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Main Content: List View, Priority Board, or Area View */}
       {!ready ? (
@@ -1514,7 +1505,7 @@ export default function TasksPanel({
       ) : viewMode === 'board' ? (
         /* ================= PRIORITY BOARD (KANBAN) ================= */
         <TaskPriorityBoard
-          tasks={shown}
+          tasks={listed}
           getLead={getLead}
           isAr={isAr}
           onTick={tick}
@@ -1529,229 +1520,59 @@ export default function TasksPanel({
           now={now}
         />
       ) : viewMode === 'area' ? (
-        /* ================= GEOGRAPHICAL AREA VIEW ================= */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {areaGroups.groups.map((g) => {
-            const areaName = areaLabel(g.areaId, allAreas, isAr);
-            return (
-              <section key={g.areaId} className="tk-list-section">
-                <div className="tk-section-header">
-                  <h3>
-                    <MapPin size={16} aria-hidden="true" style={{ color: 'var(--ui-primary)' }} />
-                    <span>{areaName}</span>
-                    <span className="tk-section-badge">{g.tasks.length}</span>
-                  </h3>
-                </div>
-                <ul className="tk-cards-list">
-                  {g.tasks.map((t) => (
-                    <TaskCard
-                      key={t.id}
-                      t={t}
-                      lead={t.leadId ? getLead(t.leadId) : null}
-                      isAr={isAr}
-                      team={view !== 'mine'}
-                      me={me}
-                      onTick={tick}
-                      onMove={move}
-                      onUpdatePriority={handleUpdatePriority}
-                      onOpenDetail={(item) => setActiveTask(item)}
-                      onCall={call}
-                      onWhatsApp={whatsapp}
-                      isSelected={selectedIds.includes(t.id)}
-                      onToggleSelect={handleToggleSelect}
-                      now={now}
-                    />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-          {areaGroups.none.length > 0 && (
-            <section className="tk-list-section">
+        <div className="tk-sections">
+          {[...areaGroups.groups.map((g) => ({ id: g.areaId, name: areaLabel(g.areaId, allAreas, isAr), list: g.tasks })),
+            ...(areaGroups.none.length ? [{ id: 'none', name: isAr ? 'من غير منطقة محددة' : 'No specified area', list: areaGroups.none }] : [])].map((g) => (
+            <section key={g.id} className="tk-list-section">
               <div className="tk-section-header">
                 <h3>
-                  <span>{isAr ? 'من غير منطقة محددة' : 'No specified area'}</span>
-                  <span className="tk-section-badge">{areaGroups.none.length}</span>
+                  {selectableIds(g.list).length > 0 && groupBox(g.list, g.name)}
+                  <span>{g.name}</span>
+                  <span className="tk-section-badge">{g.list.length}</span>
                 </h3>
               </div>
-              <ul className="tk-cards-list">
-                {areaGroups.none.map((t) => (
-                  <TaskCard
-                    key={t.id}
-                    t={t}
-                    lead={t.leadId ? getLead(t.leadId) : null}
-                    isAr={isAr}
-                    team={view !== 'mine'}
-                    me={me}
-                    onTick={tick}
-                    onMove={move}
-                    onUpdatePriority={handleUpdatePriority}
-                    onOpenDetail={(item) => setActiveTask(item)}
-                    onCall={call}
-                    onWhatsApp={whatsapp}
-                    isSelected={selectedIds.includes(t.id)}
-                    onToggleSelect={handleToggleSelect}
-                    now={now}
-                  />
-                ))}
-              </ul>
+              {rows(g.list)}
             </section>
-          )}
-          {shown.length === 0 && (
-            <div className="tk-empty">
-              {isAr ? 'لا توجد مهام تطابق البحث أو الفلاتر المحددة.' : 'No tasks match criteria.'}
-            </div>
-          )}
+          ))}
+          {listed.length === 0 && <div className="tk-empty">{isAr ? 'لا توجد مهام تطابق البحث أو الفلاتر المحددة.' : 'No tasks match criteria.'}</div>}
         </div>
       ) : (
-        /* ================= MODERN LIST VIEW ================= */
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="tk-sections">
           {SECTIONS.map((sec) => {
             const secTasks = groups[sec.id] || [];
             if (secTasks.length === 0) return null;
-
             return (
               <section key={sec.id} className="tk-list-section">
                 <div className={`tk-section-header is-${sec.id}`}>
                   <h3>
+                    {groupBox(secTasks, isAr ? sec.ar : sec.en)}
                     <span>{isAr ? sec.ar : sec.en}</span>
                     <span className="tk-section-badge">{secTasks.length}</span>
                   </h3>
                   {sec.id === 'overdue' && secTasks.length > 1 && (
-                    <button
-                      type="button"
-                      className="ui-btn ui-btn--ghost ui-btn--xs tk-postpone-all-btn"
-                      onClick={async () => {
-                        const results = await Promise.all(secTasks.map((t) => updateTask(t.id, pushAllPatch(t))));
-                        triggerToast?.(
-                          results.every(Boolean) ? (isAr ? 'تم تأجيل المهام المتأخرة للغد' : 'Moved to tomorrow') : (isAr ? 'بعض المهام ماتأجّلتش' : 'Some were not moved'),
-                          results.every(Boolean) ? 'success' : 'error'
-                        );
-                      }}
-                    >
+                    <button type="button" className="ui-btn ui-btn--ghost ui-btn--xs tk-postpone-all-btn" onClick={() => moveToTomorrow(secTasks)}>
                       <CalendarClock size={12} /> {isAr ? 'تأجيل المتأخر للغد' : 'Postpone all'}
                     </button>
                   )}
                 </div>
-
-                <ul className="tk-cards-list">
-                  {secTasks.map((t) => (
-                    <TaskCard
-                      key={t.id}
-                      t={t}
-                      lead={t.leadId ? getLead(t.leadId) : null}
-                      isAr={isAr}
-                      team={view !== 'mine'}
-                      me={me}
-                      onTick={tick}
-                      onMove={move}
-                      onUpdatePriority={handleUpdatePriority}
-                      onOpenDetail={(item) => setActiveTask(item)}
-                      onCall={call}
-                      onWhatsApp={whatsapp}
-                      isSelected={selectedIds.includes(t.id)}
-                      onToggleSelect={handleToggleSelect}
-                      now={now}
-                    />
-                  ))}
-                </ul>
+                {rows(secTasks)}
               </section>
             );
           })}
 
-          {/* Completed Section (Collapsible) */}
           {groups.done.length > 0 && (
-            <div style={{ marginTop: '12px' }}>
+            <section className="tk-list-section">
               <div className="tk-section-header">
                 <h3>
                   <span>{isAr ? 'المهام المنجزة' : 'Completed Tasks'}</span>
                   <span className="tk-section-badge">{groups.done.length}</span>
                 </h3>
               </div>
-              <ul className="tk-cards-list">
-                {groups.done.slice(0, 10).map((t) => (
-                  <TaskCard
-                    key={t.id}
-                    t={t}
-                    lead={t.leadId ? getLead(t.leadId) : null}
-                    isAr={isAr}
-                    team={view !== 'mine'}
-                    me={me}
-                    onTick={tick}
-                    onMove={move}
-                    onUpdatePriority={handleUpdatePriority}
-                    onOpenDetail={(item) => setActiveTask(item)}
-                    onCall={call}
-                    onWhatsApp={whatsapp}
-                    isSelected={selectedIds.includes(t.id)}
-                    onToggleSelect={handleToggleSelect}
-                    now={now}
-                  />
-                ))}
-              </ul>
-            </div>
+              {rows(groups.done.slice(0, 10))}
+            </section>
           )}
 
-          {shown.length === 0 && (
-            <div className="tk-empty">
-              {isAr ? 'لا توجد مهام تطابق البحث أو الفلاتر المحددة.' : 'No tasks match criteria.'}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Floating Bulk Action Bar */}
-      {selectedIds.length > 0 && (
-        <div className="tk-bulk-bar">
-          <span className="tk-bulk-count">
-            {isAr ? `تم تحديد ${selectedIds.length} مهام` : `${selectedIds.length} selected`}
-          </span>
-          <span className="tk-bulk-label">{isAr ? 'الأولوية:' : 'Priority:'}</span>
-          <div className="tk-bulk-actions">
-            <button
-              type="button"
-              className="tk-bulk-btn is-high"
-              onClick={() => handleBulkPriority('high')}
-            >
-              🔴 {isAr ? 'عاجلة' : 'High'}
-            </button>
-            <button
-              type="button"
-              className="tk-bulk-btn is-normal"
-              onClick={() => handleBulkPriority('normal')}
-            >
-              🔵 {isAr ? 'عادية' : 'Normal'}
-            </button>
-            <button
-              type="button"
-              className="tk-bulk-btn is-low"
-              onClick={() => handleBulkPriority('low')}
-            >
-              ⚪ {isAr ? 'منخفضة' : 'Low'}
-            </button>
-            <button
-              type="button"
-              className="tk-bulk-btn"
-              onClick={() => handleBulkSnooze(1)}
-            >
-              <CalendarClock size={13} /> {isAr ? 'تأجيل لبكرة' : 'Tomorrow'}
-            </button>
-            <button
-              type="button"
-              className="tk-bulk-btn is-danger"
-              onClick={handleBulkDelete}
-            >
-              <Trash2 size={13} /> {isAr ? 'حذف' : 'Delete'}
-            </button>
-          </div>
-          <button
-            type="button"
-            className="tk-bulk-cancel"
-            onClick={() => setSelectedIds([])}
-            title={isAr ? 'إلغاء التحديد' : 'Cancel'}
-          >
-            <X size={16} />
-          </button>
+          {listed.length === 0 && <div className="tk-empty">{isAr ? 'لا توجد مهام تطابق البحث أو الفلاتر المحددة.' : 'No tasks match criteria.'}</div>}
         </div>
       )}
 
