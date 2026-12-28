@@ -37,11 +37,17 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
   // Last year's shape is used only when it says something (a year with a handful of deals does not)
   const spread = (id, byLast) => setDraft((d) => ({ ...d, [id]: splitYear(totals[id], byLast && sum(last[id]) >= 12 ? last[id] : null) }));
   const submit = async () => {
+    const months = {};
+    for (const k of PLAN_KEYS) {
+      const total = Number(totals[k.id]) || 0;
+      months[k.id] = total && !sum(draft[k.id]) ? splitYear(total) : draft[k.id];
+      if (total && sum(months[k.id]) !== total) return triggerToast?.(L(`${k.ar}: مجموع الشهور ${num(sum(months[k.id]))} مش بيساوي مستهدف السنة ${num(total)}`, `${k.en}: months do not add up to the year`), 'error');
+    }
     setSaving(true);
-    const next = normalizeGoals({ ...goals, team: { ...goals.team, plan: { ...(goals.team?.plan || {}), [year]: draft } } });
+    const next = normalizeGoals({ ...goals, team: { ...goals.team, plan: { ...(goals.team?.plan || {}), [year]: months } } });
     const ok = await save(next, me?.uid);
     setSaving(false);
-    triggerToast?.(ok ? L(`اتحفظت خطة ${year}`, `${year} plan saved`) : L('الخطة ماتحفظتش. محتاج صلاحية مدير مبيعات.', 'Not saved'), ok ? 'success' : 'error');
+    triggerToast?.(ok ? L(`اتحفظت خطة ${year}`, `${year} plan saved`) : L('الخطة ماتحفظتش. حدّث الصفحة وجرّب تاني (أو محتاج صلاحية مدير مبيعات).', 'Not saved'), ok ? 'success' : 'error');
     if (ok) setDraft(null);
   };
   const shown = PLAN_KEYS.filter((k) => draft || plan[k.id]);

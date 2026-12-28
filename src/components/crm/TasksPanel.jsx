@@ -998,7 +998,8 @@ export default function TasksPanel({
   triggerToast,
   onOpenLead,
   onUpdateLead,
-  onWhatsApp
+  onWhatsApp,
+  leadsHasMore = false
 }) {
   const isAr = lang === 'ar';
   const { tasks, ready } = useTasks();
@@ -1597,7 +1598,7 @@ export default function TasksPanel({
         </button>
         {showAuxTools && (
           <div className="tk-tools-accordion__body">
-            <MyActivity leads={leads} me={me} lang={lang} />
+            <MyActivity leads={leads} me={me} lang={lang} partial={leadsHasMore} />
             <MyGoals leads={leads} uid={me?.uid} lang={lang} />
             <SilentLeads
               leads={leads}

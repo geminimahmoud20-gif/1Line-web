@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { teamActivity, activityEvents, workDays, verdictOf } from '../../src/utils/activityStats.js';
+import { teamActivity, activityEvents, workDays, verdictOf, hasContactTarget } from '../../src/utils/activityStats.js';
 import { normalizeGoals } from '../../src/utils/goals.js';
 
 const T = Date.parse('2026-12-28T10:00:00Z');
@@ -41,6 +41,9 @@ test('deals and commission belong to the owner on the day of closing; Cairo’s 
 
 test('working days skip Friday and stop at today; a verdict needs enough work', () => {
   assert.equal(workDays({ from: '2026-12-24', to: '2026-12-31' }, T), 4); // 24, 26, 27, 28
+  assert.equal(workDays({ from: '2026-12-28', to: '2026-12-28' }, T, { finished: true }), 0); // today is not judged yet
+  assert.equal(hasContactTarget('sales_agent'), true);
+  assert.equal(hasContactTarget('sales_manager'), false);
   assert.equal(verdictOf({ contacts: 3, answerRate: 0 }, { answerRate: 50 }), null);
   assert.equal(verdictOf({ contacts: 3 }, {}, 20).tone, 'bad');
 });

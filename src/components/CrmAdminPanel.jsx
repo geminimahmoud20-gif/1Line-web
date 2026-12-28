@@ -1219,6 +1219,7 @@ export const CrmAdminPanel = ({
       {/* ✅ Tasks: today's work across all clients (a manager can switch to the whole team's) */}
       {adminTab === 'tasks' && (
         <TasksPanel
+          leadsHasMore={leadsHasMore}
           leads={leads}
           properties={properties}
           members={teamMembers}

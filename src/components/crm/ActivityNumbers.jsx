@@ -20,9 +20,9 @@ const METRIC_LABELS = {
 const ORDER = ['contacts', 'answered', 'viewings', 'calls', 'whatsapp', 'viewingsSet', 'offers', 'deals', 'commission', 'newClients', 'tasksDone', 'tasksLate'];
 
 /** One person's (or the team's) numbers for a period; a number opens the clients behind it */
-export default function ActivityCard({ row, team, target = 0, title, isAr, onOpen, isTotal = false }) {
+export default function ActivityCard({ row, team, target = 0, due = 0, goal = null, title, isAr, onOpen, isTotal = false }) {
   const L = (ar, en) => (isAr ? ar : en);
-  const verdict = isTotal ? null : verdictOf(row, team, target);
+  const verdict = isTotal ? null : verdictOf(row, team, due);
   const pct = target > 0 ? Math.round((row.contacts / target) * 100) : 0;
   return (
     <li className={`ar-person ${isTotal ? 'is-total' : ''}`}>
@@ -36,6 +36,7 @@ export default function ActivityCard({ row, team, target = 0, title, isAr, onOpe
           <p className="ar-small">{L(`${num(row.contacts)} من ${num(target)} محاولة مطلوبة (${pct}%)`, `${num(row.contacts)} of ${num(target)} attempts (${pct}%)`)}</p>
         </>
       )}
+      {goal && <p className="ar-small">{[goal.closed && L(`صفقات الشهر ${num(row.deals)} من ${num(goal.closed)}`, `Deals ${num(row.deals)} of ${num(goal.closed)}`), goal.commission && L(`العمولة ${num(row.commission)} من ${num(goal.commission)}`, `Commission ${num(row.commission)} of ${num(goal.commission)}`)].filter(Boolean).join(' · ')}</p>}
       <p className="ar-small">{row.answerRate === null ? L('لسه مفيش محاولات في الفترة دي', 'No attempts in this period') : L(`نسبة الرد ${row.answerRate}%`, `Answer rate ${row.answerRate}%`)}</p>
       <div className="ar-nums">
         {ORDER.map((m) => {

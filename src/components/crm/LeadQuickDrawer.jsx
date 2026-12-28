@@ -480,8 +480,9 @@ export default function LeadQuickDrawer({
     if (outcomeId === 'viewing_set') { setBookingOpen(true); return; }
     const me = { uid: currentUser?.uid, name: userDisplayName(currentUser) };
     const t = tapped.current;
-    const via = t.lead === String(lead.id) && Date.now() - t.at < 30 * 60_000 ? t.via : '';
-    const entry = outcomeEntry(outcomeId, me, { via, ...extra });
+    // Chosen on the screen, else what was tapped here a moment ago, else a phone call
+    const via = extra.via || (t.lead === String(lead.id) && Date.now() - t.at < 30 * 60_000 ? t.via : 'call');
+    const entry = outcomeEntry(outcomeId, me, { ...extra, via });
     if (!entry) {
       triggerToast?.(isAr ? 'النتيجة السلبية لازم يتسجّل معاها السبب.' : 'A negative outcome needs a reason.', 'error');
       return;

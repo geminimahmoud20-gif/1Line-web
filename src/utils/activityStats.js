@@ -11,7 +11,7 @@ import { toMs, leadCreatedMs, isSignupOnly } from './crmLeadViews.js';
 import { OUTCOME_OF_CALL, SAME_TRY_MS } from './stageGate.js';
 import { outcomeMs } from './stageHistory.js';
 import { leadCommission } from './commission.js';
-import { dayOf, inRange, eachDay } from './reportPeriods.js';
+import { dayOf, inRange, eachDay, addDays } from './reportPeriods.js';
 import { bucketOf } from './tasks.js';
 
 const NOT_AN_ATTEMPT = new Set(['viewing_done', 'closed_reason']);
@@ -51,11 +51,13 @@ export function activityEvents(leads = []) {
 }
 
 export const ACTIVITY_METRICS = ['contacts', 'calls', 'whatsapp', 'answered', 'viewingsSet', 'viewings', 'offers', 'tasksDone', 'tasksLate', 'newClients', 'deals', 'commission'];
-const emptyRow = (uid, name) => ({ uid, name, ...Object.fromEntries(ACTIVITY_METRICS.map((m) => [m, 0])), lists: {} });
+const emptyRow = (uid, name, role = '') => ({ uid, name, role, ...Object.fromEntries(ACTIVITY_METRICS.map((m) => [m, 0])), lists: {} });
 
 /** Days the office works (all but Friday) from the start of the range to its end or today, whichever is first */
-export function workDays(range, now = Date.now()) {
-  const to = range.to < dayOf(now) ? range.to : dayOf(now);
+export function workDays(range, now = Date.now(), { finished = false } = {}) {
+  const today = dayOf(now);
+  const last = finished ? addDays(today, -1) : today;
+  const to = range.to < last ? range.to : last;
   if (range.from > to) return 0;
   return eachDay(range.from, to).filter((d) => new Date(`${d}T12:00:00Z`).getUTCDay() !== 5).length;
 }
@@ -65,7 +67,7 @@ export function workDays(range, now = Date.now()) {
  * and `lists[metric]`: the clients behind a number. Work with no recorded person is in the total only.
  */
 export function teamActivity({ leads = [], tasks = [], members = [], range, now = Date.now() } = {}) {
-  const rows = new Map(members.filter((m) => m?.uid).map((m) => [m.uid, emptyRow(m.uid, m.name || m.email || '')]));
+  const rows = new Map(members.filter((m) => m?.uid).map((m) => [m.uid, emptyRow(m.uid, m.name || m.email || '', m.role || '')]));
   const total = emptyRow('', '');
   const rowOf = (uid, name) => {
     if (!uid) return null;
@@ -121,7 +123,10 @@ export function teamActivity({ leads = [], tasks = [], members = [], range, now 
 /** Fewest attempts before anything is said about how someone is doing */
 export const MIN_ATTEMPTS = 10;
 
-/** The weakest step of one person's work, in words, or '' with too little to judge. `target`: attempts expected */
+/** Whose attempts are counted against the daily target: salespeople (and anyone whose role is not known) */
+export const hasContactTarget = (role) => !role || /agent|^sales$/.test(role);
+
+/** The weakest step of one person's work, in words, or null with too little to judge. `target`: attempts expected by the end of yesterday */
 export function verdictOf(row, team, target = 0) {
   if (target > 0 && row.contacts < target * 0.7) return { tone: 'bad', ar: 'التواصل أقل من المطلوب', en: 'Below the contact target' };
   if (row.contacts < MIN_ATTEMPTS) return null;

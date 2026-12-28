@@ -406,9 +406,9 @@ export default function ReportsHub({
             <>
               <ActivityReport leads={leads} members={members} me={me} range={range} now={now} lang={lang} onOpenLead={onOpenLead} triggerToast={triggerToast} />
               <TeamReportPanel leads={leads} range={range} prevRange={prevRange} now={now} side={side} onSide={setSide} lang={lang} onOpenLead={onOpenLead} />
-              <section className="xs-card" aria-label={L('أداء البياعين التفصيلي', 'Seller performance details')}>
+              <ReportFold title={L('تفاصيل البياعين (ترتيب ومقارنة)', 'Seller details')}>
                 <SellerReportPanel leads={leads} lang={lang} externalRange={range} />
-              </section>
+              </ReportFold>
             </>
           )}
           {tab === 'marketing' && (

@@ -4,12 +4,12 @@ import { setDoc } from './offlineWrites.js';
 
 // Monthly goals (crm_goals/current, shape and access in firestore.rules): staff read, a lead manager writes.
 
-/** { team, people } or null when none are set (or the read is not allowed) */
+/** { team, people }, {} when none are set yet, or null when they could not be read */
 export async function loadGoals() {
   if (!isFirebaseConfigured() || !db) return null;
   try {
     const snap = await getDoc(doc(db, 'crm_goals', 'current'));
-    return snap.exists() ? snap.data() : null;
+    return snap.exists() ? snap.data() : {};
   } catch (e) {
     console.warn('loadGoals failed:', e?.code || e?.message);
     return null;
