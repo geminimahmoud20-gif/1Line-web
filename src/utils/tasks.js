@@ -773,7 +773,7 @@ export function slaEscalationPayload(escalatedTasks = [], leadsById = new Map())
   return {
     title: `${critical.length} مهمة حرجة متأخرة محتاجة قرارك`,
     body: `${parts.join(' و')}${top ? ` — ${top}` : ''}`,
-    url: '/crm?tab=tasks',
+    url: '/crm?tab=tasks&sla=1',
     tag: 'sla-critical'
   };
 }

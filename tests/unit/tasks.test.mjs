@@ -398,5 +398,7 @@ test('slaEscalationPayload names buyer and owner tasks separately, and is null w
   const payload = slaEscalationPayload(sla.escalatedTasks, leadsById);
   assert.match(payload.body, /شراء/);
   assert.match(payload.body, /بيع/);
+  // deep-links straight into TasksPanel's existing critical-only filter, not just the tab
+  assert.equal(payload.url, '/crm?tab=tasks&sla=1');
   assert.equal(slaEscalationPayload([], leadsById), null);
 });

@@ -1019,8 +1019,12 @@ export default function TasksPanel({
   }
   const allProperties = properties && properties.length > 0 ? properties : contextProps;
 
+  // ?sla=1 (the manager push's link) jumps straight to the team's critical-tasks-only view,
+  // instead of landing on "مهامي" and leaving the manager to find team view + the red chip themselves
+  const wantsSlaDeepLink = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sla') === '1';
+
   // View state
-  const [view, setView] = useState('mine'); // 'mine' | 'assigned' | 'team'
+  const [view, setView] = useState(wantsSlaDeepLink ? 'team' : 'mine'); // 'mine' | 'assigned' | 'team'
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'board' | 'area'
   const [priorityFilter, setPriorityFilter] = useState(''); // '' | 'high' | 'normal' | 'low'
   const [q, setQ] = useState('');
@@ -1036,7 +1040,7 @@ export default function TasksPanel({
   // What is picked, and for which screen: another tab, view or filter starts empty
   const [selection, setSelection] = useState({ key: '', ids: [] });
   const [showFilters, setShowFilters] = useState(false);
-  const [slaOnly, setSlaOnly] = useState(false);
+  const [slaOnly, setSlaOnly] = useState(wantsSlaDeepLink);
   const [showAuxTools, setShowAuxTools] = useState(false);
 
   // Time ticker
