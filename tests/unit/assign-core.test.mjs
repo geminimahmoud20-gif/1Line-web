@@ -107,3 +107,14 @@ test('overnight auto-assigned lead waits for the office to open; agent activityL
   assert.equal(needsReassign(agentWorked, Date.parse('2026-11-17T11:25:00Z')), false);
 });
 
+
+import { withoutLocked } from '../../api/_assign-core.js';
+
+test('withoutLocked skips someone piling up critical overdue tasks, but never empties the pool', () => {
+  const sellers = [{ uid: 'a' }, { uid: 'b' }, { uid: 'c' }];
+  assert.deepEqual(withoutLocked(sellers, ['b']).map((m) => m.uid), ['a', 'c']);
+  // Nothing locked: the pool is unchanged
+  assert.deepEqual(withoutLocked(sellers, []), sellers);
+  // Everyone locked: the lock is ignored rather than leaving the client with nobody
+  assert.deepEqual(withoutLocked(sellers, ['a', 'b', 'c']), sellers);
+});

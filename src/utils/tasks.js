@@ -4,7 +4,7 @@
 //  the papers, book the viewing. Pure (tests/unit/tasks.test.mjs); the rules in firestore.rules
 //  (tasks/{id}) hold the same shape, and src/services/tasks.js stores it.
 // =============================================================
-import { localDayKey } from './crmLeadViews.js';
+import { localDayKey, isSellerLead } from './crmLeadViews.js';
 import { bucketAt, localClock } from './taskDue.js';
 import { mainAreaOf, recordInArea } from './areaLookup.js';
 import { normalizeAreaKey } from './areasData.js';
@@ -387,11 +387,19 @@ export function dayProgress(tasks = [], uid, now = Date.now()) {
 /** The patch that moves every given task to tomorrow (a late one keeps its time of day) */
 export const pushAllPatch = (task, now = Date.now()) => ({ dueAt: snoozed(task, 1, now), updatedAt: new Date(now).toISOString() });
 
-/** Editable fields of a task, validated like buildTask (null when the title is empty) */
-export function editPatch({ title, dueAt, priority, kind, note, area = '' }, now = Date.now()) {
+/**
+ * Editable fields of a task, validated like buildTask (null when the title is empty, or the date was moved
+ * into the past). `currentDueAt`: the task's own due value before this edit — an already-late task can still be
+ * edited (priority, note…) without touching its date; only *moving* the date itself behind today is refused,
+ * the same rule buildTask applies when a task is first made.
+ */
+export function editPatch({ title, dueAt, priority, kind, note, area = '' }, now = Date.now(), currentDueAt = '') {
   const t = String(title ?? '').trim().replace(/\s+/g, ' ').slice(0, 140);
   // Editing never leaves a task without a date
   if (!t || !DUE_RE.test(String(dueAt))) return null;
+  const newDay = String(dueAt).slice(0, 10);
+  const oldDay = String(currentDueAt || '').slice(0, 10);
+  if (newDay !== oldDay && newDay < dayKeyFrom(now)) return null;
   return {
     title: t,
     dueAt: String(dueAt),
@@ -401,6 +409,76 @@ export function editPatch({ title, dueAt, priority, kind, note, area = '' }, now
     area: String(area || '').slice(0, 40),
     updatedAt: new Date(now).toISOString()
   };
+}
+
+/** A due value for the audit log: the raw day/time, not a relative word (an edit log should never say «بكرة» for a date that has since passed) */
+const plainDueText = (dueAt, isAr = true) => {
+  const d = String(dueAt || '');
+  if (!d) return isAr ? 'من غير ميعاد' : 'no date';
+  return d.length > 10 ? `${d.slice(0, 10)} ${d.slice(11)}` : d;
+};
+
+/**
+ * What an edit changed, in words for the client's own activity log — an edit is never silent when it touches the
+ * date, the title or the priority. '' when nothing worth logging changed (note-only edits stay quiet).
+ */
+export function taskEditLogText(before = {}, patch = {}, isAr = true) {
+  const bits = [];
+  if (patch.dueAt && patch.dueAt !== before.dueAt) {
+    bits.push(isAr
+      ? `الميعاد من ${plainDueText(before.dueAt, isAr)} لـ ${plainDueText(patch.dueAt, isAr)}`
+      : `due date: ${plainDueText(before.dueAt, isAr)} → ${plainDueText(patch.dueAt, isAr)}`);
+  }
+  if (patch.title && patch.title !== before.title) bits.push(isAr ? `العنوان اتغيّر لـ «${patch.title}»` : `title → "${patch.title}"`);
+  if (patch.priority && patch.priority !== before.priority) {
+    const p = PRIORITIES.find((x) => x.id === patch.priority);
+    bits.push(isAr ? `الأولوية بقت ${p?.ar || patch.priority}` : `priority → ${patch.priority}`);
+  }
+  if (!bits.length) return '';
+  return isAr ? `تعديل مهمة «${before.title || ''}»: ${bits.join('، ')}` : `Task edited (${before.title || ''}): ${bits.join(', ')}`;
+}
+
+/** What a delete removes, for the client's own activity log — a deleted task leaves a trace there even though the task document itself is gone */
+export function taskDeleteLogText(task = {}, now = Date.now(), isAr = true) {
+  const late = daysLate(task, now);
+  return isAr
+    ? `حذف مهمة: ${task.title || ''}${late > 0 ? ` (كانت متأخرة ${late} يوم)` : ''}`
+    : `Task deleted: ${task.title || ''}${late > 0 ? ` (${late}d late)` : ''}`;
+}
+
+/**
+ * Instead of a hard delete: a task that is overdue (or already done) when someone tries to remove it is kept as a
+ * closed record instead of disappearing without a trace — `doneBy` says it was archived, not actually finished, and
+ * the note keeps how late it was. A task that is not yet late can still be hard-deleted as before.
+ */
+export function archiveTaskPatch(task = {}, me = {}, now = Date.now()) {
+  const late = daysLate(task, now);
+  const iso = new Date(now).toISOString();
+  const tag = late > 0 ? ` (كانت متأخرة ${late} يوم)` : '';
+  return {
+    status: 'done',
+    doneAt: iso,
+    doneBy: `archived:${String(me?.uid || '')}`.slice(0, 128),
+    note: `${task.note ? `${task.note}\n` : ''}[أُرشِفت بدل الحذف${tag}]`.slice(0, 1000),
+    updatedAt: iso
+  };
+}
+/** A task closed by archiveTaskPatch, not a real completion */
+export const isArchivedDone = (t) => String(t?.doneBy || '').startsWith('archived:');
+
+/** Reasons for «لسه ما نفذتهاش»: the task was not done, on purpose or not — said plainly instead of left blank */
+export const DEFERRAL_REASONS = [
+  { id: 'busy', ar: 'كنت مشغول' },
+  { id: 'client_unavailable', ar: 'العميل مش متاح دلوقتي' },
+  { id: 'cancelled', ar: 'المهمة مبقتش محتاجة' },
+  { id: 'other', ar: 'سبب تاني' }
+];
+/** The task stays open, just pushed to tomorrow — a deferral is not a completion */
+export const deferralDue = (task, now = Date.now()) => snoozed(task, 1, now);
+/** The client's own activity log line for a deferral, with its reason */
+export function deferralLogText(reasonId, isAr = true) {
+  const r = DEFERRAL_REASONS.find((x) => x.id === reasonId);
+  return isAr ? `لسه ما نُفّذتش: ${r?.ar || 'سبب غير محدد'} — اتأجلت المهمة لبكرة` : `Not done yet: ${r?.ar || 'no reason given'} — pushed to tomorrow`;
 }
 
 
@@ -675,5 +753,27 @@ export function checkSlaEscalations(tasks = [], leads = [], now = Date.now()) {
     warningCount: escalatedTasks.filter((t) => t.severity === 'warning').length,
     lockedAssignees,
     isSlaBreached: escalatedTasks.some((t) => t.severity === 'critical')
+  };
+}
+
+/**
+ * The manager push when a task crosses into "critical": buyer and owner tasks counted separately, never mixed
+ * (the standing «افصل بين عميل الشراء و المالك» rule). `leadsById`: Map(leadId -> lead), to tell which side a
+ * task is on. null when nothing critical is open.
+ */
+export function slaEscalationPayload(escalatedTasks = [], leadsById = new Map()) {
+  const critical = escalatedTasks.filter((t) => t.severity === 'critical');
+  if (!critical.length) return null;
+  const sellerCount = critical.filter((t) => isSellerLead(leadsById.get(String(t.leadId)) || {})).length;
+  const buyerCount = critical.length - sellerCount;
+  const parts = [];
+  if (buyerCount) parts.push(`${buyerCount} مهمة شراء`);
+  if (sellerCount) parts.push(`${sellerCount} مهمة بيع`);
+  const top = critical.slice(0, 2).map((t) => t.title).filter(Boolean).join('، ');
+  return {
+    title: `${critical.length} مهمة حرجة متأخرة محتاجة قرارك`,
+    body: `${parts.join(' و')}${top ? ` — ${top}` : ''}`,
+    url: '/crm?tab=tasks',
+    tag: 'sla-critical'
   };
 }
