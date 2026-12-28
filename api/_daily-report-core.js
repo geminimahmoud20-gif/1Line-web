@@ -13,6 +13,7 @@ import {
   LOST_REASONS, isViewingLead, isSellerLead, getNormalizedPropertyStatus, localDayKey
 } from '../src/utils/crmLeadViews.js';
 import { checkSlaEscalations } from '../src/utils/tasks.js';
+import { highChurnRiskLeads } from '../src/utils/churnRisk.js';
 import { propertyTypeLabel } from '../src/utils/placeLabels.js';
 import { replyTally, shareText } from '../src/utils/replyStats.js';
 import { OFFICE_DAY_MS } from '../src/utils/officeTime.js';
@@ -189,6 +190,13 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   const criticalBuyer = criticalTasks.filter((t) => !isSellerLead(leads.find((l) => String(l.id) === String(t.leadId)) || {})).length;
   const criticalSeller = criticalTasks.length - criticalBuyer;
 
+  // Open clients slipping away: low engagement (utils/crmLeadViews.js leadScore's own negative reasons),
+  // racid (isStale) and/or with no next-step task scheduled for them — not a second, invented scoring system
+  const openTaskLeadIds = new Set(tasks.filter((t) => t.status !== 'done' && t.leadId).map((t) => String(t.leadId)));
+  const atRisk = highChurnRiskLeads(leads, openTaskLeadIds, now);
+  const atRiskBuyer = atRisk.filter((r) => !isSellerLead(r.lead)).length;
+  const atRiskSeller = atRisk.length - atRiskBuyer;
+
   // First reply, for the clients of the last 8 days (utils/replyStats: the same numbers as the reports center)
   const reply = replyTally([...weekLeads, ...dayLeads], now);
 
@@ -271,6 +279,7 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   if (waiting.length) todo.push(`• ${waiting.length} طلب مستني أول رد (أقدمهم من ${hoursText(Math.max(...waiting))})`);
   if (overdue) todo.push(`• ${overdue} متابعة فات معادها`);
   if (criticalTasks.length) todo.push(`• ${criticalTasks.length} مهمة حرجة متأخرة محتاجة قرارك (عملاء شراء ${criticalBuyer} · ملاك ${criticalSeller})`);
+  if (atRisk.length) todo.push(`• ${atRisk.length} عميل مفتوح في خطر إنه يضيع (عملاء شراء ${atRiskBuyer} · ملاك ${atRiskSeller})`);
   if (unassigned) todo.push(`• ${unassigned} طلب من غير موظف مسؤول`);
   if (data.notifyStatus && data.notifyStatus.lastFailAt > data.notifyStatus.lastOkAt) todo.push('• تنبيهات الواتساب: آخر رسالة ماوصلتش');
   if (n(data.errorsYesterday) >= 10) todo.push(`• ${fmt(data.errorsYesterday)} خطأ في الموقع في اليوم ده (إدارة المنظومة ← أخطاء الموقع)`);
