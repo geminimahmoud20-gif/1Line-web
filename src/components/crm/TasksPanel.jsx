@@ -12,7 +12,8 @@ import {
   buildTask, editPatch, taskProblem, groupTasks, groupTasksByArea, resolveTaskArea, dayProgress, filterTasks,
   dueFromPreset, dayKeyFrom, snoozed, completion, reopening, dueLabel,
   assignedByMe,
-  daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations
+  daysLate, parseTaskNote, formatTaskNote, nextRecurringDue, checkSlaEscalations,
+  bucketOf, taskEditLogText, taskDeleteLogText, archiveTaskPatch
 } from '../../utils/tasks';
 import { firstContactPatch, quickLeadSearch } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
@@ -192,6 +193,7 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
   const [checklist, setChecklist] = useState(parsed.checklist || []);
   const [newSubtask, setNewSubtask] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dateError, setDateError] = useState('');
 
   // The drawer stays mounted across tasks (it slides in/out instead of unmounting, so a key-based
   // remount would cut its close animation short) - its editable fields are deliberately reset here
@@ -255,18 +257,22 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
 
   const handleSave = async () => {
     setBusy(true);
+    setDateError('');
     const finalNote = formatTaskNote(plainNote, checklist, recurrence);
+    const newDueAt = day && time ? `${day}T${time}` : day;
     const patch = editPatch({
       title,
-      dueAt: day && time ? `${day}T${time}` : day,
+      dueAt: newDueAt,
       priority,
       kind,
       note: finalNote,
       area
-    });
+    }, Date.now(), task.dueAt);
     if (patch) {
       await onSave(task, patch);
       onClose();
+    } else if (day !== dayOnly(task.dueAt) && day < dayKeyFrom(Date.now())) {
+      setDateError(isAr ? 'معاد الميعاد لازم يكون النهارده أو بعده' : 'The date must be today or later');
     }
     setBusy(false);
   };
@@ -409,6 +415,7 @@ function TaskDetailDrawer({ open, onClose, task, lead, isAr, onSave, onDelete, o
               aria-label={isAr ? 'الساعة' : 'Time'}
             />
           </div>
+          {dateError && <p className="tk-date-error">{dateError}</p>}
         </div>
 
         {/* Calendar Sync (Google & Phone) */}
@@ -1015,8 +1022,12 @@ export default function TasksPanel({
   }
   const allProperties = properties && properties.length > 0 ? properties : contextProps;
 
+  // ?sla=1 (the manager push's link) jumps straight to the team's critical-tasks-only view,
+  // instead of landing on "مهامي" and leaving the manager to find team view + the red chip themselves
+  const wantsSlaDeepLink = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('sla') === '1';
+
   // View state
-  const [view, setView] = useState('mine'); // 'mine' | 'assigned' | 'team'
+  const [view, setView] = useState(wantsSlaDeepLink ? 'team' : 'mine'); // 'mine' | 'assigned' | 'team'
   const [viewMode, setViewMode] = useState('list'); // 'list' | 'board' | 'area'
   const [priorityFilter, setPriorityFilter] = useState(''); // '' | 'high' | 'normal' | 'low'
   const [q, setQ] = useState('');
@@ -1032,7 +1043,7 @@ export default function TasksPanel({
   // What is picked, and for which screen: another tab, view or filter starts empty
   const [selection, setSelection] = useState({ key: '', ids: [] });
   const [showFilters, setShowFilters] = useState(false);
-  const [slaOnly, setSlaOnly] = useState(false);
+  const [slaOnly, setSlaOnly] = useState(wantsSlaDeepLink);
   const [showAuxTools, setShowAuxTools] = useState(false);
 
   // Time ticker
@@ -1167,6 +1178,17 @@ export default function TasksPanel({
     (task) => ({ priority: task.priority || 'normal' })
   );
 
+  // A manager's way to resolve a critical/overdue task without waiting for its owner: move it to someone else
+  const handleBulkReassign = (uid) => {
+    const target = members.find((m) => m.uid === uid);
+    if (!target) return;
+    applyMany(
+      picked().map((task) => ({ task, patch: { assigneeUid: target.uid, assigneeName: target.name || target.email || '', updatedAt: new Date().toISOString() } })),
+      (n) => (isAr ? `اتنقلت ${n} مهمة لـ ${target.name || target.email}` : `${n} task(s) reassigned to ${target.name || target.email}`),
+      (task) => ({ assigneeUid: task.assigneeUid, assigneeName: task.assigneeName || '' })
+    );
+  };
+
   const moveToTomorrow = (tasksToMove) => {
     const { moves, skipped } = toTomorrow(tasksToMove);
     if (!moves.length) {
@@ -1194,6 +1216,27 @@ export default function TasksPanel({
     else triggerToast?.(isAr ? `اتقفلت ${list.length} مهمة` : `${list.length} tasks done`, 'success');
   };
 
+  // Every edit/delete leaves a trace on the client it is about, instead of disappearing quietly
+  const logTaskChange = (task, text) => {
+    if (!text || !task?.leadId || !onUpdateLead) return;
+    const lead = getLead(task.leadId);
+    if (!lead) return;
+    onUpdateLead(lead.id, { lastActivityAt: new Date().toISOString(), _logAction: text }, lead.version);
+  };
+
+  // A task that is already overdue when someone tries to remove it is archived (kept, marked done-by-archive)
+  // instead of hard-deleted, so a critical or late task can never vanish without a trace
+  const removeOrArchive = async (t, { quiet = false } = {}) => {
+    if (bucketOf(t, now) === 'overdue') {
+      const ok = await updateTask(t.id, archiveTaskPatch(t, me, now));
+      if (ok && !quiet) logTaskChange(t, `${taskDeleteLogText(t, now)} — اتحفظت كمؤرشفة بدل الحذف لأنها كانت متأخرة`);
+      return ok;
+    }
+    const ok = await removeTask(t.id);
+    if (ok && !quiet) logTaskChange(t, taskDeleteLogText(t, now));
+    return ok;
+  };
+
   const handleBulkDelete = async () => {
     const selectedTasks = picked();
     const deletable = selectedTasks.filter((t) => canManage || t.createdBy === me?.uid);
@@ -1202,16 +1245,20 @@ export default function TasksPanel({
       triggerToast?.(isAr ? 'معندكش صلاحية تحذف المهام دي' : "You can't delete these tasks", 'error');
       return;
     }
+    const overdueCount = deletable.filter((t) => bucketOf(t, now) === 'overdue').length;
     const ok = await confirm({
       title: isAr ? `حذف ${deletable.length} مهمة؟` : `Delete ${deletable.length} tasks?`,
-      message: isAr ? 'مش هتقدر ترجّع المهام المحذوفة.' : 'Deleted tasks cannot be restored.',
+      message: isAr
+        ? `مش هتقدر ترجّع المهام المحذوفة.${overdueCount ? ` ${overdueCount} منها متأخرة وهتتحفظ كمؤرشفة بدل ما تتمسح خالص.` : ''}`
+        : 'Deleted tasks cannot be restored.',
       confirmLabel: isAr ? 'احذف' : 'Delete',
       tone: 'danger'
     });
     if (!ok) return;
-    const results = await Promise.all(deletable.map((t) => removeTask(t.id)));
+    const results = await Promise.all(deletable.map((t) => removeOrArchive(t, { quiet: true })));
     const failed = deletable.filter((_, i) => !results[i]).map((t) => t.id);
-    logCancelled(deletable.filter((t, i) => results[i] && t.status !== 'done'), getLead, onUpdateLead, me);
+    // one line per client: several saves to one file at once would clash
+    logCancelled(deletable.filter((t, i) => results[i]), getLead, onUpdateLead, me, 'حذف');
     setSelectedIds(failed);
     if (failed.length) {
       triggerToast?.(isAr ? `${failed.length} مهمة ماتحذفتش` : `${failed.length} were not deleted`, 'error');
@@ -1272,16 +1319,22 @@ export default function TasksPanel({
     if (!(await updateTask(t.id, patch))) {
       triggerToast?.(isAr ? 'التعديل ماتحفظش' : 'Not saved', 'error');
     } else {
+      logTaskChange(t, taskEditLogText(t, patch, isAr));
       triggerToast?.(isAr ? 'تم حفظ التعديلات' : 'Changes saved', 'success');
     }
   };
 
   const remove = async (t) => {
-    if (!(await removeTask(t.id))) {
+    const wasOverdue = bucketOf(t, now) === 'overdue';
+    if (!(await removeOrArchive(t))) {
       triggerToast?.(isAr ? 'ماتحذفتش' : 'Not deleted', 'error');
     } else {
-      if (t.status !== 'done') logCancelled([t], getLead, onUpdateLead, me);
-      triggerToast?.(isAr ? 'تم حذف المهمة' : 'Task deleted', 'success');
+      triggerToast?.(
+        wasOverdue
+          ? (isAr ? 'كانت متأخرة، فاتحفظت كمؤرشفة بدل ما تتمسح' : 'It was overdue, so it was archived instead of deleted')
+          : (isAr ? 'تم حذف المهمة' : 'Task deleted'),
+        'success'
+      );
     }
   };
 
@@ -1496,6 +1549,12 @@ export default function TasksPanel({
                 <option value="">{isAr ? 'الأولوية…' : 'Priority…'}</option>
                 {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{isAr ? p.ar : p.en}</option>)}
               </select>
+              {canManage && members.length > 0 && (
+                <select className="ui-select tk-bulk-btn" value="" onChange={(e) => e.target.value && handleBulkReassign(e.target.value)} aria-label={isAr ? 'إعادة تكليف' : 'Reassign'}>
+                  <option value="">{isAr ? 'إعادة تكليف لـ…' : 'Reassign to…'}</option>
+                  {members.filter((m) => m.uid).map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>)}
+                </select>
+              )}
               <button type="button" className="tk-bulk-btn is-danger" onClick={handleBulkDelete}><Trash2 size={14} aria-hidden="true" /> {isAr ? 'حذف' : 'Delete'}</button>
               <button type="button" className="tk-bulk-cancel" onClick={() => setSelectedIds([])} aria-label={isAr ? 'إلغاء التحديد' : 'Clear selection'}><X size={16} aria-hidden="true" /></button>
             </div>

@@ -3,7 +3,7 @@ import { Modal, Button, Select } from '../ui';
 import { logCancelled } from '../../utils/taskLog';
 import { useTasks } from '../../hooks/useTasks';
 import { removeTask, updateTask, addTask } from '../../firebaseLazy';
-import { completion, parseTaskNote, nextRecurringDue, buildTask } from '../../utils/tasks';
+import { completion, parseTaskNote, nextRecurringDue, buildTask, DEFERRAL_REASONS, deferralDue, deferralLogText, bucketOf, archiveTaskPatch } from '../../utils/tasks';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
 import { OUTCOMES, checkStageChange, isManagerRole, STAGE_RULES, outcomeEntry, outcomeSave, outcomeById, guardStage } from '../../utils/stageGate';
 import { lostReasonsFor, isSellerLead } from '../../utils/crmLeadViews';
@@ -40,6 +40,7 @@ export default function TaskDoneFlow({ task, lead, me, isAr = true, onUpdateLead
   const [negative, setNegative] = useState('');
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deferring, setDeferring] = useState(false);
   const otherOpen = useMemo(() => tasks.some((t) => String(t.leadId) === String(lead.id) && t.id !== task.id && t.status !== 'done'), [tasks, lead.id, task.id]);
   const options = useMemo(() => (STAGE_RULES.find((s) => s.id === (lead.status || 'new'))?.outcomes || []).map((id) => OUTCOMES.find((o) => o.id === id)).filter(Boolean), [lead.status]);
 
@@ -95,7 +96,9 @@ export default function TaskDoneFlow({ task, lead, me, isAr = true, onUpdateLead
   // Called off, not carried out: the task goes and the file says so. No result, no attempt, no contact
   const cancelTask = async () => {
     setBusy(true);
-    if (!(await removeTask(task.id))) { triggerToast?.(isAr ? 'ماتلغتش، جرّب تاني' : 'Not cancelled', 'error'); setBusy(false); return; }
+    // The same rule as deleting: a late one is kept as an archived record, never erased
+    const gone = bucketOf(task, Date.now()) === 'overdue' ? await updateTask(task.id, archiveTaskPatch(task, me, Date.now())) : await removeTask(task.id);
+    if (!gone) { triggerToast?.(isAr ? 'ماتلغتش، جرّب تاني' : 'Not cancelled', 'error'); setBusy(false); return; }
     logCancelled([task], () => lead, onUpdateLead, me);
     triggerToast?.(isAr ? 'اتلغت المهمة من غير ما تتحسب' : 'Task cancelled', 'success');
     onClose();
@@ -103,6 +106,25 @@ export default function TaskDoneFlow({ task, lead, me, isAr = true, onUpdateLead
   const cancelButton = canCancel && (
     <Button variant="ghost" size="sm" disabled={busy} onClick={cancelTask}>{isAr ? 'إلغاء المهمة من غير تنفيذ' : 'Call it off'}</Button>
   );
+  // «لسه ما نفذتهاش»: the task stays open (just pushed to tomorrow) — it is never left unanswered or
+  // quietly completed with no outcome, so this never gets confused with an actual client response
+  const defer = async (reasonId) => {
+    setBusy(true);
+    const ok = await updateTask(task.id, { dueAt: deferralDue(task), updatedAt: new Date().toISOString() });
+    if (!ok) {
+      triggerToast?.(isAr ? 'ماتسجّلش، جرّب تاني' : 'Not saved, try again', 'error');
+      setBusy(false);
+      return;
+    }
+    const at = new Date().toISOString();
+    onUpdateLead?.(lead.id, {
+      lastActivityAt: at,
+      activityLogs: [{ timestamp: at, action: deferralLogText(reasonId, isAr), ...(me.name ? { agent: me.name } : {}) }, ...(Array.isArray(lead.activityLogs) ? lead.activityLogs : [])].slice(0, 100)
+    }, lead.version);
+    setBusy(false);
+    triggerToast?.(isAr ? 'اتسجّل إنها لسه ما اتعملتش، واتأجّلت لبكرة' : 'Logged as not done yet, moved to tomorrow', 'info');
+    onClose();
+  };
 
   const skip = () => {
     const at = new Date().toISOString();
@@ -201,8 +223,18 @@ export default function TaskDoneFlow({ task, lead, me, isAr = true, onUpdateLead
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => finish('')}>
           {isAr ? 'إتمام المهمة فقط' : 'Complete task only'}
         </Button>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setDeferring((v) => !v)}>
+          {isAr ? 'لسه ما نفذتهاش' : 'Not done yet'}
+        </Button>
         {cancelButton}
       </div>
+      {deferring && (
+        <div className="crm-ld__row" role="group" aria-label={isAr ? 'السبب' : 'Reason'}>
+          {DEFERRAL_REASONS.map((r) => (
+            <Button key={r.id} variant="secondary" size="sm" disabled={busy} onClick={() => (r.id === 'cancelled' && canCancel ? cancelTask() : defer(r.id))}>{r.ar}</Button>
+          ))}
+        </div>
+      )}
       {negative && (
         <form className="crm-ld__form" onSubmit={(e) => { e.preventDefault(); if (reason) finish(negative, { reason, lose: true }); }}>
           <Select label={`${outcomeById(negative)?.ar}: ${isAr ? 'السبب' : 'reason'}`} required value={reason} onChange={(e) => setReason(e.target.value)}

@@ -12,6 +12,7 @@ import {
   toMs, leadCreatedMs, isOverdue, isUnassigned, waitingMs, leadSourceKey, LEAD_SOURCES,
   LOST_REASONS, isViewingLead, isSellerLead, getNormalizedPropertyStatus, localDayKey
 } from '../src/utils/crmLeadViews.js';
+import { checkSlaEscalations } from '../src/utils/tasks.js';
 import { propertyTypeLabel } from '../src/utils/placeLabels.js';
 import { replyTally, shareText } from '../src/utils/replyStats.js';
 import { OFFICE_DAY_MS } from '../src/utils/officeTime.js';
@@ -181,6 +182,13 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   const overdue = leads.filter((l) => isOverdue(l, todayKey)).length;
   const unassigned = leads.filter(isUnassigned).length;
 
+  // CRM tasks (مهام الفريق) that are now critical: a big-deal or high-priority task overdue past its own
+  // threshold (utils/tasks.js checkSlaEscalations — the same rule the manager push and team-tasks lock use)
+  const tasks = data.tasks || [];
+  const criticalTasks = checkSlaEscalations(tasks, leads, now).escalatedTasks.filter((t) => t.severity === 'critical');
+  const criticalBuyer = criticalTasks.filter((t) => !isSellerLead(leads.find((l) => String(l.id) === String(t.leadId)) || {})).length;
+  const criticalSeller = criticalTasks.length - criticalBuyer;
+
   // First reply, for the clients of the last 8 days (utils/replyStats: the same numbers as the reports center)
   const reply = replyTally([...weekLeads, ...dayLeads], now);
 
@@ -262,6 +270,7 @@ export function buildDailyReport(data, { now = Date.now(), siteUrl = 'https://ww
   const todo = [];
   if (waiting.length) todo.push(`• ${waiting.length} طلب مستني أول رد (أقدمهم من ${hoursText(Math.max(...waiting))})`);
   if (overdue) todo.push(`• ${overdue} متابعة فات معادها`);
+  if (criticalTasks.length) todo.push(`• ${criticalTasks.length} مهمة حرجة متأخرة محتاجة قرارك (عملاء شراء ${criticalBuyer} · ملاك ${criticalSeller})`);
   if (unassigned) todo.push(`• ${unassigned} طلب من غير موظف مسؤول`);
   if (data.notifyStatus && data.notifyStatus.lastFailAt > data.notifyStatus.lastOkAt) todo.push('• تنبيهات الواتساب: آخر رسالة ماوصلتش');
   if (n(data.errorsYesterday) >= 10) todo.push(`• ${fmt(data.errorsYesterday)} خطأ في الموقع في اليوم ده (إدارة المنظومة ← أخطاء الموقع)`);

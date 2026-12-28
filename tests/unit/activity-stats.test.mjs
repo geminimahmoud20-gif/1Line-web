@@ -26,7 +26,8 @@ test('tasks: the system’s own closing is nobody’s work; late ones count for 
   const tasks = [
     { id: '1', status: 'done', doneAt: at(0), doneBy: 'a', assigneeUid: 'a' },
     { id: '2', status: 'done', doneAt: at(0), doneBy: 'auto', assigneeUid: 'a' },
-    { id: '3', status: 'open', dueAt: '2026-12-20', assigneeUid: 'a' }
+    { id: '3', status: 'open', dueAt: '2026-12-20', assigneeUid: 'a' },
+    { id: '4', status: 'done', doneAt: at(0), doneBy: 'archived:boss', assigneeUid: 'a' }
   ];
   const a = teamActivity({ tasks, range, now: T }).people[0];
   assert.deepEqual([a.tasksDone, a.tasksLate], [1, 1]);

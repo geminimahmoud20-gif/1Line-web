@@ -140,3 +140,21 @@ test('one report a day: the cron claims the day, a second run is skipped, a fail
   assert.equal((await runDailyReport(failing)).status, 502);
   assert.equal(claimed.has('2026-11-11'), false);
 });
+
+test('a critical overdue CRM task shows up in the todo list, buyer and owner counted apart', () => {
+  const quiet = buildDailyReport(data(), { now: NOW });
+  assert.doesNotMatch(quiet.text, /مهمة حرجة متأخرة/);
+
+  const withTasks = {
+    ...data(),
+    tasks: [
+      // high-priority, overdue 30h → critical, lead 'a' is a buyer
+      { id: 't1', leadId: 'a', title: 'اتصال متابعة', status: 'open', priority: 'high', dueAt: new Date(NOW - 30 * H).toISOString() },
+      // lead 'b' is a seller and has a big deal value → critical even at 15h overdue
+      { id: 't2', leadId: 'b', title: 'تحديد سعر', status: 'open', priority: 'normal', dueAt: new Date(NOW - 15 * H).toISOString() }
+    ],
+    leads: data().leads.map((l) => (l.id === 'b' ? { ...l, dealValue: 6_000_000 } : l))
+  };
+  const r = buildDailyReport(withTasks, { now: NOW });
+  assert.match(r.text, /2 مهمة حرجة متأخرة محتاجة قرارك \(عملاء شراء 1 · ملاك 1\)/);
+});

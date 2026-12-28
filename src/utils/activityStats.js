@@ -12,7 +12,7 @@ import { OUTCOME_OF_CALL, SAME_TRY_MS } from './stageGate.js';
 import { outcomeMs } from './stageHistory.js';
 import { leadCommission } from './commission.js';
 import { dayOf, inRange, eachDay, addDays } from './reportPeriods.js';
-import { bucketOf } from './tasks.js';
+import { bucketOf, isArchivedDone } from './tasks.js';
 
 const NOT_AN_ATTEMPT = new Set(['viewing_done', 'closed_reason']);
 const NOT_ANSWERED = new Set(['no_answer', 'wrong_number']);
@@ -100,7 +100,8 @@ export function teamActivity({ leads = [], tasks = [], members = [], range, now 
     if (!t) continue;
     const lead = t.leadId ? byId.get(String(t.leadId)) : null;
     if (t.status === 'done') {
-      if (t.doneBy !== 'auto' && inRange(toMs(t.doneAt), range)) add(t.doneBy || t.assigneeUid, t.doneBy && t.doneBy !== t.assigneeUid ? '' : t.assigneeName, 'tasksDone', lead);
+      // closed by the system, or archived instead of deleted: not work anyone did
+      if (t.doneBy !== 'auto' && !isArchivedDone(t) && inRange(toMs(t.doneAt), range)) add(t.doneBy || t.assigneeUid, t.doneBy && t.doneBy !== t.assigneeUid ? '' : t.assigneeName, 'tasksDone', lead);
     } else if (bucketOf(t, now) === 'overdue') add(t.assigneeUid, t.assigneeName, 'tasksLate', lead);
   }
   for (const l of leads) {

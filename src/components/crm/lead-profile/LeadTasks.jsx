@@ -5,10 +5,9 @@ import { useTasks } from '../../../hooks/useTasks';
 import { TaskForm, PriorityPicker } from '../TasksPanel';
 import { parseTaskNote } from '../../../utils/tasks';
 import '../tasks-panel.css';
-import { bucketOf, dueLabel, buildTask, dueFromPreset } from '../../../utils/tasks';
+import { bucketOf, dueLabel, buildTask, dueFromPreset, archiveTaskPatch, taskDeleteLogText } from '../../../utils/tasks';
 import { Badge } from '../../ui';
 import TaskDoneFlow from '../TaskDoneFlow';
-import { logCancelled } from '../../../utils/taskLog';
 import { userDisplayName } from '../../../utils/assignees';
 import { isSellerLead } from '../../../utils/crmLeadViews';
 import { addTask, updateTask, removeTask } from '../../../firebaseLazy';
@@ -34,12 +33,24 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
   const canDelete = (t) => canAssign || t.createdBy === me.uid;
   const remove = async (t) => {
     if (!window.confirm(isAr ? 'متأكد إنك عايز تحذف المهمة دي؟' : 'Delete this task?')) return;
-    if (!(await removeTask(t.id))) {
+    // An overdue task is archived (kept, marked done-by-archive) instead of hard-deleted, so it never
+    // disappears from the client's record without a trace
+    const overdue = bucketOf(t, Date.now()) === 'overdue';
+    const ok = overdue ? await updateTask(t.id, archiveTaskPatch(t, me, Date.now())) : await removeTask(t.id);
+    if (!ok) {
       triggerToast?.(isAr ? 'ماتحذفتش' : 'Not deleted', 'error');
-    } else {
-      logCancelled([t], () => lead, onUpdateLead, me);
-      triggerToast?.(isAr ? 'تم حذف المهمة' : 'Task deleted', 'success');
+      return;
     }
+    onUpdateLead?.(lead.id, {
+      lastActivityAt: new Date().toISOString(),
+      _logAction: overdue ? `${taskDeleteLogText(t)} — اتحفظت كمؤرشفة بدل الحذف لأنها كانت متأخرة` : taskDeleteLogText(t)
+    }, lead.version);
+    triggerToast?.(
+      overdue
+        ? (isAr ? 'كانت متأخرة، فاتحفظت كمؤرشفة بدل ما تتمسح' : 'It was overdue, so it was archived instead of deleted')
+        : (isAr ? 'تم حذف المهمة' : 'Task deleted'),
+      'success'
+    );
   };
 
   const handleQuickAdd = async (quickTitle, kind = 'call') => {

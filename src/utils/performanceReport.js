@@ -89,7 +89,7 @@ export function periodMetrics(leads = [], tasks = [], range, now = Date.now()) {
     commission: closedNow.reduce((s, l) => s + leadCommission(l).gross, 0),
     converted,
     conversionPct: pct(converted, newLeads),
-    tasksDone: tasks.filter((t) => t.status === 'done' && t.doneBy !== 'auto' && inRange(toMs(t.doneAt), range)).length,
+    tasksDone: tasks.filter((t) => t.status === 'done' && t.doneBy !== 'auto' && !String(t.doneBy || '').startsWith('archived:') && inRange(toMs(t.doneAt), range)).length,
     undatedViewings: known.filter((l) => reachedAny(l, VISITED) && !enteredAt(l, VISITED)).length,
     undatedClosed: known.filter((l) => isWon(l) && !outcomeMs(l, 'closed')).length,
     undatedLost: known.filter((l) => l.status === 'lost' && !outcomeMs(l, 'lost')).length,
@@ -208,7 +208,7 @@ export function sellerPerformance(leads = [], tasks = [], range, now = Date.now(
   for (const t of tasks) {
     if (!t?.assigneeUid) continue;
     const r = get(t.assigneeUid, t.assigneeName);
-    if (t.status === 'done') { if (t.doneBy !== 'auto' && inRange(toMs(t.doneAt), range)) r.tasksDone += 1; }
+    if (t.status === 'done') { if (t.doneBy !== 'auto' && !String(t.doneBy || '').startsWith('archived:') && inRange(toMs(t.doneAt), range)) r.tasksDone += 1; }
     else {
       r.tasksOpen += 1;
       if (bucketAt(t, clock) === 'overdue') r.tasksOverdue += 1;
@@ -351,7 +351,7 @@ export function metricTasks(tasks = [], range, id, now = Date.now(), key = '') {
     case 'lateTasks': return overdueTasks(tasks, now);
     case 'teamLateTasks': return overdueTasks(tasks, now).filter((t) => t.assigneeUid);
     case 'sellerLateTasks': return overdueTasks(tasks, now).filter((t) => t.assigneeUid && t.assigneeUid === key);
-    case 'tasksDone': return tasks.filter((t) => t?.status === 'done' && t.doneBy !== 'auto' && inRange(toMs(t.doneAt), range));
+    case 'tasksDone': return tasks.filter((t) => t?.status === 'done' && t.doneBy !== 'auto' && !String(t.doneBy || '').startsWith('archived:') && inRange(toMs(t.doneAt), range));
     default: return [];
   }
 }
