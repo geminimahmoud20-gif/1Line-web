@@ -1,11 +1,12 @@
 // =============================================================
-//  What the dashboard's charts and trend figures show: the last `days` days against the `days` before,
-//  a daily series for the sparklines, the funnel and the sources of the clients who arrived in that
-//  window, and the sellers' league. It only gathers what utils/performanceReport already computes for the
-//  reports (one source of numbers), for a desk agent only their own desk. Pure: tests/unit/dashboard-view.test.mjs
+//  What the dashboard's charts and trend figures show: this calendar month so far against the same
+//  number of days of the month before, a daily series for the sparklines, the funnel and the sources of
+//  the clients who arrived in that window, and the sellers' league. It only gathers what
+//  utils/performanceReport already computes for the reports (one source of numbers), for a desk agent
+//  only their own desk. Pure: tests/unit/dashboard-view.test.mjs
 // =============================================================
 import { periodMetrics, compareMetrics, dailySeries, cohortReports, sellerPerformance, STAGE_LABELS, STAGE_LABELS_SELLER } from './performanceReport.js';
-import { addDays, dayOf, comparisonRange } from './reportPeriods.js';
+import { addDays, comparisonRange, resolveRange } from './reportPeriods.js';
 import { LEAD_SOURCES, isSellerLead, isBuyerLead } from './crmLeadViews.js';
 
 /** Fewer arrivals than this and a funnel or a source split says nothing (the charts say so instead of drawing it) */
@@ -39,33 +40,36 @@ const rowsOf = (cohort, labels, isAr) => cohort.funnel.rows.map((r) => ({
 
 /**
  * @param leads  the clients loaded in the CRM
- * @param opts   { now, scopeDesk (a desk agent sees only their desk), days (window, default 30), trendDays (default 14), isAr }
+ * @param opts   { now, scopeDesk (a desk agent sees only their desk), trendDays (default 14), isAr }
  */
-export function dashboardView(allLeads = [], { now = Date.now(), scopeDesk = null, days = 30, trendDays = 14, isAr = true } = {}) {
+export function dashboardView(allLeads = [], { now = Date.now(), scopeDesk = null, trendDays = 14, isAr = true } = {}) {
   const leads = scopeDesk ? allLeads.filter((l) => l && l.assignedTo === scopeDesk) : allLeads.filter(Boolean);
-  const today = dayOf(now);
-  const range = { from: addDays(today, -(days - 1)), to: today, days };
-  const prevRange = comparisonRange(range, 'previous', { now, rolling: true });
+  // A buyer looking for a unit and an owner listing one are two different questions; pooled together,
+  // "66 new clients" or "9.2h first reply" could really be mostly owners. Same split the funnel below
+  // and the Kanban board already use (utils/crmLeadViews), applied to the headline counts too.
+  const buyerLeads = leads.filter((l) => isBuyerLead(l));
 
-  const cur = periodMetrics(leads, [], range, now);
-  const prev = periodMetrics(leads, [], prevRange, now);
+  // This calendar month to date, against the same number of days of the month before (utils/reportPeriods,
+  // the same "الشهر ده" preset مركز التقارير offers) — not a rolling last-30-days window, so the figures
+  // read the same as any other monthly report and reset with the calendar, not with today's date.
+  const range = resolveRange('month', now);
+  const prevRange = comparisonRange(range, 'previous', { now });
+
+  const cur = periodMetrics(buyerLeads, [], range, now);
+  const prev = periodMetrics(buyerLeads, [], prevRange, now);
   const cmp = compareMetrics(cur, prev);
 
-  const series = dailySeries(leads, { from: addDays(today, -(trendDays - 1)), to: today }).buckets;
+  const series = dailySeries(buyerLeads, { from: addDays(range.to, -(trendDays - 1)), to: range.to }).buckets;
   const cohort = cohortReports(leads, range, now);
   const funnelRows = rowsOf(cohort, STAGE_LABELS, isAr);
   const sellers = scopeDesk ? [] : sellerPerformance(leads, [], range, now).filter((s) => s.leads || s.closed).slice(0, 5);
 
-  // A buyer looking for a unit and an owner listing one walk through the same stage ids, but nothing
-  // else about their journeys matches — pooled together the funnel said "54% got qualified" about a mix
-  // of two different questions. Split by what the lead actually is (utils/crmLeadViews), same as the
-  // Kanban board already does for its own two column sets.
-  const buyerCohort = cohortReports(leads.filter((l) => isBuyerLead(l)), range, now);
+  const buyerCohort = cohortReports(buyerLeads, range, now);
   const sellerCohort = cohortReports(leads.filter((l) => isSellerLead(l)), range, now);
 
   return {
     range,
-    days,
+    days: range.days,
     metrics: cur,
     change: cmp,
     series,

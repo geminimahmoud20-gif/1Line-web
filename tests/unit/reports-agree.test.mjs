@@ -40,7 +40,11 @@ test('the same clients and period give the same number in every report', () => {
   const { funnel, sources } = cohortReports(leads, range, NOW);
   const sr = sellerReport(leads, { range, now: NOW });
   const owners = ownersPeriodTable(leads, [], [], range, null, NOW).map((r) => r.cur);
-  const dash = dashboardView(leads, { now: NOW, days: 30 }).metrics;
+  // The dashboard's own window is this calendar month, not the 30-day rolling one the rest of this
+  // test checks against, and its headline counts are buyers only (none of this sample's leads are
+  // marked as a seller/owner, so that filter changes nothing here) — compared against its own range.
+  const dash = dashboardView(leads, { now: NOW }).metrics;
+  const dashM = periodMetrics(leads, [], resolveRange('month', NOW), NOW);
   const kpi = kpiScorecard(leads, { now: NOW }).items.find((k) => k.id === 'replyOnTime');
   const days = dailySeries(leads, range).buckets;
   const team = teamComparison(sellers);
@@ -62,7 +66,7 @@ test('the same clients and period give the same number in every report', () => {
   assert.equal(kpi.value, m.inTimePct);
   assert.equal(team.avg.inTimePct, m.inTimePct);
   assert.equal(team.avg.medianReplyMs, m.medianReplyMs);
-  for (const k of ['newLeads', 'judged', 'inTimePct', 'medianReplyMs', 'viewings', 'closed', 'lost', 'conversionPct']) assert.equal(dash[k], m[k], `dashboard.${k}`);
+  for (const k of ['newLeads', 'judged', 'inTimePct', 'medianReplyMs', 'viewings', 'closed', 'lost', 'conversionPct']) assert.equal(dash[k], dashM[k], `dashboard.${k}`);
 });
 
 test('the list behind a number is as long as the number', () => {
