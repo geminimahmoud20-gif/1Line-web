@@ -21,7 +21,7 @@ export default function ClientSideCard({
   const [open, setOpen] = useState(() => typeof window === 'undefined' || window.matchMedia('(min-width: 1000px)').matches);
   const next = toMs(lead.nextFollowUpAt);
   const facts = [
-    [L('المسؤول', 'Owner'), holder ? `${holder}${lead.autoAssigned ? L(' (توزيع تلقائي)', ' (auto)') : ''}` : L('من غير مسؤول', 'Unassigned')],
+    [L('المسؤول', 'Owner'), holder ? `${holder}${lead.autoAssigned && !(lead.activityLogs || []).some((e) => String(e?.action || '').startsWith('تعيين المسؤول')) ? L(' (توزيع تلقائي)', ' (auto)') : ''}` : L('من غير مسؤول', 'Unassigned')],
     [L('المتابعة الجاية', 'Next follow-up'), next ? day(next, isAr) : L('مش محددة', 'Not set')],
     [L('اتضاف', 'Added'), day(leadCreatedMs(lead), isAr)],
     ...(isAr ? attributionFacts(lead) : [])

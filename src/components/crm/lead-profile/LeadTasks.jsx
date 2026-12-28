@@ -8,6 +8,7 @@ import '../tasks-panel.css';
 import { bucketOf, dueLabel, buildTask, dueFromPreset } from '../../../utils/tasks';
 import { Badge } from '../../ui';
 import TaskDoneFlow from '../TaskDoneFlow';
+import { logCancelled } from '../../../utils/taskLog';
 import { userDisplayName } from '../../../utils/assignees';
 import { isSellerLead } from '../../../utils/crmLeadViews';
 import { addTask, updateTask, removeTask } from '../../../firebaseLazy';
@@ -36,6 +37,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
     if (!(await removeTask(t.id))) {
       triggerToast?.(isAr ? 'ماتحذفتش' : 'Not deleted', 'error');
     } else {
+      logCancelled([t], () => lead, onUpdateLead, me);
       triggerToast?.(isAr ? 'تم حذف المهمة' : 'Task deleted', 'success');
     }
   };
@@ -169,7 +171,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
           </div>
         </div>
       )}
-      {flowTask && <TaskDoneFlow key={flowTask.id} task={flowTask} lead={lead} me={me} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} onClose={() => setFlowTask(null)} activeRole={activeRole} />}
+      {flowTask && <TaskDoneFlow key={flowTask.id} task={flowTask} lead={lead} me={me} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} onClose={() => setFlowTask(null)} activeRole={activeRole} canCancel={canDelete(flowTask)} />}
       <TaskForm key={lead.id} isAr={isAr} me={me} members={members} canAssign={canAssign} defaultAssigneeUid={ownerUid} lead={lead} triggerToast={triggerToast} compact={!formOpen} startWithNote={formOpen} />
     </section>
   );

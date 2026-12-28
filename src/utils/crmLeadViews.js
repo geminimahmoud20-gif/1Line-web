@@ -4,6 +4,7 @@
 //  run them directly.
 // =============================================================
 
+import { attemptsOf } from './stageGate.js';
 import { STAGE_RANK } from './stages.js';
 import { assigneeValue } from './assignees.js';
 import { officeElapsedMs, OFFICE_DAY_MS } from './officeTime.js';
@@ -858,8 +859,7 @@ export function leadScore(l = {}, now = Date.now()) {
   // What the team says about them
   if (l.temperature === 'hot') add(10, 'الفريق صنّفه ساخن');
   else if (l.temperature === 'cold') add(-10, 'الفريق صنّفه بارد');
-  let tries = 0;
-  for (let i = outcomes.length - 1; i >= 0 && outcomes[i].id === 'no_answer'; i -= 1) tries += 1;
+  const tries = attemptsOf(l);
   if (tries >= 3) add(-15, `ماردش ${tries} مرات ورا بعض`);
   if (l.siteVisit?.status === 'no_show') add(-10, 'مجاش ميعاد المعاينة');
   if (!l.phone && !l.whatsapp) add(-5, 'مفيش رقم');

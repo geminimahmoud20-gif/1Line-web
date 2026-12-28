@@ -1,12 +1,13 @@
 import { useState, useMemo } from 'react';
-import { Plus, Phone, Inbox, CheckCircle2, UserRound, ArrowRightLeft, StickyNote, Search } from 'lucide-react';
+import { Plus, Phone, Inbox, CheckCircle2, UserRound, ArrowRightLeft, StickyNote, Search, Ban } from 'lucide-react';
 import { Button, Textarea } from '../../ui';
 import { buildTimeline } from '../../../utils/clientTimeline';
 
 const KIND = {
   outcome: { Icon: Phone, ar: 'مكالمة / نتيجة', en: 'Outcome' },
   request: { Icon: Inbox, ar: 'طلب', en: 'Request' },
-  task: { Icon: CheckCircle2, ar: 'مهمة', en: 'Task' },
+  task: { Icon: CheckCircle2, ar: 'مهمة اتنفذت', en: 'Task done' },
+  cancel: { Icon: Ban, ar: 'مهمة اتلغت', en: 'Cancelled' },
   owner: { Icon: UserRound, ar: 'مسؤول', en: 'Owner' },
   stage: { Icon: ArrowRightLeft, ar: 'مرحلة', en: 'Stage' },
   note: { Icon: StickyNote, ar: 'ملاحظة', en: 'Note' }

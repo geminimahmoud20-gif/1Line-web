@@ -78,10 +78,10 @@ test('Undo and a same-stage save pass', () => {
 
 test('attempts count the «لم يرد» in a row and reset on an answer', () => {
   let l = log(lead(), 'no_answer', 1);
-  l = log(l, 'no_answer', 2);
+  l = log(l, 'no_answer', 30); // a later try (within ten minutes it would be the same one)
   assert.equal(attemptsOf(l), 2);
   assert.equal(lastOutcomeLabel(l), 'لم يرد · محاولة 2');
-  l = log(l, 'reached', 3);
+  l = log(l, 'reached', 40);
   assert.equal(attemptsOf(l), 0);
   assert.equal(lastOutcomeLabel(l), 'تم التواصل');
   assert.equal(lastOutcomeLabel(lead()), '');
@@ -119,10 +119,10 @@ test('the table covers every outcome and stage the pipeline uses', () => {
 test('a call answer saved both ways is counted once', async () => {
   const { outcomePatch, callEntry } = await import('../../src/utils/callOutcomes.js');
   let l = lead();
-  for (const m of [1, 2]) l = { ...l, ...outcomePatch(l, callEntry('no_answer', { uid: 'u' }, T0 + m * 60000)) };
+  for (const m of [1, 30]) l = { ...l, ...outcomePatch(l, callEntry('no_answer', { uid: 'u' }, T0 + m * 60000)) };
   assert.equal(attemptsOf(l), 2);
   assert.equal(l.outcomeAttempts, 2);
-  const a = { ...l, ...outcomePatch(l, callEntry('answered', { uid: 'u' }, T0 + 5 * 60000)) };
+  const a = { ...l, ...outcomePatch(l, callEntry('answered', { uid: 'u' }, T0 + 40 * 60000)) };
   assert.equal(a.status, 'new'); // reached is not qualified: the team moves the client by hand
   assert.equal(attemptsOf(a), 0);
 });

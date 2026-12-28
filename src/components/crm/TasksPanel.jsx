@@ -24,6 +24,7 @@ import { useProperties } from '../../context/PropertiesContext';
 import { MyGoals } from './GoalsPanel';
 import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
+import { logCancelled } from '../../utils/taskLog';
 import Drawer from '../ui/Drawer';
 import Modal from '../ui/Modal';
 import { useConfirm } from '../ui';
@@ -1208,6 +1209,7 @@ export default function TasksPanel({
     if (!ok) return;
     const results = await Promise.all(deletable.map((t) => removeTask(t.id)));
     const failed = deletable.filter((_, i) => !results[i]).map((t) => t.id);
+    logCancelled(deletable.filter((t, i) => results[i] && t.status !== 'done'), getLead, onUpdateLead, me);
     setSelectedIds(failed);
     if (failed.length) {
       triggerToast?.(isAr ? `${failed.length} مهمة ماتحذفتش` : `${failed.length} were not deleted`, 'error');
@@ -1276,6 +1278,7 @@ export default function TasksPanel({
     if (!(await removeTask(t.id))) {
       triggerToast?.(isAr ? 'ماتحذفتش' : 'Not deleted', 'error');
     } else {
+      if (t.status !== 'done') logCancelled([t], getLead, onUpdateLead, me);
       triggerToast?.(isAr ? 'تم حذف المهمة' : 'Task deleted', 'success');
     }
   };
@@ -1344,6 +1347,7 @@ export default function TasksPanel({
           triggerToast={triggerToast}
           onClose={() => setFlowTask(null)}
           isManager={canManage}
+          canCancel={canDelete(flowTask)}
         />
       )}
 

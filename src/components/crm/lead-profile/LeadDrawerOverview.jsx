@@ -25,6 +25,8 @@ export default function LeadDrawerOverview({
   lead,
   egWhatsapp,
   handleLogCall,
+  members = [],
+  canAssign = false,
   markContacted: markContactedProp,
   onBookViewing,
   isAr,
@@ -246,7 +248,7 @@ export default function LeadDrawerOverview({
       {lead?.status === 'closed' && <ReviewRequestCard lead={lead} egWhatsapp={egWhatsapp} googleUrl={siteSettings.reviews?.googleUrl || ''} isAr={isAr} onUpdateLead={onUpdateLead} />}
 
       {/* 1. What to do next, and what just happened */}
-      <LeadTasks lead={lead} isAr={isAr} triggerToast={triggerToast} onUpdateLead={onUpdateLead} title={L('الخطوة الجاية', 'Next step')} activeRole={activeRole} />
+      <LeadTasks lead={lead} isAr={isAr} triggerToast={triggerToast} onUpdateLead={onUpdateLead} members={members} canAssign={canAssign} title={L('الخطوة الجاية', 'Next step')} activeRole={activeRole} />
 
       <section className="crm-ld__block" aria-labelledby="crm-ld-call">
         <h3 id="crm-ld-call" className="crm-ld__h"><Phone size={16} aria-hidden="true" />{L('حصل إيه؟', 'What happened?')}</h3>
