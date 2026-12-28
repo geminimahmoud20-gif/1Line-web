@@ -1216,7 +1216,8 @@
 
 /* A row's menus open inwards: the actions sit at the list's edge */
 .tk-card__actions .tk-priority-menu { inset-inline-start: auto; inset-inline-end: 0; }
-.crm-layout .tk-panel select.tk-bulk-btn { width: auto !important; min-height: 32px !important; height: 32px !important; padding-block: 0 !important; }
+/* «ui-select» keeps it out of the site-wide 52px select rule (index.css) */
+.crm-layout .tk-panel .tk-select-row .tk-bulk-actions select.tk-bulk-btn { width: auto; min-height: 32px; height: 32px; padding-block: 0; }
 /* «عادية» is most tasks: a dot says it, the words stay for the ones that differ */
 .tk-card .tk-priority-badge.is-normal .tk-priority-label { display: none; }
 
@@ -1237,3 +1238,5 @@
   .tk-card__title { flex-basis: 100%; }
   .tk-card__actions { display: grid; grid-template-columns: repeat(2, 32px); gap: 5px; justify-content: end; }
 }
+/* The filter lists sit side by side, each as wide as its words */
+.crm-layout .tk-panel .tk-filter-selects select.tk-select-filter { width: auto; min-width: 130px; }

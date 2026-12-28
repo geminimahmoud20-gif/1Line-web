@@ -1450,16 +1450,16 @@ export default function TasksPanel({
             ))}
           </div>
           <div className="tk-filter-selects">
-            <select className="tk-select-filter" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={isAr ? 'تصفية بالنوع' : 'Filter by kind'}>
+            <select className="ui-select tk-select-filter" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={isAr ? 'تصفية بالنوع' : 'Filter by kind'}>
               <option value="">{isAr ? 'كل الأنواع' : 'All kinds'}</option>
               {KINDS.map((k) => <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>)}
             </select>
-            <select className="tk-select-filter" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} aria-label={isAr ? 'تصفية بالمنطقة' : 'Filter by area'}>
+            <select className="ui-select tk-select-filter" value={areaFilter} onChange={(e) => setAreaFilter(e.target.value)} aria-label={isAr ? 'تصفية بالمنطقة' : 'Filter by area'}>
               <option value="">{isAr ? 'كل المناطق' : 'All areas'}</option>
               <AreaOptions areas={allAreas} isAr={isAr} />
             </select>
             {view !== 'mine' && members.length > 0 && (
-              <select className="tk-select-filter" value={person} onChange={(e) => setPerson(e.target.value)} aria-label={isAr ? 'تصفية بالمسؤول' : 'Filter by assignee'}>
+              <select className="ui-select tk-select-filter" value={person} onChange={(e) => setPerson(e.target.value)} aria-label={isAr ? 'تصفية بالمسؤول' : 'Filter by assignee'}>
                 <option value="">{isAr ? 'كل المسؤولين' : 'All assignees'}</option>
                 {members.filter((m) => m.uid).map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>)}
               </select>
@@ -1486,7 +1486,7 @@ export default function TasksPanel({
             <div className="tk-bulk-actions">
               <button type="button" className="tk-bulk-btn is-primary" onClick={handleBulkDone}><Check size={14} aria-hidden="true" /> {isAr ? 'تم' : 'Done'}</button>
               <button type="button" className="tk-bulk-btn" onClick={() => moveToTomorrow(picked())}><CalendarClock size={14} aria-hidden="true" /> {isAr ? 'لبكرة' : 'Tomorrow'}</button>
-              <select className="tk-bulk-btn" value="" onChange={(e) => e.target.value && handleBulkPriority(e.target.value)} aria-label={isAr ? 'تغيير الأولوية' : 'Set priority'}>
+              <select className="ui-select tk-bulk-btn" value="" onChange={(e) => e.target.value && handleBulkPriority(e.target.value)} aria-label={isAr ? 'تغيير الأولوية' : 'Set priority'}>
                 <option value="">{isAr ? 'الأولوية…' : 'Priority…'}</option>
                 {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{isAr ? p.ar : p.en}</option>)}
               </select>
