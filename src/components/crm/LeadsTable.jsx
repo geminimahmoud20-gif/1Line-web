@@ -1,4 +1,4 @@
-import { Ban, Copy, CopyPlus, Plane } from 'lucide-react';
+import { Ban, Copy, CopyPlus, Plane, AlertTriangle } from 'lucide-react';
 import { Avatar, Badge, Skeleton } from '../ui';
 import { cx } from '../ui/cx';
 import AccountBadge from './AccountBadge';
@@ -12,6 +12,7 @@ import { addTask } from '../../firebaseLazy';
 import { handoffToCrmTask, validateStageTransition } from '../../services/stateMachineEngine';
 import { assigneeValue, assignmentUpdates, personFor } from '../../utils/assignees';
 import { auditPhoneCopy } from '../../utils/contactAudit';
+import { churnRisk } from '../../utils/churnRisk';
 import { clientRoleOf } from '../../utils/clientRole';
 import { formatBudget } from '../../utils/crmLabels';
 import { LEAD_SCORE_HIGH, getLeadVisitDate, isOverdue, isSellerLead, isViewingLead, leadScore, localDayKey, scoreWhy, waitingMs } from '../../utils/crmLeadViews';
@@ -172,6 +173,7 @@ export default function LeadsTable({
             const outcome = columns.lastOutcome ? lastOutcomeLabel(l) : '';
             const outcomeAt = outcome ? outcomesOf(l).at(-1)?.at : 0;
             const waiting = waitingMs(l, now) > 0;
+            const risk = churnRisk(l, { hasOpenTask: nextTaskByLead.has(String(l.id)), now });
             return (
               <tr
                 key={l.id}
@@ -193,6 +195,7 @@ export default function LeadsTable({
                         <AccountBadge status={accountOf(l)} isAr={isAr} />
                         {/* In the mixed "الكل" view a seller/owner row must say so plainly, not read like a buyer's ask */}
                         {isSellerLead(l) && <Badge tone={clientRoleOf(l).tone}>{isAr ? clientRoleOf(l).ar : clientRoleOf(l).en}</Badge>}
+                        {risk?.level === 'high' && <Badge tone="danger" icon={<AlertTriangle size={12} aria-hidden="true" />} title={risk.reasons.join(' · ')}>{L('خطر فقدان', 'At risk')}</Badge>}
                         {l.cityOrExpat && l.cityOrExpat !== 'سوهاج' && <Badge tone="info" icon={<Plane size={12} aria-hidden="true" />}>{l.cityOrExpat}</Badge>}
                         <WaitBadge lead={l} now={now} isAr={isAr} />
                         <ReplyBadge lead={l} now={now} isAr={isAr} />

@@ -158,3 +158,20 @@ test('a critical overdue CRM task shows up in the todo list, buyer and owner cou
   const r = buildDailyReport(withTasks, { now: NOW });
   assert.match(r.text, /2 مهمة حرجة متأخرة محتاجة قرارك \(عملاء شراء 1 · ملاك 1\)/);
 });
+
+test('open clients slipping away (cold/silent/stale, no task scheduled) show up in the todo list, buyer and owner apart', () => {
+  const base = buildDailyReport(data(), { now: NOW });
+  assert.doesNotMatch(base.text, /خطر إنه يضيع/);
+
+  const DAY = 24 * H;
+  const withRisk = {
+    ...data(),
+    leads: [
+      ...data().leads,
+      { id: 'y', type: 'buyer', phone: '01000000001', status: 'contacted', temperature: 'cold', createdAt: new Date(NOW - 60 * DAY).toISOString(), lastActivityAt: new Date(NOW - 20 * DAY).toISOString() },
+      { id: 'z', type: 'seller', phone: '01000000000', details: { askingPrice: 1000000 }, status: 'contacted', temperature: 'cold', createdAt: new Date(NOW - 60 * DAY).toISOString(), lastActivityAt: new Date(NOW - 20 * DAY).toISOString() }
+    ]
+  };
+  const r = buildDailyReport(withRisk, { now: NOW });
+  assert.match(r.text, /2 عميل مفتوح في خطر إنه يضيع \(عملاء شراء 1 · ملاك 1\)/);
+});

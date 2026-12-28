@@ -1,4 +1,4 @@
-import { Ban, Copy, CopyPlus, Plane } from 'lucide-react';
+import { Ban, Copy, CopyPlus, Plane, AlertTriangle } from 'lucide-react';
 import { Avatar, Badge } from '../ui';
 import { cx } from '../ui/cx';
 import AccountBadge from './AccountBadge';
@@ -9,6 +9,7 @@ import { clientRoleOf } from '../../utils/clientRole';
 import { formatBudget } from '../../utils/crmLabels';
 import { isOverdue, isSellerLead, isViewingLead, localDayKey, waitingMs } from '../../utils/crmLeadViews';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
+import { churnRisk } from '../../utils/churnRisk';
 
 /**
  * One client on a phone or tablet, read top to bottom: who, what they want, where they are and what is next, then the
@@ -25,6 +26,7 @@ export default function LeadCard({
   const viewing = isViewingLead(l);
   // A follow-up gets its own line; with none, a small «حدد متابعة» sits with the badges
   const hasNext = hasNextStep(l, task, now, isAr);
+  const risk = churnRisk(l, { hasOpenTask: !!task, now });
   return (
     <article
       data-lead-id={l.id}
@@ -70,6 +72,7 @@ export default function LeadCard({
         {isSellerLead(l) && <Badge tone={clientRoleOf(l).tone}>{isAr ? clientRoleOf(l).ar : clientRoleOf(l).en}</Badge>}
         {expat && <Badge tone="info" icon={<Plane size={12} aria-hidden="true" />}>{expat}</Badge>}
         {dupes > 0 && <button type="button" className="clt-dupe" onClick={() => onMerge(l)}><CopyPlus size={13} aria-hidden="true" />{L(`نفس العميل · ${dupes + 1} طلبات`, `Same client · ${dupes + 1} requests`)}</button>}
+        {risk?.level === 'high' && <Badge tone="danger" icon={<AlertTriangle size={12} aria-hidden="true" />} title={risk.reasons.join(' · ')}>{L('خطر فقدان', 'At risk')}</Badge>}
         {f.lost && <Badge tone="danger" icon={<Ban size={12} aria-hidden="true" />}>{f.lost}</Badge>}
         {columns.status && situation && !waiting && <span className={`clt-situation is-${situation.tone}`}>{situation.label}{situation.at ? ` · ${waitText(now - situation.at, isAr)}` : ''}</span>}
         {columns.nextAction && !hasNext && <NextStep lead={l} task={null} now={now} isAr={isAr} onPlan={onPlan} />}
