@@ -2,6 +2,7 @@ import { useLeadCounts } from '../../hooks/useLeadCounts';
 import { ALL_STATUSES, STAGE_NAMES } from '../../utils/stages';
 import { Trash2, UserPlus, SlidersHorizontal, Search, X, RotateCcw, ChevronDown, Upload, Columns3, Rows3, CalendarClock } from 'lucide-react';
 import BulkTaskModal from './BulkTaskModal';
+import FollowUpModal from './FollowUpModal';
 import { userDisplayName } from '../../utils/assignees';
 import DeskOptions from './DeskOptions';
 import useTeamMembers from '../../hooks/useTeamMembers';
@@ -108,6 +109,7 @@ export default function LeadsTab({
   leadSort = 'waiting',
   setLeadSort,
   canEdit = true,
+  mayAssignTasks = false,
   canExport = false,
   canClaimLead = () => false,
   canCloseDeals = true,
@@ -301,6 +303,7 @@ export default function LeadsTab({
   const [importOpen, setImportOpen] = useState(false);
   const { leadsHasMore, loadMoreLeads, searchAllLeads } = useProperties();
   const { currentUser } = useAuth();
+  const [planFor, setPlanFor] = useState(null); // the client whose «المتابعة» was tapped
   const me = useMemo(() => ({ uid: currentUser?.uid, name: userDisplayName(currentUser) }), [currentUser]);
   const [bulkTaskOpen, setBulkTaskOpen] = useState(false);
   const selectedLeadsFull = useMemo(
@@ -445,6 +448,19 @@ export default function LeadsTab({
 
   return (
     <div className={cx('crm-leads', compact && 'is-compact')}>
+      {planFor && (
+        <FollowUpModal
+          lead={filteredLeads.find((l) => l.id === planFor.id) || planFor}
+          isAr={isAr}
+          onClose={() => setPlanFor(null)}
+          onOpenFile={() => { setPlanFor(null); setQuickDrawerLead(planFor); }}
+          members={teamMembers}
+          canAssign={mayAssignTasks}
+          triggerToast={triggerToast}
+          onUpdateLead={onUpdateLead}
+          activeRole={activeRole}
+        />
+      )}
       {lostFor && (
         <LostReasonModal
           lead={lostFor}
@@ -862,6 +878,7 @@ export default function LeadsTab({
         getLocalizedArea={getLocalizedArea}
         getLocalizedPropertyType={getLocalizedPropertyType}
         onOpen={setQuickDrawerLead}
+        onPlan={setPlanFor}
         onMerge={openMerge}
         onLost={setLostFor}
         onBlocked={setBlockerModal}

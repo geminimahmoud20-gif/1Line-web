@@ -3,6 +3,7 @@ import { CalendarPlus, Camera, CheckCircle2, Circle, Home, ListChecks, MapPin, P
 import { useAuth } from '../../../context/AuthContext';
 import { useTasks } from '../../../hooks/useTasks';
 import { TaskForm, PriorityPicker } from '../TasksPanel';
+import { parseTaskNote } from '../../../utils/tasks';
 import '../tasks-panel.css';
 import { bucketOf, dueLabel, buildTask, dueFromPreset, archiveTaskPatch, taskDeleteLogText } from '../../../utils/tasks';
 import { Badge } from '../../ui';
@@ -12,7 +13,7 @@ import { isSellerLead } from '../../../utils/crmLeadViews';
 import { addTask, updateTask, removeTask } from '../../../firebaseLazy';
 
 /** The open tasks behind one client, and a quick way to add the next one */
-export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, title, members = [], canAssign = false, activeRole }) {
+export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, title, members = [], canAssign = false, activeRole, formOpen = false }) {
   const { currentUser } = useAuth();
   const { tasks } = useTasks();
   const me = useMemo(() => ({
@@ -90,6 +91,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
               </button>
               <span className="tk-lt-title">
                 {t.title}
+                {parseTaskNote(t.note).plainNote && <small className="tk-lt-assignee">{parseTaskNote(t.note).plainNote}</small>}
                 {t.assigneeUid !== me.uid && (
                   <small className="tk-lt-assignee">
                     {isAr ? `عند ${t.assigneeName || 'زميل'}${t.seenAt ? ' · شافها' : ' · لسه ما شافهاش'}` : `${t.assigneeName || 'Colleague'}${t.seenAt ? ' · seen' : ' · not seen yet'}`}
@@ -181,7 +183,7 @@ export default function LeadTasks({ lead, isAr, triggerToast, onUpdateLead, titl
         </div>
       )}
       {flowTask && <TaskDoneFlow key={flowTask.id} task={flowTask} lead={lead} me={me} isAr={isAr} onUpdateLead={onUpdateLead} triggerToast={triggerToast} onClose={() => setFlowTask(null)} activeRole={activeRole} />}
-      <TaskForm key={lead.id} isAr={isAr} me={me} members={members} canAssign={canAssign} defaultAssigneeUid={ownerUid} lead={lead} triggerToast={triggerToast} compact />
+      <TaskForm key={lead.id} isAr={isAr} me={me} members={members} canAssign={canAssign} defaultAssigneeUid={ownerUid} lead={lead} triggerToast={triggerToast} compact={!formOpen} startWithNote={formOpen} />
     </section>
   );
 }

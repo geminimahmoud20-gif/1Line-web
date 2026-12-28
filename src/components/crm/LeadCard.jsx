@@ -16,7 +16,7 @@ import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
  */
 export default function LeadCard({
   lead: l, facts: f, isAr, now, searchQuery, selected, active, selecting, columns, situation, account, dupes, task,
-  onCardClick, onOpen, onToggle, onMerge, onCopyPhone, stageProps, ownerProps, rowActions
+  onCardClick, onOpen, onPlan, onToggle, onMerge, onCopyPhone, stageProps, ownerProps, rowActions
 }) {
   const L = (ar, en) => (isAr ? ar : en);
   const phone = l.phone || l.whatsapp;
@@ -72,7 +72,7 @@ export default function LeadCard({
         {dupes > 0 && <button type="button" className="clt-dupe" onClick={() => onMerge(l)}><CopyPlus size={13} aria-hidden="true" />{L(`نفس العميل · ${dupes + 1} طلبات`, `Same client · ${dupes + 1} requests`)}</button>}
         {f.lost && <Badge tone="danger" icon={<Ban size={12} aria-hidden="true" />}>{f.lost}</Badge>}
         {columns.status && situation && !waiting && <span className={`clt-situation is-${situation.tone}`}>{situation.label}{situation.at ? ` · ${waitText(now - situation.at, isAr)}` : ''}</span>}
-        {columns.nextAction && !hasNext && <NextStep lead={l} task={null} now={now} isAr={isAr} onOpen={onOpen} />}
+        {columns.nextAction && !hasNext && <NextStep lead={l} task={null} now={now} isAr={isAr} onPlan={onPlan} />}
       </div>
 
       <div className="lc-state">
@@ -80,7 +80,7 @@ export default function LeadCard({
         {columns.agent && <OwnerPick lead={l} {...ownerProps} />}
       </div>
 
-      {columns.nextAction && hasNext && <NextStep lead={l} task={task} now={now} isAr={isAr} onOpen={onOpen} />}
+      {columns.nextAction && hasNext && <NextStep lead={l} task={task} now={now} isAr={isAr} onPlan={onPlan} />}
 
       <footer className="lc-acts"><LeadTableRowActions lead={l} isAr={isAr} labels {...rowActions} /></footer>
     </article>
