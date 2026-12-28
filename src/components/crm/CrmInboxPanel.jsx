@@ -1,3 +1,4 @@
+import { isSignupOnly } from '../../utils/crmLeadViews';
 import { useState, useEffect, useMemo } from 'react';
 import {
   Home,
@@ -173,7 +174,7 @@ function getLeadFacts(lead, tab, isAr) {
 }
 
 export default function CrmInboxPanel({
-  leads = [],
+  leads: everyLead = [],
   properties = [],
   currentUser = null,
   userRole = 'super_admin',
@@ -188,6 +189,8 @@ export default function CrmInboxPanel({
   userDesk = '',
   slaMinutes = 15
 }) {
+  // A bare sign-up asked for nothing: it is under «حسابات المنصة», not waiting to be claimed
+  const leads = useMemo(() => everyLead.filter((l) => !isSignupOnly(l)), [everyLead]);
   const isAr = lang === 'ar';
   const confirm = useConfirm();
   const isSuperAdmin = userRole === 'super_admin' || userRole === 'admin';

@@ -3,6 +3,7 @@ import './team-notes.css';
 import { Menu, Search, X, Plus, ChevronDown, Bell, Lock, Rocket, Globe, LogOut, Users, Building, Zap, Sparkles, CheckCircle2, AlertTriangle, ArrowRight, ArrowLeft, UserRound, House, Eye, Download, Inbox, WifiOff } from 'lucide-react';
 import { getMergedCrmRoles } from './crmRoles';
 import InstallAppButton from '../common/InstallAppButton';
+import { isSignupOnly } from '../../utils/crmLeadViews';
 import { offlineShellState, subscribeOfflineShell } from '../../utils/offlineShell';
 import { canUnlockOffline } from '../../utils/offlineSession';
 import { LOCK_OPTIONS, getLockMinutes, setLockMinutes, lockLabel, markCrmActive } from '../../utils/idleLock';
@@ -135,7 +136,7 @@ export default function CrmTopbar({
     return () => window.removeEventListener('oneline_lead_opened', onOpened);
   }, []);
   const unseenNewLeads = useMemo(
-    () => unseenOf(leads, { seenAt: leadsSeenAt, opened, timeOf: createdMs }),
+    () => unseenOf(leads.filter((l) => !isSignupOnly(l)), { seenAt: leadsSeenAt, opened, timeOf: createdMs }),
     [leads, leadsSeenAt, opened]
   );
   const unseenIntake = useMemo(

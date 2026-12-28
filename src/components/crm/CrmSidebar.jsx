@@ -91,7 +91,7 @@ export default function CrmSidebar({
   const signups = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost' && isSignupOnly(l)).length, [leads]);
   const loadedOpen = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost').length, [leads]) - signups;
   // Only the newest clients are loaded: until the total is known there is no number, rather than a smaller one
-  const openLeadsCount = leadTotals ? Math.max(0, leadTotals.open - signups) : leadsComplete ? loadedOpen : undefined;
+  const openLeadsCount = leadTotals ? leadTotals.open : leadsComplete ? loadedOpen : undefined;
 
   // Keep system group open if active tab is related
   const [sidebarTab, setSidebarTab] = useState(activeTab);

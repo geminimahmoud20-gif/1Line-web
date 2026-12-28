@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { countLeads } from '../firebaseLazy';
+import { isSignupOnly } from '../utils/crmLeadViews';
 import { bucketsFrom, moveBuckets, totalsOf, parseSaved } from '../utils/leadCounts';
 
 const EVERY_MS = 30 * 60 * 1000;
@@ -16,13 +17,17 @@ const save = (key, buckets, countedAt) => { try { localStorage.setItem(storeKey(
 const listeners = new Set();
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const snapshot = () => totals;
+// Bare sign-ups among the loaded clients: the server's count holds them, but they are not in the list (isSignupOnly)
+let signups = 0;
 const publish = () => {
-  const next = totalsOf(current.buckets);
+  const counted = totalsOf(current.buckets);
+  const next = counted && signups ? { ...counted, open: Math.max(0, counted.open - signups) } : counted;
   if (JSON.stringify(next) === JSON.stringify(totals)) return;
   totals = next;
   listeners.forEach((fn) => fn());
 };
 const follow = (leads) => {
+  signups = leads.filter((l) => !l.isArchived && l.status !== 'lost' && isSignupOnly(l)).length;
   if (!current.buckets) return;
   current.buckets = moveBuckets(current.buckets, current.seen, leads, current.countedAt);
   publish();

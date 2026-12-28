@@ -40,3 +40,18 @@ test('a request sent later turns an old account into a client that gets a salesp
   assert.equal(isSignupOnly(merged), false);
   assert.equal(eligible(merged, now), true);
 });
+
+test('a WhatsApp message from an old bare account makes them a client who gets a salesperson', () => {
+  const wrote = signup({ createdAt: at(9 * 24 * 60), lastWhatsAppAt: at(1) });
+  assert.equal(isSignupOnly(wrote), false);
+  assert.equal(eligible(wrote, now), true);
+});
+
+test('calling later, from an account that was already open, joins the file and brings it back', () => {
+  const old = signup({ createdAt: at(3 * 24 * 60) });
+  const wish = { type: 'account', status: 'new', createdAt: at(1), notes: 'كان عايز يتصل بينا. عنده حساب على الموقع.' };
+  assert.equal(isSignupOnly(wish), false);
+  const merged = { ...old, ...mergeFields({ id: 'a1', data: old }, wish, 'r2', at(1)).primary };
+  assert.equal(isSignupOnly(merged), false);
+  assert.equal(eligible(merged, now), true);
+});

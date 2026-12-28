@@ -20,7 +20,8 @@ export function eligible(lead, now = Date.now()) {
   if (lead.status && lead.status !== 'new') return false;
   // A bare sign-up goes to nobody; once they ask for something, the request (however old the account) is what is fresh
   if (isSignupOnly(lead)) return false;
-  const created = Date.parse(lead.lastRequestAt || lead.createdAt || lead.timestamp || '');
+  // …or a WhatsApp message from someone who only had an account until now
+  const created = Math.max(...[lead.lastRequestAt || lead.createdAt || lead.timestamp, lead.lastWhatsAppAt].map((v) => Date.parse(v || '') || 0));
   return Boolean(created) && now - created >= 0 && now - created <= FRESH_MS;
 }
 
