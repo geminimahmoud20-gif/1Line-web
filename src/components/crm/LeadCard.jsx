@@ -5,8 +5,9 @@ import AccountBadge from './AccountBadge';
 import LeadTableRowActions from './LeadTableRowActions';
 import PhoneText from './PhoneText';
 import { Highlight, NextStep, OwnerPick, ReplyBadge, StagePick, StageTrack, VisitBadge, WaitBadge, hasNextStep, waitText } from './leadCells';
+import { clientRoleOf } from '../../utils/clientRole';
 import { formatBudget } from '../../utils/crmLabels';
-import { isOverdue, isViewingLead, localDayKey, waitingMs } from '../../utils/crmLeadViews';
+import { isOverdue, isSellerLead, isViewingLead, localDayKey, waitingMs } from '../../utils/crmLeadViews';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 
 /**
@@ -66,6 +67,7 @@ export default function LeadCard({
         <ReplyBadge lead={l} now={now} isAr={isAr} />
         {viewing && <VisitBadge lead={l} now={now} isAr={isAr} />}
         <AccountBadge status={account} isAr={isAr} />
+        {isSellerLead(l) && <Badge tone={clientRoleOf(l).tone}>{isAr ? clientRoleOf(l).ar : clientRoleOf(l).en}</Badge>}
         {expat && <Badge tone="info" icon={<Plane size={12} aria-hidden="true" />}>{expat}</Badge>}
         {dupes > 0 && <button type="button" className="clt-dupe" onClick={() => onMerge(l)}><CopyPlus size={13} aria-hidden="true" />{L(`نفس العميل · ${dupes + 1} طلبات`, `Same client · ${dupes + 1} requests`)}</button>}
         {f.lost && <Badge tone="danger" icon={<Ban size={12} aria-hidden="true" />}>{f.lost}</Badge>}
