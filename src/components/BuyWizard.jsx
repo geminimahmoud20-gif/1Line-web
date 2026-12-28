@@ -25,7 +25,7 @@ import { getAreas } from '../utils/areasData';
 import { getWhatsAppUrl } from '../utils/founderCmsData';
 import SubmissionSuccess from './common/SubmissionSuccess';
 import AreaOptions from './common/AreaOptions';
-import { nameProblem, phoneProblem, toFullPhone } from '../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, toFullPhone } from '../utils/contactValidation';
 import './BuyWizard.app.css';
 
 export const BuyWizard = ({ 
@@ -55,7 +55,7 @@ export const BuyWizard = ({
   const validateAndSubmit = async (e) => {
     e.preventDefault();
 
-    const nameErr = nameProblem(buyerAnswers.name, isAr);
+    const nameErr = arabicNameProblem(buyerAnswers.name, isAr);
     if (nameErr) {
       setPhoneError(nameErr);
       return;

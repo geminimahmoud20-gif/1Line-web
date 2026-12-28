@@ -7,7 +7,7 @@ import { SUPPORTED_COUNTRIES } from '../utils/phoneCountries';
 import { getAreas } from '../utils/areasData';
 import { PROPERTY_TYPES } from '../data/propertiesData';
 import AreaOptions from './common/AreaOptions';
-import { nameProblem, phoneProblem, toFullPhone } from '../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, toFullPhone } from '../utils/contactValidation';
 
 // What a broker gets from the network. Deliberately no rates or amounts: fees are agreed per deal in writing.
 const BROKER_PERKS = [
@@ -51,7 +51,7 @@ export const BrokerPortal = ({
     const cleanPhone = (brokerForm.phone || '').trim().replace(/[\s\-()]/g, '');
     const cleanWhatsapp = (brokerForm.whatsapp || '').trim().replace(/[\s\-()]/g, '');
 
-    const nameErr = nameProblem(brokerForm.name, isAr);
+    const nameErr = arabicNameProblem(brokerForm.name, isAr);
     if (nameErr) {
       setWhatsappError(nameErr);
       return;

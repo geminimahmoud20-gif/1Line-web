@@ -5,7 +5,7 @@ import PhoneInputField from '../PhoneInputField';
 import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
 import { readAccounts } from '../../utils/clientAccounts';
 import '../../styles/client-auth-modes.css';
-import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem } from '../../utils/contactValidation';
 import { prepareWhatsAppUrl } from '../../utils/contactIntent';
 import { gateText, isContactGate } from '../../utils/authGateText';
 import { track } from '../../utils/analytics';
@@ -101,7 +101,7 @@ export default function ClientAuthModal({ lang = 'ar' }) {
     const cleanPhone = (formData.whatsapp || '').trim().replace(/[^0-9]/g, '');
 
     // 1. Strict Name Check
-    const nameErr = nameProblem(cleanName, isAr);
+    const nameErr = arabicNameProblem(cleanName, isAr);
     if (nameErr) {
       setErrorMsg(nameErr);
       return;

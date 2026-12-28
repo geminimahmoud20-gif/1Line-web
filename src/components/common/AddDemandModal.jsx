@@ -11,7 +11,7 @@ import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
 import { getAreas } from '../../utils/areasData';
 import { groupedAreas, shortAreaName, mainAreaOf } from '../../utils/areaLookup';
 import { checkFormSpamProtection } from '../../utils/securityShield';
-import { nameProblem } from '../../utils/contactValidation';
+import { arabicNameProblem } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake, rankUnits } from '../../utils/buyerMatch';
 import { validateInstallmentPlan, validateCashBudget } from '../../utils/buyerRequest';
 import { thumbUrl } from '../../utils/imageThumbs';
@@ -309,7 +309,7 @@ export default function AddDemandModal({
       return;
     }
 
-    const nameErr = nameProblem(formData.name, isAr);
+    const nameErr = arabicNameProblem(formData.name, isAr);
     if (nameErr) {
       triggerToast?.(nameErr, 'error');
       return;

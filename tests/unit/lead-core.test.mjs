@@ -33,7 +33,13 @@ test('rejects a bad name, no phone, a long note, an oversize body', () => {
 test('a gibberish name or an obviously fake phone is rejected even posted straight to the endpoint', () => {
   assert.equal(sanitizePublicLead({ ...good, name: 'Hujzzj hdjdi' }).error, 'bad-name');
   assert.equal(sanitizePublicLead({ ...good, phone: '01010101100' }).error, 'bad-phone');
-  assert.equal(sanitizePublicLead({ name: 'Abdelrahman Khaled', whatsapp: '+96550101778' }).ok, true);
+  assert.equal(sanitizePublicLead({ name: 'عبدالرحمن خالد', whatsapp: '+96550101778' }).ok, true);
+});
+
+test('a name with any Latin letter is rejected even posted straight to the endpoint (customer-facing forms are Arabic-only)', () => {
+  assert.equal(sanitizePublicLead({ ...good, name: 'Ahmed Ali' }).error, 'bad-name');
+  assert.equal(sanitizePublicLead({ ...good, name: 'Abdelrahman Khaled' }).error, 'bad-name');
+  assert.equal(sanitizePublicLead({ ...good, name: 'أحمد Ali' }).error, 'bad-name');
 });
 
 test('a budget below the team\'s floor is rejected even posted straight to the endpoint', () => {

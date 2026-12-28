@@ -38,9 +38,9 @@ export const ReferralPortal = ({
     const isReferralValid = referralCountryObj ? referralCountryObj.regex.test(referralForm.referralPhone) : true;
 
     const isAr = lang === 'ar';
-    const referrerErr = contactProblem({ name: referralForm.referrerName, phone: referralForm.referrerPhone, phoneCountry: referrerCountry }, isAr);
+    const referrerErr = contactProblem({ name: referralForm.referrerName, phone: referralForm.referrerPhone, phoneCountry: referrerCountry, arabicName: true }, isAr);
     if (referrerErr) { setReferrerError(referrerErr); return; }
-    const referralErr = contactProblem({ name: referralForm.referralName, phone: referralForm.referralPhone, phoneCountry: referralCountry }, isAr);
+    const referralErr = contactProblem({ name: referralForm.referralName, phone: referralForm.referralPhone, phoneCountry: referralCountry, arabicName: true }, isAr);
     if (referralErr) { setReferralError(referralErr); return; }
 
     if (!isReferrerValid) {

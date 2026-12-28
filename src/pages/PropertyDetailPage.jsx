@@ -43,7 +43,7 @@ import PropertyOverviewTab from '../components/properties/detail/PropertyOvervie
 import { paymentTerms, hasInstallmentPlan, planSummary } from '../utils/paymentTerms';
 import { similarListings } from '../utils/similarListings';
 import { CONTACT, OFFICE_HOURS, VIEWING_SLOTS } from '../config/siteConfig';
-import { nameProblem, phoneProblem, normalizeBookingPhone } from '../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, normalizeBookingPhone } from '../utils/contactValidation';
 import { blockedByApproval } from '../utils/publishApproval';
 import { reportLinkOpen } from '../utils/linkOpen';
 import { unitDisplayCode } from '../utils/propertyCode';
@@ -397,7 +397,7 @@ export default function PropertyDetailPage({
       return;
     }
 
-    const nameErr = nameProblem(bookingForm.name, isAr);
+    const nameErr = arabicNameProblem(bookingForm.name, isAr);
     if (nameErr) {
       triggerToast(nameErr, 'error');
       return;

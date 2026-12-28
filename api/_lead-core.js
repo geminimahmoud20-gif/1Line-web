@@ -61,6 +61,9 @@ export function sanitizePublicLead(input) {
   // Same keyboard-mash check the site's own forms run client-side (src/utils/contactValidation.js) —
   // here so a request posted straight to this endpoint, skipping the form, can't bypass it.
   if (name.split(/\s+/).some(looksLikeGibberishWord)) return { ok: false, error: 'bad-name' };
+  // The site's own forms now require a visitor's name in Arabic (src/utils/contactValidation.js's
+  // arabicNameProblem) — enforced here too, so a request posted straight to this endpoint can't skip it.
+  if (/[a-zA-Z]/.test(name)) return { ok: false, error: 'bad-name' };
   lead.name = name;
   if (Object.keys(asVisitorLead(lead)).length > LEAD_LIMITS.keysMax) return { ok: false, error: 'too-many-fields' };
   for (const k of ['notes', 'message']) {

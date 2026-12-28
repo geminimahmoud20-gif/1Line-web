@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { nameProblem, phoneProblem, parsePhone, toFullPhone, emailProblem, looksLikeFakeNumber, looksLikeGibberishWord, looksLikeJokeWhatsAppName } from '../../src/utils/contactValidation.js';
+import { nameProblem, arabicNameProblem, contactProblem, phoneProblem, parsePhone, toFullPhone, emailProblem, looksLikeFakeNumber, looksLikeGibberishWord, looksLikeJokeWhatsAppName } from '../../src/utils/contactValidation.js';
 
 const ok = (v) => assert.equal(v, '', `expected ok, got: ${v}`);
 const bad = (v) => assert.notEqual(v, '', 'expected a problem');
@@ -8,6 +8,18 @@ const bad = (v) => assert.notEqual(v, '', 'expected a problem');
 test('names: first and family name, letters only, no placeholders', () => {
   for (const n of ['أحمد علي', 'محمد عبد الرحمن', 'Ahmed Ali', 'أ. زكريا الحويج', 'د. محمود الباز', 'Mary-Jane O\'Neil', '  منى   فؤاد  ']) ok(nameProblem(n));
   for (const n of ['', 'أحمد', 'Ahmed', 'a b', 'أحمد 2', 'Ahmed123 Ali', 'test user', 'تجربة تجربة', 'asdf asdf', 'ااا بببب', 'xxx yyy', 'علي@ حسن', 'محمد محمد', 'أ م', 'Hujzzj hdjdi']) bad(nameProblem(n));
+});
+
+test('arabicNameProblem: a visitor-facing name field refuses any Latin letter, even an otherwise valid one', () => {
+  ok(arabicNameProblem('أحمد علي'));
+  ok(arabicNameProblem('محمد عبد الرحمن'));
+  bad(arabicNameProblem('Ahmed Ali'));
+  bad(arabicNameProblem('ahmad hakam'));
+  // Still refuses everything plain nameProblem refuses, before the Arabic-only check runs
+  bad(arabicNameProblem(''));
+  bad(arabicNameProblem('أحمد'));
+  assert.equal(contactProblem({ name: 'Ahmed Ali', phone: '01097531864', phoneCountry: '+20', arabicName: true }), arabicNameProblem('Ahmed Ali'));
+  ok(contactProblem({ name: 'أحمد علي', phone: '01097531864', phoneCountry: '+20', arabicName: true }));
 });
 
 test('looksLikeGibberishWord: a keyboard mash has no vowel or a long consonant run; real names do not', () => {

@@ -78,7 +78,7 @@ export const InvestorCenter = ({
     const cleanPhone = (investorForm.phone || '').trim().replace(/[\s\-()]/g, '');
     const cleanWhatsapp = (investorForm.whatsapp || '').trim().replace(/[\s\-()]/g, '');
 
-    const problem = contactProblem({ name: investorForm.name, phone: cleanPhone, phoneCountry, phoneOptional: true, whatsapp: cleanWhatsapp, whatsappCountry }, isAr);
+    const problem = contactProblem({ name: investorForm.name, phone: cleanPhone, phoneCountry, phoneOptional: true, whatsapp: cleanWhatsapp, whatsappCountry, arabicName: true }, isAr);
     if (problem) {
       triggerToast?.(problem, 'error');
       return;

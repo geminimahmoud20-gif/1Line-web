@@ -61,6 +61,21 @@ export function nameProblem(name, isAr = true) {
 
 export const isPersonName = (name) => nameProblem(name) === '';
 
+/**
+ * nameProblem, plus a visitor-facing field is required to be Arabic: a Latin letter anywhere in the
+ * name is refused instead of accepted as a transliteration. Staff-facing forms (the CRM's own lead
+ * editor, the admin panel) keep using nameProblem itself — a staff member still needs to record a
+ * client's name as it appears on their ID or passport, English included.
+ */
+export function arabicNameProblem(name, isAr = true) {
+  const p = nameProblem(name, isAr);
+  if (p) return p;
+  if (/[a-zA-Z]/.test(String(name ?? ''))) {
+    return isAr ? 'اكتب اسمك بالعربي' : 'Enter your name in Arabic';
+  }
+  return '';
+}
+
 // Words that describe a property or a job, not a person: «شقة», «سمسار», «العقاري»
 const NOTE_WORDS = new Set(['شقة', 'شقه', 'شقق', 'فيلا', 'ارض', 'أرض', 'محل', 'عقار', 'العقار', 'العقاري', 'عقارات', 'سمسار', 'وسيط', 'تليفون', 'موبايل', 'رقم', 'واتس', 'واتساب', 'بيع', 'للبيع', 'للايجار', 'للإيجار', 'مطلوب', 'مستعجل']);
 
@@ -232,9 +247,9 @@ export const isRealEmail = (email) => emailProblem(email, true, { required: true
  * Pass only the fields the form has; phone/whatsapp may come with the picked country code.
  * An empty optional whatsapp/email is fine; `phoneOptional` for forms where the phone is optional.
  */
-export function contactProblem({ name, phone, phoneCountry = null, whatsapp, whatsappCountry = null, email, emailRequired = false, phoneOptional = false } = {}, isAr = true) {
+export function contactProblem({ name, phone, phoneCountry = null, whatsapp, whatsappCountry = null, email, emailRequired = false, phoneOptional = false, arabicName = false } = {}, isAr = true) {
   if (name !== undefined) {
-    const p = nameProblem(name, isAr);
+    const p = arabicName ? arabicNameProblem(name, isAr) : nameProblem(name, isAr);
     if (p) return p;
   }
   if (phone !== undefined && !(phoneOptional && !String(phone ?? '').trim())) {

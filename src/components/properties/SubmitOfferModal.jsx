@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   AlertCircle
 } from 'lucide-react';
-import { normalizeBookingPhone, phoneProblem, nameProblem } from '../../utils/contactValidation';
+import { normalizeBookingPhone, phoneProblem, arabicNameProblem } from '../../utils/contactValidation';
 import { checkFormSpamProtection } from '../../utils/securityShield';
 import { saveLead } from '../../firebaseLazy';
 import { unitDisplayCode } from '../../utils/propertyCode';
@@ -102,7 +102,7 @@ export default function SubmitOfferModal({
       return;
     }
 
-    const nErr = nameProblem(effectiveName, isAr);
+    const nErr = arabicNameProblem(effectiveName, isAr);
     if (nErr) {
       setErr(nErr);
       return;

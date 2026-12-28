@@ -17,7 +17,7 @@ import { PROPERTY_TYPES, CAIRO_AREAS, FINISHING, LEGAL_DOCS, SPEC_FIELDS, floorL
 import { readSellLink } from '../utils/sellLink';
 import SellPhotoSlots from './sell/SellPhotoSlots';
 import './sell/sell-wizard.css';
-import { nameProblem, phoneProblem } from '../utils/contactValidation';
+import { arabicNameProblem, phoneProblem } from '../utils/contactValidation';
 import { sellProgress } from '../utils/sellProgress';
 import { ringMessage } from '../utils/ringMessage';
 import { sellWhatsappMessage, firstName } from '../utils/sellMessage';
@@ -232,7 +232,7 @@ export const SellWizard = ({ lang = 'ar', sellerAnswers = {}, setSellerAnswers, 
     const phone = splitPhone(a.phone, phoneCountry);
     const wa = sameAsPhone ? splitPhone(a.phone, phoneCountry) : splitPhone(a.whatsapp, waCountry);
     const fits = (country, local) => SUPPORTED_COUNTRIES.find((c) => c.code === country)?.regex.test(local) ?? true;
-    const nameErr = nameProblem(a.name, isAr);
+    const nameErr = arabicNameProblem(a.name, isAr);
     if (nameErr) errs.name = nameErr;
     if (!phone.local || !fits(phoneCountry, phone.local)) errs.phone = phoneProblem(phone.local, phoneCountry, isAr) || L('رقم الموبايل مش مظبوط', 'Check the phone number');
     if (!sameAsPhone && (!wa.local || !fits(waCountry, wa.local))) errs.whatsapp = phoneProblem(wa.local, waCountry, isAr) || L('رقم الواتساب مش مظبوط', 'Check the WhatsApp number');

@@ -5,7 +5,7 @@ import { PhoneInputField } from '../PhoneInputField';
 import { trackEvent } from '../../utils/visitorTracker';
 import { checkFormSpamProtection, isValidPhoneNumber } from '../../utils/securityShield';
 import SubmissionSuccess from '../common/SubmissionSuccess';
-import { nameProblem, phoneProblem } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem } from '../../utils/contactValidation';
 
 /**
  * Reservation request (no online payment).
@@ -70,7 +70,7 @@ export default function DepositModal({
     }
     const trimmedName = effectiveName.trim();
     const trimmedPhone = effectivePhone.trim();
-    const nameErr = nameProblem(trimmedName, isAr);
+    const nameErr = arabicNameProblem(trimmedName, isAr);
     if (nameErr || !trimmedPhone) {
       triggerToast?.(nameErr || (isAr ? 'اكتب رقم الموبايل' : 'Enter your mobile number'), 'error');
       return;

@@ -5,7 +5,7 @@ import { getAreas } from '../../utils/areasData';
 import PhoneInputField from '../PhoneInputField';
 import AreaOptions from './AreaOptions';
 import ConsentNote from './ConsentNote';
-import { nameProblem, phoneProblem, toFullPhone } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, toFullPhone } from '../../utils/contactValidation';
 import { useClientAuth } from '../../context/ClientAuthContext';
 
 export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCallback, triggerToast }) {
@@ -70,7 +70,7 @@ export default function CallbackModal({ isOpen, onClose, lang = 'ar', onSubmitCa
       return;
     }
 
-    const nameErr = nameProblem(effectiveName, isAr);
+    const nameErr = arabicNameProblem(effectiveName, isAr);
     if (nameErr) {
       triggerToast(nameErr, 'error');
       return;
