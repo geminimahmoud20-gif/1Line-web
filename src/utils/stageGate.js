@@ -61,10 +61,10 @@ export const isManagerRole = (role) => MANAGER_ROLES.includes(role);
 
 /** Every logged outcome of a lead, oldest first: [{ id, at, reason }] (the call prompt's answers included) */
 export function outcomesOf(lead = {}) {
-  const own = (Array.isArray(lead.outcomes) ? lead.outcomes : []).map((e) => ({ id: e?.id, at: toMs(e?.at), reason: e?.reason || '' }));
+  const own = (Array.isArray(lead.outcomes) ? lead.outcomes : []).map((e) => ({ id: e?.id, at: toMs(e?.at), reason: e?.reason || '', by: e?.by || '' }));
   // A call answer is also saved as an outcome at the same moment: count it once
   const seen = new Set(own.map((e) => `${e.id}@${e.at}`));
-  const calls = (Array.isArray(lead.callOutcomes) ? lead.callOutcomes : []).map((e) => ({ id: OUTCOME_OF_CALL[e?.o], at: toMs(e?.at), reason: '' }))
+  const calls = (Array.isArray(lead.callOutcomes) ? lead.callOutcomes : []).map((e) => ({ id: OUTCOME_OF_CALL[e?.o], at: toMs(e?.at), reason: '', by: e?.by || '' }))
     .filter((e) => !seen.has(`${e.id}@${e.at}`));
   return [...own, ...calls].filter((e) => e.id && e.at).sort((a, b) => a.at - b.at);
 }
@@ -82,16 +82,24 @@ export const outcomesSinceEntry = (lead) => {
   return outcomesOf(lead).filter((e) => e.at >= since);
 };
 
+/** «لم يرد» tapped again by the same person within this long is the same try, not a new one */
+export const SAME_TRY_MS = 10 * 60_000;
+
 /** Tries in a row that ended with no answer (resets when someone answers) */
 export function attemptsOf(lead) {
   const list = outcomesOf(lead);
   let n = 0;
-  for (let i = list.length - 1; i >= 0 && list[i].id === 'no_answer'; i--) n += 1;
+  let later = null;
+  for (let i = list.length - 1; i >= 0 && list[i].id === 'no_answer'; i--) {
+    const e = list[i];
+    if (!later || later.by !== e.by || later.at - e.at > SAME_TRY_MS) n += 1;
+    later = e;
+  }
   return n;
 }
 
 /** A logged outcome; null for an unknown outcome, or a negative one without a reason */
-export function outcomeEntry(id, me = {}, { reason = '', note = '' } = {}, now = Date.now()) {
+export function outcomeEntry(id, me = {}, { reason = '', note = '', via = '', taskId = '' } = {}, now = Date.now()) {
   const o = outcomeById(id);
   if (!o) return null;
   if (o.kind === 'negative' && !LOST_REASONS.some((r) => r.id === reason)) return null;
@@ -101,7 +109,10 @@ export function outcomeEntry(id, me = {}, { reason = '', note = '' } = {}, now =
     by: String(me.uid || ''),
     n: String(me.name || '').slice(0, 40),
     ...(reason ? { reason } : {}),
-    ...(note ? { note: String(note).slice(0, 200) } : {})
+    ...(note ? { note: String(note).slice(0, 200) } : {}),
+    // How they were reached (call / whatsapp / visit) and the task it came from, for the team's numbers
+    ...(['call', 'whatsapp', 'visit'].includes(via) ? { via } : {}),
+    ...(taskId ? { taskId: String(taskId).slice(0, 80) } : {})
   };
 }
 
@@ -120,7 +131,7 @@ export function outcomePatchFor(lead = {}, entry) {
     outcomeAttempts: attempts,
     ...(o.kind === 'positive' || entry.id === 'callback' ? { lastContactedAt: entry.at } : {}),
     lastActivityAt: entry.at,
-    activityLogs: [{ timestamp: entry.at, action: `نتيجة النشاط: ${line}`, kind: 'outcome', outcome: entry.id, ...(entry.n ? { agent: entry.n } : {}) }, ...(Array.isArray(lead.activityLogs) ? lead.activityLogs : [])].slice(0, 100)
+    activityLogs: [{ timestamp: entry.at, action: `نتيجة النشاط: ${line}`, kind: 'outcome', outcome: entry.id, ...(entry.by ? { by: entry.by } : {}), ...(entry.n ? { agent: entry.n } : {}) }, ...(Array.isArray(lead.activityLogs) ? lead.activityLogs : [])].slice(0, 100)
   };
 }
 

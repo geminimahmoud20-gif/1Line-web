@@ -111,6 +111,7 @@ export default function LeadQuickDrawer({
   const activeTab = tabProp || localTab;
   const isPhone = useMediaQuery('(max-width: 639px)');
   const tabsTop = useRef(null);
+  const tapped = useRef({ lead: '', via: '', at: 0 }); // the last call / WhatsApp tapped here, so its result knows how
   const setActiveTab = (t) => {
     setLocalTab(t);
     onTabChange?.(t);
@@ -443,6 +444,7 @@ export default function LeadQuickDrawer({
   // All the app actually knows is that it opened WhatsApp/the dialer, not what got said, so an open task of the
   // same kind due today or earlier is closed on that honest wording rather than a guessed outcome.
   const markContacted = (channel) => {
+    tapped.current = { lead: String(lead.id), via: channel, at: Date.now() };
     auditContactUse(lead, channel);
     if (!onUpdateLead) return;
     const at = new Date().toISOString();
@@ -477,7 +479,10 @@ export default function LeadQuickDrawer({
     // A viewing that was set has a day, an hour and a place: the booking form logs the result with them
     if (outcomeId === 'viewing_set') { setBookingOpen(true); return; }
     const me = { uid: currentUser?.uid, name: userDisplayName(currentUser) };
-    const entry = outcomeEntry(outcomeId, me, extra);
+    const t = tapped.current;
+    // Chosen on the screen, else what was tapped here a moment ago, else a phone call
+    const via = extra.via || (t.lead === String(lead.id) && Date.now() - t.at < 30 * 60_000 ? t.via : 'call');
+    const entry = outcomeEntry(outcomeId, me, { ...extra, via });
     if (!entry) {
       triggerToast?.(isAr ? 'النتيجة السلبية لازم يتسجّل معاها السبب.' : 'A negative outcome needs a reason.', 'error');
       return;
@@ -894,6 +899,8 @@ export default function LeadQuickDrawer({
             <LeadDrawerOverview
               key={lead.id}
               activeRole={activeRole}
+              members={members}
+              canAssign={mayAssignTasks}
               onOpenClient={() => setActiveTab('client')}
               convertAction={sellerFile && onConvertToProperty ? (
                 <Button variant="secondary" size="sm" icon={<Building size={16} aria-hidden="true" />} onClick={handleSafeConvertToProperty}>

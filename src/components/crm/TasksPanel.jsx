@@ -23,8 +23,10 @@ import AreaOptions from '../common/AreaOptions';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../utils/calendarHelper';
 import { useProperties } from '../../context/PropertiesContext';
 import { MyGoals } from './GoalsPanel';
+import MyActivity from './MyActivity';
 import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
+import { logCancelled } from '../../utils/taskLog';
 import Drawer from '../ui/Drawer';
 import Modal from '../ui/Modal';
 import { useConfirm } from '../ui';
@@ -1003,7 +1005,8 @@ export default function TasksPanel({
   triggerToast,
   onOpenLead,
   onUpdateLead,
-  onWhatsApp
+  onWhatsApp,
+  leadsHasMore = false
 }) {
   const isAr = lang === 'ar';
   const { tasks, ready } = useTasks();
@@ -1223,14 +1226,14 @@ export default function TasksPanel({
 
   // A task that is already overdue when someone tries to remove it is archived (kept, marked done-by-archive)
   // instead of hard-deleted, so a critical or late task can never vanish without a trace
-  const removeOrArchive = async (t) => {
+  const removeOrArchive = async (t, { quiet = false } = {}) => {
     if (bucketOf(t, now) === 'overdue') {
       const ok = await updateTask(t.id, archiveTaskPatch(t, me, now));
-      if (ok) logTaskChange(t, `${taskDeleteLogText(t, now)} — اتحفظت كمؤرشفة بدل الحذف لأنها كانت متأخرة`);
+      if (ok && !quiet) logTaskChange(t, `${taskDeleteLogText(t, now)} — اتحفظت كمؤرشفة بدل الحذف لأنها كانت متأخرة`);
       return ok;
     }
     const ok = await removeTask(t.id);
-    if (ok) logTaskChange(t, taskDeleteLogText(t, now));
+    if (ok && !quiet) logTaskChange(t, taskDeleteLogText(t, now));
     return ok;
   };
 
@@ -1252,8 +1255,10 @@ export default function TasksPanel({
       tone: 'danger'
     });
     if (!ok) return;
-    const results = await Promise.all(deletable.map((t) => removeOrArchive(t)));
+    const results = await Promise.all(deletable.map((t) => removeOrArchive(t, { quiet: true })));
     const failed = deletable.filter((_, i) => !results[i]).map((t) => t.id);
+    // one line per client: several saves to one file at once would clash
+    logCancelled(deletable.filter((t, i) => results[i]), getLead, onUpdateLead, me, 'حذف');
     setSelectedIds(failed);
     if (failed.length) {
       triggerToast?.(isAr ? `${failed.length} مهمة ماتحذفتش` : `${failed.length} were not deleted`, 'error');
@@ -1397,6 +1402,7 @@ export default function TasksPanel({
           triggerToast={triggerToast}
           onClose={() => setFlowTask(null)}
           isManager={canManage}
+          canCancel={canDelete(flowTask)}
         />
       )}
 
@@ -1643,7 +1649,7 @@ export default function TasksPanel({
           onClick={() => setShowAuxTools((v) => !v)}
           aria-expanded={showAuxTools}
         >
-          <span>📊 {isAr ? 'أدوات مساعدة: أهداف الشهر والمتابعات المتأخرة' : 'Auxiliary Tools: Goals & Inactive Leads'}</span>
+          <span>📊 {isAr ? 'أدائي وأهدافي والمتابعات المتأخرة' : 'My activity, goals and quiet clients'}</span>
           <ChevronDown
             size={16}
             style={{ transform: showAuxTools ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}
@@ -1651,6 +1657,7 @@ export default function TasksPanel({
         </button>
         {showAuxTools && (
           <div className="tk-tools-accordion__body">
+            <MyActivity leads={leads} me={me} lang={lang} partial={leadsHasMore} />
             <MyGoals leads={leads} uid={me?.uid} lang={lang} />
             <SilentLeads
               leads={leads}

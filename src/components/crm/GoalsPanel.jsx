@@ -3,6 +3,7 @@ import { Target, Pencil, Check, Users, Building } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import { GOAL_KEYS, SIDES, STATUS_LABEL, goalProgress, goalLeads, myGoalRows } from '../../utils/goals';
 import { useReportList } from '../../hooks/useReportList';
+import { PLAN_KEYS, yearActuals } from '../../utils/yearPlan';
 import { EmptyState } from '../ui';
 import ReportListDrawer from './ReportListDrawer';
 import ReportNumber from './ReportNumber';
@@ -120,7 +121,9 @@ function Editor({ goals, people, isAr, onSave, onCancel, saving }) {
   const save = () => {
     // capacity isn't split by side; carry each person's existing capacity through untouched
     const peopleOut = Object.fromEntries(Object.entries(draft.people).map(([uid, sidesVal]) => [uid, { ...sidesVal, ...(goals.people[uid]?.capacity ? { capacity: goals.people[uid].capacity } : {}) }]));
-    onSave({ team: { ...draft.team, ...(goals.team?.capacity ? { capacity: goals.team.capacity } : {}) }, people: peopleOut });
+    // keep what this form does not edit: capacity, the year plan and the daily contact target
+    const { buyer: _buyer, seller: _seller, ...kept } = goals.team || {};
+    onSave({ team: { ...draft.team, ...kept }, people: peopleOut });
   };
   return (
     <div className="gl-editor">
@@ -174,13 +177,17 @@ export default function GoalsPanel({ side: openSide, onSide, leads = [], members
     for (const side of SIDES) for (const p of progress[side.id].people) if (!byUid.has(p.uid)) byUid.set(p.uid, { uid: p.uid, name: p.name });
     return [...byUid.values()];
   }, [members, progress]);
+  const planYear = progress.win.from.slice(0, 4);
+  const planMonth = Number(progress.win.from.slice(5, 7)) - 1;
+  const plan = goals.team?.plan?.[planYear];
+  const done = useMemo(() => (plan ? yearActuals(leads, Number(planYear)) : null), [plan, leads, planYear]);
   const hasGoals = SIDES.some((s) => progress[s.id].team.length > 0 || progress[s.id].people.length > 0);
 
   const onSave = async (draft) => {
     setSaving(true);
     const ok = await save(draft, me?.uid);
     setSaving(false);
-    if (ok) { setEditing(false); triggerToast?.(L('اتحفظت الأهداف', 'Goals saved'), 'success'); } else triggerToast?.(L('الأهداف ماتحفظتش. محتاج صلاحية مدير مبيعات.', 'Not saved. Needs a sales manager.'), 'error');
+    if (ok) { setEditing(false); triggerToast?.(L('اتحفظت الأهداف', 'Goals saved'), 'success'); } else triggerToast?.(L('الأهداف ماتحفظتش. حدّث الصفحة وجرّب تاني (أو محتاج صلاحية مدير مبيعات).', 'Not saved. Needs a sales manager.'), 'error');
   };
 
   return (
@@ -192,6 +199,13 @@ export default function GoalsPanel({ side: openSide, onSide, leads = [], members
         </div>
         {canManage && !editing && <button type="button" className="gl-btn" onClick={() => setEditing(true)}><Pencil size={16} aria-hidden="true" /> {hasGoals ? L('تعديل الأهداف', 'Edit goals') : L('حدد الأهداف', 'Set goals')}</button>}
       </header>
+
+      {plan && (
+        <p className="gl-note">
+          {L('من خطة السنة، مطلوب الشهر ده: ', 'From the year plan, this month: ')}
+          {PLAN_KEYS.filter((k) => plan[k.id]).map((k) => `${isAr ? k.ar : k.en} ${num(done[k.id][planMonth])} ${L('من', 'of')} ${num(plan[k.id][planMonth])}`).join(' · ')}
+        </p>
+      )}
 
       {editing && <Editor goals={goals} people={people} isAr={isAr} onSave={onSave} onCancel={() => setEditing(false)} saving={saving} />}
 

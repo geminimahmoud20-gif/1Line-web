@@ -25,6 +25,8 @@ export default function LeadDrawerOverview({
   lead,
   egWhatsapp,
   handleLogCall,
+  members = [],
+  canAssign = false,
   markContacted: markContactedProp,
   onBookViewing,
   isAr,
@@ -84,6 +86,7 @@ export default function LeadDrawerOverview({
     triggerToast?.(L(`اتسجّل: ${action.ar}`, `Logged: ${action.en}`), 'success');
   };
   const [pendingNeg, setPendingNeg] = useState('');
+  const [channel, setChannel] = useState(''); // '' = the last call / WhatsApp tapped, else a call
   const [negReason, setNegReason] = useState('');
   const [editingPrice, setEditingPrice] = useState(false);
   const [inlinePriceInput, setInlinePriceInput] = useState('');
@@ -246,7 +249,7 @@ export default function LeadDrawerOverview({
       {lead?.status === 'closed' && <ReviewRequestCard lead={lead} egWhatsapp={egWhatsapp} googleUrl={siteSettings.reviews?.googleUrl || ''} isAr={isAr} onUpdateLead={onUpdateLead} />}
 
       {/* 1. What to do next, and what just happened */}
-      <LeadTasks lead={lead} isAr={isAr} triggerToast={triggerToast} onUpdateLead={onUpdateLead} title={L('الخطوة الجاية', 'Next step')} activeRole={activeRole} />
+      <LeadTasks lead={lead} isAr={isAr} triggerToast={triggerToast} onUpdateLead={onUpdateLead} members={members} canAssign={canAssign} title={L('الخطوة الجاية', 'Next step')} activeRole={activeRole} />
 
       <section className="crm-ld__block" aria-labelledby="crm-ld-call">
         <h3 id="crm-ld-call" className="crm-ld__h"><Phone size={16} aria-hidden="true" />{L('حصل إيه؟', 'What happened?')}</h3>
@@ -254,6 +257,11 @@ export default function LeadDrawerOverview({
           {L('دوسة واحدة تسجّل النتيجة.', 'One tap logs the result.')}
           {attempts > 0 && ` ${L(`آخر ${attempts} محاولة بلا رد.`, `${attempts} tries without an answer.`)}`}
         </p>
+        <div className="tk-view-mode" role="group" aria-label={L('كلمته إزاي؟', 'How did you reach them?')}>
+          {[['call', L('مكالمة', 'Call')], ['whatsapp', L('واتساب', 'WhatsApp')]].map(([id, label]) => (
+            <button key={id} type="button" className={(channel || 'call') === id ? 'is-active' : ''} aria-pressed={(channel || 'call') === id} onClick={() => setChannel(id)}>{label}</button>
+          ))}
+        </div>
         <div className="crm-ld__row">
           {stageOutcomes.map((o) => {
             const label = isSeller && isAr && SELLER_OUTCOME_LABELS[o.id] ? SELLER_OUTCOME_LABELS[o.id] : (isAr ? o.ar : o.id);
@@ -263,7 +271,7 @@ export default function LeadDrawerOverview({
                 variant="secondary"
                 size="sm"
                 className={`crm-ld__out is-${o.kind}`}
-                onClick={() => (o.kind === 'negative' ? (setPendingNeg(o.id), setNegReason('')) : handleLogCall(o.id))}
+                onClick={() => (o.kind === 'negative' ? (setPendingNeg(o.id), setNegReason('')) : handleLogCall(o.id, { via: channel }))}
               >
                 {label}
               </Button>
@@ -324,7 +332,7 @@ export default function LeadDrawerOverview({
         {pendingNeg && (
           <form
             className="crm-ld__form"
-            onSubmit={(e) => { e.preventDefault(); if (!negReason) return; handleLogCall(pendingNeg, { reason: negReason, lose: true }); setPendingNeg(''); setNegReason(''); }}
+            onSubmit={(e) => { e.preventDefault(); if (!negReason) return; handleLogCall(pendingNeg, { reason: negReason, lose: true, via: channel }); setPendingNeg(''); setNegReason(''); }}
           >
             <Select
               label={`${OUTCOMES.find((o) => o.id === pendingNeg)?.ar}: ${L('السبب', 'reason')}`}
@@ -336,7 +344,7 @@ export default function LeadDrawerOverview({
             />
             <div className="crm-ld__row">
               <Button type="submit" size="sm" disabled={!negReason}>{L('سجّل وانقله لخسارة', 'Log and mark as lost')}</Button>
-              <Button type="button" variant="secondary" size="sm" disabled={!negReason} onClick={() => { handleLogCall(pendingNeg, { reason: negReason }); setPendingNeg(''); setNegReason(''); }}>{L('سجّل وسيبه في مرحلته', 'Log only')}</Button>
+              <Button type="button" variant="secondary" size="sm" disabled={!negReason} onClick={() => { handleLogCall(pendingNeg, { reason: negReason, via: channel }); setPendingNeg(''); setNegReason(''); }}>{L('سجّل وسيبه في مرحلته', 'Log only')}</Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => { setPendingNeg(''); setNegReason(''); }}>{L('إلغاء', 'Cancel')}</Button>
             </div>
           </form>

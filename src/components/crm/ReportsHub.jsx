@@ -14,6 +14,8 @@ import { getAreas } from '../../utils/areasData';
 import PerformanceReportPanel from './PerformanceReportPanel';
 import ExecutiveSummaryPanel from './ExecutiveSummaryPanel';
 import TeamReportPanel from './TeamReportPanel';
+import ActivityReport from './ActivityReport';
+import YearPlan from './YearPlan';
 import SellerReportPanel from './SellerReportPanel';
 import OrgCapacityPanel from './OrgCapacityPanel';
 import KpiScorecardPanel from './KpiScorecardPanel';
@@ -402,10 +404,11 @@ export default function ReportsHub({
           )}
           {tab === 'team' && (
             <>
+              <ActivityReport leads={leads} members={members} me={me} range={range} now={now} lang={lang} onOpenLead={onOpenLead} triggerToast={triggerToast} />
               <TeamReportPanel leads={leads} range={range} prevRange={prevRange} now={now} side={side} onSide={setSide} lang={lang} onOpenLead={onOpenLead} />
-              <section className="xs-card" aria-label={L('أداء البياعين التفصيلي', 'Seller performance details')}>
+              <ReportFold title={L('تفاصيل البياعين (ترتيب ومقارنة)', 'Seller details')}>
                 <SellerReportPanel leads={leads} lang={lang} externalRange={range} />
-              </section>
+              </ReportFold>
             </>
           )}
           {tab === 'marketing' && (
@@ -478,7 +481,12 @@ export default function ReportsHub({
           {tab === 'flow' && <FlowReportPanel side={side} onSide={setSide} leads={leads} lang={lang} onOpenLead={onOpenLead} />}
           {tab === 'org' && <OrgCapacityPanel onOpenLead={onOpenLead} leads={leads} members={members} me={me} lang={lang} canManage={canManage} triggerToast={triggerToast} />}
           {tab === 'kpi' && <KpiScorecardPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
-          {tab === 'goals' && <GoalsPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
+          {tab === 'goals' && (
+            <>
+              <YearPlan leads={leads} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
+              <GoalsPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
+            </>
+          )}
           {tab === 'risk' && <LostReportPanel side={side} onSide={setSide} leads={leads} range={range} prevRange={prevRange} lang={lang} onOpenLead={onOpenLead} />}
         </SectionBoundary>}
       </div>
