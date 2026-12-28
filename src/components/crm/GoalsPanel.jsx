@@ -120,7 +120,9 @@ function Editor({ goals, people, isAr, onSave, onCancel, saving }) {
   const save = () => {
     // capacity isn't split by side; carry each person's existing capacity through untouched
     const peopleOut = Object.fromEntries(Object.entries(draft.people).map(([uid, sidesVal]) => [uid, { ...sidesVal, ...(goals.people[uid]?.capacity ? { capacity: goals.people[uid].capacity } : {}) }]));
-    onSave({ team: { ...draft.team, ...(goals.team?.capacity ? { capacity: goals.team.capacity } : {}) }, people: peopleOut });
+    // keep what this form does not edit: capacity, the year plan and the daily contact target
+    const { buyer: _buyer, seller: _seller, ...kept } = goals.team || {};
+    onSave({ team: { ...draft.team, ...kept }, people: peopleOut });
   };
   return (
     <div className="gl-editor">

@@ -1,5 +1,5 @@
 import { db, isFirebaseConfigured } from '../firebase.js';
-import { collection, doc, onSnapshot, query, where, limit } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, where, limit } from 'firebase/firestore';
 import { setDoc, addDoc, updateDoc, deleteDoc } from './offlineWrites.js';
 
 // CRM tasks (crm_tasks/{id}, shape and access in firestore.rules). A salesperson subscribes to the tasks
@@ -63,5 +63,17 @@ export async function addTaskWithId(id, task) {
   } catch (e) {
     console.warn('addTaskWithId failed:', e?.code || e?.message);
     return false;
+  }
+}
+
+/** Manager's report: tasks finished since `sinceIso` (the live list holds only the newest few hundred). null on failure */
+export async function fetchDoneTasks(sinceIso) {
+  if (!isFirebaseConfigured() || !db || !sinceIso) return null;
+  try {
+    const snap = await getDocs(query(collection(db, 'crm_tasks'), where('doneAt', '>=', sinceIso), limit(3000)));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  } catch (e) {
+    console.warn('fetchDoneTasks failed:', e?.code || e?.message);
+    return null;
   }
 }

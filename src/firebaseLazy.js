@@ -93,6 +93,7 @@ export const addTask = lazyCall('addTask');
 export const addTaskWithId = lazyCall('addTaskWithId');
 export const updateTask = lazyCall('updateTask');
 export const removeTask = lazyCall('removeTask');
+export const fetchDoneTasks = lazyCall('fetchDoneTasks');
 export const registerSelf = lazyCall('registerSelf');
 export const subscribeToPeople = lazySubscribe('subscribeToPeople', { eager: true });
 export const subscribeToNotes = lazySubscribe('subscribeToNotes', { eager: true });

@@ -14,10 +14,11 @@ import { leadCommission } from './commission.js';
 import { outcomeMs } from './stageHistory.js';
 import { enteredAt } from './performanceReport.js';
 import { dayOf, inRange } from './reportPeriods.js';
+import { cleanPlan } from './yearPlan.js';
 
 export const GOAL_KEYS = [
   { id: 'leads', ar: 'عملاء جدد', en: 'New clients' },
-  { id: 'viewings', ar: 'معاينات', en: 'Viewings' },
+  { id: 'viewings', ar: 'وصلوا للمعاينة', en: 'Reached a viewing' },
   { id: 'closed', ar: 'صفقات', en: 'Deals' },
   { id: 'commission', ar: 'عمولة (ج)', en: 'Commission (EGP)', money: true }
 ];
@@ -74,7 +75,13 @@ export function normalizeGoals(raw) {
     const clean = { ...sidesOf(t), ...cleanCapacity(t) };
     if (Object.keys(clean).length) people[uid] = clean;
   }
-  return { team: { ...sidesOf(raw?.team), ...cleanCapacity(raw?.team) }, people };
+  // The year plan and the daily contact target are kept on the team entry (utils/yearPlan, the activity report)
+  const plan = cleanPlan(raw?.team?.plan);
+  const daily = num(raw?.team?.activity?.contactsPerDay);
+  return {
+    team: { ...sidesOf(raw?.team), ...cleanCapacity(raw?.team), ...(Object.keys(plan).length ? { plan } : {}), ...(daily ? { activity: { contactsPerDay: daily } } : {}) },
+    people
+  };
 }
 
 // What puts a client in each number; the count and the list behind it (goalLeads) both read this

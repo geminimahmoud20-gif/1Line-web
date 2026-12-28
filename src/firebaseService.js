@@ -27,7 +27,7 @@ export { loadNotifyStatus, sendTestAlert, loadAlertsSeenAt, saveAlertsSeenAt, ru
 export { loadAuditEvents } from './services/auditLog.js';
 export { pushSupported, pushReminderState, enablePushReminders, disablePushReminders } from './services/pushReminders.js';
 export { loadCampaignSpend, saveCampaignSpend, loadCampaignLinks, saveCampaignLinks, loadMonthlySpend, saveMonthlySpend } from './services/campaignSpend.js';
-export { subscribeToTasks, addTask, addTaskWithId, updateTask, removeTask } from './services/tasks.js';
+export { subscribeToTasks, addTask, addTaskWithId, updateTask, removeTask, fetchDoneTasks } from './services/tasks.js';
 export { loadGoals, saveGoals } from './services/goals.js';
 export { loadKpiTargets, saveKpiTargets } from './services/kpiTargets.js';
 export { loadDepartmentOps, saveDepartmentOps } from './services/departmentOps.js';

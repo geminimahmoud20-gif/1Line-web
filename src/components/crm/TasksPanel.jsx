@@ -22,6 +22,7 @@ import AreaOptions from '../common/AreaOptions';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../utils/calendarHelper';
 import { useProperties } from '../../context/PropertiesContext';
 import { MyGoals } from './GoalsPanel';
+import MyActivity from './MyActivity';
 import SilentLeads from './SilentLeads';
 import TaskDoneFlow from './TaskDoneFlow';
 import { logCancelled } from '../../utils/taskLog';
@@ -1588,7 +1589,7 @@ export default function TasksPanel({
           onClick={() => setShowAuxTools((v) => !v)}
           aria-expanded={showAuxTools}
         >
-          <span>📊 {isAr ? 'أدوات مساعدة: أهداف الشهر والمتابعات المتأخرة' : 'Auxiliary Tools: Goals & Inactive Leads'}</span>
+          <span>📊 {isAr ? 'أدائي وأهدافي والمتابعات المتأخرة' : 'My activity, goals and quiet clients'}</span>
           <ChevronDown
             size={16}
             style={{ transform: showAuxTools ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}
@@ -1596,6 +1597,7 @@ export default function TasksPanel({
         </button>
         {showAuxTools && (
           <div className="tk-tools-accordion__body">
+            <MyActivity leads={leads} me={me} lang={lang} />
             <MyGoals leads={leads} uid={me?.uid} lang={lang} />
             <SilentLeads
               leads={leads}
