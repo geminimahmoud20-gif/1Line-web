@@ -48,7 +48,7 @@ export function requestSummary(lead = {}) {
 }
 
 // What a request says about what the client wants: copied onto an account-only record that had none of it
-const REQUEST_FIELDS = ['details', 'budget', 'area', 'propertyType', 'location'];
+const REQUEST_FIELDS = ['details', 'budget', 'area', 'propertyType', 'location', 'propertyId', 'propertyTitle'];
 const has = (v) => v !== undefined && v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length);
 
 /**

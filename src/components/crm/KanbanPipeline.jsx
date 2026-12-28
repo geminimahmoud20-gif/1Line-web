@@ -14,8 +14,7 @@ import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, isS
 import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { pipelineKind, askingPriceOf } from '../../utils/leadPipeline';
-import { ownerMessageFor } from '../../utils/ownerMessages';
-import { buyerMessageFor } from '../../utils/buyerMessages';
+import { clientMessageFor } from '../../utils/clientMessage';
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import StageDeliverableModal from './StageDeliverableModal';
@@ -705,8 +704,6 @@ export default function KanbanPipeline({
 
   const onWhatsAppClick = (lead) => {
     const cleanPhone = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
-    const propTitle = getLocalizedPropertyType(lead.propertyType || lead.details?.propertyType);
-    const areaTitle = getLocalizedArea(lead.area || lead.details?.area || lead.location);
     auditContactUse(lead, 'whatsapp');
     if (onUpdateLead) {
       const at = new Date().toISOString();
@@ -720,9 +717,7 @@ export default function KanbanPipeline({
     }
     // An owner gets an owner's message for his stage (valuation, exclusive contract…); a buyer gets a
     // buyer's message for his own stage (shortlist, viewing, negotiation…), not one flat request wording
-    const text = isSellerLead(lead)
-      ? ownerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property') }).msg
-      : buyerMessageFor(lead, { areaName: areaTitle, propTypeName: propTitle || (isAr ? 'العقار' : 'property') }).msg;
+    const text = clientMessageFor(lead, { agentName: userDisplayName(currentUser) }).msg;
     window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
   };
 

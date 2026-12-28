@@ -69,6 +69,7 @@ import { areaFamily } from '../utils/areaLookup';
 import { useConfirm, Skeleton } from './ui';
 import { phoneProblem, nameProblem } from '../utils/contactValidation';
 import { userDisplayName } from '../utils/assignees';
+import { clientMessageFor } from '../utils/clientMessage';
 import { ownerFilterFor } from '../utils/leadListLink';
 import { deletePrompt } from '../utils/deleteConfirm';
 import { defaultLeadFilter } from '../utils/crmLeadViews';
@@ -887,8 +888,9 @@ export const CrmAdminPanel = ({
       if (cleanPhone.startsWith('0') && cleanPhone.length === 11) {
         cleanPhone = '2' + cleanPhone;
       }
-      const text = isAr 
-        ? `مرحباً أ. ${lead.name || ''}، معك مستشار شركة 1Line للحلول العقارية بسوهاج. نود متابعة طلبك العقاري ومساعدتك في أفضل الفرص المتاحة.` 
+      // The message that fits this client now (utils/clientMessage)
+      const text = isAr
+        ? clientMessageFor(lead, { agentName: userDisplayName(currentUser) }).msg
         : `Hello ${lead.name || ''}, this is 1Line Real Estate following up on your property request in Sohag.`;
       window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
     }

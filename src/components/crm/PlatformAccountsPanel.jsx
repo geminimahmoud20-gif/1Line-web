@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { buyerMessageFor } from '../../utils/buyerMessages';
 import { RefreshCw, Search, ChevronDown, FolderOpen, MessageCircle, RotateCcw } from 'lucide-react';
 import { Avatar, Badge, Button, Chip, EmptyState, ErrorState, Skeleton } from '../ui';
 import PhoneText from './PhoneText';
@@ -142,7 +143,7 @@ export default function PlatformAccountsPanel({ platform, leads = [], demands = 
                     {r.primary && <Button size="sm" icon={<FolderOpen size={15} aria-hidden="true" />} onClick={() => onOpenLead(r.primary)}>الملف</Button>}
                     {r.phone && !/\*/.test(r.phone) && (r.primary && onWhatsApp
                       ? <button type="button" className="pa-wa" aria-label={`واتساب ${r.name}`} title="واتساب" onClick={() => onWhatsApp(r.primary)}><MessageCircle size={16} /></button>
-                      : <a className="pa-wa" href={`https://wa.me/${formatWhatsAppPhone(r.phone)}`} target="_blank" rel="noopener noreferrer" aria-label={`واتساب ${r.name}`} title="واتساب"><MessageCircle size={16} /></a>)}
+                      : <a className="pa-wa" href={`https://wa.me/${formatWhatsAppPhone(r.phone)}?text=${encodeURIComponent(buyerMessageFor({ name: r.name, type: 'account' }).msg)}`} target="_blank" rel="noopener noreferrer" aria-label={`واتساب ${r.name}`} title="واتساب"><MessageCircle size={16} /></a>)}
                   </div>
                 </div>
                 {isOpen && <AccountDetail row={r} onOpenLead={onOpenLead} />}
