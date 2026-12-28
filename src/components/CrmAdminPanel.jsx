@@ -1094,6 +1094,7 @@ export const CrmAdminPanel = ({
       {/* 👥 TAB 4: LEADS HUB (ENTERPRISE CUSTOMER 360° DATABASE) */}
       {adminTab === 'leads' && (
         <LeadsTab
+          mayAssignTasks={isSuperRole || canAssignTasks(perms)}
           activeRole={activeRole}
           areaFilter={areaFilter}
           currentRoleObj={currentRoleObj}

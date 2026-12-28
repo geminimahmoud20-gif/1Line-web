@@ -810,7 +810,7 @@ function TaskPriorityBoard({ tasks = [], getLead, isAr, onTick, onUpdatePriority
  */
 export function TaskForm({
   isAr, me, members = [], canAssign = false, defaultAssigneeUid = '', defaultPriority = 'normal', defaultArea = '',
-  lead = null, leads = [], onAdded, triggerToast, compact = false
+  lead = null, leads = [], onAdded, triggerToast, compact = false, startWithNote = false
 }) {
   const [title, setTitle] = useState('');
   const [preset, setPreset] = useState('today');
@@ -821,7 +821,7 @@ export function TaskForm({
   const [area, setArea] = useState(defaultArea || lead?.area || '');
   const [recurrence, setRecurrence] = useState('none');
   const [note, setNote] = useState('');
-  const [showNote, setShowNote] = useState(false);
+  const [showNote, setShowNote] = useState(startWithNote);
   const [assigneeUid, setAssigneeUid] = useState(defaultAssigneeUid || '');
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(!compact);
@@ -875,7 +875,7 @@ export function TaskForm({
       triggerToast?.(isAr ? 'المهمة ماتحفظتش، جرّب تاني' : 'The task was not saved', 'error');
       return;
     }
-    setTitle(''); setTime(''); setPriority('normal'); setArea(''); setRecurrence('none'); setNote(''); setShowNote(false);
+    setTitle(''); setTime(''); setPriority('normal'); setArea(''); setRecurrence('none'); setNote(''); setShowNote(startWithNote);
     if (!lead) { setPickedLead(null); setLeadQuery(''); }
     if (compact) setOpen(false);
     triggerToast?.(payload.assigneeUid !== payload.createdBy
@@ -893,7 +893,7 @@ export function TaskForm({
   }
 
   return (
-    <form className="tk-form" onSubmit={submit}>
+    <form className={`tk-form ${startWithNote ? 'tk-form--quick' : ''}`} onSubmit={submit}>
       <div className="tk-chips tk-templates" role="group" aria-label={isAr ? 'مهام جاهزة' : 'Quick starts'}>
         {TEMPLATES.map((tpl) => <button key={tpl.id} type="button" onClick={() => applyTemplate(tpl)}>{tpl.ar}</button>)}
       </div>
@@ -950,28 +950,28 @@ export function TaskForm({
       <div className="tk-row-fields">
         {preset === 'custom' && <input type="date" className="tk-input" value={customDay} min={dayKeyFrom()} onChange={(e) => setCustomDay(e.target.value)} aria-label={isAr ? 'اليوم' : 'Day'} />}
         <input type="time" className="tk-input" value={time} onChange={(e) => setTime(e.target.value)} aria-label={isAr ? 'الساعة' : 'Time'} />
-        <select className="tk-input" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label={isAr ? 'الأولوية' : 'Priority'}>
+        <select className="ui-select tk-input" value={priority} onChange={(e) => setPriority(e.target.value)} aria-label={isAr ? 'الأولوية' : 'Priority'}>
           {PRIORITIES.map((p) => <option key={p.id} value={p.id}>{isAr ? p.ar : p.en}</option>)}
         </select>
-        <select className="tk-input" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={isAr ? 'النوع' : 'Kind'}>
+        <select className="ui-select tk-input" value={kind} onChange={(e) => setKind(e.target.value)} aria-label={isAr ? 'النوع' : 'Kind'}>
           {KINDS.map((k) => <option key={k.id} value={k.id}>{isAr ? k.ar : k.en}</option>)}
         </select>
-        <select className="tk-input" value={area} onChange={(e) => setArea(e.target.value)} aria-label={isAr ? 'المنطقة' : 'Area'}>
+        {!startWithNote && <select className="ui-select tk-input" value={area} onChange={(e) => setArea(e.target.value)} aria-label={isAr ? 'المنطقة' : 'Area'}>
           <option value="">{isAr ? 'المنطقة (اختياري)' : 'Area (optional)'}</option>
           <AreaOptions areas={allAreas} isAr={isAr} />
-        </select>
-        <select className="tk-input" value={recurrence} onChange={(e) => setRecurrence(e.target.value)} aria-label={isAr ? 'التكرار' : 'Recurrence'}>
+        </select>}
+        {!startWithNote && <select className="ui-select tk-input" value={recurrence} onChange={(e) => setRecurrence(e.target.value)} aria-label={isAr ? 'التكرار' : 'Recurrence'}>
           {RECURRENCE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{isAr ? r.ar : r.en}</option>)}
-        </select>
+        </select>}
         {canAssign && members.length > 0 && (
-          <select className="tk-input" value={assigneeUid} onChange={(e) => setAssigneeUid(e.target.value)} aria-label={isAr ? 'المسؤول' : 'Assign to'}>
+          <select className="ui-select tk-input" value={assigneeUid} onChange={(e) => setAssigneeUid(e.target.value)} aria-label={isAr ? 'المسؤول' : 'Assign to'}>
             <option value="">{isAr ? 'ليا أنا' : 'Me'}</option>
             {members.filter((m) => m.uid).map((m) => <option key={m.uid} value={m.uid}>{m.name || m.email || m.uid}</option>)}
           </select>
         )}
       </div>
       {showNote ? (
-        <textarea className="tk-input tk-textarea" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={isAr ? 'ملاحظة (اختياري)' : 'Note (optional)'} aria-label={isAr ? 'ملاحظة' : 'Note'} />
+        <textarea className="tk-input tk-textarea" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} placeholder={isAr ? 'التفاصيل (اختياري)' : 'Details (optional)'} aria-label={isAr ? 'ملاحظة' : 'Note'} />
       ) : (
         <button type="button" className="tk-link" onClick={() => setShowNote(true)}>{isAr ? '+ أضف ملاحظة' : '+ Add note'}</button>
       )}

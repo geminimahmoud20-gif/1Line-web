@@ -92,7 +92,7 @@ const isStalePendingContact = (lead) => lead.followUp === 'Pending Contact' && !
 export const hasNextStep = (lead, task, now, isAr) => Boolean(task || lead.nextFollowUpAt || isOverdue(lead, localDayKey(now)) || (!isStalePendingContact(lead) && formatFollowUp(lead.nextActionNote || lead.followUp, isAr)));
 
 /** «المتابعة»: the client's next task (red when late), else the follow-up date and its note */
-export function NextStep({ lead, task, now, isAr, onOpen }) {
+export function NextStep({ lead, task, now, isAr, onPlan }) {
   const day = localDayKey(now);
   const note = isStalePendingContact(lead) ? '' : formatFollowUp(lead.nextActionNote || lead.followUp, isAr);
   const overdue = task ? bucketOf(task, now) === 'overdue' : isOverdue(lead, day);
@@ -105,7 +105,7 @@ export function NextStep({ lead, task, now, isAr, onOpen }) {
         : at && !Number.isNaN(at.getTime()) ? new Intl.DateTimeFormat(isAr ? 'ar-EG-u-nu-latn' : 'en', { day: 'numeric', month: 'short' }).format(at) : '';
   const text = task ? task.title : note;
   return (
-    <button type="button" className={cx('clt-next', overdue && 'is-overdue', today && 'is-today', !text && !when && 'is-empty')} onClick={() => onOpen(lead)} title={text || (isAr ? 'حدد متابعة' : 'Add a follow-up')}>
+    <button type="button" className={cx('clt-next', overdue && 'is-overdue', today && 'is-today', !text && !when && 'is-empty')} onClick={() => onPlan(lead)} title={text || (isAr ? 'حدد متابعة' : 'Add a follow-up')}>
       {text || when
         ? <>{when && <span className="clt-next__when"><Clock size={13} aria-hidden="true" />{when}</span>}{text && <span className="clt-next__text">{text}</span>}</>
         : <><Plus size={14} aria-hidden="true" />{isAr ? 'حدد متابعة' : 'Add follow-up'}</>}
