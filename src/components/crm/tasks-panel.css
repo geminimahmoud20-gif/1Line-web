@@ -11,7 +11,7 @@
   font-family: var(--ui-font);
   display: flex;
   flex-direction: column;
-  gap: var(--ui-s-4);
+  gap: 10px;
 }
 
 /* ---------------- Add/edit task form (the "مهمة جديدة" modal and a client's own quick-add) ----------------
@@ -119,12 +119,6 @@
   }
 }
 
-/* ---------------- Page Header Actions ---------------- */
-.tk-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 
 .tk-new-task-btn {
   display: inline-flex;
@@ -194,34 +188,6 @@
 
 .tk-lt-delete:hover {
   color: var(--ui-danger);
-}
-
-/* ---------------- Top Toolbar & View Switcher ---------------- */
-.tk-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-s-3);
-  padding: var(--ui-s-3) var(--ui-s-4);
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-r-lg);
-  box-shadow: var(--ui-sh-1);
-}
-
-.tk-toolbar__left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ui-s-3);
-}
-
-.tk-toolbar__right {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ui-s-2);
 }
 
 /* View Mode Segmented Switcher (List vs Priority Board) */
@@ -534,49 +500,33 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* Modern Card Layout */
-.tk-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  transition: all 0.15s ease;
+}
+
+/* One row per task, a hairline between them. No overflow or transform: the row menus open past it */
+.tk-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
   cursor: pointer;
   position: relative;
 }
-
-.tk-card:hover {
-  border-color: var(--ui-line-strong);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-  transform: translateY(-1px);
-}
-
-.tk-card.is-selected {
-  border-color: var(--ui-primary);
-  background: color-mix(in srgb, var(--ui-primary) 4%, var(--ui-surface));
-}
-
-.tk-card.is-done {
-  opacity: 0.6;
-  background: var(--ui-surface-2);
-}
-
-.tk-card.is-done .tk-card__title {
-  text-decoration: line-through;
-  color: var(--ui-text-3);
-}
+.tk-card + .tk-card { border-top: 1px solid var(--ui-line); }
+.tk-card:first-child { border-radius: 11px 11px 0 0; }
+.tk-card:last-child { border-radius: 0 0 11px 11px; }
+.tk-card:only-child { border-radius: 11px; }
+.tk-card:hover { background: var(--ui-surface-2); }
+.tk-card.is-selected { background: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-surface)); }
+.tk-card.is-done { opacity: 0.6; }
+.tk-card.is-done .tk-card__title { text-decoration: line-through; color: var(--ui-text-3); }
 
 /* Checkbox & Tick */
 .tk-card__select {
+  width: 18px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -628,8 +578,8 @@
 }
 
 .tk-card__title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   color: var(--ui-text);
   line-height: 1.4;
   word-break: break-word;
@@ -835,109 +785,6 @@
   color: var(--ui-text-3);
   padding-top: 6px;
   border-top: 1px solid var(--ui-line);
-}
-
-/* ---------------- Floating Bulk Action Bar ---------------- */
-.tk-bulk-bar {
-  position: fixed;
-  bottom: 24px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 18px;
-  /* Centered and capped so a long action row never grows into the corners - where a site-wide
-     floating widget (support chat bubble) sits - it scrolls inside instead (see .tk-bulk-actions). */
-  max-width: calc(100vw - 32px);
-  background: var(--ui-n800);
-  color: var(--ui-n0);
-  border-radius: 999px;
-  box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.1);
-  animation: tkBulkSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@keyframes tkBulkSlideUp {
-  from { opacity: 0; transform: translate(-50%, 20px); }
-  to { opacity: 1; transform: translate(-50%, 0); }
-}
-
-.tk-bulk-count {
-  flex-shrink: 0;
-  font-size: 13px;
-  font-weight: 600;
-  padding-inline-end: 12px;
-  border-inline-end: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.tk-bulk-label {
-  flex-shrink: 0;
-  font-size: 12px;
-  white-space: nowrap;
-  /* The bulk bar is a fixed-dark floating pill in both themes, so its muted text is a fixed light
-     grey (--ui-n300) rather than the theme-aware --ui-text-3, which would go dark-on-dark in light mode */
-  color: var(--ui-n300);
-}
-
-.tk-bulk-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  /* min-width: 0 lets this flex child actually shrink below its content's width, so a long
-     action row scrolls inside the capped pill instead of forcing the whole bar to grow wider. */
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.tk-bulk-actions::-webkit-scrollbar {
-  display: none;
-}
-
-.tk-bulk-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 6px;
-  border: 0;
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--ui-n0);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.tk-bulk-btn:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-.tk-bulk-btn.is-high:hover { background: var(--ui-danger); }
-.tk-bulk-btn.is-normal:hover { background: var(--ui-info); }
-.tk-bulk-btn.is-low:hover { background: var(--ui-n500); }
-.tk-bulk-btn.is-danger { background: var(--ui-danger); }
-.tk-bulk-btn.is-danger:hover { background: var(--ui-danger); filter: brightness(0.9); }
-
-.tk-bulk-cancel {
-  flex-shrink: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ui-n300);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-}
-
-.tk-bulk-cancel:hover {
-  color: var(--ui-n0);
 }
 
 /* ---------------- Detail Drawer Styling ---------------- */
@@ -1206,73 +1053,9 @@
   gap: 16px;
 }
 
-/* ---------------- Daily Task Progress Bar ---------------- */
-.tk-progress-bar-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 16px;
-  background: var(--ui-surface);
-  border: 1px solid var(--ui-line);
-  border-radius: var(--ui-r-md);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-}
-
-.tk-progress-bar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ui-text);
-}
-
-.tk-progress-bar-track {
-  width: 100%;
-  height: 6px;
-  background: var(--ui-surface-2);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.tk-progress-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--ui-primary) 0%, var(--ui-info) 100%);
-  border-radius: 999px;
-  transition: width 0.3s ease;
-}
-
-.tk-progress-bar-fill.is-complete {
-  background: linear-gradient(90deg, var(--ui-success) 0%, var(--ui-success) 100%);
-}
-
-.tk-progress-bar-done-note {
-  color: var(--ui-success);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-/* ---------------- SLA Escalation Alert ---------------- */
-.tk-sla-alert {
-  background: var(--ui-danger-tint);
-  border: 1.5px solid var(--ui-danger);
-  border-radius: 12px;
-  padding: 12px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.tk-sla-alert__icon {
-  color: var(--ui-danger);
-  flex-shrink: 0;
-}
-
-.tk-sla-alert__text {
-  flex: 1;
-  font-size: 13px;
-  color: var(--ui-danger);
-}
+.tk-progress-bar-track { width: 100%; height: 5px; background: var(--ui-surface-2); border-radius: 999px; overflow: hidden; }
+.tk-progress-bar-fill { height: 100%; background: var(--ui-primary); border-radius: 999px; transition: width 0.3s ease; }
+.tk-progress-bar-fill.is-complete { background: var(--ui-success); }
 
 /* ---------------- Filter Dropdowns & Clear Controls ---------------- */
 .tk-filter-selects {
@@ -1380,3 +1163,80 @@
 .tk-lt-quick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .tk-lt-quick-label { font-size: var(--crm-text-xs); color: var(--ui-text-3); font-weight: 600; }
 .tk-lt-quick-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ---------------- Compact page head, bar and selection ---------------- */
+.tk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.tk-head__end { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+.tk-today { display: grid; gap: 4px; min-width: 170px; font-size: 13px; font-weight: 600; color: var(--ui-text-2); }
+.tk-late-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; cursor: pointer;
+  border: 1px solid var(--ui-danger); border-radius: 999px; background: var(--ui-danger-tint); color: var(--ui-danger);
+  font: inherit; font-size: 12px; font-weight: 700;
+}
+.tk-late-chip.is-on { background: var(--ui-danger); color: var(--ui-n0); }
+
+.tk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tk-filter-toggle {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; cursor: pointer;
+  border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text-2);
+  font: inherit; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold);
+}
+.tk-filter-toggle.is-on { border-color: var(--ui-primary); color: var(--ui-primary); }
+.tk-filter-toggle b { min-width: 18px; border-radius: 999px; background: var(--ui-primary); color: var(--ui-on-primary, var(--ui-n0)); font-size: 11px; }
+.tk-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* The CRM's top bar is sticky: the selection line stays right under it */
+.tk-select-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 30px; padding: 2px 13px; border-radius: 10px;
+}
+.tk-select-row > label { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; color: var(--ui-text-2); cursor: pointer; }
+.tk-select-row.is-picking { position: sticky; top: var(--tk-stick, 68px); z-index: 30; background: var(--ui-surface); border: 1px solid var(--ui-primary); box-shadow: var(--ui-sh-1); }
+.tk-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tk-bulk-btn {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 0 10px; cursor: pointer;
+  border: 1px solid var(--ui-line); border-radius: 8px; background: var(--ui-surface); color: var(--ui-text);
+  font: inherit; font-size: 12px; font-weight: 600;
+}
+.tk-bulk-btn:hover { border-color: var(--ui-line-strong); }
+.tk-bulk-btn.is-primary { background: var(--ui-primary); border-color: var(--ui-primary); color: var(--ui-on-primary, var(--ui-n0)); }
+.tk-bulk-btn.is-danger { color: var(--ui-danger); border-color: var(--ui-danger); }
+.tk-bulk-cancel { border: 0; background: transparent; color: var(--ui-text-3); cursor: pointer; padding: 4px; display: flex; }
+
+.tk-sections { display: flex; flex-direction: column; gap: 12px; }
+.tk-sections .tk-list-section { gap: 4px; }
+.tk-sections .tk-section-header { padding: 2px 13px; }
+.tk-sections .tk-section-header h3 { font-size: 14px; gap: 10px; }
+
+/* A wide screen holds the title and its details on one line */
+@media (min-width: 900px) {
+  .tk-card__body { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+}
+
+/* A row's menus open inwards: the actions sit at the list's edge */
+.tk-card__actions .tk-priority-menu { inset-inline-start: auto; inset-inline-end: 0; }
+/* «ui-select» keeps it out of the site-wide 52px select rule (index.css) */
+.crm-layout .tk-panel .tk-select-row .tk-bulk-actions select.tk-bulk-btn { width: auto; min-height: 32px; height: 32px; padding-block: 0; }
+/* «عادية» is most tasks: a dot says it, the words stay for the ones that differ */
+.tk-card .tk-priority-badge.is-normal .tk-priority-label { display: none; }
+
+@media (max-width: 640px) {
+  .tk-head__end { margin-inline-start: 0; width: 100%; justify-content: space-between; flex-wrap: nowrap; }
+  .tk-new-task-btn span { display: none; }
+  .tk-bar .tk-search-box { flex-basis: 100%; min-width: 0; }
+  .tk-view-mode--shape button span { display: none; }
+  .tk-bar .tk-filter-toggle { margin-inline-start: auto; }
+  .tk-select-row { padding-inline: 11px; }
+  .tk-bulk-actions { width: 100%; gap: 5px; }
+  .tk-bulk-btn { padding: 0 8px; }
+  .tk-bulk-cancel { margin-inline-start: auto; }
+  .tk-card { align-items: flex-start; gap: 8px; }
+  /* The title gets the line; priority, date and client share the next one */
+  .tk-card__body { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .tk-card__header-row, .tk-card__meta-row { display: contents; }
+  .tk-card__title { flex-basis: 100%; }
+  .tk-card__actions { display: grid; grid-template-columns: repeat(2, 32px); gap: 5px; justify-content: end; }
+}
+/* The filter lists sit side by side, each as wide as its words */
+.crm-layout .tk-panel .tk-filter-selects select.tk-select-filter { width: auto; min-width: 130px; }
