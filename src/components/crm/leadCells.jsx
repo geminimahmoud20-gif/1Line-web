@@ -84,13 +84,17 @@ export function VisitBadge({ lead, now, isAr }) {
   return <Badge tone="accent" icon={icon}>{isAr ? 'معاينة' : 'Viewing'} · {when}</Badge>;
 }
 
+// A brand-new client starts with this placeholder note; once he has clearly moved past «new», it no longer
+// means anything (he was long since contacted) and must not be shown as if it were still true.
+const isStalePendingContact = (lead) => lead.followUp === 'Pending Contact' && !lead.nextActionNote && lead.status && lead.status !== 'new';
+
 /** Is there anything for NextStep to say */
-export const hasNextStep = (lead, task, now, isAr) => Boolean(task || lead.nextFollowUpAt || isOverdue(lead, localDayKey(now)) || formatFollowUp(lead.nextActionNote || lead.followUp, isAr));
+export const hasNextStep = (lead, task, now, isAr) => Boolean(task || lead.nextFollowUpAt || isOverdue(lead, localDayKey(now)) || (!isStalePendingContact(lead) && formatFollowUp(lead.nextActionNote || lead.followUp, isAr)));
 
 /** «المتابعة»: the client's next task (red when late), else the follow-up date and its note */
 export function NextStep({ lead, task, now, isAr, onOpen }) {
   const day = localDayKey(now);
-  const note = formatFollowUp(lead.nextActionNote || lead.followUp, isAr);
+  const note = isStalePendingContact(lead) ? '' : formatFollowUp(lead.nextActionNote || lead.followUp, isAr);
   const overdue = task ? bucketOf(task, now) === 'overdue' : isOverdue(lead, day);
   const today = !overdue && (task ? bucketOf(task, now) === 'today' : isDueToday(lead, day));
   const at = lead.nextFollowUpAt ? new Date(lead.nextFollowUpAt) : null;

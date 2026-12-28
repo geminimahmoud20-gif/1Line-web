@@ -12,8 +12,9 @@ import { addTask } from '../../firebaseLazy';
 import { handoffToCrmTask, validateStageTransition } from '../../services/stateMachineEngine';
 import { assigneeValue, assignmentUpdates, personFor } from '../../utils/assignees';
 import { auditPhoneCopy } from '../../utils/contactAudit';
+import { clientRoleOf } from '../../utils/clientRole';
 import { formatBudget } from '../../utils/crmLabels';
-import { LEAD_SCORE_HIGH, getLeadVisitDate, isOverdue, isViewingLead, leadScore, localDayKey, scoreWhy, waitingMs } from '../../utils/crmLeadViews';
+import { LEAD_SCORE_HIGH, getLeadVisitDate, isOverdue, isSellerLead, isViewingLead, leadScore, localDayKey, scoreWhy, waitingMs } from '../../utils/crmLeadViews';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { leadSituation } from '../../utils/leadSituation';
 import { guardStage, lastOutcomeLabel, outcomesOf } from '../../utils/stageGate';
@@ -189,6 +190,8 @@ export default function LeadsTable({
                       <div className="clt-line">
                         <button type="button" className="clt-name" dir="auto" onClick={() => onOpen(l)}>{f.name ? <Highlight text={f.name} query={searchQuery} /> : L('عميل بدون اسم', 'Unnamed lead')}</button>
                         <AccountBadge status={accountOf(l)} isAr={isAr} />
+                        {/* In the mixed "الكل" view a seller/owner row must say so plainly, not read like a buyer's ask */}
+                        {isSellerLead(l) && <Badge tone={clientRoleOf(l).tone}>{isAr ? clientRoleOf(l).ar : clientRoleOf(l).en}</Badge>}
                         {l.cityOrExpat && l.cityOrExpat !== 'سوهاج' && <Badge tone="info" icon={<Plane size={12} aria-hidden="true" />}>{l.cityOrExpat}</Badge>}
                         <WaitBadge lead={l} now={now} isAr={isAr} />
                         <ReplyBadge lead={l} now={now} isAr={isAr} />

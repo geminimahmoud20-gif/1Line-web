@@ -13,7 +13,7 @@ import LostReasonModal from './LostReasonModal';
 import MergeLeadsModal from './MergeLeadsModal';
 import MergeAllModal from './MergeAllModal';
 import { planDuplicateMerges } from '../../utils/dedupePlan';
-import { guardStage } from '../../utils/stageGate';
+import { guardStage, outcomesOf } from '../../utils/stageGate';
 import StageDeliverableModal from './StageDeliverableModal';
 import { validateStageTransition, handoffToCrmTask } from '../../services/stateMachineEngine';
 import { addTask } from '../../firebaseLazy';
@@ -231,7 +231,13 @@ export default function LeadsTab({
     const map = new Map();
     for (const l of filteredLeads) {
       const t = nextTaskFor(allTasks, l.id);
-      if (t) map.set(String(l.id), t);
+      if (!t) continue;
+      // An open task left over from an earlier stage («حدد موعد معاينة») is stale once a later outcome
+      // already logged that it happened («تمت المعاينة»): showing it as the next step would contradict
+      // the client's own history instead of asking for the real next move.
+      const createdMs = Date.parse(t.createdAt || '');
+      const superseded = Number.isFinite(createdMs) && outcomesOf(l).some((o) => o.at > createdMs);
+      if (!superseded) map.set(String(l.id), t);
     }
     return map;
   }, [allTasks, filteredLeads]);
