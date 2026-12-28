@@ -59,6 +59,7 @@ import { LEAD_EXPORT_HEADERS, makeLeadFormatters } from './crm/leadFormatters';
 import CrmLoginGate from './crm/CrmLoginGate';
 import useLeadKeyboardTriage from './crm/useLeadKeyboardTriage';
 import { leadChangeBlocked, LIMIT_MESSAGES } from '../utils/leadLimits';
+import { applyQuick, needsEveryLead, NO_QUICK } from '../utils/leadQuickFilters';
 import { filterLeads, sortLeads, duplicatesById, buildMergedLead, firstContactPatch } from '../utils/crmLeadViews';
 import { guardStage } from '../utils/stageGate';
 import { validateStageTransition } from '../services/stateMachineEngine';
@@ -193,7 +194,10 @@ export const CrmAdminPanel = ({
   const adminTab = propAdminTab || localAdminTab;
   // Dashboard and reports numbers cover every lead this account may read, not only the newest 150 loaded live
   const { leadsHasMore, keepLead } = useProperties();
-  const fullStats = useFullLeadStats(allLeads, { enabled: ['dashboard', 'performance', 'campaigns', 'agents', 'visitor_intelligence', 'analytics'].includes(adminTab), hasMore: leadsHasMore });
+  const [leadSort, setLeadSort] = useState('waiting');
+  const [quick, setQuick] = useState(NO_QUICK); // the quick filters above the clients list
+  const needsAll = adminTab === 'leads' && needsEveryLead(leadSort, quick);
+  const fullStats = useFullLeadStats(allLeads, { enabled: needsAll || ['dashboard', 'performance', 'campaigns', 'agents', 'visitor_intelligence', 'analytics'].includes(adminTab), hasMore: leadsHasMore });
   const dashboardLeads = useMemo(() => (fullStats.leads === allLeads ? leads : scopeLeadsForAccess(fullStats.leads, { role: activeRole, perms, desk: myDesk })), [fullStats.leads, allLeads, leads, activeRole, perms, myDesk]);
   const setAdminTab = useCallback((tab) => {
     setLocalAdminTab(tab);
@@ -212,7 +216,6 @@ export const CrmAdminPanel = ({
   const [dateFilter, setDateFilter] = useState('all');
   const [ownerFilter, setOwnerFilter] = useState('all');
   // The oldest client still waiting for a reply comes first; everyone already answered follows, newest first
-  const [leadSort, setLeadSort] = useState('waiting');
   // A tapped notification asked for a list: only its own filters stay on. (The role arriving late resets the view, so again then)
   const [shownList, setShownList] = useState('');
   const listKey = leadList ? `${leadList.seq}|${activeRole}|${currentUser?.uid || ''}` : '';
@@ -315,10 +318,11 @@ export const CrmAdminPanel = ({
   // What happened last with each client (turned into a listing, «غير مناسب», no answer…): the status cell and two filters
   const situations = useMemo(() => situationKinds(leads, properties), [leads, properties]);
   const situationByListing = useMemo(() => listingByLead(properties, leads), [properties, leads]);
-  const filteredLeads = useMemo(() => sortLeads(filterLeads(leads, {
+  const listed = needsAll ? dashboardLeads : leads; // by money: every client, not only the newest page
+  const filteredLeads = useMemo(() => sortLeads(applyQuick(filterLeads(listed, {
     activeRole, leadFilter, temperatureFilter, areaFilter,
     areaIds: areaFamily(areaFilter, getAreas()), sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situationById: situations
-  }), leadSort), [leads, activeRole, leadFilter, temperatureFilter, areaFilter, sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situations, leadSort]);
+  }), quick, { tasks: allTasks }), leadSort), [listed, quick, allTasks, activeRole, leadFilter, temperatureFilter, areaFilter, sourceFilter, dateFilter, ownerFilter, searchQuery, duplicateIds, situations, leadSort]);
 
   // Active Role Permissions and Agent Claim Helper
   const allCurrentRoles = getMergedCrmRoles(getActiveAccessConfig());
@@ -919,7 +923,7 @@ export const CrmAdminPanel = ({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedLeadIds((prev) => (prev.length ? [] : prev));
-  }, [leadFilter, temperatureFilter, areaFilter, searchQuery, sourceFilter, dateFilter, ownerFilter]);
+  }, [leadFilter, temperatureFilter, areaFilter, searchQuery, sourceFilter, dateFilter, ownerFilter, quick]);
 
   // Fold duplicate leads into the kept one, then delete the others (delete is admin-only in the rules)
   const handleMergeLeads = async (keepId, otherIds) => {
@@ -1144,6 +1148,9 @@ export const CrmAdminPanel = ({
           setOwnerFilter={setOwnerFilter}
           setDateFilter={setDateFilter}
           leadSort={leadSort}
+          quick={quick}
+          setQuick={setQuick}
+          loadingAll={needsAll && fullStats.loading}
           setLeadSort={setLeadSort}
           searchQuery={searchQuery}
           selectedLeadIds={selectedLeadIds}

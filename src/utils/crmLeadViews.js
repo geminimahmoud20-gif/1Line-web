@@ -764,6 +764,8 @@ export function filterLeads(leads = [], opts = {}) {
 /** Sort keys for the leads table. Stable: ties keep the incoming (newest-first) order. */
 export const LEAD_SORTS = [
   { id: 'newest', ar: 'الأحدث', en: 'Newest' },
+  { id: 'value_high', ar: 'الأعلى في المبلغ', en: 'Highest amount' },
+  { id: 'value_low', ar: 'الأقل في المبلغ', en: 'Lowest amount' },
   { id: 'visit_date', ar: '📅 الأقرب ميعاد معاينة', en: 'Upcoming visit' },
   { id: 'oldest', ar: 'الأقدم', en: 'Oldest' },
   { id: 'activity', ar: 'آخر نشاط', en: 'Last activity' },
@@ -775,6 +777,9 @@ export const LEAD_SORTS = [
 export function sortLeads(list = [], key = 'newest', now = Date.now()) {
   const val = {
     newest: (l) => -leadCreatedMs(l),
+    // no amount sorts last in both directions
+    value_high: (l) => -leadBudget(l) || Number.MAX_SAFE_INTEGER,
+    value_low: (l) => leadBudget(l) || Number.MAX_SAFE_INTEGER,
     visit_date: (l) => {
       const vd = getLeadVisitDate(l);
       if (!vd) return Number.MAX_SAFE_INTEGER;

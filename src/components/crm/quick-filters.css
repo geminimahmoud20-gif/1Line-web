@@ -1,0 +1,15 @@
+/* The quick filter line above the clients list. «ui-select» keeps the lists out of the site-wide tall select rule */
+.qf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.qf-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px; cursor: pointer; border: 1px solid var(--ui-line); border-radius: 999px; background: var(--ui-surface); color: var(--ui-text-2); font: inherit; font-size: var(--ui-fs-2); font-weight: var(--ui-fw-semibold); }
+.qf-btn.is-on { border-color: var(--ui-primary); background: var(--ui-primary); color: var(--ui-on-primary, var(--ui-n0)); }
+.qf-clear { border-style: dashed; color: var(--ui-danger); }
+.crm-layout .crm-leads .qf select.qf-select { width: auto; min-height: 34px; height: 34px; padding-block: 0; border-radius: 999px; font-size: var(--ui-fs-2); }
+.crm-layout .crm-leads .qf select.qf-select.is-on { border-color: var(--ui-primary); color: var(--ui-primary); font-weight: var(--ui-fw-bold); }
+.qf-note { font-size: var(--ui-fs-1); color: var(--ui-text-3); }
+/* The owner's name is read, not «Mahmou…» */
+.clt .clt-owner .clt-pick { min-width: 140px; }
+@media (max-width: 640px) {
+  .qf { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .qf > * { flex-shrink: 0; }
+}
+.clt .clt-ask strong { white-space: nowrap; }

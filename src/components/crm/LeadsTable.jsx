@@ -241,7 +241,7 @@ export default function LeadsTable({
                   <td className="clt-stage">
                     <StagePick lead={l} {...stageProps} />
                     <StageTrack stage={stage} />
-                    {situation && !waiting && <span className={`clt-situation is-${situation.tone}`}>{situation.label}{situation.at ? ` · ${waitText(now - situation.at, isAr)}` : ''}</span>}
+                    {situation && !waiting && !columns.lastOutcome && <span className={`clt-situation is-${situation.tone}`}>{situation.label}{situation.at ? ` · ${waitText(now - situation.at, isAr)}` : ''}</span>}
                   </td>
                 )}
 
