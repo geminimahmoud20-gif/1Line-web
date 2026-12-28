@@ -55,3 +55,15 @@ test('calling later, from an account that was already open, joins the file and b
   assert.equal(isSignupOnly(merged), false);
   assert.equal(eligible(merged, now), true);
 });
+
+test('registering again keeps an account an account; asking to talk or a request does not', () => {
+  const primary = { id: 'a', data: { type: 'account', status: 'new', notes: 'سجّل حساب' } };
+  const again = mergeFields(primary, { type: 'account', status: 'new', notes: 'سجّل حساب' }, 'b').primary;
+  assert.equal(again.requestCount, undefined);
+  assert.equal(isSignupOnly({ ...primary.data, ...again }), true);
+  for (const incoming of [{ type: 'account', status: 'new', notes: 'كان عايز يتصل بينا' }, { type: 'buyer', status: 'new' }]) {
+    const next = mergeFields(primary, incoming, 'c').primary;
+    assert.equal(next.requestCount, 2);
+    assert.equal(isSignupOnly({ ...primary.data, ...next }), false);
+  }
+});

@@ -145,7 +145,8 @@ export async function POST(request) {
   // write below on it — that used to leave an orphan duplicate every time someone tapped WhatsApp/Call
   // a few times in a row faster than the limiter's own window).
   const phoneKey = String(clean.contact.phone || clean.contact.whatsapp || '').replace(/\D/g, '').slice(-9);
-  if (phoneKey && limitPhone(phoneKey)) return json(429, { error: 'slow-down-repeat' });
+  // Signing up (and «wants to call») is counted apart, so it never uses up the tries of a real request
+  if (phoneKey && limitPhone(`${clean.lead.type === 'account' ? 'account:' : ''}${phoneKey}`)) return json(429, { error: 'slow-down-repeat' });
 
   try {
     const projectId = sa.project_id || FIREBASE_PROJECT_ID;

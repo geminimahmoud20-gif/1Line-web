@@ -56,10 +56,10 @@ async function tellTeam(sa, { kind, id, msg, fields, team, unitAgent, lead }) {
     return;
   }
   // Someone who only had an account wrote to us: they are a client from now, so a salesperson gets them
-  if (!lead.ownerUid && isSignupOnly(lead)) await assignLead({ sa, id, merged: true, unitAgent }).catch((e) => console.error('whatsapp-webhook: assign failed', e?.message));
+  const who = !lead.ownerUid && isSignupOnly(lead) ? await assignLead({ sa, id, merged: true, unitAgent }).catch((e) => { console.error('whatsapp-webhook: assign failed', e?.message); return null; }) : null;
   // One alert for each quiet spell: messages sent together share its id
   await alertLead(`${id.slice(0, 80)}-wa-${Math.floor(Date.parse(msg.at) / QUIET_MS)}`, {
-    data: { type: 'whatsapp_message', name: lead.name, assignedTo: lead.assignedTo, ownerName: lead.ownerName, message: msg.text }, contact, openId: id
+    data: { type: 'whatsapp_message', name: lead.name, assignedTo: who?.team || lead.assignedTo, ownerName: who?.owner || lead.ownerName, message: msg.text }, contact, openId: id
   });
 }
 
