@@ -1,7 +1,7 @@
 // Lead labels and CSV export rows for the CRM leads table (Arabic / English).
 import { PROPERTY_TYPES } from '../../data/propertiesData';
 import { areaLabel } from '../../utils/placeLabels';
-import { getAreas } from '../../utils/areasData';
+import { getAreas, normalizeAreaKey } from '../../utils/areasData';
 import { formatLeadType } from '../../utils/crmLabels';
 import { leadScore } from '../../utils/crmLeadViews';
 
@@ -40,7 +40,13 @@ export function makeLeadFormatters(isAr, t = {}) {
       villa: 'فيلا / تاون هاوس',
       office: 'مكتب إداري / عيادة',
       land: 'قطعة أرض',
-      building: 'عمارة سكنية'
+      building: 'عمارة سكنية',
+      // the kinds «رشح لي عقاري» stores (utils/buyerMatch KINDS)
+      residential: 'شقة سكنية',
+      commercial: 'محل أو معرض',
+      administrative: 'مكتب أو عيادة',
+      agricultural: 'أرض زراعية',
+      industrial: 'صناعي أو مخزن'
     };
     return fallbackMap[typeKey.toLowerCase()] || formatLeadType(typeKey, isAr);
   };
@@ -49,7 +55,8 @@ export function makeLeadFormatters(isAr, t = {}) {
     if (!areaKey || areaKey === 'undefined' || areaKey === 'null') return isAr ? 'سوهاج' : 'Sohag';
     if (areaKey === 'all') return isAr ? 'كل المناطق' : 'Any area';
     // The live list only. An old id (east, kawthar…) keeps its old name, marked as removed
-    const found = getAreas().find(a => a.id === areaKey);
+    // …or the old id of an area the list now names in other words order («west» → «سوهاج غرب»)
+    const found = getAreas().find(a => a.id === areaKey) || getAreas().find(a => a.id === normalizeAreaKey(areaKey));
     if (found) return isAr ? found.name_ar : (found.name_en || found.name_ar);
     const legacy = areaLabel(areaKey, isAr);
     if (String(areaKey).startsWith('cairo_')) return legacy; // Greater Cairo choices in the buy wizard

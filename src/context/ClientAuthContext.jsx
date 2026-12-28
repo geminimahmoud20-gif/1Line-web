@@ -4,6 +4,7 @@ import { identifyVisitor } from '../utils/visitorTracker';
 import { isContactGate } from '../utils/authGateText';
 import { track } from '../utils/analytics';
 import { sanitizeObject } from '../utils/securityShield';
+import { saveLead } from '../firebaseLazy';
 import { SUPPORTED_COUNTRIES } from '../utils/phoneCountries';
 import { intlPhone, phoneKey, rememberAccount, findAccount, forgetAccount } from '../utils/clientAccounts';
 import { lookupAccountRemote, saveAccountRemote } from '../services/clientAccountApi';
@@ -108,8 +109,28 @@ export function ClientAuthProvider({
    * If client is logged in, execute immediately.
    * If not, remember the action, set a friendly explanation message, and open verification modal.
    */
+  // An account alone is not a client in the CRM (utils/crmLeadViews isSignupOnly). Someone registered who now asks to
+  // call or message us is one: the server joins this to their file and gives it to a salesperson. Once per device.
+  const tellContactWish = useCallback((account, kind, subject) => {
+    const phone = account?.whatsapp || account?.phone;
+    if (!phone || !isContactGate(kind)) return;
+    const key = `oneline_contact_wish:${phoneKey(phone)}`;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch { /* storage unavailable: the server folds a repeat into the same file */ }
+    const now = new Date().toISOString();
+    saveLead(sanitizeObject({
+      id: `lead-wish-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: account.name, phone, whatsapp: phone, source: 'تسجيل حساب بالموقع', type: 'account', status: 'new',
+      createdAt: now, timestamp: now,
+      notes: `كان عايز ${kind === 'call' ? 'يتصل بينا' : 'يكلمنا واتساب'}${subject ? ` عن «${subject}»` : ''}. عنده حساب على الموقع.`
+    })).catch((err) => console.warn('contact wish not sent:', err));
+  }, []);
+
   const requireClientAuth = useCallback((actionCallback, actionType = 'favorite', propertyTitle = '') => {
     if (isClientAuthenticated) {
+      tellContactWish(clientUser, actionType, propertyTitle);
       if (typeof actionCallback === 'function') {
         actionCallback();
       }
@@ -123,7 +144,7 @@ export function ClientAuthProvider({
     setClientAuthModalOpen(true);
     if (isContactGate(actionType)) track('contact_gate', { kind: actionType, step: 'shown' });
     return false;
-  }, [isClientAuthenticated]);
+  }, [isClientAuthenticated, clientUser, tellContactWish]);
 
   /** Closed without finishing: what was waiting is dropped, so opening an account later does not start an old call or chat */
   const closeClientAuth = useCallback(() => {
@@ -279,6 +300,7 @@ export function ClientAuthProvider({
 
     // Register lead in CRM pipeline with full verified metadata (a number registered on another device has one already)
     const alreadyClient = known || registeredElsewhere.current === phoneKey(sessionToUse.whatsapp);
+    if (alreadyClient) tellContactWish(verifiedAccount, authGate.kind, authGate.subject);
     if (typeof handleAddNewLead === 'function' && !alreadyClient) {
       try {
         await handleAddNewLead(sanitizeObject({
@@ -327,7 +349,7 @@ export function ClientAuthProvider({
     }
 
     return verifiedAccount;
-  }, [verificationSession, isAr, handleAddNewLead, restoreSavedFavorites, triggerToast, pendingAction, authGate]);
+  }, [verificationSession, isAr, handleAddNewLead, restoreSavedFavorites, triggerToast, pendingAction, authGate, tellContactWish]);
 
   /**
    * One-Click Direct Activation:

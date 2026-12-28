@@ -385,8 +385,9 @@ test('a client who only registered an account is in neither pipeline; saying wha
   const m = dashMetrics([acct, buyer], []);
   assert.equal(m.openBuyers, 1);
   assert.equal(m.budgetedBuyers, 1);
-  assert.equal(m.openAccounts, 1);
-  assert.equal(m.openCount, 2); // nobody is dropped from the open total
+  assert.equal(m.openAccounts, 0);
+  assert.equal(m.openCount, 1); // a bare sign-up is under «حسابات المنصة», not in the open clients (tests/unit/signup-only)
+  assert.equal(dashMetrics([{ ...acct, notes: 'كان عايز يتصل بينا.' }, buyer], []).openCount, 2); // one who asked to be called is
 });
 
 test('every lost reason the team can pick is accepted when a deal moves to lost', async () => {

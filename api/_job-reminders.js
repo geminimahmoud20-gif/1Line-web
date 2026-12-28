@@ -37,6 +37,7 @@ import webpush from 'web-push';
 import { digestFor, endOfDayIso, shouldSend } from '../src/utils/reminderDigest.js';
 import { dueSoonFor, taskAlertPayload } from '../src/utils/nextStep.js';
 import { assignmentPayload, autoCompletion, tasksOfEndedLeads } from '../src/utils/tasks.js';
+import { isSignupOnly } from '../src/utils/crmLeadViews.js';
 import { cadenceTasks, cadenceToStop, leadsNeedingCadence } from '../src/utils/followUpCadence.js';
 import { freshListings, matchAlerts, matchAlertPayload, freshBuyers, buyerMatchAlerts, buyerMatchAlertPayload, OPEN_BUYER_STAGES } from '../src/utils/matchAlerts.js';
 import { linkOpenAlerts, linkOpenPayload, linkOpenLogEntry, linkOpenFollowUpTask } from '../src/utils/linkOpenAlerts.js';
@@ -155,7 +156,8 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
     const byId = new Map();
     for (const d of [...due.docs, ...fresh.docs]) {
       const data = d.data();
-      if (!data?.isArchived) byId.set(d.id, { id: d.id, ...data });
+      // A bare sign-up is not a client waiting for anyone
+      if (!data?.isArchived && !isSignupOnly(data)) byId.set(d.id, { id: d.id, ...data });
     }
     leads = [...byId.values()];
 

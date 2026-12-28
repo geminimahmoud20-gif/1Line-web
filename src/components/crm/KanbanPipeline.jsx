@@ -10,7 +10,7 @@ import AreaOptions from '../common/AreaOptions';
 import { EMPTY_KANBAN_FILTERS, hasActiveKanbanFilters, activeKanbanFilterCount, matchesKanbanFilters } from '../../utils/kanbanFilters';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, pipelineOverviewOf, phoneMatchesQuery, firstContactPatch } from '../../utils/crmLeadViews';
+import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, isSignupOnly, pipelineOverviewOf, phoneMatchesQuery, firstContactPatch } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { pipelineKind, askingPriceOf } from '../../utils/leadPipeline';
@@ -380,6 +380,8 @@ export default function KanbanPipeline({
       // Archived (hidden test or duplicate) requests stay out of the board
       if (l.isArchived) return false;
       if (!matchesType(l, filterType)) return false;
+      // A bare sign-up is not on the board: its own view, or a search, still finds it
+      if (filterType !== 'account' && !searchQuery.trim() && isSignupOnly(l)) return false;
       if (tempFilter !== 'all' && (l.temperature || '') !== tempFilter) return false;
       if (ownerFilter === 'unassigned') {
         if (ownerOfLead(l)) return false;

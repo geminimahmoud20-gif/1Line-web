@@ -17,6 +17,7 @@ import { findEarlier } from './_returning-core.js';
 import { routeVisitorLead } from './_route-core.js';
 import { plain } from './_merge-run.js';
 import { assignLead } from './assign.js';
+import { isSignupOnly } from '../src/utils/crmLeadViews.js';
 import { alertLead } from './notify.js';
 import { inBackground } from './_background.js';
 
@@ -54,9 +55,11 @@ async function tellTeam(sa, { kind, id, msg, fields, team, unitAgent, lead }) {
     await alertLead(id, { data: { ...plain({ fields }), assignedTo: who?.team || team, ownerName: who?.owner || '' }, contact });
     return;
   }
+  // Someone who only had an account wrote to us: they are a client from now, so a salesperson gets them
+  const who = !lead.ownerUid && isSignupOnly(lead) ? await assignLead({ sa, id, merged: true, unitAgent }).catch((e) => { console.error('whatsapp-webhook: assign failed', e?.message); return null; }) : null;
   // One alert for each quiet spell: messages sent together share its id
   await alertLead(`${id.slice(0, 80)}-wa-${Math.floor(Date.parse(msg.at) / QUIET_MS)}`, {
-    data: { type: 'whatsapp_message', name: lead.name, assignedTo: lead.assignedTo, ownerName: lead.ownerName, message: msg.text }, contact, openId: id
+    data: { type: 'whatsapp_message', name: lead.name, assignedTo: who?.team || lead.assignedTo, ownerName: who?.owner || lead.ownerName, message: msg.text }, contact, openId: id
   });
 }
 

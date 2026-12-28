@@ -5,7 +5,7 @@
 // =============================================================
 import { logsOf } from '../src/utils/leadHistoryMerge.js';
 import { splitNotes } from '../src/utils/inboxView.js';
-import { isAccountLead } from '../src/utils/crmLeadViews.js';
+import { isAccountLead, isSignupOnly } from '../src/utils/crmLeadViews.js';
 
 const MAX_LOGS = 100;
 const CLOSED = ['closed', 'lost', 'inactive'];
@@ -78,13 +78,14 @@ export function mergeFields(primary, incoming, incomingId, nowIso = new Date().t
       upgrade.lastWhatsAppMessage = incoming.lastWhatsAppMessage || '';
     }
   }
+  // Registering again (another device) is not a request: it must not turn an account into a client
+  const counted = !isSignupOnly(incoming);
   return {
     primary: {
       ...upgrade,
       activityLogs: [entry, ...logs].slice(0, MAX_LOGS),
       mergedFrom: [...new Set([...from, String(incomingId)])],
-      requestCount: (Number(primary.data.requestCount) || 1) + 1,
-      lastRequestAt: nowIso,
+      ...(counted ? { requestCount: (Number(primary.data.requestCount) || 1) + 1, lastRequestAt: nowIso } : {}),
       lastActivityAt: nowIso,
       updatedAt: nowIso
     },

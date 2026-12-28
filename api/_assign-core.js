@@ -6,6 +6,7 @@
 // =============================================================
 
 /** Only a client this fresh is assigned automatically */
+import { isSignupOnly } from '../src/utils/crmLeadViews.js';
 import { logsOf } from '../src/utils/leadHistoryMerge.js';
 import { officeElapsedMs } from '../src/utils/officeTime.js';
 export const FRESH_MS = 20 * 60 * 1000;
@@ -17,7 +18,10 @@ const hasOwner = (l) => Boolean(l.ownerUid || l.ownerName || l.claimedBy);
 export function eligible(lead, now = Date.now()) {
   if (!lead || lead.isArchived || hasOwner(lead)) return false;
   if (lead.status && lead.status !== 'new') return false;
-  const created = Date.parse(lead.createdAt || lead.timestamp || '');
+  // A bare sign-up goes to nobody; once they ask for something, the request (however old the account) is what is fresh
+  if (isSignupOnly(lead)) return false;
+  // …or a WhatsApp message from someone who only had an account until now
+  const created = Math.max(...[lead.lastRequestAt || lead.createdAt || lead.timestamp, lead.lastWhatsAppAt].map((v) => Date.parse(v || '') || 0));
   return Boolean(created) && now - created >= 0 && now - created <= FRESH_MS;
 }
 
@@ -117,7 +121,7 @@ const ms = (v) => (typeof v === 'string' ? Date.parse(v) : typeof v === 'number'
  * not by hand (a manager's choice is never undone), not archived, nobody has called, messaged or logged anything.
  */
 export function needsReassign(lead, now = Date.now(), { afterMs = REASSIGN_AFTER_MS } = {}) {
-  if (!lead || lead.isArchived || !lead.autoAssigned || !lead.ownerUid) return false;
+  if (!lead || lead.isArchived || !lead.autoAssigned || !lead.ownerUid || isSignupOnly(lead)) return false;
   if (lead.status && lead.status !== 'new') return false;
   if (lead.firstContactedAt || lead.lastContactedAt || (Array.isArray(lead.outcomes) && lead.outcomes.length)) return false;
   if (Array.isArray(lead.activityLogs) && lead.activityLogs.some((x) => x && x.agent !== 'النظام' && x.kind !== 'assign' && x.kind !== 'auto')) return false;

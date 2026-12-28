@@ -94,7 +94,10 @@ export function requestOf(source = {}, areas = getAreas()) {
 
 /** The request without the areas that were deleted; when none is left the area is «not known», never «nowhere» */
 function withLiveAreas(req, areas) {
-  const wanted = req.answers.areas;
+  // An old id of an area the list now names differently is that area (utils/areasData normalizeAreaKey)
+  const current = (id) => (isKnownArea(id, areas) || !isKnownArea(normalizeAreaKey(id), areas) ? id : normalizeAreaKey(id));
+  const wanted = [...new Set(req.answers.areas.map(current))];
+  if (wanted.join() !== req.answers.areas.join()) req = { ...req, answers: { ...req.answers, areas: wanted } };
   const removedAreas = areaListLoaded(areas) ? wanted.filter((id) => !isKnownArea(id, areas) && !isOutsidePlace(id, areas)) : [];
   if (!removedAreas.length) return { ...req, removedAreas };
   const left = wanted.filter((id) => !removedAreas.includes(id));

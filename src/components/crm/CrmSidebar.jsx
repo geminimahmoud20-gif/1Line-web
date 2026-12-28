@@ -1,3 +1,4 @@
+import { isSignupOnly } from '../../utils/crmLeadViews';
 import { useLeadCounts } from '../../hooks/useLeadCounts';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { Inbox, LayoutGrid, Users, Target, Building, Zap, Sparkles, Calculator, Activity, ShieldCheck, ChevronDown, Search, X, Moon, Sun, LogOut, MapPin, Database, Award, Cpu, PanelLeftClose, PanelLeftOpen, Trophy, Flame, Megaphone, Globe2, Repeat2, Bug, UserCog, Palette, Bell, ListChecks, MessagesSquare, BarChart3, CalendarCheck,
@@ -86,7 +87,9 @@ export default function CrmSidebar({
   // The clients the leads list shows by default (archived test/duplicate records and lost deals
   // sit under their own filters), so the badge matches the list instead of counting every record
   const leadTotals = useLeadCounts();
-  const loadedOpen = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost').length, [leads]);
+  // Bare sign-ups are not clients yet (utils/crmLeadViews isSignupOnly): the server's count holds them, so take out the loaded ones
+  const signups = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost' && isSignupOnly(l)).length, [leads]);
+  const loadedOpen = useMemo(() => leads.filter((l) => !l.isArchived && l.status !== 'lost').length, [leads]) - signups;
   // Only the newest clients are loaded: until the total is known there is no number, rather than a smaller one
   const openLeadsCount = leadTotals ? leadTotals.open : leadsComplete ? loadedOpen : undefined;
 

@@ -49,7 +49,8 @@ import '../components/crm/crm-type.css';
 import { MotionRoot, ConfirmProvider } from '../components/ui';
 import { isFirebaseAuthAvailable, loginUser, requestPasswordReset } from '../firebaseService';
 import { useAuth } from '../context/AuthContext';
-import { useTasks, useTasksSync } from '../hooks/useTasks';
+import { useTasks, useTasksSync, setHiddenTaskLeads } from '../hooks/useTasks';
+import { isSignupOnly } from '../utils/crmLeadViews';
 import { usePrivateChats, usePrivateChatsSync } from '../hooks/usePrivateChats';
 import { taskCounts, tasksOfEndedLeads, autoCompletion } from '../utils/tasks';
 import { cadenceTasks, cadenceToStop, leadsNeedingCadence } from '../utils/followUpCadence';
@@ -257,6 +258,7 @@ export default function CrmPage({
     else setActiveTab('chat');
   };
   const taskBadge = taskCounts(allTasks, currentUser?.uid).due;
+  useEffect(() => { setHiddenTaskLeads(leads.filter(isSignupOnly).map((l) => String(l.id))); }, [leads]);
   // A client who closed or was lost no longer needs chasing: close their open tasks (once per task)
   const autoClosed = useRef(new Set());
   useEffect(() => {

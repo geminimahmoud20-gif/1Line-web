@@ -8,7 +8,7 @@
 import { playNotificationChime } from './notificationHub.js';
 import { getAreas } from './areasData.js';
 import { areaLabel, propertyTypeLabel } from './placeLabels.js';
-import { isSellerLead } from './crmLeadViews.js';
+import { isSellerLead, isSignupOnly } from './crmLeadViews.js';
 
 const ALERT_WINDOW_MS = 10 * 60 * 1000;
 const ANNOUNCED_KEY = 'crm_announced_alerts';
@@ -168,6 +168,7 @@ export function announceNewLeads(leads, { isAr = true, toast } = {}) {
   const fresh = [];
   const toMark = [];
   for (const lead of leads) {
+    if (isSignupOnly(lead)) continue; // a bare sign-up rings nobody
     if (!lead?._cloud || lead.id == null) continue; // only leads that came from Firestore
     const key = `lead:${lead.id}`;
     if (hasBeenAnnounced(key)) continue;
