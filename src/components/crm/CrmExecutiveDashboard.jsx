@@ -89,7 +89,7 @@ export default function CrmExecutiveDashboard({
   ].filter(Boolean);
 
   const trendIsEmpty = !view.trend.newLeads.some(Boolean) && !view.trend.closed.some(Boolean);
-  const tooFew = L(`محتاج ${MIN_FOR_CHARTS} عملاء وصلوا في آخر ${view.days} يوم على الأقل علشان الرسم يبقى له معنى.`, `Needs at least ${MIN_FOR_CHARTS} clients in the last ${view.days} days to mean anything.`);
+  const tooFew = L(`محتاج ${MIN_FOR_CHARTS} عملاء وصلوا الشهر ده على الأقل علشان الرسم يبقى له معنى.`, `Needs at least ${MIN_FOR_CHARTS} clients this month to mean anything.`);
 
   return (
     <div className="crm-dashboard-stack crm-dash">
@@ -171,7 +171,7 @@ export default function CrmExecutiveDashboard({
           value={view.metrics.newLeads}
           delta={change('newLeads') ?? undefined}
           deltaLabel="%"
-          hint={L(`آخر ${view.days} يوم`, `last ${view.days} days`)}
+          hint={L('الشهر ده، عملاء شراء بس', 'This month, buyers only')}
           trend={view.trend.newLeads}
           icon={<Users size={16} />}
           tone="info"
@@ -186,7 +186,7 @@ export default function CrmExecutiveDashboard({
           delta={view.metrics.replied > 0 ? (change('medianReplyMs') ?? undefined) : undefined}
           deltaLabel="%"
           invertDelta
-          hint={view.metrics.judged > 0 ? L(`في الميعاد ${rateText(view.metrics.inTime, view.metrics.judged)}`, `On time ${rateText(view.metrics.inTime, view.metrics.judged, false)}`) : undefined}
+          hint={view.metrics.judged > 0 ? L(`عملاء شراء بس · في الميعاد ${rateText(view.metrics.inTime, view.metrics.judged)}`, `Buyers only · On time ${rateText(view.metrics.inTime, view.metrics.judged, false)}`) : L('عملاء شراء بس', 'Buyers only')}
           icon={<Clock size={16} />}
           tone="warning"
         />
@@ -195,7 +195,7 @@ export default function CrmExecutiveDashboard({
           value={view.metrics.closed}
           delta={change('closed') ?? undefined}
           deltaLabel="%"
-          hint={L(`تحويل ${rateText(view.metrics.converted, view.metrics.newLeads)}`, `Conversion ${rateText(view.metrics.converted, view.metrics.newLeads, false)}`)}
+          hint={L(`عملاء شراء بس · تحويل ${rateText(view.metrics.converted, view.metrics.newLeads)}`, `Buyers only · Conversion ${rateText(view.metrics.converted, view.metrics.newLeads, false)}`)}
           trend={view.trend.closed}
           icon={<Briefcase size={16} />}
           tone="success"
@@ -253,7 +253,7 @@ export default function CrmExecutiveDashboard({
         <Card>
           <CardHeader
             title={L('قمع صفقات المشترين', 'Buyer deal funnel')}
-            description={L(`المشترين اللي وصلوا آخر ${view.days} يوم، والنسبة من المرحلة اللي قبلها`, `Buyers who arrived in the last ${view.days} days; % is of the stage before`)}
+            description={L('المشترين اللي وصلوا الشهر ده، والنسبة من المرحلة اللي قبلها', "Buyers who arrived this month; % is of the stage before")}
           />
           {!view.enoughBuyer ? (
             <p className="crm-dash__note">{tooFew}</p>
@@ -279,7 +279,7 @@ export default function CrmExecutiveDashboard({
         <Card>
           <CardHeader
             title={L('قمع صفقات الملاك', 'Owner deal funnel')}
-            description={L(`أصحاب الوحدات اللي عرضوا بيعهم آخر ${view.days} يوم`, `Owners who listed a unit in the last ${view.days} days`)}
+            description={L('أصحاب الوحدات اللي عرضوا بيعهم الشهر ده', 'Owners who listed a unit this month')}
           />
           {!view.enoughSeller ? (
             <p className="crm-dash__note">{tooFew}</p>
@@ -301,7 +301,7 @@ export default function CrmExecutiveDashboard({
         </Card>
 
         <Card>
-          <CardHeader title={L('مصادر العملاء', 'Where clients come from')} description={L(`آخر ${view.days} يوم`, `Last ${view.days} days`)} />
+          <CardHeader title={L('مصادر العملاء', 'Where clients come from')} description={L('الشهر ده', 'This month')} />
           {view.sources.length === 0 ? (
             <p className="crm-dash__note">{L('لسه مفيش عملاء في الفترة دي.', 'No clients in this period yet.')}</p>
           ) : (
@@ -315,7 +315,7 @@ export default function CrmExecutiveDashboard({
 
         {!metrics.scoped && (
           <Card>
-            <CardHeader title={L('أداء الفريق', 'Team performance')} description={L(`العملاء اللي اتسلّموا آخر ${view.days} يوم`, `Clients handed over in the last ${view.days} days`)} />
+            <CardHeader title={L('أداء الفريق', 'Team performance')} description={L('العملاء اللي اتسلّموا الشهر ده', 'Clients handed over this month')} />
             {view.sellers.length === 0 ? (
               <p className="crm-dash__note">{L('لسه مفيش عملاء متسلّمين لحد في الفترة دي.', 'No clients handed to anyone in this period yet.')}</p>
             ) : (

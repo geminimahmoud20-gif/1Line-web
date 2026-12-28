@@ -82,3 +82,27 @@ test('a desk agent sees only their desk and no league table', () => {
   assert.deepEqual(mine.sellers, []);
   assert.equal(dashboardView(leads, { now: NOW }).metrics.newLeads, 3);
 });
+
+test('the headline counts (new clients, closed, reply speed) are buyers only, owners pulled out', () => {
+  const leads = [
+    lead('b1', 1), lead('b2', 2, { status: 'closed', closedAt: daysAgo(1) }),
+    lead('s1', 1, { type: 'seller' }), lead('s2', 2, { type: 'seller', status: 'closed', closedAt: daysAgo(1) })
+  ];
+  const v = dashboardView(leads, { now: NOW });
+  assert.equal(v.metrics.newLeads, 2);   // the 2 owners are not counted as "new clients"
+  assert.equal(v.metrics.closed, 1);     // nor as a closed deal here
+});
+
+test('the window is this calendar month, not a rolling 30 days', () => {
+  const dec3 = Date.parse('2026-12-03T12:00:00Z');
+  const leads = [
+    lead('novLate', 0, { createdAt: '2026-11-29T10:00:00.000Z' }), // 4 days before dec3, but November
+    lead('dec1', 0, { createdAt: '2026-12-01T10:00:00.000Z' }),
+    lead('dec2', 0, { createdAt: '2026-12-02T10:00:00.000Z' }),
+    lead('novPrevWindow', 0, { createdAt: '2026-11-15T10:00:00.000Z' }) // counts in the comparison window
+  ];
+  const v = dashboardView(leads, { now: dec3 });
+  assert.equal(v.metrics.newLeads, 2);     // only the two December arrivals
+  assert.equal(v.range.from, '2026-12-01');
+  assert.equal(v.range.to, '2026-12-03');
+});
