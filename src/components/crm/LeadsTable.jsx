@@ -31,7 +31,7 @@ const nowIso = () => new Date().toISOString();
 export default function LeadsTable({
   rows, searching, empty, allSelected, onToggleAll, selectedIds, onToggleOne, columns, showSchedule, compact, now, isAr, lang, searchQuery,
   activeRole, canEdit, canCloseDeals, kbdIndex, setKbdIndex, nextTaskByLead, duplicateIds, listingByLead, accountOf, teamMembers,
-  getLocalizedArea, getLocalizedPropertyType, onOpen, onMerge, onLost, onBlocked, onUpdateLead, triggerToast, rowActions
+  getLocalizedArea, getLocalizedPropertyType, onOpen, onPlan, onMerge, onLost, onBlocked, onUpdateLead, triggerToast, rowActions
 }) {
   const L = (ar, en) => (isAr ? ar : en);
   const cards = useMediaQuery('(max-width: 1023px)');
@@ -130,6 +130,7 @@ export default function LeadsTable({
             task={nextTaskByLead.get(String(l.id)) || null}
             onCardClick={openRow(l, i)}
             onOpen={onOpen}
+            onPlan={onPlan}
             onToggle={() => onToggleOne(l.id)}
             onMerge={onMerge}
             onCopyPhone={copyPhone}
@@ -246,7 +247,7 @@ export default function LeadsTable({
 
                 {columns.lastOutcome && <td className="clt-outcome">{outcome ? <><strong>{outcome}</strong>{outcomeAt > 0 && <small>{waitText(now - outcomeAt, isAr)}</small>}</> : <span className="clt-dim">—</span>}</td>}
 
-                {columns.nextAction && <td className="clt-follow"><NextStep lead={l} task={nextTaskByLead.get(String(l.id)) || null} now={now} isAr={isAr} onOpen={onOpen} /></td>}
+                {columns.nextAction && <td className="clt-follow"><NextStep lead={l} task={nextTaskByLead.get(String(l.id)) || null} now={now} isAr={isAr} onPlan={onPlan} /></td>}
 
                 {columns.agent && <td className="clt-owner"><OwnerPick lead={l} {...ownerProps} /></td>}
 
