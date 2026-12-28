@@ -26,7 +26,7 @@ import { inBackground, canRunInBackground } from './_background.js';
 import { assignLead } from './assign.js';
 import { alertLead } from './notify.js';
 import { tellOwner } from './_push-core.js';
-import { isAccountLead } from '../src/utils/crmLeadViews.js';
+import { isAccountLead, isSignupOnly } from '../src/utils/crmLeadViews.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
 // The team's alert waits at most this long to learn who got the client
@@ -214,7 +214,8 @@ export async function POST(request) {
       const who = await Promise.race([work, new Promise((r) => { timer = setTimeout(r, ASSIGN_WAIT_MS, null); })]);
       clearTimeout(timer);
       // An account made right after a form joins that form's file: nothing new to tell the team
-      if (!(openId && isAccountLead(lead))) {
+      // An account made right after a form joins that form's file, and a bare sign-up is not a client yet
+      if (!(openId && isAccountLead(lead)) && !isSignupOnly(lead)) {
         const sent = await alertLead(id, {
           data: { ...lead, assignedTo: who?.team || (openId ? '' : desk), ownerName: who?.owner || '' },
           contact: clean.contact, createdAtMs: Date.parse(savedAt), openId

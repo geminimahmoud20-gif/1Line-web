@@ -7,7 +7,7 @@
 //  ones used until then. They stop by themselves once the client answers (cadenceToStop).
 //  Pure: tests/unit/follow-up-cadence.test.mjs.
 // =============================================================
-import { isSellerLead } from './crmLeadViews.js';
+import { isSellerLead, isSignupOnly } from './crmLeadViews.js';
 
 export const CADENCE_STEPS = [
   { days: 0, kind: 'call', priority: 'high', title: 'أول اتصال' },
@@ -87,7 +87,7 @@ const ms = (v) => (typeof v?.toMillis === 'function' ? v.toMillis() : typeof v?.
 export function leadsNeedingCadence(leads = [], tasks = [], uid, now = Date.now()) {
   if (!uid) return [];
   const withTasks = new Set(tasks.map((t) => t.leadId).filter(Boolean));
-  return leads.filter((l) => l && l.id && l.ownerUid === uid && !l.isArchived && l.status === 'new'
+  return leads.filter((l) => l && l.id && l.ownerUid === uid && !l.isArchived && l.status === 'new' && !isSignupOnly(l)
     && !l.firstContactedAt && !withTasks.has(l.id)
     && now - (ms(l.createdAt) || ms(l.timestamp)) <= WEEK);
 }

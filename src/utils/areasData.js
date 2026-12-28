@@ -436,6 +436,12 @@ export function normalizeAreaKey(rawArea) {
   try { currentAreas = getAreas(); } catch { /* storage unavailable */ }
   if (alias && (alias === 'all' || currentAreas.some((a) => a.id === alias))) return alias;
 
+  // The built-in area was replaced by one of the team's own with the same name in another order («غرب سوهاج» → «سوهاج غرب»)
+  const words = (name) => String(name || '').trim().split(/\s+/).sort().join(' ');
+  const builtIn = alias && DEFAULT_SOHAG_AREAS.find((a) => a.id === alias);
+  const renamed = builtIn && currentAreas.find((a) => words(a.name_ar) === words(builtIn.name_ar));
+  if (renamed) return renamed.id;
+
   const matched = currentAreas.find((a) =>
     a.id === clean ||
     a.id === rawArea ||

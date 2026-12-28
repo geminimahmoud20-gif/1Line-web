@@ -269,6 +269,22 @@ export function isAccountLead(l = {}) {
   return fromSignup(l);
 }
 
+// What the sign-up's note says when it was made to call or message us (context/ClientAuthContext)
+const WANTED_CONTACT = /كان عايز (يتصل بينا|يكلمنا)/;
+
+/**
+ * Someone who only opened an account: they asked for nothing, did not ask to call or message us, and nobody has
+ * worked them. Not a client yet, so they stay under «حسابات المنصة»: not in the clients list, not given to a
+ * salesperson, no first-call task and no waiting timer. Any sign of the above brings them back on their own.
+ */
+export function isSignupOnly(l = {}) {
+  if (!isAccountLead(l) || (l.status && l.status !== 'new')) return false;
+  if (l.firstContactedAt || l.lastContactedAt || l.lastWhatsAppAt || l.nextFollowUpAt || Number(l.requestCount) > 1) return false;
+  if (Array.isArray(l.outcomes) && l.outcomes.length) return false;
+  if (WANTED_CONTACT.test(String(l.notes || ''))) return false;
+  return !(Array.isArray(l.activityLogs) && l.activityLogs.some((x) => x?.agent && x.agent !== 'النظام' && x.kind !== 'assign' && x.kind !== 'auto'));
+}
+
 /** This record shows its client signed up on the site: a sign-up, one that became a request, or one merged into it */
 export const leadShowsAccount = (l = {}) => Boolean(l && (l.hasAccount || isAccountLead(l) || fromSignup(l)));
 
@@ -319,7 +335,7 @@ export const isOverdue = (l, todayKey = localDayKey()) => !isClosedOut(l) && !!f
 export const isDueToday = (l, todayKey = localDayKey()) => !isClosedOut(l)
   && (followUpDay(l) === todayKey || (typeof l.followUp === 'string' && l.followUp.includes(todayKey)));
 
-export const isUnassigned = (l) => !l.isArchived && l.status !== 'lost' && l.status !== 'closed' && l.status !== 'inactive'
+export const isUnassigned = (l) => !isSignupOnly(l) && !l.isArchived && l.status !== 'lost' && l.status !== 'closed' && l.status !== 'inactive'
   && (!l.assignedTo || l.assignedTo === 'Unassigned');
 
 /** Open lead with no activity for `hours` (default 48) */
@@ -374,7 +390,7 @@ export function pipelineOverviewOf(leads = [], { worth = leadBudget, highValueAt
 export function computeDashboardMetrics(allLeads = [], demands = [], { now = Date.now(), scopeDesk = null } = {}) {
   const todayKey = localDayKey(now);
   const leads = scopeDesk ? allLeads.filter((l) => l.assignedTo === scopeDesk) : allLeads;
-  const open = leads.filter(isOpenLead);
+  const open = leads.filter((l) => isOpenLead(l) && !isSignupOnly(l));
   // A buyer's budget and an owner's asking price are different money: they are never added together
   // (a client who only registered an account is in neither: nobody knows yet whether they buy or sell)
   const buyerSide = (l) => !isSellerLead(l) && !isAccountLead(l);
@@ -420,6 +436,7 @@ const isOpenNew = (l) => !l.isArchived && (!l.status || l.status === 'new');
 
 /** A new lead nobody has contacted yet: ms it has waited, or 0 when it isn't waiting */
 export function waitingMs(l, now = Date.now()) {
+  if (isSignupOnly(l)) return 0;
   if (!isOpenNew(l) || l.firstContactedAt || l.lastContactedAt) return 0;
   const created = leadCreatedMs(l);
   return created ? Math.max(0, now - created) : 0;
@@ -430,6 +447,7 @@ export function waitingMs(l, now = Date.now()) {
  * (A brand-new client waiting for a first reply is waitingMs, not this.)
  */
 export function awaitingReplyMs(l, now = Date.now()) {
+  if (isSignupOnly(l)) return 0;
   const wrote = toMs(l?.lastWhatsAppAt);
   if (!wrote || l.isArchived || waitingMs(l, now)) return 0;
   const outcomes = Array.isArray(l.outcomes) ? l.outcomes : [];
@@ -658,6 +676,8 @@ export function filterLeads(leads = [], opts = {}) {
   const dupes = leadFilter === 'dupes' ? (duplicateIds || duplicatesById(leads)) : null;
 
   return leads.filter((l) => {
+    // A bare sign-up is not a client yet: shown only when asked for by name, number or the accounts view
+    if (!q && leadFilter !== 'account' && isSignupOnly(l)) return false;
     if (myDealsOnly && activeRole !== 'super_admin') {
       if (l.assignedTo !== agentName && l.assignedTo !== 'Unassigned') return false;
     }
