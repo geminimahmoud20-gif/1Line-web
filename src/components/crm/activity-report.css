@@ -32,3 +32,36 @@ button.ar-num:hover { border-color: var(--ui-primary); }
 .yp-met { color: var(--ui-success); }
 .yp-scroll { overflow-x: auto; }
 .yp-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--ui-s-3); margin: var(--ui-s-3) 0; }
+
+/* Enhanced YearPlan cards, funnel check, quarters & progress bars */
+.yp-actions { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); align-items: center; }
+.yp-reconcile { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-2); flex-wrap: wrap; font-size: var(--ui-fs-1); }
+.yp-reconcile__diff { font-weight: var(--ui-fw-bold); }
+.yp-reconcile__diff.is-ok { color: var(--ui-success); }
+.yp-reconcile__diff.is-bad { color: var(--ui-danger); }
+.yp-funnel {
+  margin: var(--ui-s-3) 0;
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface-2);
+  display: grid;
+  gap: var(--ui-s-2);
+  font-size: var(--ui-fs-2);
+}
+.yp-funnel__row { display: flex; flex-wrap: wrap; gap: var(--ui-s-3); align-items: center; color: var(--ui-text-2); }
+.yp-funnel__warn { margin: 0; color: var(--ui-danger); font-weight: var(--ui-fw-bold); font-size: var(--ui-fs-1); display: flex; align-items: center; gap: 6px; }
+.yp-prog { width: 100%; height: 8px; border-radius: var(--ui-r-pill); overflow: hidden; appearance: none; border: 0; background: var(--ui-surface-2); }
+.yp-prog::-webkit-progress-bar { background: var(--ui-surface-2); border-radius: var(--ui-r-pill); }
+.yp-prog::-webkit-progress-value { background: var(--ui-primary); border-radius: var(--ui-r-pill); }
+.yp-prog.is-done::-webkit-progress-value { background: var(--ui-success); }
+.yp-prog.is-behind::-webkit-progress-value { background: var(--ui-danger); }
+.yp-prog::-moz-progress-bar { background: var(--ui-primary); border-radius: var(--ui-r-pill); }
+.yp-prog.is-done::-moz-progress-bar { background: var(--ui-success); }
+.yp-prog.is-behind::-moz-progress-bar { background: var(--ui-danger); }
+.yp-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.yp-cell__sub { font-size: var(--ui-fs-1); color: var(--ui-text-3); }
+.yp-pace { color: var(--ui-primary); font-weight: var(--ui-fw-bold); }
+.yp-table tr.is-quarter { background: var(--ui-surface-2); font-weight: var(--ui-fw-bold); border-top: 1px solid var(--ui-line-strong); }
+.yp-table th[scope="row"] { text-align: start; padding-inline-start: 10px; }
+.yp-footer-actions { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); align-items: center; margin-top: var(--ui-s-3); }

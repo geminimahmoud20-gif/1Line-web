@@ -26,3 +26,35 @@ test('actuals fall in the month they happened', () => {
   assert.equal(a.closed[1], 1);
   assert.equal(a.viewings[0], 1);
 });
+
+import { SEASONAL_WEIGHTS, RAMP_WEIGHTS, quarterlyTotals, monthPace, funnelCheck } from '../../src/utils/yearPlan.js';
+
+test('seasonal and ramp splits add up exactly to annual total', () => {
+  assert.equal(sum(splitYear(120, SEASONAL_WEIGHTS)), 120);
+  assert.equal(sum(splitYear(500000, RAMP_WEIGHTS)), 500000);
+});
+
+test('quarterlyTotals aggregates 12 months into 4 quarters', () => {
+  assert.deepEqual(quarterlyTotals([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), [6, 15, 24, 33]);
+});
+
+test('monthPace detects met, on_pace, behind, and future months', () => {
+  const now = Date.parse('2027-03-15T10:00:00Z');
+  assert.equal(monthPace(10, 10, 2027, 0, now).status, 'met');
+  assert.equal(monthPace(10, 6, 2027, 1, now).status, 'behind');
+  const cur = monthPace(30, 15, 2027, 2, now);
+  assert.equal(cur.status, 'on_pace');
+  assert.equal(cur.dailyNeeded, 1);
+  assert.equal(monthPace(10, 0, 2027, 5, now).status, 'future');
+});
+
+test('funnelCheck flags illogical targets and estimates required leads', () => {
+  const bad = funnelCheck({ closedTarget: 10, viewingsTarget: 5, commissionTarget: 500000 });
+  assert.equal(bad.warnings.length, 1);
+  assert.equal(bad.warnings[0].id, 'viewings_below_deals');
+  assert.equal(bad.impliedAvgCommission, 50000);
+  const ok = funnelCheck({ closedTarget: 12, viewingsTarget: 48, commissionTarget: 600000 });
+  assert.equal(ok.warnings.length, 0);
+  assert.equal(ok.neededLeads, 144);
+  assert.equal(ok.neededLeadsPerMonth, 12);
+});
