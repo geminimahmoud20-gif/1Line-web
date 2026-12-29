@@ -6,6 +6,7 @@ import { outcomeMs } from './stageHistory.js';
 import { leadCommission } from './commission.js';
 import { activityEvents } from './activityStats.js';
 import { dayOf } from './reportPeriods.js';
+import { isSellerLead } from './crmLeadViews.js';
 
 export const PLAN_KEYS = [
   { id: 'closed', ar: 'صفقات', en: 'Deals' },
@@ -19,6 +20,13 @@ export const RAMP_WEIGHTS = [6, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 13];
 
 const whole = (v) => { const n = Math.round(Number(String(v ?? '').replace(/[,،\s]/g, ''))); return Number.isFinite(n) && n > 0 ? n : 0; };
 export const sum = (list = []) => list.reduce((a, b) => a + (Number(b) || 0), 0);
+
+const matchesSide = (lead, side = 'all') => {
+  if (!lead || lead.isArchived) return false;
+  if (side === 'buyer') return !isSellerLead(lead);
+  if (side === 'seller') return isSellerLead(lead);
+  return true;
+};
 
 /** `total` over 12 months, equally or in the shape of `weights`; the leftovers go to the largest remainders */
 export function splitYear(total, weights = null) {
@@ -47,17 +55,18 @@ export function cleanPlan(raw) {
 }
 
 /** What happened each month of one year: { closed: [12], commission: [12], viewings: [12] } */
-export function yearActuals(leads = [], year) {
+export function yearActuals(leads = [], year, side = 'all') {
   const out = Object.fromEntries(PLAN_KEYS.map((k) => [k.id, Array(12).fill(0)]));
+  const filtered = leads.filter((l) => matchesSide(l, side));
   const monthOf = (ms) => { const d = ms ? dayOf(ms) : ''; return d.startsWith(`${year}-`) ? Number(d.slice(5, 7)) - 1 : -1; };
-  for (const l of leads) {
-    if (!l || l.isArchived || l.status !== 'closed') continue;
+  for (const l of filtered) {
+    if (l.status !== 'closed') continue;
     const m = monthOf(outcomeMs(l, 'closed'));
     if (m < 0) continue;
     out.closed[m] += 1;
     out.commission[m] += leadCommission(l).gross;
   }
-  for (const e of activityEvents(leads)) {
+  for (const e of activityEvents(filtered)) {
     const m = e.id === 'viewing_done' ? monthOf(e.at) : -1;
     if (m >= 0) out.viewings[m] += 1;
   }
@@ -510,4 +519,152 @@ export function buildPlanCsv(plan = {}, actual = {}, year, lang = 'ar') {
 
   return `\uFEFF${rows.join('\n')}`;
 }
+
+/**
+ * Exact list of leads behind any YearPlan KPI (closed / commission / viewings),
+ * for either one month (0..11) or the entire year (monthIndex = null).
+ */
+export function planLeadsFor(leads = [], year, key, monthIndex = null, side = 'all') {
+  const filtered = leads.filter((l) => matchesSide(l, side));
+  const monthOf = (ms) => {
+    const d = ms ? dayOf(ms) : '';
+    return d.startsWith(`${year}-`) ? Number(d.slice(5, 7)) - 1 : -1;
+  };
+  const matchesMonth = (m) => m >= 0 && (monthIndex === null || monthIndex === undefined || m === monthIndex);
+
+  if (key === 'viewings') {
+    const leadIds = new Set();
+    for (const e of activityEvents(filtered)) {
+      const lid = e.lead?.id ?? e.leadId;
+      if (e.id === 'viewing_done' && matchesMonth(monthOf(e.at)) && lid) {
+        leadIds.add(String(lid));
+      }
+    }
+    return filtered.filter((l) => leadIds.has(String(l.id)));
+  }
+
+  return filtered.filter((l) => l.status === 'closed' && matchesMonth(monthOf(outcomeMs(l, 'closed'))));
+}
+
+const ACTIVE_PIPELINE_STAGES = new Set(['site_visit', 'negotiating', 'closing']);
+
+/**
+ * Connects the live active pipeline (site_visit / negotiating / closing) to the remaining annual plan gap,
+ * using the exact system-wide stage-weighted commission model (utils/commission.js).
+ */
+export function pipelineCoverage(leads = [], remaining = {}, side = 'all') {
+  const open = [];
+  let closingCount = 0;
+  let negotiatingCount = 0;
+  let visitCount = 0;
+  let rawCommission = 0;
+  let weightedCommission = 0;
+  let weightedDeals = 0;
+
+  for (const l of leads) {
+    if (!matchesSide(l, side) || !ACTIVE_PIPELINE_STAGES.has(l.status)) continue;
+    const c = leadCommission(l);
+    open.push({ lead: l, weighted: c.weighted, gross: c.gross });
+    if (l.status === 'closing') closingCount += 1;
+    else if (l.status === 'negotiating') negotiatingCount += 1;
+    else visitCount += 1;
+    rawCommission += c.gross;
+    weightedCommission += c.weighted;
+    weightedDeals += c.probability;
+  }
+
+  open.sort((a, b) => b.weighted - a.weighted || b.gross - a.gross);
+  const remComm = Math.max(0, Number(remaining.commission) || 0);
+  const remDeals = Math.max(0, Number(remaining.closed) || 0);
+  const weightedDealsRounded = Math.round(weightedDeals * 10) / 10;
+
+  return {
+    openCount: open.length,
+    closingCount,
+    negotiatingCount,
+    visitCount,
+    rawCommission,
+    weightedCommission,
+    weightedDeals: weightedDealsRounded,
+    commissionCoveragePct: remComm > 0 ? Math.round((weightedCommission / remComm) * 100) : (weightedCommission > 0 ? 100 : 0),
+    dealsCoveragePct: remDeals > 0 ? Math.round((weightedDeals / remDeals) * 100) : (weightedDeals > 0 ? 100 : 0),
+    leads: open.map((x) => x.lead)
+  };
+}
+
+/**
+ * Per-advisor contribution to the selected year's plan: closed deals, commission, viewings,
+ * active weighted pipeline, and % share of the annual target.
+ */
+export function teamPlanContribution(leads = [], members = [], year, plan = {}, side = 'all') {
+  const filtered = leads.filter((l) => matchesSide(l, side));
+  const monthOf = (ms) => {
+    const d = ms ? dayOf(ms) : '';
+    return d.startsWith(`${year}-`) ? Number(d.slice(5, 7)) - 1 : -1;
+  };
+
+  const memberNames = new Map();
+  for (const m of members || []) {
+    const uid = m?.uid || m?.id;
+    if (uid) memberNames.set(String(uid), m.name || m.displayName || m.email || '');
+  }
+
+  const byUid = new Map();
+  const ensure = (uid, fallbackName = '') => {
+    const key = String(uid || 'unassigned');
+    if (!byUid.has(key)) {
+      byUid.set(key, {
+        uid: key,
+        name: memberNames.get(key) || fallbackName || '',
+        closed: 0,
+        commission: 0,
+        viewings: 0,
+        openWeighted: 0,
+        leads: []
+      });
+    } else if (!byUid.get(key).name && fallbackName) {
+      byUid.get(key).name = fallbackName;
+    }
+    return byUid.get(key);
+  };
+
+  for (const l of filtered) {
+    const uid = l.ownerUid || l.claimedByUid || '';
+    const fallbackName = l.ownerName || l.claimedBy || '';
+    if (l.status === 'closed' && monthOf(outcomeMs(l, 'closed')) >= 0) {
+      const row = ensure(uid, fallbackName);
+      row.closed += 1;
+      row.commission += leadCommission(l).gross;
+      row.leads.push(l);
+    } else if (ACTIVE_PIPELINE_STAGES.has(l.status)) {
+      const c = leadCommission(l);
+      if (c.weighted > 0) {
+        const row = ensure(uid, fallbackName);
+        row.openWeighted += c.weighted;
+      }
+    }
+  }
+
+  for (const e of activityEvents(filtered)) {
+    if (e.id === 'viewing_done' && monthOf(e.at) >= 0) {
+      const row = ensure(e.by || '', e.byName || '');
+      row.viewings += 1;
+    }
+  }
+
+  const planComm = sum(plan.commission);
+  const planClosed = sum(plan.closed);
+  const planViewings = sum(plan.viewings);
+
+  return [...byUid.values()]
+    .filter((r) => r.closed > 0 || r.commission > 0 || r.viewings > 0 || r.openWeighted > 0)
+    .map((r) => ({
+      ...r,
+      commissionSharePct: planComm > 0 ? Math.round((r.commission / planComm) * 100) : 0,
+      closedSharePct: planClosed > 0 ? Math.round((r.closed / planClosed) * 100) : 0,
+      viewingsSharePct: planViewings > 0 ? Math.round((r.viewings / planViewings) * 100) : 0
+    }))
+    .sort((a, b) => b.commission - a.commission || b.closed - a.closed || b.viewings - a.viewings);
+}
+
 

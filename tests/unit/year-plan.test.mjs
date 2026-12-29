@@ -149,3 +149,60 @@ test('buildPlanCsv outputs UTF-8 BOM CSV with months, quarters, and annual total
   assert.ok(csv.includes('"24"'));
 });
 
+import {
+  planLeadsFor,
+  pipelineCoverage,
+  teamPlanContribution
+} from '../../src/utils/yearPlan.js';
+
+test('planLeadsFor returns exact leads for closed deals, commission, and viewings by month or year', () => {
+  const leads = [
+    { id: 'b1', status: 'closed', executedPrice: 2000000, stageHistory: [{ s: 'closed', at: '2027-02-10T10:00:00Z' }], outcomes: [{ id: 'viewing_done', at: '2027-01-12T10:00:00Z', by: 'u1' }] },
+    { id: 's1', type: 'seller', status: 'closed', executedPrice: 3000000, stageHistory: [{ s: 'closed', at: '2027-02-20T10:00:00Z' }] },
+    { id: 'b2', status: 'closed', executedPrice: 1000000, stageHistory: [{ s: 'closed', at: '2027-05-01T10:00:00Z' }] }
+  ];
+  assert.equal(planLeadsFor(leads, 2027, 'closed', 1).length, 2);
+  assert.equal(planLeadsFor(leads, 2027, 'closed', 1, 'buyer').length, 1);
+  assert.equal(planLeadsFor(leads, 2027, 'closed', 1, 'seller').length, 1);
+  assert.equal(planLeadsFor(leads, 2027, 'viewings', 0).length, 1);
+  assert.equal(planLeadsFor(leads, 2027, 'closed', null).length, 3);
+});
+
+test('pipelineCoverage computes stage-weighted commission & deals coverage against remaining plan gap', () => {
+  const leads = [
+    { id: 'p1', status: 'closing', dealValue: 10000000 }, // buyer 1.5% = 150k, prob 0.8 => weighted 120k
+    { id: 'p2', status: 'negotiating', dealValue: 4000000 }, // buyer 1.5% = 60k, prob 0.5 => weighted 30k
+    { id: 'p3', status: 'site_visit', dealValue: 2000000 }, // buyer 1.5% = 30k, prob 0.3 => weighted 9k
+    { id: 'c1', status: 'closed', executedPrice: 5000000 } // ignored (already closed)
+  ];
+  const cov = pipelineCoverage(leads, { commission: 159000, closed: 2 });
+  assert.equal(cov.openCount, 3);
+  assert.equal(cov.closingCount, 1);
+  assert.equal(cov.negotiatingCount, 1);
+  assert.equal(cov.visitCount, 1);
+  assert.equal(cov.weightedCommission, 159000);
+  assert.equal(cov.commissionCoveragePct, 100);
+  assert.equal(cov.weightedDeals, 1.6);
+  assert.equal(cov.dealsCoveragePct, 80);
+  assert.equal(cov.leads[0].id, 'p1');
+});
+
+test('teamPlanContribution ranks advisors by annual commission and calculates share of plan', () => {
+  const leads = [
+    { id: 'l1', ownerUid: 'u1', status: 'closed', executedPrice: 4000000, stageHistory: [{ s: 'closed', at: '2027-03-05T10:00:00Z' }] }, // 60k
+    { id: 'l2', ownerUid: 'u2', status: 'closed', executedPrice: 2000000, stageHistory: [{ s: 'closed', at: '2027-03-10T10:00:00Z' }] }, // 30k
+    { id: 'l3', ownerUid: 'u1', status: 'closing', dealValue: 2000000 } // weighted 24k
+  ];
+  const members = [{ uid: 'u1', name: 'Ahmed' }, { uid: 'u2', name: 'Sara' }];
+  const plan = { closed: Array(12).fill(1), commission: Array(12).fill(10000) }; // 12 deals, 120k comm
+  const rows = teamPlanContribution(leads, members, 2027, plan);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].name, 'Ahmed');
+  assert.equal(rows[0].commission, 60000);
+  assert.equal(rows[0].commissionSharePct, 50);
+  assert.equal(rows[0].openWeighted, 24000);
+  assert.equal(rows[1].name, 'Sara');
+  assert.equal(rows[1].commissionSharePct, 25);
+});
+
+

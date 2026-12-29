@@ -483,7 +483,7 @@ export default function ReportsHub({
           {tab === 'kpi' && <KpiScorecardPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />}
           {tab === 'goals' && (
             <>
-              <YearPlan leads={leads} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
+              <YearPlan leads={leads} members={members} onOpenLead={onOpenLead} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
               <GoalsPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
             </>
           )}
