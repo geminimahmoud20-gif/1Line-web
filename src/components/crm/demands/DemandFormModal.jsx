@@ -13,61 +13,45 @@ export default function DemandFormModal({
   setShowAddModal
 }) {
   return (
-    <div className="track-modal-backdrop" onClick={() => setShowAddModal(false)} style={{ zIndex: 1200 }}>
+    <div className="track-modal-backdrop dmp-backdrop" onClick={() => setShowAddModal(false)}>
       <div
-        className="track-modal-card"
+        className="track-modal-card dmp-modal"
         role="dialog"
         aria-modal="true"
         aria-label={isAr ? 'نموذج طلب المشتري' : 'Buyer demand form'}
         onClick={(e) => e.stopPropagation()}
-        style={{
-          maxWidth: '650px',
-          width: '95%',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          borderRadius: '20px',
-          border: '1px solid var(--crm-accent)'
-        }}
       >
         <button type="button" className="modal-close-btn" onClick={() => setShowAddModal(false)} aria-label={isAr ? 'إغلاق' : 'Close'}>
           <X size={20} />
         </button>
 
-        <div className="track-modal-header" style={{ marginBottom: '18px' }}>
-          <div className="track-icon-wrap" style={{ background: 'linear-gradient(135deg, var(--crm-warn-solid), var(--crm-warn-solid))' }}>
-            <Edit3 size={20} style={{ color: 'var(--crm-on-dark)' }} />
+        <div className="track-modal-header dmp-modal__head">
+          <div className="track-icon-wrap dmp-modal__icon-warn">
+            <Edit3 size={20} />
           </div>
           <h3>
-            {editingDemand 
+            {editingDemand
               ? (isAr ? 'تعديل وتدقيق طلب المشتري' : 'Edit & Refine Buyer Demand')
               : (isAr ? 'إضافة طلب شراء عقاري جديد (من الإدارة)' : 'Add Direct Buyer Demand')}
           </h3>
           <p>
-            {isAr 
-              ? 'قم بضبط النص والميزانية والمنطقة بدقة قبل النشر العام في الموقع.' 
+            {isAr
+              ? 'قم بضبط النص والميزانية والمنطقة بدقة قبل النشر العام في الموقع.'
               : 'Refine demand details before publishing to public portal.'}
           </p>
         </div>
 
-        <form onSubmit={handleSaveForm} className="booking-form-wrap" style={{ gap: '14px' }}>
+        <form onSubmit={handleSaveForm} className="booking-form-wrap dmp-form">
           {/* Arabic Description */}
           <div className="form-group-item">
             <label>{isAr ? 'نص الطلب باللغة العربية (الظاهر للجمهور) *' : 'Arabic Demand Text (Public) *'}</label>
             <textarea
               rows={3}
               required
+              className="dmp-textarea"
               placeholder={isAr ? 'مثال: مطلوب شقة سكنية 160 متر في منطقة شرق سوهاج بميزانية 3.2 مليون كاش - استلام فوري.' : 'e.g. Wanted: 160 sqm apartment...'}
               value={formData.text_ar}
               onChange={(e) => setFormData({ ...formData, text_ar: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '8px',
-                background: 'var(--crm-bg)',
-                border: '1px solid var(--crm-line)',
-                color: 'var(--crm-ink)',
-                fontSize: 'var(--crm-text-base)'
-              }}
             />
           </div>
 
@@ -76,25 +60,15 @@ export default function DemandFormModal({
             <label>{isAr ? 'نص الطلب باللغة الإنجليزية (اختياري)' : 'English Demand Text (Optional)'}</label>
             <textarea
               rows={2}
+              className="dmp-textarea dmp-textarea--ltr"
               placeholder="e.g. Wanted: 160 sqm residential apartment in East Sohag, budget 3.2M EGP Cash..."
               value={formData.text_en}
               onChange={(e) => setFormData({ ...formData, text_en: e.target.value })}
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '8px',
-                background: 'var(--crm-bg)',
-                border: '1px solid var(--crm-line)',
-                color: 'var(--crm-ink)',
-                fontSize: 'var(--crm-text-base)',
-                direction: 'ltr',
-                textAlign: 'left'
-              }}
             />
           </div>
 
           {/* Type & Area */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="dmp-grid-2">
             <div className="form-group-item">
               <label>{isAr ? 'نوع العقار' : 'Property Type'}</label>
               <select
@@ -110,8 +84,6 @@ export default function DemandFormModal({
 
             <div className="form-group-item">
               <label>{isAr ? 'المنطقة' : 'District'}</label>
-              {/* The CRM's live area list. A request saved under an area that was later deleted
-                  says so, instead of showing the first area as if it were picked. */}
               <select
                 value={isKnownArea(formData.area, getAreas()) ? formData.area : ''}
                 aria-label={isAr ? 'المنطقة' : 'Area'}
@@ -130,7 +102,7 @@ export default function DemandFormModal({
           </div>
 
           {/* Budget & Urgency */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="dmp-grid-2">
             <div className="form-group-item">
               <label>{isAr ? 'الميزانية (≥ 1,000,000 بمعدل 100,000)' : 'Budget (EGP)'} *</label>
               <input
@@ -157,7 +129,7 @@ export default function DemandFormModal({
           </div>
 
           {/* Min Size & Payment Method (used by matching engine) */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="dmp-grid-2">
             <div className="form-group-item">
               <label>{isAr ? 'أقل مساحة مطلوبة (م²)' : 'Min Size (sqm)'}</label>
               <input
@@ -184,7 +156,7 @@ export default function DemandFormModal({
           </div>
 
           {(formData.paymentMethod === 'installments' || formData.paymentMethod === 'installment') && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="dmp-grid-2">
               <div className="form-group-item">
                 <label>{isAr ? 'المقدم المتاح (≥ 250,000) *' : 'Down payment (≥ 250,000) *'}</label>
                 <input
@@ -219,7 +191,7 @@ export default function DemandFormModal({
               value={formData.status}
               aria-label={isAr ? 'حالة الطلب' : 'Status'}
               onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-              style={{ fontWeight: 'bold' }}
+              className="dmp-status-select"
             >
               <option value="published">{isAr ? 'معتمد ومنشور مباشرة على الموقع' : 'Published / Live'}</option>
               <option value="pending">{isAr ? 'قيد المراجعة (غير ظاهر للجمهور)' : 'Pending Review'}</option>
@@ -228,11 +200,11 @@ export default function DemandFormModal({
           </div>
 
           {/* Optional Client Details */}
-          <div style={{ borderTop: '1px solid var(--crm-line)', paddingTop: '10px', marginTop: '4px' }}>
-            <small style={{ color: 'var(--crm-accent-text)', fontWeight: 'bold', display: 'block', marginBottom: '8px' }}>
+          <div className="dmp-client-box">
+            <small className="dmp-client-box__label">
               {isAr ? 'بيانات المشتري (خاصة للإدارة فقط)' : 'Confidential Buyer Contact Info (Admin Only)'}
             </small>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="dmp-grid-2">
               <div className="form-group-item">
                 <label>{isAr ? 'اسم العميل' : 'Client Name'}</label>
                 <input
@@ -255,8 +227,8 @@ export default function DemandFormModal({
           </div>
 
           {/* Buttons */}
-          <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-            <button type="submit" className="btn btn-primary" style={{ flex: 1, padding: '12px', fontWeight: 'bold' }}>
+          <div className="dmp-form-actions">
+            <button type="submit" className="btn btn-primary dmp-submit-btn">
               <Sparkles size={16} />
               <span>{editingDemand ? (isAr ? 'حفظ التعديلات' : 'Save Changes') : (isAr ? 'نشر الطلب الآن' : 'Publish Demand')}</span>
             </button>
@@ -267,6 +239,5 @@ export default function DemandFormModal({
         </form>
       </div>
     </div>
-
   );
 }
