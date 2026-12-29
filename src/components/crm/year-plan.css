@@ -1,0 +1,706 @@
+/* =========================================================================
+   1Line CRM — Executive Year Plan Suite (100% Design Tokens, Light & Dark)
+   ========================================================================= */
+
+.yp-shell {
+  display: grid;
+  gap: var(--ui-s-4);
+  font-family: var(--ui-font);
+  color: var(--ui-text);
+  min-width: 0;
+}
+
+/* ── Header / Command Bar ── */
+.yp-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-3);
+  padding: var(--ui-s-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-sh-1);
+}
+
+.yp-hero__title {
+  display: grid;
+  gap: var(--ui-s-1);
+}
+
+.yp-hero__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-s-2);
+}
+
+.yp-hero__title h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  margin: 0;
+  font-size: var(--ui-fs-5);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.yp-hero__meta {
+  margin: 0;
+  font-size: var(--ui-fs-2);
+  color: var(--ui-text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-hero__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-s-2);
+}
+
+.yp-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface-2);
+  gap: 2px;
+}
+
+.yp-seg__btn {
+  min-height: 32px;
+  padding: 0 var(--ui-s-3);
+  border: 0;
+  border-radius: var(--ui-r-sm);
+  background: transparent;
+  color: var(--ui-text-2);
+  font: inherit;
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-semibold);
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-seg__btn:hover {
+  color: var(--ui-text);
+}
+
+.yp-seg__btn.is-active {
+  background: var(--ui-surface);
+  color: var(--ui-primary-text);
+  box-shadow: var(--ui-sh-1);
+}
+
+/* ── Executive KPI Telemetry Cards ── */
+.yp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--ui-s-3);
+}
+
+.yp-kpi-card {
+  position: relative;
+  display: grid;
+  gap: var(--ui-s-3);
+  padding: var(--ui-s-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-sh-1);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  font: inherit;
+  color: inherit;
+}
+
+.yp-kpi-card:hover {
+  border-color: var(--ui-line-strong);
+  box-shadow: var(--ui-sh-2);
+}
+
+.yp-kpi-card.is-selected {
+  border-color: var(--ui-primary);
+  box-shadow: 0 0 0 2px var(--ui-primary-tint), var(--ui-sh-2);
+}
+
+.yp-kpi-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+}
+
+.yp-kpi-card__label {
+  font-size: var(--ui-fs-3);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text-2);
+}
+
+.yp-kpi-card__figures {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-kpi-card__done {
+  font-size: var(--ui-fs-7);
+  font-weight: var(--ui-fw-bold);
+  line-height: var(--ui-lh-tight);
+  color: var(--ui-text);
+}
+
+.yp-kpi-card__target {
+  font-size: var(--ui-fs-2);
+  color: var(--ui-text-3);
+  font-weight: var(--ui-fw-semibold);
+}
+
+.yp-kpi-card__pct {
+  font-size: var(--ui-fs-4);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-primary-text);
+}
+
+.yp-kpi-card__pct.is-ahead { color: var(--ui-success); }
+.yp-kpi-card__pct.is-risk { color: var(--ui-warning); }
+.yp-kpi-card__pct.is-critical { color: var(--ui-danger); }
+
+/* SVG dual-marker gauge bar (actual fill + YTD expected pace tick) */
+.yp-gauge-svg {
+  display: block;
+  width: 100%;
+  height: 16px;
+  overflow: visible;
+}
+
+.yp-gauge-track {
+  fill: var(--ui-surface-2);
+}
+
+.yp-gauge-fill {
+  fill: var(--ui-primary);
+}
+
+.yp-gauge-fill.is-ahead { fill: var(--ui-success); }
+.yp-gauge-fill.is-risk { fill: var(--ui-warning); }
+.yp-gauge-fill.is-critical { fill: var(--ui-danger); }
+
+.yp-gauge-tick {
+  stroke: var(--ui-text);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.yp-kpi-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-s-2);
+  padding-top: var(--ui-s-2);
+  border-top: 1px solid var(--ui-line);
+}
+
+.yp-kpi-metric {
+  display: grid;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-kpi-metric__k {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+}
+
+.yp-kpi-metric__v {
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.yp-kpi-metric__v.is-good { color: var(--ui-success); }
+.yp-kpi-metric__v.is-warn { color: var(--ui-warning); }
+.yp-kpi-metric__v.is-bad { color: var(--ui-danger); }
+
+/* ── Interactive Chart & Quarterly Deck ── */
+.yp-analytics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: var(--ui-s-4);
+  align-items: stretch;
+}
+
+@media (max-width: 960px) {
+  .yp-analytics-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.yp-panel {
+  display: grid;
+  gap: var(--ui-s-3);
+  padding: var(--ui-s-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-sh-1);
+  min-width: 0;
+  align-content: start;
+}
+
+.yp-panel__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+}
+
+.yp-panel__title {
+  margin: 0;
+  font-size: var(--ui-fs-4);
+  font-weight: var(--ui-fw-bold);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+}
+
+.yp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-s-3);
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+}
+
+.yp-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yp-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.yp-swatch--target { background: var(--ui-line-strong); }
+.yp-swatch--actual { background: var(--ui-primary); }
+.yp-swatch--met { background: var(--ui-success); }
+.yp-swatch--behind { background: var(--ui-danger); }
+.yp-swatch--forecast { background: var(--ui-accent); }
+
+/* SVG Chart */
+.yp-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.yp-chart-svg {
+  display: block;
+  width: 100%;
+  min-width: 480px;
+  height: 230px;
+  font-family: var(--ui-font);
+}
+
+.yp-chart-grid {
+  stroke: var(--ui-line);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.yp-chart-axis-text {
+  fill: var(--ui-text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-chart-axis-text.is-now {
+  fill: var(--ui-primary-text);
+  font-weight: 700;
+}
+
+.yp-bar-target {
+  fill: var(--ui-surface-2);
+  stroke: var(--ui-line-strong);
+  stroke-width: 1;
+}
+
+.yp-bar-actual {
+  fill: var(--ui-primary);
+  transition: opacity 120ms ease;
+}
+
+.yp-bar-actual.is-met { fill: var(--ui-success); }
+.yp-bar-actual.is-behind { fill: var(--ui-danger); }
+.yp-bar-actual.is-future { fill: var(--ui-line); }
+
+.yp-bar-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.yp-bar-hit:hover {
+  fill: var(--ui-primary-tint);
+  opacity: 0.35;
+}
+
+.yp-bar-hit.is-selected {
+  fill: var(--ui-primary-tint);
+  opacity: 0.55;
+}
+
+.yp-line-target {
+  fill: none;
+  stroke: var(--ui-line-strong);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.yp-line-actual {
+  fill: none;
+  stroke: var(--ui-primary);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.yp-line-forecast {
+  fill: none;
+  stroke: var(--ui-accent);
+  stroke-width: 2.5;
+  stroke-dasharray: 4 4;
+  stroke-linecap: round;
+}
+
+.yp-dot-actual {
+  fill: var(--ui-surface);
+  stroke: var(--ui-primary);
+  stroke-width: 2.5;
+}
+
+.yp-dot-actual.is-met { stroke: var(--ui-success); }
+.yp-dot-actual.is-behind { stroke: var(--ui-danger); }
+
+.yp-dot-prev {
+  fill: var(--ui-accent);
+}
+
+/* Selected Month Inspector Bar */
+.yp-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-3);
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  font-size: var(--ui-fs-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-inspector__title {
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+}
+
+.yp-inspector__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-s-3);
+  color: var(--ui-text-2);
+}
+
+.yp-inspector__stats b {
+  color: var(--ui-text);
+}
+
+/* ── Quarterly Scorecard ── */
+.yp-q-list {
+  display: grid;
+  gap: var(--ui-s-2);
+}
+
+.yp-q-card {
+  display: grid;
+  gap: 6px;
+  padding: var(--ui-s-3);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-q-card.is-current {
+  background: var(--ui-surface);
+  border-color: var(--ui-primary);
+}
+
+.yp-q-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+}
+
+.yp-q-card__code {
+  font-size: var(--ui-fs-3);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.yp-q-card__share {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+}
+
+.yp-q-card__vals {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--ui-fs-2);
+  color: var(--ui-text-2);
+}
+
+.yp-q-card__vals strong {
+  color: var(--ui-text);
+  font-size: var(--ui-fs-3);
+}
+
+/* ── Diagnostics & Risk Alerts ── */
+.yp-diag-list {
+  display: grid;
+  gap: var(--ui-s-2);
+}
+
+.yp-diag-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-s-2);
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+  font-size: var(--ui-fs-2);
+  line-height: var(--ui-lh);
+}
+
+.yp-diag-item.is-danger {
+  background: var(--ui-danger-tint);
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
+}
+
+.yp-diag-item.is-warning {
+  background: var(--ui-warning-tint);
+  border-color: var(--ui-warning);
+  color: var(--ui-warning);
+}
+
+.yp-diag-item.is-success {
+  background: var(--ui-success-tint);
+  border-color: var(--ui-success);
+  color: var(--ui-success);
+}
+
+.yp-diag-item.is-info {
+  background: var(--ui-info-tint);
+  border-color: var(--ui-info);
+  color: var(--ui-info);
+}
+
+/* ── Edit Mode Controls ── */
+.yp-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--ui-s-3);
+}
+
+.yp-edit-card {
+  display: grid;
+  gap: var(--ui-s-2);
+  padding: var(--ui-s-4);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+}
+
+.yp-edit-card__field {
+  display: grid;
+  gap: 6px;
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-semibold);
+  color: var(--ui-text-2);
+}
+
+.yp-edit-card__field input {
+  min-height: 40px;
+  padding: 0 var(--ui-s-3);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-fs-4);
+  font-weight: var(--ui-fw-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-edit-card__field input:focus {
+  outline: none;
+  border-color: var(--ui-primary);
+  box-shadow: var(--ui-sh-focus);
+}
+
+/* ── Precision Monthly Matrix Table ── */
+.yp-matrix-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+}
+
+.yp-matrix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-fs-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-matrix-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--ui-surface-2);
+  color: var(--ui-text-2);
+  font-weight: var(--ui-fw-bold);
+  padding: var(--ui-s-3) var(--ui-s-2);
+  border-bottom: 2px solid var(--ui-line-strong);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.yp-matrix-table thead th:first-child {
+  text-align: start;
+  padding-inline-start: var(--ui-s-3);
+}
+
+.yp-matrix-table tbody th,
+.yp-matrix-table tbody td {
+  padding: var(--ui-s-2);
+  border-bottom: 1px solid var(--ui-line);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.yp-matrix-table tbody th[scope="row"] {
+  text-align: start;
+  padding-inline-start: var(--ui-s-3);
+  font-weight: var(--ui-fw-semibold);
+  white-space: nowrap;
+}
+
+.yp-matrix-table tbody tr.is-now {
+  background: var(--ui-primary-tint);
+}
+
+.yp-matrix-table tbody tr.is-quarter {
+  background: var(--ui-surface-2);
+  font-weight: var(--ui-fw-bold);
+  border-top: 1px solid var(--ui-line-strong);
+  border-bottom: 2px solid var(--ui-line-strong);
+}
+
+.yp-matrix-table tbody tr.is-grand {
+  background: var(--ui-primary);
+  color: var(--ui-on-primary);
+  font-weight: var(--ui-fw-bold);
+}
+
+.yp-matrix-table tbody tr.is-grand th,
+.yp-matrix-table tbody tr.is-grand td {
+  border-bottom: 0;
+  padding: var(--ui-s-3) var(--ui-s-2);
+}
+
+.yp-matrix-table input {
+  width: 100%;
+  max-width: 120px;
+  min-height: 36px;
+  padding: 0 var(--ui-s-2);
+  text-align: center;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-weight: var(--ui-fw-semibold);
+}
+
+.yp-matrix-table input:focus {
+  outline: none;
+  border-color: var(--ui-primary);
+  box-shadow: var(--ui-sh-focus);
+}
+
+.yp-cell-stack {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.yp-cell-main {
+  font-weight: var(--ui-fw-bold);
+}
+
+.yp-cell-main.is-met { color: var(--ui-success); }
+.yp-cell-main.is-behind { color: var(--ui-danger); }
+.yp-cell-main.is-pace { color: var(--ui-primary-text); }
+
+.yp-cell-meta {
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+}
+
+.yp-month-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yp-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--ui-s-3);
+  padding: var(--ui-s-6) var(--ui-s-4);
+  border: 1px dashed var(--ui-line-strong);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+}
+
+.yp-empty h4 {
+  margin: 0;
+  font-size: var(--ui-fs-5);
+}
+
+.yp-empty p {
+  margin: 0;
+  max-width: 460px;
+  color: var(--ui-text-3);
+  font-size: var(--ui-fs-3);
+}

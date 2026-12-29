@@ -1,30 +1,236 @@
 import { Fragment, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarRange, Check, Copy, Pencil, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  CalendarRange,
+  Check,
+  CheckCircle2,
+  Copy,
+  Download,
+  Pencil,
+  RefreshCw,
+  Sparkles,
+  Target,
+  TrendingUp
+} from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import {
   PLAN_KEYS,
   RAMP_WEIGHTS,
   SEASONAL_WEIGHTS,
+  buildPlanCsv,
   funnelCheck,
   monthPace,
   planProgress,
+  quarterlyBreakdown,
   quarterlyTotals,
+  rebalanceRemaining,
+  smartRiskAlerts,
   splitYear,
   sum,
-  yearActuals
+  yearActuals,
+  yearForecast,
+  yearOverYear
 } from '../../utils/yearPlan';
 import { normalizeGoals } from '../../utils/goals';
 import { dayOf } from '../../utils/reportPeriods';
 import { Badge, Button } from '../ui';
 import './activity-report.css';
+import './year-plan.css';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
+const compactNum = (n) => {
+  const v = Number(n) || 0;
+  if (Math.abs(v) >= 1_000_000) return `${(v / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(v) >= 1_000) return `${Math.round(v / 1_000)}K`;
+  return String(v);
+};
+
 const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTHS_SHORT_AR = ['ينا', 'فبر', 'مار', 'أبر', 'ماي', 'يون', 'يول', 'أغس', 'سبت', 'أكت', 'نوف', 'ديس'];
 const QUARTERS_AR = ['إجمالي الربع الأول (Q1)', 'إجمالي الربع الثاني (Q2)', 'إجمالي الربع الثالث (Q3)', 'إجمالي الربع الرابع (Q4)'];
 const QUARTERS_EN = ['Q1 Subtotal', 'Q2 Subtotal', 'Q3 Subtotal', 'Q4 Subtotal'];
 
-/** The year's target for each number, spread over its months, with quarterly subtotals, funnel math & live pace */
+const statusMeta = (status, L) => {
+  if (status === 'ahead') return { label: L('متقدم على الخطة', 'Ahead'), tone: 'success', cls: 'is-ahead' };
+  if (status === 'on_track') return { label: L('على المسار', 'On track'), tone: 'info', cls: '' };
+  if (status === 'at_risk') return { label: L('تحت الضغط', 'At risk'), tone: 'warning', cls: 'is-risk' };
+  if (status === 'critical') return { label: L('فجوة حرجة', 'Critical'), tone: 'danger', cls: 'is-critical' };
+  return { label: L('مستقبلي', 'Upcoming'), tone: 'neutral', cls: '' };
+};
+
+const quarterStatusMeta = (status, L) => {
+  if (status === 'met') return { label: L('مُحقق ✓', 'Met ✓'), tone: 'success', cls: 'is-ahead' };
+  if (status === 'on_pace') return { label: L('على الإيقاع', 'On pace'), tone: 'info', cls: '' };
+  if (status === 'behind') return { label: L('متأخر', 'Behind'), tone: 'danger', cls: 'is-critical' };
+  return { label: L('قادم', 'Future'), tone: 'neutral', cls: '' };
+};
+
+/** SVG horizontal gauge with actual fill + exact YTD expected pace tick (zero inline styles) */
+function GaugeBar({ pct = 0, expectedPct = 0, cls = '', showTick = false }) {
+  const fillW = Math.max(0, Math.min(100, Number(pct) || 0)) * 2;
+  const tickX = Math.max(2, Math.min(198, (Number(expectedPct) || 0) * 2));
+  return (
+    <svg className="yp-gauge-svg" viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true">
+      <rect className="yp-gauge-track" x="0" y="4" width="200" height="8" rx="4" />
+      <rect className={`yp-gauge-fill ${cls}`} x="0" y="4" width={fillW} height="8" rx="4" />
+      {showTick && expectedPct > 0 && expectedPct < 100 && (
+        <line className="yp-gauge-tick" x1={tickX} y1="1" x2={tickX} y2="15" />
+      )}
+    </svg>
+  );
+}
+
+/** Executive Dual-Mode SVG Chart: Monthly Grouped Bars OR Cumulative Trajectory + Forecast */
+function PlanChart({
+  mode,
+  monthsTarget,
+  monthsActual,
+  monthsPrev,
+  year,
+  thisYear,
+  curMonthIdx,
+  selectedMonth,
+  onSelectMonth,
+  forecast,
+  isAr,
+  now
+}) {
+  const W = 680;
+  const H = 220;
+  const padL = 44;
+  const padR = 16;
+  const padT = 18;
+  const padB = 30;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const step = plotW / 12;
+
+  const cumTarget = [];
+  const cumActual = [];
+  let ct = 0;
+  let ca = 0;
+  for (let i = 0; i < 12; i += 1) {
+    ct += Number(monthsTarget[i]) || 0;
+    ca += Number(monthsActual[i]) || 0;
+    cumTarget.push(ct);
+    cumActual.push(ca);
+  }
+
+  const lastActualIdx = year < thisYear ? 11 : year === thisYear ? curMonthIdx : -1;
+  const maxMonthly = Math.max(1, ...monthsTarget, ...monthsActual, ...monthsPrev);
+  const maxCum = Math.max(1, cumTarget[11] || 0, cumActual[11] || 0, forecast.projectedTotal || 0);
+  const maxVal = mode === 'cumulative' ? maxCum : maxMonthly;
+
+  const yOf = (v) => padT + plotH - (Math.max(0, Number(v) || 0) / maxVal) * plotH;
+  const xCenter = (i) => padL + i * step + step / 2;
+
+  const gridTicks = [0, 0.25, 0.5, 0.75, 1];
+
+  const targetPoly = cumTarget.map((v, i) => `${xCenter(i)},${yOf(v)}`).join(' ');
+  const actualPoly = lastActualIdx >= 0
+    ? cumActual.slice(0, lastActualIdx + 1).map((v, i) => `${xCenter(i)},${yOf(v)}`).join(' ')
+    : '';
+  const forecastLine = year === thisYear && lastActualIdx >= 0 && lastActualIdx < 11 && forecast.projectedTotal > 0
+    ? `${xCenter(lastActualIdx)},${yOf(cumActual[lastActualIdx])} ${xCenter(11)},${yOf(forecast.projectedTotal)}`
+    : '';
+
+  return (
+    <div className="yp-chart-wrap">
+      <svg className="yp-chart-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={isAr ? 'مخطط أداء الخطة السنوية' : 'Annual plan chart'}>
+        {/* Horizontal gridlines + Y labels */}
+        {gridTicks.map((ratio) => {
+          const y = padT + plotH * (1 - ratio);
+          return (
+            <g key={ratio}>
+              <line className="yp-chart-grid" x1={padL} y1={y} x2={W - padR} y2={y} />
+              <text className="yp-chart-axis-text" x={padL - 6} y={y + 4} textAnchor="end">
+                {compactNum(Math.round(maxVal * ratio))}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Monthly grouped bars mode */}
+        {mode === 'monthly' && monthsTarget.map((tVal, i) => {
+          const aVal = Number(monthsActual[i]) || 0;
+          const pVal = Number(monthsPrev[i]) || 0;
+          const pace = monthPace(tVal, aVal, year, i, now);
+          const cls = pace.status === 'met' ? 'is-met' : pace.status === 'behind' ? 'is-behind' : pace.status === 'future' ? 'is-future' : '';
+          const barW = Math.max(8, step * 0.28);
+          const cx = xCenter(i);
+          const tH = Math.max(0, plotH - (yOf(tVal) - padT));
+          const aH = Math.max(0, plotH - (yOf(aVal) - padT));
+          return (
+            <g key={i} onClick={() => onSelectMonth(i)}>
+              <rect
+                className={`yp-bar-hit ${selectedMonth === i ? 'is-selected' : ''}`}
+                x={padL + i * step + 2}
+                y={padT}
+                width={step - 4}
+                height={plotH}
+                rx="4"
+              />
+              <rect className="yp-bar-target" x={cx - barW - 1} y={yOf(tVal)} width={barW} height={tH} rx="3" />
+              <rect className={`yp-bar-actual ${cls}`} x={cx + 1} y={yOf(aVal)} width={barW} height={aH} rx="3" />
+              {pVal > 0 && <circle className="yp-dot-prev" cx={cx} cy={yOf(pVal)} r="3" />}
+            </g>
+          );
+        })}
+
+        {/* Cumulative trajectory mode */}
+        {mode === 'cumulative' && (
+          <g>
+            {monthsTarget.map((_, i) => (
+              <rect
+                key={i}
+                className={`yp-bar-hit ${selectedMonth === i ? 'is-selected' : ''}`}
+                x={padL + i * step + 2}
+                y={padT}
+                width={step - 4}
+                height={plotH}
+                rx="4"
+                onClick={() => onSelectMonth(i)}
+              />
+            ))}
+            <polyline className="yp-line-target" points={targetPoly} />
+            {forecastLine && <polyline className="yp-line-forecast" points={forecastLine} />}
+            {actualPoly && <polyline className="yp-line-actual" points={actualPoly} />}
+            {lastActualIdx >= 0 && cumActual.slice(0, lastActualIdx + 1).map((v, i) => {
+              const cls = v >= cumTarget[i] ? 'is-met' : 'is-behind';
+              return (
+                <circle
+                  key={i}
+                  className={`yp-dot-actual ${cls}`}
+                  cx={xCenter(i)}
+                  cy={yOf(v)}
+                  r={selectedMonth === i ? '5.5' : '4'}
+                  onClick={() => onSelectMonth(i)}
+                />
+              );
+            })}
+          </g>
+        )}
+
+        {/* X-axis month labels */}
+        {MONTHS_EN.map((mEn, i) => (
+          <text
+            key={mEn}
+            className={`yp-chart-axis-text ${year === thisYear && i === curMonthIdx ? 'is-now' : ''}`}
+            x={xCenter(i)}
+            y={H - 8}
+            textAnchor="middle"
+          >
+            {isAr ? MONTHS_SHORT_AR[i] : mEn}
+          </text>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+/** Executive Annual Plan & Live Forecast Suite */
 export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar', triggerToast }) {
   const isAr = lang !== 'en';
   const L = (ar, en) => (isAr ? ar : en);
@@ -32,11 +238,18 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
   const [now] = useState(() => Date.now());
   const thisYear = Number(dayOf(now).slice(0, 4));
   const curMonthIdx = Number(dayOf(now).slice(5, 7)) - 1;
+
   // In December the plan worth writing is next year's
   const [year, setYear] = useState(() => (dayOf(now).slice(5, 7) === '12' ? thisYear + 1 : thisYear));
   const [draft, setDraft] = useState(null);
   const [totals, setTotals] = useState({});
   const [saving, setSaving] = useState(false);
+
+  // Interactive UI controls
+  const [focusKey, setFocusKey] = useState('commission');
+  const [chartMode, setChartMode] = useState('monthly'); // 'monthly' | 'cumulative'
+  const [selectedMonth, setSelectedMonth] = useState(curMonthIdx);
+  const [quarterFilter, setQuarterFilter] = useState('all'); // 'all' | 0 | 1 | 2 | 3
 
   const actual = useMemo(() => yearActuals(leads, year), [leads, year]);
   const last = useMemo(() => yearActuals(leads, year - 1), [leads, year]);
@@ -44,8 +257,46 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
   const prevPlan = goals.team?.plan?.[year - 1] || {};
   const hasPrevPlan = PLAN_KEYS.some((k) => sum(prevPlan[k.id]) > 0);
 
-  // What the people's monthly goals add up to, to see the gap against the team's plan
-  const peopleMonthly = (key) => Object.values(goals.people || {}).reduce((a, p) => a + (p.buyer?.[key] || 0) + (p.seller?.[key] || 0), 0);
+  const peopleMonthlyMap = useMemo(() => {
+    const out = {};
+    for (const k of PLAN_KEYS) {
+      out[k.id] = k.id === 'viewings'
+        ? 0
+        : Object.values(goals.people || {}).reduce((a, p) => a + (p.buyer?.[k.id] || 0) + (p.seller?.[k.id] || 0), 0);
+    }
+    return out;
+  }, [goals.people]);
+
+  const shown = useMemo(() => PLAN_KEYS.filter((k) => draft || plan[k.id]), [draft, plan]);
+  const activeCols = draft ? PLAN_KEYS : shown;
+
+  const effectiveFocusKey = useMemo(() => {
+    if (activeCols.some((k) => k.id === focusKey)) return focusKey;
+    return activeCols[0]?.id || 'closed';
+  }, [activeCols, focusKey]);
+
+  const activeFocusMeta = PLAN_KEYS.find((k) => k.id === effectiveFocusKey) || PLAN_KEYS[0];
+
+  const forecasts = useMemo(
+    () => Object.fromEntries(PLAN_KEYS.map((k) => [k.id, yearForecast(plan[k.id] || [], actual[k.id] || [], year, now)])),
+    [plan, actual, year, now]
+  );
+
+  const yoyMap = useMemo(
+    () => Object.fromEntries(PLAN_KEYS.map((k) => [k.id, yearOverYear(actual[k.id] || [], last[k.id] || [], plan[k.id] || [], year, now)])),
+    [actual, last, plan, year, now]
+  );
+
+  const focusForecast = forecasts[effectiveFocusKey];
+  const focusQuarters = useMemo(
+    () => quarterlyBreakdown(plan[effectiveFocusKey] || [], actual[effectiveFocusKey] || [], year, now),
+    [plan, actual, effectiveFocusKey, year, now]
+  );
+
+  const diagnostics = useMemo(
+    () => (draft ? [] : smartRiskAlerts({ plan, actual, peopleMonthly: peopleMonthlyMap, year, now })),
+    [draft, plan, actual, peopleMonthlyMap, year, now]
+  );
 
   const funnel = useMemo(() => {
     const src = draft ? totals : Object.fromEntries(PLAN_KEYS.map((k) => [k.id, sum(plan[k.id])]));
@@ -79,9 +330,36 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
     setDraft((d) => ({ ...d, [id]: splitYear(totals[id], weights) }));
   };
 
+  const scaleTarget = (id, factor) => {
+    const cur = Number(totals[id]) || sum(draft?.[id]) || 0;
+    if (!cur) return;
+    const scaled = Math.round(cur * factor);
+    setTotals((t) => ({ ...t, [id]: String(scaled) }));
+    setDraft((d) => ({ ...d, [id]: splitYear(scaled, sum(d[id]) > 0 ? d[id] : null) }));
+  };
+
+  const applyCatchUpRebalance = (id) => {
+    const nextMonths = rebalanceRemaining(draft[id], actual[id], year, now);
+    setDraft((d) => ({ ...d, [id]: nextMonths }));
+    setTotals((t) => ({ ...t, [id]: String(sum(nextMonths)) }));
+    triggerToast?.(L('تم توزيع العجز تلقائياً على الشهور المتبقية', 'Deficit redistributed across remaining months'), 'info');
+  };
+
   const syncTotalToMonths = (id) => {
     const mSum = sum(draft?.[id]);
     setTotals((t) => ({ ...t, [id]: mSum ? String(mSum) : '' }));
+  };
+
+  const exportCsv = () => {
+    const csv = buildPlanCsv(plan, actual, year, lang);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `1line-year-plan-${year}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    triggerToast?.(L(`تم تصدير خطة ${year} بصيغة CSV`, `Exported ${year} plan CSV`), 'success');
   };
 
   const submit = async () => {
@@ -101,61 +379,114 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
     const ok = await save(next, me?.uid);
     setSaving(false);
     triggerToast?.(
-      ok ? L(`اتحفظت خطة ${year}`, `${year} plan saved`) : L('الخطة ماتحفظتش. حدّث الصفحة وجرّب تاني (أو محتاج صلاحية مدير مبيعات).', 'Not saved'),
+      ok ? L(`تم حفظ خطة ${year} بنجاح`, `${year} plan saved`) : L('تعذّر حفظ الخطة. حدّث الصفحة وجرّب مرة أخرى.', 'Not saved'),
       ok ? 'success' : 'error'
     );
     if (ok) setDraft(null);
   };
 
-  const shown = PLAN_KEYS.filter((k) => draft || plan[k.id]);
-  const activeCols = draft ? PLAN_KEYS : shown;
+  const overallStatus = (() => {
+    if (!shown.length) return null;
+    const statuses = shown.map((k) => forecasts[k.id].status);
+    if (statuses.includes('critical')) return statusMeta('critical', L);
+    if (statuses.includes('at_risk')) return statusMeta('at_risk', L);
+    if (statuses.every((s) => s === 'ahead')) return statusMeta('ahead', L);
+    if (statuses.every((s) => s === 'future')) return statusMeta('future', L);
+    return statusMeta('on_track', L);
+  })();
+
+  const yearElapsedPct = year < thisYear ? 100 : year > thisYear ? 0 : Math.round((focusForecast.elapsedMonths / 12) * 100);
+  const inspectedTarget = Number(plan[effectiveFocusKey]?.[selectedMonth]) || 0;
+  const inspectedActual = Number(actual[effectiveFocusKey]?.[selectedMonth]) || 0;
+  const inspectedPrev = Number(last[effectiveFocusKey]?.[selectedMonth]) || 0;
+  const inspectedPace = monthPace(inspectedTarget, inspectedActual, year, selectedMonth, now);
+
+  const visibleQuarters = quarterFilter === 'all' ? [0, 1, 2, 3] : [Number(quarterFilter)];
 
   return (
-    <section className="xs-card" aria-label={L('خطة السنة', 'Year plan')}>
-      <div className="ar-head">
-        <div className="yp-actions">
-          <h3><CalendarRange size={18} aria-hidden="true" /> {L('خطة سنة', 'Plan for')} {year}</h3>
-          {draft && <Badge tone="warning">{L('تعديلات غير محفوظة', 'Unsaved draft')}</Badge>}
+    <section className="yp-shell" aria-label={L('خطة السنة', 'Year plan')}>
+      {/* ── Executive Command Bar ── */}
+      <header className="yp-hero">
+        <div className="yp-hero__title">
+          <div className="yp-hero__title-row">
+            <h3>
+              <CalendarRange size={20} aria-hidden="true" />
+              {L(`خطة سنة ${year}`, `${year} Annual Plan`)}
+            </h3>
+            {draft && <Badge tone="warning">{L('تعديلات غير محفوظة', 'Unsaved draft')}</Badge>}
+            {!draft && overallStatus && <Badge tone={overallStatus.tone}>{overallStatus.label}</Badge>}
+          </div>
+          <p className="yp-hero__meta">
+            {year === thisYear
+              ? L(`انقضى ${yearElapsedPct}% من السنة · متبقي ${Math.ceil(focusForecast.remainingMonths)} شهر`, `${yearElapsedPct}% of year elapsed · ${Math.ceil(focusForecast.remainingMonths)} mo left`)
+              : year < thisYear
+                ? L(`أرشيف أداء سنة ${year} بالكامل`, `Completed ${year} performance archive`)
+                : L(`تخطيط استراتيجي لسنة ${year}`, `Strategic plan for ${year}`)}
+          </p>
         </div>
-        <div className="ar-head">
-          <div className="tk-view-mode" role="group" aria-label={L('السنة', 'Year')}>
-            {[thisYear, thisYear + 1].map((y) => (
-              <button key={y} type="button" className={year === y ? 'is-active' : ''} aria-pressed={year === y} onClick={() => { setYear(y); setDraft(null); }}>
+
+        <div className="yp-hero__controls">
+          <div className="yp-seg" role="group" aria-label={L('السنة', 'Year')}>
+            {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
+              <button
+                key={y}
+                type="button"
+                className={`yp-seg__btn ${year === y ? 'is-active' : ''}`}
+                aria-pressed={year === y}
+                onClick={() => { setYear(y); setDraft(null); }}
+              >
                 {y}
               </button>
             ))}
           </div>
-          {canManage && !draft && (
-            <Button size="sm" variant="secondary" icon={<Pencil size={15} aria-hidden="true" />} onClick={edit}>
-              {shown.length ? L('تعديل الخطة', 'Edit') : L('حط مستهدف السنة', 'Set the year')}
+
+          {!draft && shown.length > 0 && (
+            <Button size="sm" variant="ghost" icon={<Download size={15} aria-hidden="true" />} onClick={exportCsv}>
+              {L('تصدير CSV', 'Export CSV')}
             </Button>
           )}
+
+          {canManage && !draft && (
+            <Button size="sm" variant="primary" icon={<Pencil size={15} aria-hidden="true" />} onClick={edit}>
+              {shown.length ? L('تعديل الخطة', 'Edit plan') : L('إعداد خطة السنة', 'Create plan')}
+            </Button>
+          )}
+
           {draft && hasPrevPlan && (
             <Button size="sm" variant="ghost" icon={<Copy size={14} aria-hidden="true" />} onClick={copyPrevPlan}>
               {L(`نسخ خطة ${year - 1}`, `Copy ${year - 1}`)}
             </Button>
           )}
         </div>
-      </div>
+      </header>
 
+      {/* ── Empty State ── */}
       {!draft && !shown.length && (
-        <p className="ar-small">
-          {L('لسه مفيش خطة للسنة دي. اكتب مستهدف السنة ووزّعه على الشهور لمتابعة الإنجاز والإيقاع.', 'No plan for this year yet.')}
-        </p>
+        <div className="yp-empty">
+          <Target size={32} aria-hidden="true" />
+          <h4>{L(`لا توجد خطة مسجلة لسنة ${year} حتى الآن`, `No annual plan for ${year} yet`)}</h4>
+          <p>{L('حدد مستهدفات الصفقات والعمولات والمعاينات ووزّعها موسمياً أو تصاعدياً لتفعيل التنبؤ التلقائي ومؤشرات الإيقاع اليومي.', 'Set annual deals, commission, and viewing targets to unlock live pacing, forecasts, and quarterly diagnostics.')}</p>
+          {canManage && (
+            <Button variant="primary" icon={<Pencil size={15} aria-hidden="true" />} onClick={edit}>
+              {L(`ابدأ خطة ${year}`, `Build ${year} plan`)}
+            </Button>
+          )}
+        </div>
       )}
 
+      {/* ── Edit Mode: Smart Target Builder & Reconciler ── */}
       {draft && (
         <>
-          <div className="yp-summary">
+          <div className="yp-edit-grid">
             {PLAN_KEYS.map((k) => {
               const targetVal = Number(totals[k.id]) || 0;
               const monthsSum = sum(draft[k.id]);
               const diff = monthsSum - targetVal;
               const matched = targetVal === monthsSum;
               return (
-                <div key={k.id} className="ar-person">
-                  <label className="ar-field">
-                    {L(`مستهدف السنة: ${k.ar}`, `Year: ${k.en}`)}
+                <div key={k.id} className="yp-edit-card">
+                  <label className="yp-edit-card__field">
+                    {L(`مستهدف السنة: ${k.ar}`, `Annual target: ${k.en}`)}
                     <input
                       inputMode="numeric"
                       placeholder="0"
@@ -163,6 +494,7 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
                       onChange={(e) => setTotals((t) => ({ ...t, [k.id]: e.target.value.replace(/\D/g, '') }))}
                     />
                   </label>
+
                   <div className="yp-actions">
                     <Button size="sm" variant="secondary" onClick={() => spread(k.id, 'equal')}>{L('بالتساوي', 'Equal')}</Button>
                     <Button size="sm" variant="ghost" onClick={() => spread(k.id, 'seasonal')}>{L('موسمي', 'Seasonal')}</Button>
@@ -170,7 +502,15 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
                     {sum(last[k.id]) >= 12 && (
                       <Button size="sm" variant="ghost" onClick={() => spread(k.id, 'last')}>{L(`زي ${year - 1}`, `Like ${year - 1}`)}</Button>
                     )}
+                    <Button size="sm" variant="ghost" onClick={() => scaleTarget(k.id, 1.1)}>+10%</Button>
+                    <Button size="sm" variant="ghost" onClick={() => scaleTarget(k.id, 1.2)}>+20%</Button>
+                    {year === thisYear && curMonthIdx > 0 && (
+                      <Button size="sm" variant="ghost" icon={<RefreshCw size={13} aria-hidden="true" />} onClick={() => applyCatchUpRebalance(k.id)}>
+                        {L('توزيع العجز على المتبقي', 'Rebalance remaining')}
+                      </Button>
+                    )}
                   </div>
+
                   <div className="yp-reconcile">
                     <span className="ar-small">{L(`مجموع الشهور: ${num(monthsSum)}`, `Months sum: ${num(monthsSum)}`)}</span>
                     {targetVal > 0 && (
@@ -183,6 +523,7 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
                       </span>
                     )}
                   </div>
+
                   {!matched && monthsSum > 0 && (
                     <Button size="xs" variant="ghost" onClick={() => syncTotalToMonths(k.id)}>
                       {L(`اضبط السنوي إلى ${num(monthsSum)}`, `Set year to ${num(monthsSum)}`)}
@@ -196,7 +537,7 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
           {(funnel.neededLeads > 0 || funnel.warnings.length > 0) && (
             <div className="yp-funnel" role="region" aria-label={L('فحص منطق الخطة', 'Funnel math check')}>
               <div className="yp-funnel__row">
-                <Sparkles size={15} aria-hidden="true" />
+                <Sparkles size={16} aria-hidden="true" />
                 <span>
                   {L(
                     `قمع التحويل التقديري: تحتاج ~${num(funnel.neededLeads)} عميل جديد في السنة (~${num(funnel.neededLeadsPerMonth)}/شهر) لتحقيق ${num(totals.viewings || funnel.recommendedViewings)} معاينة.`,
@@ -218,139 +559,348 @@ export default function YearPlan({ leads = [], me, canManage = false, lang = 'ar
         </>
       )}
 
+      {/* ── View Mode: Executive KPI Telemetry Cards ── */}
       {!draft && shown.length > 0 && (
-        <div className="yp-summary">
-          {shown.map((k) => {
-            const p = planProgress(plan[k.id], actual[k.id], year, now);
-            const pct = p.target ? Math.round((p.done / p.target) * 100) : 0;
-            const month = p.current >= 0 && p.current < 12 ? p.current : 0;
-            const curPace = year === thisYear && curMonthIdx >= 0 && curMonthIdx < 12
-              ? monthPace(plan[k.id][curMonthIdx], actual[k.id][curMonthIdx], year, curMonthIdx, now)
-              : null;
-            const team = k.id === 'viewings' ? 0 : peopleMonthly(k.id);
-            const barClass = `yp-prog ${pct >= 100 ? 'is-done' : p.dueSoFar > p.doneSoFar ? 'is-behind' : ''}`;
+        <>
+          <div className="yp-kpi-grid">
+            {shown.map((k) => {
+              const fc = forecasts[k.id];
+              const yoy = yoyMap[k.id];
+              const p = planProgress(plan[k.id], actual[k.id], year, now);
+              const meta = statusMeta(fc.status, L);
+              const expectedPct = fc.target > 0 ? Math.round((fc.expectedYtd / fc.target) * 100) : 0;
+              const curPace = year === thisYear && curMonthIdx >= 0 && curMonthIdx < 12
+                ? monthPace(plan[k.id][curMonthIdx], actual[k.id][curMonthIdx], year, curMonthIdx, now)
+                : null;
+              const selected = effectiveFocusKey === k.id;
 
-            return (
-              <div key={k.id} className="ar-person">
-                <header>
-                  <strong>{isAr ? k.ar : k.en}</strong>
-                  <span>{num(p.done)} / {num(p.target)} ({pct}%)</span>
-                </header>
-                <progress className={barClass} value={Math.min(pct, 100)} max={100} />
-                <p className="ar-small">
-                  {L(`باقي ${num(p.left)} على ${p.monthsLeft} شهر = ${num(p.perMonth)}/شهر`, `${num(p.left)} left, ${num(p.perMonth)}/mo`)}
-                  {p.dueSoFar > p.doneSoFar && (
-                    <span className="yp-short">{L(` · متأخرين ${num(p.dueSoFar - p.doneSoFar)} عن الشهور السابقة`, ` · ${num(p.dueSoFar - p.doneSoFar)} behind`)}</span>
-                  )}
-                </p>
-                {curPace && curPace.dailyNeeded > 0 && (
-                  <p className="ar-small">
-                    {L(`الشهر الحالي: مطلوب ${num(curPace.dailyNeeded)} في اليوم`, `This month: ${num(curPace.dailyNeeded)}/day needed`)}
-                    {' · '}
-                    <span className={curPace.status === 'behind' ? 'yp-short' : 'yp-pace'}>
-                      {curPace.status === 'behind' ? L('متأخر عن إيقاع اليوم', 'Behind daily pace') : L('على المسار', 'On pace')}
-                    </span>
-                  </p>
-                )}
-                {team > 0 && team < plan[k.id][month] && (
-                  <p className="ar-small yp-short">
-                    {L(`أهداف البياعين الشهرية (${num(team)}) أقل من خطة الشهر (${num(plan[k.id][month])})`, `Sellers' monthly goals (${num(team)}) are below plan (${num(plan[k.id][month])})`)}
-                  </p>
+              return (
+                <button
+                  key={k.id}
+                  type="button"
+                  className={`yp-kpi-card ${selected ? 'is-selected' : ''}`}
+                  aria-pressed={selected}
+                  onClick={() => setFocusKey(k.id)}
+                >
+                  <div className="yp-kpi-card__top">
+                    <span className="yp-kpi-card__label">{isAr ? k.ar : k.en}</span>
+                    <Badge tone={meta.tone}>{meta.label}</Badge>
+                  </div>
+
+                  <div className="yp-kpi-card__figures">
+                    <div>
+                      <span className="yp-kpi-card__done">{num(fc.done)}</span>
+                      <span className="yp-kpi-card__target"> / {num(fc.target)}</span>
+                    </div>
+                    <span className={`yp-kpi-card__pct ${meta.cls}`}>{fc.pct}%</span>
+                  </div>
+
+                  <GaugeBar pct={fc.pct} expectedPct={expectedPct} cls={meta.cls} showTick={year === thisYear} />
+
+                  <div className="yp-kpi-metrics">
+                    <div className="yp-kpi-metric">
+                      <span className="yp-kpi-metric__k">{L('التوقع بنهاية السنة', 'Year-end forecast')}</span>
+                      <span className={`yp-kpi-metric__v ${fc.projectedPct >= 100 ? 'is-good' : fc.projectedPct >= 85 ? 'is-warn' : 'is-bad'}`}>
+                        {year > thisYear ? '—' : `${num(fc.projectedTotal)} (${fc.projectedPct}%)`}
+                      </span>
+                    </div>
+
+                    <div className="yp-kpi-metric">
+                      <span className="yp-kpi-metric__k">{L('المطلوب للمتبقي', 'Needed / month')}</span>
+                      <span className="yp-kpi-metric__v">
+                        {p.monthsLeft > 0 ? `${num(p.perMonth)}/${L('شهر', 'mo')}` : L('مكتمل', 'Done')}
+                        {fc.accelerationPct > 0 && year === thisYear ? ` (+${fc.accelerationPct}%)` : ''}
+                      </span>
+                    </div>
+
+                    {curPace && (
+                      <div className="yp-kpi-metric">
+                        <span className="yp-kpi-metric__k">{L('معدل اليوم المطلوب', 'Daily target (now)')}</span>
+                        <span className={`yp-kpi-metric__v ${curPace.status === 'behind' ? 'is-bad' : 'is-good'}`}>
+                          {curPace.dailyNeeded > 0 ? `${num(curPace.dailyNeeded)}/${L('يوم', 'day')}` : L('مُحقق ✓', 'Hit ✓')}
+                        </span>
+                      </div>
+                    )}
+
+                    {yoy.yoyPct !== null && (
+                      <div className="yp-kpi-metric">
+                        <span className="yp-kpi-metric__k">{L(`مقارنة بـ ${year - 1}`, `vs ${year - 1} YTD`)}</span>
+                        <span className={`yp-kpi-metric__v ${yoy.yoyPct >= 0 ? 'is-good' : 'is-bad'}`}>
+                          {yoy.yoyPct >= 0 ? `+${yoy.yoyPct}%` : `${yoy.yoyPct}%`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── Interactive Analytics Chart + Quarterly Scorecard ── */}
+          <div className="yp-analytics-grid">
+            <div className="yp-panel">
+              <div className="yp-panel__head">
+                <h4 className="yp-panel__title">
+                  {chartMode === 'monthly' ? <BarChart3 size={18} aria-hidden="true" /> : <TrendingUp size={18} aria-hidden="true" />}
+                  {L(`تحليل ${activeFocusMeta.ar}`, `${activeFocusMeta.en} Analytics`)}
+                </h4>
+                <div className="yp-seg" role="group" aria-label={L('نوع الرسم', 'Chart mode')}>
+                  <button
+                    type="button"
+                    className={`yp-seg__btn ${chartMode === 'monthly' ? 'is-active' : ''}`}
+                    onClick={() => setChartMode('monthly')}
+                  >
+                    {L('شهري', 'Monthly')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`yp-seg__btn ${chartMode === 'cumulative' ? 'is-active' : ''}`}
+                    onClick={() => setChartMode('cumulative')}
+                  >
+                    {L('منحنى تراكمي', 'Cumulative')}
+                  </button>
+                </div>
+              </div>
+
+              <div className="yp-legend">
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--target" /> {L('المستهدف', 'Target')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--met" /> {L('مُحقق', 'Met')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--actual" /> {L('على المسار', 'On pace')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--behind" /> {L('متأخر', 'Behind')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--forecast" /> {chartMode === 'cumulative' ? L('التوقع السنوي', 'Forecast') : L(`أداء ${year - 1}`, `${year - 1} actual`)}</span>
+              </div>
+
+              <PlanChart
+                mode={chartMode}
+                monthsTarget={plan[effectiveFocusKey] || Array(12).fill(0)}
+                monthsActual={actual[effectiveFocusKey] || Array(12).fill(0)}
+                monthsPrev={last[effectiveFocusKey] || Array(12).fill(0)}
+                year={year}
+                thisYear={thisYear}
+                curMonthIdx={curMonthIdx}
+                selectedMonth={selectedMonth}
+                onSelectMonth={setSelectedMonth}
+                forecast={focusForecast}
+                isAr={isAr}
+                now={now}
+              />
+
+              <div className="yp-inspector">
+                <span className="yp-inspector__title">
+                  {isAr ? MONTHS_AR[selectedMonth] : MONTHS_EN[selectedMonth]} {year}
+                  {year === thisYear && selectedMonth === curMonthIdx && <Badge tone="accent">{L('الشهر الحالي', 'Current')}</Badge>}
+                </span>
+                <div className="yp-inspector__stats">
+                  <span>{L('المستهدف:', 'Target:')} <b>{num(inspectedTarget)}</b></span>
+                  <span>{L('الفعلي:', 'Actual:')} <b>{num(inspectedActual)}</b></span>
+                  <span>{L('التحقيق:', 'Attainment:')} <b>{inspectedPace.pct}%</b></span>
+                  <span>
+                    {L('الفارق:', 'Variance:')}{' '}
+                    <b className={inspectedPace.variance >= 0 ? 'yp-met' : 'yp-short'}>
+                      {inspectedPace.variance >= 0 ? `+${num(inspectedPace.variance)}` : num(inspectedPace.variance)}
+                    </b>
+                  </span>
+                  {inspectedPrev > 0 && <span>{L(`${year - 1}:`, `${year - 1}:`)} <b>{num(inspectedPrev)}</b></span>}
+                </div>
+              </div>
+            </div>
+
+            {/* Quarterly Scorecard */}
+            <div className="yp-panel">
+              <div className="yp-panel__head">
+                <h4 className="yp-panel__title">{L('بطاقة الأرباع (Q1–Q4)', 'Quarterly Scorecard')}</h4>
+                <Badge tone="neutral">{isAr ? activeFocusMeta.ar : activeFocusMeta.en}</Badge>
+              </div>
+              <div className="yp-q-list">
+                {focusQuarters.map((q) => {
+                  const qMeta = quarterStatusMeta(q.status, L);
+                  const isCurQ = year === thisYear && Math.floor(curMonthIdx / 3) === q.q;
+                  return (
+                    <div key={q.code} className={`yp-q-card ${isCurQ ? 'is-current' : ''}`}>
+                      <div className="yp-q-card__head">
+                        <span className="yp-q-card__code">{q.code} <span className="yp-q-card__share">({q.shareOfYear}% {L('من السنة', 'of yr')})</span></span>
+                        <Badge tone={qMeta.tone}>{qMeta.label}</Badge>
+                      </div>
+                      <div className="yp-q-card__vals">
+                        <strong>{num(q.actual)} / {num(q.target)}</strong>
+                        <span>{q.pct}%</span>
+                      </div>
+                      <GaugeBar pct={q.pct} cls={qMeta.cls} />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* ── Smart Diagnostics & Funnel Intelligence ── */}
+          {(diagnostics.length > 0 || funnel.neededLeads > 0) && (
+            <div className="yp-panel" role="region" aria-label={L('تشخيص الخطة والإنذارات المبكرة', 'Plan diagnostics')}>
+              <div className="yp-panel__head">
+                <h4 className="yp-panel__title">
+                  <Sparkles size={17} aria-hidden="true" />
+                  {L('الرادار التنفيذي وتشخيص الخطة', 'Executive Radar & Diagnostics')}
+                </h4>
+                {funnel.impliedAvgCommission > 0 && (
+                  <Badge tone="info">{L(`متوسط العمولة المستهدف/صفقة: ${num(funnel.impliedAvgCommission)} ج.م`, `Implied avg comm/deal: ${num(funnel.impliedAvgCommission)}`)}</Badge>
                 )}
               </div>
-            );
-          })}
-        </div>
+
+              <div className="yp-diag-list">
+                {diagnostics.map((d) => (
+                  <div key={d.id} className={`yp-diag-item is-${d.severity}`}>
+                    {d.severity === 'success' ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertTriangle size={16} aria-hidden="true" />}
+                    <span>{isAr ? d.ar : d.en}</span>
+                  </div>
+                ))}
+                {funnel.neededLeads > 0 && (
+                  <div className="yp-diag-item is-info">
+                    <Sparkles size={16} aria-hidden="true" />
+                    <span>
+                      {L(
+                        `معادلة القمع السنوية: لتحقيق الخطة تحتاج تدفق ~${num(funnel.neededLeads)} عميل جديد سنوياً (~${num(funnel.neededLeadsPerMonth)} عميل/شهر).`,
+                        `Funnel requirement: ~${num(funnel.neededLeads)} new leads/year (~${num(funnel.neededLeadsPerMonth)}/month) to hit targets.`
+                      )}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
+      {/* ── Precision Monthly Matrix ── */}
       {(draft || shown.length > 0) && (
-        <div className="yp-scroll">
-          <table className="yp-table">
-            <thead>
-              <tr>
-                <th scope="col">{L('الشهر', 'Month')}</th>
-                {activeCols.map((k) => <th key={k.id} scope="col">{isAr ? k.ar : k.en}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {[0, 1, 2, 3].map((q) => {
-                const start = q * 3;
-                const qIndices = [start, start + 1, start + 2];
-                return (
-                  <Fragment key={q}>
-                    {qIndices.map((i) => {
-                      const name = MONTHS_AR[i];
-                      const current = year === thisYear && i === curMonthIdx;
-                      const past = year < thisYear || (year === thisYear && i < curMonthIdx);
-                      return (
-                        <tr key={name} className={current ? 'is-now' : ''}>
-                          <th scope="row">
-                            {isAr ? name : MONTHS_EN[i]}
-                            {current && <Badge tone="accent">{L('الحالي', 'Now')}</Badge>}
-                          </th>
-                          {activeCols.map((k) => {
-                            if (draft) {
+        <div className="yp-panel">
+          <div className="yp-matrix-head">
+            <h4 className="yp-panel__title">{L('الجدول التفصيلي الشهري والربعي', 'Monthly & Quarterly Matrix')}</h4>
+            {!draft && (
+              <div className="yp-seg" role="group" aria-label={L('تصفية الربع', 'Quarter filter')}>
+                {['all', 0, 1, 2, 3].map((q) => (
+                  <button
+                    key={String(q)}
+                    type="button"
+                    className={`yp-seg__btn ${quarterFilter === q ? 'is-active' : ''}`}
+                    onClick={() => setQuarterFilter(q)}
+                  >
+                    {q === 'all' ? L('الكل', 'All') : `Q${q + 1}`}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="yp-scroll">
+            <table className="yp-matrix-table">
+              <thead>
+                <tr>
+                  <th scope="col">{L('الشهر', 'Month')}</th>
+                  {activeCols.map((k) => <th key={k.id} scope="col">{isAr ? k.ar : k.en}</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {(draft ? [0, 1, 2, 3] : visibleQuarters).map((q) => {
+                  const start = q * 3;
+                  const qIndices = [start, start + 1, start + 2];
+                  return (
+                    <Fragment key={q}>
+                      {qIndices.map((i) => {
+                        const name = MONTHS_AR[i];
+                        const current = year === thisYear && i === curMonthIdx;
+                        const past = year < thisYear || (year === thisYear && i < curMonthIdx);
+                        return (
+                          <tr key={name} className={current ? 'is-now' : ''}>
+                            <th scope="row">
+                              <span className="yp-month-tag">
+                                {isAr ? name : MONTHS_EN[i]}
+                                {current && <Badge tone="accent">{L('الحالي', 'Now')}</Badge>}
+                              </span>
+                            </th>
+                            {activeCols.map((k) => {
+                              if (draft) {
+                                return (
+                                  <td key={k.id}>
+                                    <input
+                                      inputMode="numeric"
+                                      aria-label={`${k.ar} ${name}`}
+                                      value={draft[k.id][i] || ''}
+                                      placeholder="0"
+                                      onChange={(e) => setDraft((d) => ({
+                                        ...d,
+                                        [k.id]: d[k.id].map((v, j) => (j === i ? Number(e.target.value.replace(/\D/g, '')) : v))
+                                      }))}
+                                    />
+                                  </td>
+                                );
+                              }
+                              const target = plan[k.id][i] || 0;
+                              const act = actual[k.id][i] || 0;
+                              const pace = monthPace(target, act, year, i, now);
+                              const cls = past || current
+                                ? (pace.status === 'met' ? 'is-met' : pace.status === 'behind' ? 'is-behind' : 'is-pace')
+                                : '';
                               return (
                                 <td key={k.id}>
-                                  <input
-                                    inputMode="numeric"
-                                    aria-label={`${k.ar} ${name}`}
-                                    value={draft[k.id][i] || ''}
-                                    placeholder="0"
-                                    onChange={(e) => setDraft((d) => ({ ...d, [k.id]: d[k.id].map((v, j) => (j === i ? Number(e.target.value.replace(/\D/g, '')) : v)) }))}
-                                  />
+                                  <div className="yp-cell-stack">
+                                    <span className={`yp-cell-main ${cls}`}>
+                                      {past || current ? `${num(act)} / ` : ''}{num(target)}
+                                    </span>
+                                    {(past || current) && target > 0 && (
+                                      <span className="yp-cell-meta">
+                                        {pace.pct}% ({pace.variance >= 0 ? `+${num(pace.variance)}` : num(pace.variance)})
+                                      </span>
+                                    )}
+                                  </div>
                                 </td>
                               );
-                            }
-                            const target = plan[k.id][i] || 0;
-                            const act = actual[k.id][i] || 0;
-                            const pace = monthPace(target, act, year, i, now);
-                            const cls = past || current ? (pace.status === 'met' ? 'yp-met' : pace.status === 'behind' ? 'yp-short' : 'yp-pace') : '';
-                            return (
-                              <td key={k.id}>
-                                <div className="yp-cell">
-                                  <span className={cls}>
-                                    {past || current ? `${num(act)} / ` : ''}{num(target)}
-                                  </span>
-                                  {(past || current) && target > 0 && (
-                                    <span className="yp-cell__sub">
-                                      {pace.pct}% ({pace.variance >= 0 ? `+${num(pace.variance)}` : num(pace.variance)})
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      );
-                    })}
-                    <tr className="is-quarter">
-                      <th scope="row">{isAr ? QUARTERS_AR[q] : QUARTERS_EN[q]}</th>
-                      {activeCols.map((k) => {
-                        const qTarget = quarterlyTotals(draft ? draft[k.id] : plan[k.id])[q];
-                        const qActual = quarterlyTotals(actual[k.id])[q];
-                        const qPct = qTarget > 0 ? Math.round((qActual / qTarget) * 100) : 0;
-                        return (
-                          <td key={k.id}>
-                            {draft ? num(qTarget) : `${num(qActual)} / ${num(qTarget)} (${qPct}%)`}
-                          </td>
+                            })}
+                          </tr>
                         );
                       })}
-                    </tr>
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      <tr className="is-quarter">
+                        <th scope="row">{isAr ? QUARTERS_AR[q] : QUARTERS_EN[q]}</th>
+                        {activeCols.map((k) => {
+                          const qTarget = quarterlyTotals(draft ? draft[k.id] : plan[k.id])[q];
+                          const qActual = quarterlyTotals(actual[k.id])[q];
+                          const qPct = qTarget > 0 ? Math.round((qActual / qTarget) * 100) : 0;
+                          return (
+                            <td key={k.id}>
+                              {draft ? num(qTarget) : `${num(qActual)} / ${num(qTarget)} (${qPct}%)`}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    </Fragment>
+                  );
+                })}
+                <tr className="is-grand">
+                  <th scope="row">{L(`الإجمالي السنوي (${year})`, `${year} Annual Total`)}</th>
+                  {activeCols.map((k) => {
+                    const yTarget = sum(draft ? draft[k.id] : plan[k.id]);
+                    const yActual = sum(actual[k.id]);
+                    const yPct = yTarget > 0 ? Math.round((yActual / yTarget) * 100) : 0;
+                    return (
+                      <td key={k.id}>
+                        {draft ? num(yTarget) : `${num(yActual)} / ${num(yTarget)} (${yPct}%)`}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
-      {draft && (
-        <div className="yp-footer-actions">
-          <Button icon={<Check size={16} aria-hidden="true" />} disabled={saving} onClick={submit}>
-            {saving ? L('بيحفظ…', 'Saving…') : L('حفظ الخطة', 'Save the plan')}
-          </Button>
-          <Button variant="ghost" disabled={saving} onClick={() => setDraft(null)}>{L('إلغاء', 'Cancel')}</Button>
+          {draft && (
+            <div className="yp-footer-actions">
+              <Button icon={<Check size={16} aria-hidden="true" />} disabled={saving} onClick={submit}>
+                {saving ? L('جاري الحفظ…', 'Saving…') : L('حفظ الخطة', 'Save plan')}
+              </Button>
+              <Button variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+                {L('إلغاء', 'Cancel')}
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </section>

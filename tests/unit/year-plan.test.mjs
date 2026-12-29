@@ -58,3 +58,94 @@ test('funnelCheck flags illogical targets and estimates required leads', () => {
   assert.equal(ok.neededLeads, 144);
   assert.equal(ok.neededLeadsPerMonth, 12);
 });
+
+import {
+  yearForecast,
+  yearOverYear,
+  quarterlyBreakdown,
+  rebalanceRemaining,
+  smartRiskAlerts,
+  buildPlanCsv
+} from '../../src/utils/yearPlan.js';
+
+test('yearForecast computes seasonality-aware projection, YTD pace, and required acceleration', () => {
+  const now = Date.parse('2027-07-01T10:00:00Z'); // start of July (~6 months elapsed)
+  const months = Array(12).fill(10); // 120 annual
+  const onTrackActual = [10, 10, 10, 10, 10, 10, 0, 0, 0, 0, 0, 0]; // 60 done
+  const fcOk = yearForecast(months, onTrackActual, 2027, now);
+  assert.equal(fcOk.status, 'on_track');
+  assert.equal(fcOk.done, 60);
+  assert.ok(fcOk.projectedTotal >= 115 && fcOk.projectedTotal <= 125);
+
+  const behindActual = [4, 4, 4, 4, 4, 4, 0, 0, 0, 0, 0, 0]; // 24 done out of ~60 expected
+  const fcBad = yearForecast(months, behindActual, 2027, now);
+  assert.equal(fcBad.status, 'critical');
+  assert.ok(fcBad.projectedGap < 0);
+  assert.ok(fcBad.accelerationPct > 100);
+
+  const fcFuture = yearForecast(months, Array(12).fill(0), 2028, now);
+  assert.equal(fcFuture.status, 'future');
+  assert.equal(fcFuture.requiredMonthlyRate, 10);
+});
+
+test('yearOverYear compares exact YTD window and full-year plan against prior year', () => {
+  const now = Date.parse('2027-03-20T10:00:00Z');
+  const cur = [12, 14, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0]; // YTD = 36
+  const prev = [10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10]; // YTD = 30, full = 120
+  const plan = Array(12).fill(15); // 180
+  const yoy = yearOverYear(cur, prev, plan, 2027, now);
+  assert.equal(yoy.curYtd, 36);
+  assert.equal(yoy.prevYtd, 30);
+  assert.equal(yoy.yoyDelta, 6);
+  assert.equal(yoy.yoyPct, 20);
+  assert.equal(yoy.planVsPrevPct, 50);
+});
+
+test('quarterlyBreakdown computes shareOfYear, variance, and quarter status accurately', () => {
+  const now = Date.parse('2027-05-15T10:00:00Z'); // mid Q2
+  const months = [10, 10, 10, 10, 10, 10, 10, 10, 10, 20, 20, 20]; // 150 total, Q4 = 60 (40%)
+  const actual = [10, 10, 10, 10, 5, 0, 0, 0, 0, 0, 0, 0];
+  const qs = quarterlyBreakdown(months, actual, 2027, now);
+  assert.equal(qs.length, 4);
+  assert.equal(qs[0].status, 'met');
+  assert.equal(qs[1].status, 'on_pace');
+  assert.equal(qs[2].status, 'future');
+  assert.equal(qs[3].shareOfYear, 40);
+});
+
+test('rebalanceRemaining locks past months to actuals and preserves annual total across remaining months', () => {
+  const now = Date.parse('2027-04-05T10:00:00Z'); // curMonth = 3 (April); Jan-Mar finished
+  const months = Array(12).fill(10); // 120
+  const actual = [5, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]; // 12 achieved in Q1, 108 left for 9 months = 12/mo
+  const rebalanced = rebalanceRemaining(months, actual, 2027, now);
+  assert.deepEqual(rebalanced.slice(0, 3), [5, 5, 2]);
+  assert.equal(sum(rebalanced), 120);
+  assert.deepEqual(rebalanced.slice(3), Array(9).fill(12));
+});
+
+test('smartRiskAlerts detects pace risk, Q4 concentration, team quota gap, and conversion drift', () => {
+  const now = Date.parse('2027-06-15T10:00:00Z');
+  const plan = {
+    closed: [2, 2, 2, 2, 2, 2, 2, 2, 2, 8, 8, 8], // Q4 = 24/42 = 57%
+    viewings: [8, 8, 8, 8, 8, 8, 8, 8, 8, 32, 32, 32] // planned 4 viewings/deal
+  };
+  const actual = {
+    closed: [1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], // 2 deals
+    viewings: [6, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0] // 16 viewings => 8 viewings/deal (drift!)
+  };
+  const alerts = smartRiskAlerts({ plan, actual, peopleMonthly: { closed: 1 }, year: 2027, now });
+  const ids = alerts.map((a) => a.id);
+  assert.ok(ids.includes('pace_closed'));
+  assert.ok(ids.includes('q4_heavy_closed'));
+  assert.ok(ids.includes('quota_gap_closed'));
+  assert.ok(ids.includes('conversion_drift'));
+});
+
+test('buildPlanCsv outputs UTF-8 BOM CSV with months, quarters, and annual total', () => {
+  const csv = buildPlanCsv({ closed: Array(12).fill(2) }, { closed: Array(12).fill(1) }, 2027, 'ar');
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.ok(csv.includes('إجمالي Q1'));
+  assert.ok(csv.includes('إجمالي 2027'));
+  assert.ok(csv.includes('"24"'));
+});
+

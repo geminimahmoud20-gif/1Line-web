@@ -164,3 +164,350 @@ export function planProgress(months = [], actual = [], year, now = Date.now()) {
     current
   };
 }
+
+/**
+ * Seasonality-aware year-end forecast, YTD pace, and required acceleration for one KPI.
+ * Respects monthly weights so seasonal/ramp plans are judged against their true YTD curve.
+ */
+export function yearForecast(months = [], actual = [], year, now = Date.now()) {
+  const today = dayOf(now);
+  const thisYear = Number(today.slice(0, 4));
+  const curMonth = Number(today.slice(5, 7)) - 1;
+  const curDay = Number(today.slice(8, 10)) || 1;
+  const y = Number(year);
+  const target = sum(months);
+  const done = sum(actual);
+  const pct = target > 0 ? Math.round((done / target) * 100) : (done > 0 ? 100 : 0);
+
+  if (y > thisYear) {
+    return {
+      status: 'future',
+      target,
+      done,
+      pct,
+      expectedYtd: 0,
+      ytdPct: 0,
+      ytdGap: 0,
+      projectedTotal: 0,
+      projectedPct: 0,
+      projectedGap: -target,
+      currentMonthlyRate: 0,
+      requiredMonthlyRate: target > 0 ? Math.ceil(target / 12) : 0,
+      accelerationPct: 0,
+      elapsedMonths: 0,
+      remainingMonths: 12
+    };
+  }
+
+  if (y < thisYear) {
+    const status = target === 0 ? 'future' : done >= target ? 'ahead' : pct >= 85 ? 'on_track' : 'critical';
+    return {
+      status,
+      target,
+      done,
+      pct,
+      expectedYtd: target,
+      ytdPct: pct,
+      ytdGap: done - target,
+      projectedTotal: done,
+      projectedPct: pct,
+      projectedGap: done - target,
+      currentMonthlyRate: Math.round(done / 12),
+      requiredMonthlyRate: 0,
+      accelerationPct: 0,
+      elapsedMonths: 12,
+      remainingMonths: 0
+    };
+  }
+
+  const daysInCurMonth = new Date(thisYear, curMonth + 1, 0).getDate() || 30;
+  const monthFraction = Math.min(1, curDay / daysInCurMonth);
+  const elapsedMonths = curMonth + monthFraction;
+  const remainingMonths = Math.max(0, 12 - elapsedMonths);
+  const expectedYtd = Math.round(sum(months.slice(0, curMonth)) + (Number(months[curMonth]) || 0) * monthFraction);
+  const ytdGap = done - expectedYtd;
+  const ytdPct = expectedYtd > 0 ? Math.round((done / expectedYtd) * 100) : (done > 0 ? 100 : 0);
+  const currentMonthlyRate = elapsedMonths > 0 ? done / elapsedMonths : 0;
+
+  // Weight-aware projection: scales annual target by YTD attainment against the weighted curve
+  const projectedTotal = expectedYtd > 0 && target > 0
+    ? Math.round((done / expectedYtd) * target)
+    : Math.round(currentMonthlyRate * 12);
+  const projectedPct = target > 0 ? Math.round((projectedTotal / target) * 100) : 0;
+  const projectedGap = projectedTotal - target;
+
+  const left = Math.max(0, target - done);
+  const requiredMonthlyRate = remainingMonths > 0 ? left / remainingMonths : left;
+  const accelerationPct = left <= 0
+    ? 0
+    : currentMonthlyRate > 0
+      ? Math.round(((requiredMonthlyRate - currentMonthlyRate) / currentMonthlyRate) * 100)
+      : 100;
+
+  let status = 'on_track';
+  if (target <= 0) status = 'future';
+  else if (done >= target || ytdPct >= 105) status = 'ahead';
+  else if (ytdPct >= 90) status = 'on_track';
+  else if (ytdPct >= 70) status = 'at_risk';
+  else status = 'critical';
+
+  return {
+    status,
+    target,
+    done,
+    pct,
+    expectedYtd,
+    ytdPct,
+    ytdGap,
+    projectedTotal,
+    projectedPct,
+    projectedGap,
+    currentMonthlyRate: Math.round(currentMonthlyRate),
+    requiredMonthlyRate: Math.ceil(requiredMonthlyRate),
+    accelerationPct,
+    elapsedMonths: Number(elapsedMonths.toFixed(2)),
+    remainingMonths: Number(remainingMonths.toFixed(2))
+  };
+}
+
+/** Year-over-Year comparison on the exact same YTD window + full-year plan vs prior year actual */
+export function yearOverYear(curActual = [], prevActual = [], months = [], year, now = Date.now()) {
+  const today = dayOf(now);
+  const thisYear = Number(today.slice(0, 4));
+  const curMonth = Number(today.slice(5, 7)) - 1;
+  const y = Number(year);
+  const limitMonth = y < thisYear ? 11 : y === thisYear ? curMonth : -1;
+
+  const curYtd = limitMonth >= 0 ? sum(curActual.slice(0, limitMonth + 1)) : 0;
+  const prevYtd = limitMonth >= 0 ? sum(prevActual.slice(0, limitMonth + 1)) : 0;
+  const yoyDelta = curYtd - prevYtd;
+  const yoyPct = prevYtd > 0 ? Math.round((yoyDelta / prevYtd) * 100) : null;
+  const prevFullYear = sum(prevActual);
+  const planTotal = sum(months);
+  const planVsPrevPct = prevFullYear > 0 && planTotal > 0 ? Math.round(((planTotal - prevFullYear) / prevFullYear) * 100) : null;
+
+  return { curYtd, prevYtd, yoyDelta, yoyPct, prevFullYear, planTotal, planVsPrevPct };
+}
+
+/** Detailed Q1-Q4 breakdown with share of year, variance, and quarter-level pace status */
+export function quarterlyBreakdown(months = [], actual = [], year, now = Date.now()) {
+  const today = dayOf(now);
+  const thisYear = Number(today.slice(0, 4));
+  const curMonth = Number(today.slice(5, 7)) - 1;
+  const curDay = Number(today.slice(8, 10)) || 1;
+  const y = Number(year);
+  const annualTarget = sum(months);
+
+  return [0, 1, 2, 3].map((q) => {
+    const start = q * 3;
+    const end = start + 2;
+    const qMonths = months.slice(start, end + 1);
+    const qActuals = actual.slice(start, end + 1);
+    const target = sum(qMonths);
+    const act = sum(qActuals);
+    const pct = target > 0 ? Math.round((act / target) * 100) : (act > 0 ? 100 : 0);
+    const variance = act - target;
+    const shareOfYear = annualTarget > 0 ? Math.round((target / annualTarget) * 100) : 0;
+
+    const isPastQ = y < thisYear || (y === thisYear && end < curMonth);
+    const isCurrentQ = y === thisYear && curMonth >= start && curMonth <= end;
+
+    let status = 'future';
+    if (isPastQ) {
+      status = target === 0 || act >= target ? 'met' : 'behind';
+    } else if (isCurrentQ) {
+      if (target > 0 && act >= target) {
+        status = 'met';
+      } else {
+        const offset = curMonth - start;
+        const daysInCur = new Date(thisYear, curMonth + 1, 0).getDate() || 30;
+        const expectedInQ = sum(qMonths.slice(0, offset)) + (Number(qMonths[offset]) || 0) * Math.min(1, curDay / daysInCur);
+        status = act >= Math.round(expectedInQ) ? 'on_pace' : 'behind';
+      }
+    }
+
+    return {
+      q,
+      code: `Q${q + 1}`,
+      target,
+      actual: act,
+      pct,
+      variance,
+      shareOfYear,
+      status
+    };
+  });
+}
+
+/**
+ * Mid-year catch-up rebalancer: locks finished months to their actuals and redistributes
+ * the remaining annual target proportionally across the current + future months.
+ */
+export function rebalanceRemaining(months = [], actual = [], year, now = Date.now()) {
+  const today = dayOf(now);
+  const thisYear = Number(today.slice(0, 4));
+  const curMonth = Number(today.slice(5, 7)) - 1;
+  const base = Array.from({ length: 12 }, (_, i) => whole(months[i]));
+  if (Number(year) !== thisYear || curMonth <= 0) return base;
+
+  const target = sum(base);
+  const locked = Array.from({ length: curMonth }, (_, i) => whole(actual[i]));
+  const remainingTarget = Math.max(0, target - sum(locked));
+  const remCount = 12 - curMonth;
+  if (remCount <= 0) return locked;
+
+  const remWeights = base.slice(curMonth);
+  const weightSum = sum(remWeights);
+  const w = weightSum > 0 ? remWeights : Array(remCount).fill(1);
+  const totalW = sum(w);
+  const exact = w.map((x) => (remainingTarget * x) / totalW);
+  const out = exact.map(Math.floor);
+  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0, left = remainingTarget - sum(out); k < left; k += 1) out[order[k][1]] += 1;
+
+  return [...locked, ...out];
+}
+
+/** Automated executive diagnostics for the active year plan */
+export function smartRiskAlerts({ plan = {}, actual = {}, peopleMonthly = {}, year, now = Date.now() } = {}) {
+  const alerts = [];
+  const today = dayOf(now);
+  const thisYear = Number(today.slice(0, 4));
+  const curMonth = Number(today.slice(5, 7)) - 1;
+  const activeKeys = PLAN_KEYS.filter((k) => sum(plan[k.id]) > 0);
+  if (!activeKeys.length) return alerts;
+
+  let allHealthy = true;
+
+  for (const k of activeKeys) {
+    const fc = yearForecast(plan[k.id], actual[k.id], year, now);
+    if (fc.status === 'critical' || fc.status === 'at_risk') {
+      allHealthy = false;
+      const gapAbs = Math.abs(fc.projectedGap).toLocaleString('en-US');
+      const accel = fc.accelerationPct > 0 ? ` (+${fc.accelerationPct}%)` : '';
+      alerts.push({
+        id: `pace_${k.id}`,
+        severity: fc.status === 'critical' ? 'danger' : 'warning',
+        ar: `${k.ar}: بالإيقاع الحالي متوقع عجز ${gapAbs} بنهاية السنة — مطلوب تسريع الأداء${accel} إلى ${fc.requiredMonthlyRate.toLocaleString('en-US')}/شهر.`,
+        en: `${k.en}: At current pace, projected year-end gap is ${gapAbs} — need ${fc.requiredMonthlyRate.toLocaleString('en-US')}/mo${accel}.`
+      });
+    }
+
+    // Q4 hockey-stick concentration check (> 38% of annual target in Q4)
+    const q4Share = quarterlyBreakdown(plan[k.id], actual[k.id], year, now)[3]?.shareOfYear || 0;
+    if (q4Share > 38) {
+      alerts.push({
+        id: `q4_heavy_${k.id}`,
+        severity: 'warning',
+        ar: `${k.ar}: الربع الرابع (Q4) يتحمل ${q4Share}% من هدف السنة بالكامل — توزيع عالي المخاطرة في نهاية العام.`,
+        en: `${k.en}: Q4 carries ${q4Share}% of the annual target — high year-end concentration risk.`
+      });
+    }
+
+    // Team quota vs plan gap for current month
+    if (Number(year) === thisYear && curMonth >= 0 && curMonth < 12) {
+      const teamSum = Number(peopleMonthly[k.id]) || 0;
+      const monthTarget = Number(plan[k.id]?.[curMonth]) || 0;
+      if (teamSum > 0 && monthTarget > 0 && teamSum < monthTarget) {
+        alerts.push({
+          id: `quota_gap_${k.id}`,
+          severity: 'warning',
+          ar: `${k.ar}: مجموع أهداف الفريق الشهرية (${teamSum.toLocaleString('en-US')}) أقل من خطة الشهر (${monthTarget.toLocaleString('en-US')}) بفجوة ${(monthTarget - teamSum).toLocaleString('en-US')}.`,
+          en: `${k.en}: Team monthly goals (${teamSum.toLocaleString('en-US')}) fall short of this month's plan (${monthTarget.toLocaleString('en-US')}).`
+        });
+      }
+    }
+  }
+
+  // Conversion efficiency drift: actual viewings/deal vs planned viewings/deal
+  const actClosed = sum(actual.closed);
+  const actViewings = sum(actual.viewings);
+  const planClosed = sum(plan.closed);
+  const planViewings = sum(plan.viewings);
+  if (actClosed >= 2 && actViewings > 0 && planClosed > 0 && planViewings > 0) {
+    const actualRatio = actViewings / actClosed;
+    const plannedRatio = planViewings / planClosed;
+    if (actualRatio > plannedRatio * 1.35) {
+      alerts.push({
+        id: 'conversion_drift',
+        severity: 'warning',
+        ar: `كفاءة التحويل: الصفقة تستهلك فعلياً ${actualRatio.toFixed(1)} معاينة مقابل ${plannedRatio.toFixed(1)} في الخطة — راجع جودة التأهيل.`,
+        en: `Conversion drift: averaging ${actualRatio.toFixed(1)} viewings/deal vs ${plannedRatio.toFixed(1)} planned.`
+      });
+    } else if (actualRatio < plannedRatio * 0.75) {
+      alerts.push({
+        id: 'conversion_strong',
+        severity: 'success',
+        ar: `كفاءة تحويل ممتازة: إغلاق صفقة كل ${actualRatio.toFixed(1)} معاينة فقط (أفضل من الخطة ${plannedRatio.toFixed(1)}).`,
+        en: `Strong conversion: closing 1 deal every ${actualRatio.toFixed(1)} viewings (beating ${plannedRatio.toFixed(1)} plan).`
+      });
+    }
+  }
+
+  if (allHealthy && Number(year) <= thisYear && !alerts.some((a) => a.severity === 'danger' || a.severity === 'warning')) {
+    alerts.push({
+      id: 'all_on_track',
+      severity: 'success',
+      ar: 'ممتاز — جميع مؤشرات الخطة تسير على المسار المستهدف أو تتجاوزه بنجاح.',
+      en: 'All plan KPIs are currently on track or ahead of pace.'
+    });
+  }
+
+  return alerts;
+}
+
+/** Build a UTF-8 BOM CSV export of the annual plan, actuals, variance & quarterly subtotals */
+export function buildPlanCsv(plan = {}, actual = {}, year, lang = 'ar') {
+  const isAr = lang !== 'en';
+  const monthsAr = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const monthsEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const active = PLAN_KEYS.filter((k) => sum(plan[k.id]) > 0 || sum(actual[k.id]) > 0);
+  const cols = active.length ? active : PLAN_KEYS;
+
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const header = [isAr ? `الفترة (${year})` : `Period (${year})`];
+  for (const k of cols) {
+    const label = isAr ? k.ar : k.en;
+    header.push(
+      isAr ? `${label} - المستهدف` : `${label} - Target`,
+      isAr ? `${label} - الفعلي` : `${label} - Actual`,
+      isAr ? `${label} - الفرق` : `${label} - Variance`,
+      isAr ? `${label} - النسبة %` : `${label} - %`
+    );
+  }
+
+  const rows = [header.map(esc).join(',')];
+  for (let q = 0; q < 4; q += 1) {
+    for (let offset = 0; offset < 3; offset += 1) {
+      const m = q * 3 + offset;
+      const line = [isAr ? monthsAr[m] : monthsEn[m]];
+      for (const k of cols) {
+        const t = Number(plan[k.id]?.[m]) || 0;
+        const a = Number(actual[k.id]?.[m]) || 0;
+        const pct = t > 0 ? Math.round((a / t) * 100) : 0;
+        line.push(t, a, a - t, `${pct}%`);
+      }
+      rows.push(line.map(esc).join(','));
+    }
+    const qLine = [isAr ? `إجمالي Q${q + 1}` : `Q${q + 1} Subtotal`];
+    for (const k of cols) {
+      const t = quarterlyTotals(plan[k.id])[q];
+      const a = quarterlyTotals(actual[k.id])[q];
+      const pct = t > 0 ? Math.round((a / t) * 100) : 0;
+      qLine.push(t, a, a - t, `${pct}%`);
+    }
+    rows.push(qLine.map(esc).join(','));
+  }
+
+  const totalLine = [isAr ? `إجمالي ${year}` : `${year} Total`];
+  for (const k of cols) {
+    const t = sum(plan[k.id]);
+    const a = sum(actual[k.id]);
+    const pct = t > 0 ? Math.round((a / t) * 100) : 0;
+    totalLine.push(t, a, a - t, `${pct}%`);
+  }
+  rows.push(totalLine.map(esc).join(','));
+
+  return `\uFEFF${rows.join('\n')}`;
+}
+
