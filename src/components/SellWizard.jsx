@@ -75,12 +75,27 @@ function Disclaimer({ isAr, compact = false }) {
 }
 
 // After the contact details are complete the request goes by itself; the guest can stop it, fix a typo, or send now.
-function AutoSend({ seconds = 6, isAr, onSend, onEdit }) {
+function AutoSend({ seconds = 6, isAr, onSend, onEdit, onPause }) {
   const [left, setLeft] = useState(seconds);
   const sent = useRef(false);
+  const pauseRef = useRef(onPause);
+  useEffect(() => { pauseRef.current = onPause; }, [onPause]);
   useEffect(() => {
     const t = window.setInterval(() => setLeft((n) => n - 1), 1000);
-    return () => window.clearInterval(t);
+    const pause = () => { if (!sent.current) pauseRef.current?.(); };
+    const onFocusIn = (e) => {
+      if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) pause();
+    };
+    const onVisibility = () => {
+      if (document.hidden) pause();
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(t);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
   useEffect(() => {
     if (left <= 0 && !sent.current) { sent.current = true; onSend(); }
@@ -603,6 +618,7 @@ export const SellWizard = ({ lang = 'ar', sellerAnswers = {}, setSellerAnswers, 
               key={`${a.name}|${a.phone}|${a.whatsapp}|${sameAsPhone}`}
               isAr={isAr}
               onSend={submit}
+              onPause={() => setAutoPaused(true)}
               onEdit={() => { setAutoPaused(true); nameRef.current?.focus(); }}
             />
           ) : (

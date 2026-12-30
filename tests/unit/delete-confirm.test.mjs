@@ -34,6 +34,7 @@ test('every screen that deletes a client asks for confirmation first', () => {
     const src = readFileSync(file, 'utf8');
     if (!/\b(onDeleteLead|handleDeleteLead)\(/.test(src)) continue;
     if (/context\/PropertiesContext/.test(file)) continue; // defines it
+    if (/crm\/KanbanCard\.jsx$/.test(file)) continue; // receives KanbanPipeline.handleDeleteLead (confirmed there)
     if (!/\bconfirm\(|leadToDelete/.test(src)) offenders.push(file);
   }
   assert.deepEqual(offenders, [], `delete without a confirmation: ${offenders.join(', ')}`);

@@ -45,7 +45,7 @@ function budgetRange(key, maxParam, minParam) {
   // themselves back to the URL) caps the range directly; ?minPrice sets the floor the same way.
   const cap = Number(maxParam);
   const floor = Number(minParam);
-  if (cap > 0 || floor > 0) return { minPrice: floor > 0 ? floor : 0, maxPrice: cap > 0 ? Math.min(cap, MAX_PRICE_CAP) : MAX_PRICE_CAP };
+  if (cap > 0 || floor > 0) return { minPrice: floor > 0 ? floor : 0, maxPrice: cap > 0 ? cap : MAX_PRICE_CAP };
   switch (key) {
     case 'under_3m': return { minPrice: 0, maxPrice: 3000000 };
     case '3m_to_6m': return { minPrice: 3000000, maxPrice: 6000000 };
@@ -149,12 +149,12 @@ export default function PropertiesPage({
   const searchSignature = JSON.stringify([filters.query, filters.type, filters.area, filters.minPrice, filters.maxPrice, filters.bedrooms, filters.paymentPlan]);
   useEffect(() => {
     const [query, type, area, minPrice, maxPrice, bedrooms, payment] = JSON.parse(searchSignature);
-    const chosen = query || type !== 'all' || area !== 'all' || minPrice > 0 || (maxPrice && maxPrice < MAX_PRICE_CAP) || bedrooms !== 'all' || payment !== 'all';
+    const chosen = query || type !== 'all' || area !== 'all' || minPrice > 0 || (maxPrice && maxPrice !== MAX_PRICE_CAP) || bedrooms !== 'all' || payment !== 'all';
     if (!chosen) return undefined;
     // The slider's own bounds (0 … cap) mean "no budget chosen"
     const budget = {
       minPrice: minPrice > 0 ? minPrice : undefined,
-      maxPrice: maxPrice && maxPrice < MAX_PRICE_CAP ? maxPrice : undefined,
+      maxPrice: maxPrice && maxPrice !== MAX_PRICE_CAP ? maxPrice : undefined,
     };
     const t = setTimeout(() => track('search', { query, type, area, ...budget, bedrooms, payment }), 2000);
     return () => clearTimeout(t);
@@ -188,7 +188,7 @@ export default function PropertiesPage({
       const nextMin = key === 'minPrice' ? value : filters.minPrice;
       const nextMax = key === 'maxPrice' ? value : filters.maxPrice;
       if (!nextMin || nextMin <= 0) next.delete('minPrice'); else next.set('minPrice', String(nextMin));
-      if (!nextMax || nextMax >= MAX_PRICE_CAP) next.delete('maxPrice'); else next.set('maxPrice', String(nextMax));
+      if (!nextMax || nextMax === MAX_PRICE_CAP) next.delete('maxPrice'); else next.set('maxPrice', String(nextMax));
       next.delete('budget'); // an explicit min/max now takes precedence over the preset key
       setSearchParams(next, { replace: true });
     }
@@ -254,7 +254,7 @@ export default function PropertiesPage({
       if (filters.area && filters.area !== 'all' && !inArea(prop.areaKey, filters.area, getAreas())) return false;
 
       // Max Price filter
-      if (filters.maxPrice && filters.maxPrice < MAX_PRICE_CAP && prop.price > filters.maxPrice) return false;
+      if (filters.maxPrice && filters.maxPrice !== MAX_PRICE_CAP && prop.price > filters.maxPrice) return false;
       if (filters.minPrice && prop.price < filters.minPrice) return false;
 
       // Bedrooms filter - strictly applies to residential properties only

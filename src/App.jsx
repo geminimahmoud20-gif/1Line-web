@@ -98,13 +98,13 @@ function RouteLoadingSpinner({ lang = 'ar' }) {
         width: '42px',
         height: '42px',
         borderRadius: '50%',
-        border: '3px solid rgba(217, 119, 6, 0.15)',
-        borderTopColor: 'var(--accent-gold, #d97706)',
+        border: '3px solid var(--ui-line)',
+        borderTopColor: 'var(--ui-accent)',
         animation: 'routeSpin 0.8s linear infinite'
       }} />
       <span style={{
         fontSize: '0.85rem',
-        color: '#94a3b8',
+        color: 'var(--ui-text-3)',
         fontWeight: 'bold',
         letterSpacing: '0.5px'
       }}>
