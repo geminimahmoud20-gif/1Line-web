@@ -586,11 +586,20 @@ export function pipelineCoverage(leads = [], remaining = {}, side = 'all') {
   let rawCommission = 0;
   let weightedCommission = 0;
   let weightedDeals = 0;
+  const stages = {
+    site_visit: { count: 0, rawCommission: 0, weightedCommission: 0 },
+    negotiating: { count: 0, rawCommission: 0, weightedCommission: 0 },
+    closing: { count: 0, rawCommission: 0, weightedCommission: 0 }
+  };
 
   for (const l of leads) {
     if (!matchesSide(l, side) || !ACTIVE_PIPELINE_STAGES.has(l.status)) continue;
     const c = leadCommission(l);
-    open.push({ lead: l, weighted: c.weighted, gross: c.gross });
+    open.push({ lead: l, weighted: c.weighted, gross: c.gross, probability: c.probability });
+    const st = stages[l.status];
+    st.count += 1;
+    st.rawCommission += c.gross;
+    st.weightedCommission += c.weighted;
     if (l.status === 'closing') closingCount += 1;
     else if (l.status === 'negotiating') negotiatingCount += 1;
     else visitCount += 1;
@@ -612,6 +621,20 @@ export function pipelineCoverage(leads = [], remaining = {}, side = 'all') {
     rawCommission,
     weightedCommission,
     weightedDeals: weightedDealsRounded,
+    remainingCommission: remComm,
+    remainingDeals: remDeals,
+    commissionGap: Math.max(0, remComm - weightedCommission),
+    stages,
+    topDeals: open.slice(0, 5).map(({ lead: l, weighted, gross, probability }) => ({
+      id: l.id,
+      name: l.name || l.phone || '',
+      status: l.status,
+      gross,
+      weighted,
+      probability,
+      ownerName: l.assignedToName || l.ownerName || '',
+      lead: l
+    })),
     commissionCoveragePct: remComm > 0 ? Math.round((weightedCommission / remComm) * 100) : (weightedCommission > 0 ? 100 : 0),
     dealsCoveragePct: remDeals > 0 ? Math.round((weightedDeals / remDeals) * 100) : (weightedDeals > 0 ? 100 : 0),
     leads: open.map((x) => x.lead)

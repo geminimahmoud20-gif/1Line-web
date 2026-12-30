@@ -175,13 +175,19 @@ test('pipelineCoverage computes stage-weighted commission & deals coverage again
     { id: 'p3', status: 'site_visit', dealValue: 2000000 }, // buyer 1.5% = 30k, prob 0.3 => weighted 9k
     { id: 'c1', status: 'closed', executedPrice: 5000000 } // ignored (already closed)
   ];
-  const cov = pipelineCoverage(leads, { commission: 159000, closed: 2 });
+  const cov = pipelineCoverage(leads, { commission: 200000, closed: 2 });
   assert.equal(cov.openCount, 3);
   assert.equal(cov.closingCount, 1);
   assert.equal(cov.negotiatingCount, 1);
   assert.equal(cov.visitCount, 1);
   assert.equal(cov.weightedCommission, 159000);
-  assert.equal(cov.commissionCoveragePct, 100);
+  assert.equal(cov.commissionGap, 41000);
+  assert.equal(cov.commissionCoveragePct, 80);
+  assert.equal(cov.stages.closing.weightedCommission, 120000);
+  assert.equal(cov.stages.negotiating.weightedCommission, 30000);
+  assert.equal(cov.stages.site_visit.weightedCommission, 9000);
+  assert.equal(cov.topDeals.length, 3);
+  assert.equal(cov.topDeals[0].id, 'p1');
   assert.equal(cov.weightedDeals, 1.6);
   assert.equal(cov.dealsCoveragePct, 80);
   assert.equal(cov.leads[0].id, 'p1');

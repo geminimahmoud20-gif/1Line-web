@@ -1,6 +1,7 @@
 import { Fragment, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowUpRight,
   Award,
   BarChart3,
   BookmarkCheck,
@@ -8,6 +9,7 @@ import {
   CalendarRange,
   Check,
   CheckCircle2,
+  ChevronLeft,
   Coins,
   Copy,
   Download,
@@ -424,8 +426,10 @@ function PlanChart({
   );
 }
 
-/** Interactive Proportional Sales Funnel — every bar width is strictly proportional to actual client count */
+/** Interactive Proportional Sales Funnel — supports True Linear & Enhanced Visual scaling, stage value, and drill-down */
 function VisualFunnel({ stages = [], onPickStage, isAr }) {
+  const [scaleMode, setScaleMode] = useState('linear'); // 'linear' | 'sqrt'
+  const L = (ar, en) => (isAr ? ar : en);
   const maxVal = Math.max(1, ...stages.map((s) => Number(s.count) || 0));
   const topVal = Math.max(1, Number(stages[0]?.count) || 1);
   const trackW = 240;
@@ -438,12 +442,45 @@ function VisualFunnel({ stages = [], onPickStage, isAr }) {
     return `${Math.round(raw)}%`;
   };
 
+  const widthFor = (count) => {
+    if (!count) return 0;
+    const ratio = Math.min(1, count / maxVal);
+    const scaled = scaleMode === 'sqrt' ? Math.sqrt(ratio) : ratio;
+    return Math.max(scaleMode === 'sqrt' ? 8 : 4, Math.round(scaled * trackW * 10) / 10);
+  };
+
   return (
-    <div className="yp-pfunnel" role="list" aria-label={isAr ? 'قمع تحويل الصفقات النسبي' : 'Proportional sales conversion funnel'}>
+    <div className="yp-pfunnel" role="list" aria-label={L('قمع تحويل الصفقات النسبي', 'Proportional sales conversion funnel')}>
+      <div className="yp-pfunnel__toolbar">
+        <span className="yp-pfunnel__hint">
+          {scaleMode === 'linear'
+            ? L(`عرض حقيقي متناسب مع العدد (من ${num(topVal)})`, `True linear scale (of ${num(topVal)})`)
+            : L('عرض مرئي جذري لإبراز المراحل الصغيرة', 'Sqrt scale to spotlight small stages')}
+        </span>
+        <div className="yp-seg yp-seg--xs" role="group" aria-label={L('مقياس القمع', 'Funnel scale')}>
+          <button
+            type="button"
+            aria-pressed={scaleMode === 'linear'}
+            className={`yp-seg__btn ${scaleMode === 'linear' ? 'is-active' : ''}`}
+            onClick={() => setScaleMode('linear')}
+          >
+            {L('حقيقي', 'Linear')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={scaleMode === 'sqrt'}
+            className={`yp-seg__btn ${scaleMode === 'sqrt' ? 'is-active' : ''}`}
+            onClick={() => setScaleMode('sqrt')}
+          >
+            {L('مرئي', 'Visual')}
+          </button>
+        </div>
+      </div>
+
       {stages.map((st, idx) => {
         const count = Number(st.count) || 0;
         const isZero = count === 0;
-        const barW = isZero ? 0 : Math.max(4, Math.round(((count / maxVal) * trackW) * 10) / 10);
+        const barW = widthFor(count);
         const barX = (trackW - barW) / 2;
         const pctText = formatPct(count);
         const clickable = count > 0 && Boolean(st.leads?.length) && Boolean(onPickStage);
@@ -458,21 +495,25 @@ function VisualFunnel({ stages = [], onPickStage, isAr }) {
             role="listitem"
             className={`yp-pfunnel__row yp-pfunnel__row--${st.tone}${isZero ? ' is-zero' : ''}${clickable ? ' is-click' : ''}`}
             onClick={clickable ? () => onPickStage(st) : undefined}
-            title={isAr
-              ? `${st.label}: ${num(count)} عميل (${pctText} من الإجمالي)`
-              : `${st.label}: ${num(count)} leads (${pctText} of total)`}
+            title={L(
+              `${st.label}: ${num(count)} عميل (${pctText} من الإجمالي)`,
+              `${st.label}: ${num(count)} leads (${pctText} of total)`
+            )}
           >
             <span className="yp-pfunnel__meta">
               <span className="yp-pfunnel__dot" aria-hidden="true" />
-              <span className="yp-pfunnel__label">{st.label}</span>
-              {st.prob && (
-                <span className="yp-pfunnel__prob yp-num">{st.prob}</span>
-              )}
-              {isInverted && (
-                <span className="yp-pfunnel__flag" title={isAr ? 'أكبر من المرحلة السابقة' : 'Larger than previous stage'}>
-                  ▲
+              <span className="yp-pfunnel__title-stack">
+                <span className="yp-pfunnel__title-line">
+                  <span className="yp-pfunnel__label">{st.label}</span>
+                  {st.prob && <span className="yp-pfunnel__prob yp-num">{st.prob}</span>}
+                  {isInverted && (
+                    <span className="yp-pfunnel__flag" title={L('أكبر من المرحلة السابقة', 'Larger than previous stage')}>
+                      ▲
+                    </span>
+                  )}
                 </span>
-              )}
+                {st.sub && <span className="yp-pfunnel__sub">{st.sub}</span>}
+              </span>
             </span>
 
             <span className="yp-pfunnel__track" aria-hidden="true">
@@ -493,17 +534,14 @@ function VisualFunnel({ stages = [], onPickStage, isAr }) {
             <span className="yp-pfunnel__nums">
               <strong className="yp-pfunnel__count yp-num">{num(count)}</strong>
               <span className="yp-pfunnel__pct yp-num">{pctText}</span>
+              {clickable && <ChevronLeft className="yp-pfunnel__chev" size={14} aria-hidden="true" />}
             </span>
           </Tag>
         );
       })}
 
       <div className="yp-pfunnel__legend">
-        <span>
-          {isAr
-            ? `أبعاد كل مرحلة متناسبة فعلياً مع عدد العملاء (من أصل ${num(topVal)})`
-            : `Bar width is proportional to actual client count (out of ${num(topVal)})`}
-        </span>
+        <span>{L('اضغط على أي مرحلة لعرض عملائها', 'Click any stage to inspect its leads')}</span>
         <span className="yp-pfunnel__scale yp-num">0 — 50% — 100%</span>
       </div>
     </div>
@@ -1524,13 +1562,57 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
               if (sideFilter === 'seller') return isSellerLead(l);
               return true;
             });
+            const stInfo = pipeline.stages || {};
+            const commLabel = (w) => (w > 0 ? L(`مرجّح ${compactNum(w)} ج`, `${compactNum(w)} wt.`) : null);
             const funnelStages = [
               { id: 'all', tone: 'info', label: L('كل العملاء', 'All Leads'), count: allActiveLeads.length, leads: allActiveLeads },
-              { id: 'visit', tone: 'violet', label: L('معاينة', 'Site Visit'), prob: '30%', count: visitLeads.length, leads: visitLeads },
-              { id: 'neg', tone: 'accent', label: L('تفاوض', 'Negotiating'), prob: '50%', count: negLeads.length, leads: negLeads },
-              { id: 'close', tone: 'teal', label: L('إغلاق', 'Closing'), prob: '80%', count: closeLeads.length, leads: closeLeads },
+              { id: 'visit', tone: 'violet', label: L('معاينة', 'Site Visit'), prob: '30%', sub: commLabel(stInfo.site_visit?.weightedCommission), count: visitLeads.length, leads: visitLeads },
+              { id: 'neg', tone: 'accent', label: L('تفاوض', 'Negotiating'), prob: '50%', sub: commLabel(stInfo.negotiating?.weightedCommission), count: negLeads.length, leads: negLeads },
+              { id: 'close', tone: 'teal', label: L('إغلاق', 'Closing'), prob: '80%', sub: commLabel(stInfo.closing?.weightedCommission), count: closeLeads.length, leads: closeLeads },
               { id: 'won', tone: 'success', label: L(`مغلق ${year}`, `Closed ${year}`), count: wonLeads.length, leads: wonLeads }
             ];
+            const stageNameMap = {
+              site_visit: L('معاينة', 'Visit'),
+              negotiating: L('تفاوض', 'Negotiating'),
+              closing: L('إغلاق', 'Closing')
+            };
+            const stageToneMap = {
+              site_visit: 'violet',
+              negotiating: 'accent',
+              closing: 'teal'
+            };
+            const diagnostic = (() => {
+              if (negLeads.length > visitLeads.length && negLeads.length >= 3) {
+                return {
+                  tone: 'warning',
+                  text: L(
+                    `تنبيه مسار: مرحلة التفاوض (${num(negLeads.length)}) أكبر من المعاينة (${num(visitLeads.length)}) — قد تكون هناك معاينات غير مسجّلة أو صفقات قفزت مباشرة للتفاوض.`,
+                    `Funnel note: Negotiating (${num(negLeads.length)}) exceeds Site Visits (${num(visitLeads.length)}) — some viewings may not be logged.`
+                  )
+                };
+              }
+              if (closeLeads.length === 0 && pipeline.openCount > 0) {
+                return {
+                  tone: 'danger',
+                  text: L(
+                    `لا توجد صفقات في مرحلة الإغلاق الآن — ادفع أقرب صفقات التفاوض (${num(negLeads.length)}) نحو الحجز لتأمين الهدف.`,
+                    `Zero deals in Closing stage — advance top negotiating deals (${num(negLeads.length)}) to secure the target.`
+                  )
+                };
+              }
+              if (pipeline.commissionGap > 0) {
+                return {
+                  tone: 'info',
+                  text: L(
+                    `الفجوة غير المغطاة للخطة: ${num(pipeline.commissionGap)} ج عمولة — أضف صفقات جديدة أو ارفع قيمة التفاوض.`,
+                    `Uncovered plan gap: ${num(pipeline.commissionGap)} EGP commission — add open deals to close the shortfall.`
+                  )
+                };
+              }
+              return null;
+            })();
+            const topDeals = (pipeline.topDeals || []).slice(0, 3);
+            const covPct = Math.min(100, Math.max(0, pipeline.commissionCoveragePct || 0));
             return (
             <div className="yp-connect-grid">
               <div className="yp-panel">
@@ -1550,6 +1632,26 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                   onPickStage={(st) => openDrill(st.label, st.leads)}
                 />
 
+                {diagnostic && (
+                  <div className={`yp-funnel-insight is-${diagnostic.tone}`} role="status">
+                    <AlertTriangle size={14} aria-hidden="true" />
+                    <span>{diagnostic.text}</span>
+                  </div>
+                )}
+
+                <div className="yp-pipeline-cov">
+                  <div className="yp-pipeline-cov__top">
+                    <span>{L('تغطية العمولة المتبقية للخطة', 'Coverage of remaining commission')}</span>
+                    <b className="yp-num">{covPct}%</b>
+                  </div>
+                  <GaugeBar pct={covPct} cls={covPct >= 100 ? 'is-ahead' : covPct >= 50 ? 'is-risk' : 'is-critical'} />
+                  {pipeline.commissionGap > 0 && (
+                    <span className="yp-pipeline-cov__gap">
+                      {L('فجوة غير مغطاة:', 'Uncovered gap:')} <b className="yp-num">{num(pipeline.commissionGap)}</b> {L('ج', 'EGP')}
+                    </span>
+                  )}
+                </div>
+
                 <div className="yp-pipeline-stats">
                   <div className="yp-pipeline-box">
                     <span className="yp-pipeline-box__label">{L('عمولة مرجّحة في المسار', 'Weighted pipeline comm.')}</span>
@@ -1568,6 +1670,40 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                     </span>
                   </div>
                 </div>
+
+                {topDeals.length > 0 && (
+                  <div className="yp-top-deals">
+                    <div className="yp-top-deals__head">
+                      <span>{L('أعلى صفقات مفتوحة مرجّحة', 'Top weighted open deals')}</span>
+                      <span className="yp-num">{topDeals.length} / {num(pipeline.openCount)}</span>
+                    </div>
+                    <ul className="yp-top-deals__list">
+                      {topDeals.map((d) => (
+                        <li key={d.id}>
+                          <button
+                            type="button"
+                            className="yp-top-deal"
+                            onClick={() => (onOpenLead ? onOpenLead(d.lead) : openDrill(d.name || L('صفقة مفتوحة', 'Open deal'), [d.lead]))}
+                          >
+                            <span className="yp-top-deal__main">
+                              <span className={`yp-top-deal__dot is-${stageToneMap[d.status] || 'info'}`} aria-hidden="true" />
+                              <strong className="yp-top-deal__name">{d.name || L('عميل بدون اسم', 'Unnamed lead')}</strong>
+                              <span className={`yp-top-deal__stage is-${stageToneMap[d.status] || 'info'}`}>
+                                {stageNameMap[d.status] || d.status}
+                              </span>
+                            </span>
+                            <span className="yp-top-deal__val">
+                              <b className="yp-num">{num(d.weighted)}</b>
+                              <small>{L('مرجّح', 'wt.')}</small>
+                              <ArrowUpRight size={13} aria-hidden="true" />
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
                 {pipeline.openCount > 0 && (
                   <Button size="sm" variant="secondary" onClick={() => openDrill(L('الصفقات المفتوحة في مسار الإغلاق', 'Active pipeline deals'), pipeline.leads)}>
                     {L(`عرض الصفقات المفتوحة (${num(pipeline.openCount)})`, `Inspect ${num(pipeline.openCount)} open deals`)}
