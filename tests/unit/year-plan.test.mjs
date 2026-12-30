@@ -265,4 +265,6 @@ test('the month-by-month sales rows leave archived files out', () => {
   assert.equal(rows.newLeads[2], 1);
   assert.equal(rows.closed[2], 1);
   assert.deepEqual(salesYears(leads, day), [2026, 2025]);
+  assert.equal(planLeadsFor(leads, 2026, 'closed', 2).length, 1);
+  assert.equal(teamPlanContribution(leads, [], 2026).reduce((n, r) => n + r.closed, 0), 1);
 });

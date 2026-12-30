@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { CalendarRange } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import { useReportList } from '../../hooks/useReportList';
-import { salesByMonth, salesYears, sum } from '../../utils/yearPlan';
+import { planLeadsFor, salesByMonth, salesYears, sum } from '../../utils/yearPlan';
 import { moneyParts } from '../../utils/reportMetrics';
 import { dayOf } from '../../utils/reportPeriods';
+import { listBehind } from '../../utils/sideReport';
 import { Badge, Button, ColumnChart } from '../ui';
 import ReportListDrawer from './ReportListDrawer';
 import './sales-dashboard.css';
@@ -46,9 +47,12 @@ export default function YearSales({ leads = [], now, lang = 'ar', canManage = fa
   const open = (i) => {
     const mm = String(i + 1).padStart(2, '0');
     const range = { from: `${year}-${mm}-01`, to: `${year}-${mm}-${String(new Date(Date.UTC(year, i + 1, 0)).getUTCDate()).padStart(2, '0')}` };
-    drawer.openGroups({ subset: leads, tasks: [], range, now }, `${monthName(i, isAr)} ${year}`, [
-      { id: 'newLeads', title: L('عملاء جدد', 'New clients') },
-      { id: 'closed', title: L('صفقات اتقفلت', 'Deals closed') }
+    const scope = { subset: leads, tasks: [], range, now };
+    drawer.showGroups(`${monthName(i, isAr)} ${year}`, [
+      { title: L('عملاء جدد', 'New clients'), ...listBehind({ id: 'newLeads' }, scope) },
+      // the viewings behind the column are the ones held, not the clients who first reached that stage
+      { title: L('اتعملهم معاينة', 'Had a viewing'), leads: planLeadsFor(leads, year, 'viewings', i) },
+      { title: L('صفقات اتقفلت', 'Deals closed'), ...listBehind({ id: 'closed' }, scope) }
     ]);
   };
   const empty = !sum(rows.newLeads) && !sum(rows.closed) && !sum(rows.viewings);

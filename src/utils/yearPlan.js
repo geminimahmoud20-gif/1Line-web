@@ -569,7 +569,7 @@ export function planLeadsFor(leads = [], year, key, monthIndex = null, side = 'a
     return filtered.filter((l) => leadIds.has(String(l.id)));
   }
 
-  return filtered.filter((l) => l.status === 'closed' && matchesMonth(monthOf(outcomeMs(l, 'closed'))));
+  return filtered.filter((l) => l.status === 'closed' && !l.isArchived && matchesMonth(monthOf(outcomeMs(l, 'closed'))));
 }
 
 const ACTIVE_PIPELINE_STAGES = new Set(['site_visit', 'negotiating', 'closing']);
@@ -657,7 +657,7 @@ export function teamPlanContribution(leads = [], members = [], year, plan = {}, 
   for (const l of filtered) {
     const uid = l.ownerUid || l.claimedByUid || '';
     const fallbackName = l.ownerName || l.claimedBy || '';
-    if (l.status === 'closed' && monthOf(outcomeMs(l, 'closed')) >= 0) {
+    if (l.status === 'closed' && !l.isArchived && monthOf(outcomeMs(l, 'closed')) >= 0) {
       const row = ensure(uid, fallbackName);
       row.closed += 1;
       row.commission += leadCommission(l).gross;
