@@ -363,10 +363,17 @@ function PlanChart({
             {hasBlue && <path className="yp-line-actual" d={actualD} />}
             {cumTarget.map((v, i) => {
               const isAct = activeIdx === i;
+              const isQuarterEnd = i === 2 || i === 5 || i === 8 || i === 11;
+              const labelVal = hasForecastDiff ? cumForecast[i] : v;
               return (
                 <g key={`cdots-${i}`} onMouseEnter={() => setHoverMonth(i)} onClick={() => onSelectMonth(i)}>
                   <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(v)} r={isAct ? '5.2' : '3.2'} />
                   {hasForecastDiff && <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(cumForecast[i])} r={isAct ? '5.2' : '3.2'} />}
+                  {isQuarterEnd && labelVal > 0 && (
+                    <text className="yp-curve-label" x={xCenter(i)} y={Math.max(12, yOf(labelVal) - 8)} textAnchor="middle">
+                      {compactNum(labelVal)}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -409,6 +416,49 @@ function PlanChart({
         ))}
       </svg>
     </div>
+  );
+}
+
+/** Interactive Stepped Trapezoid SVG Sales Funnel (inspired by Nexora, adapted to 1Line tokens) */
+function VisualFunnel({ stages = [], onPickStage, isAr }) {
+  const W = 420;
+  const rowH = 42;
+  const gap = 5;
+  const H = stages.length * (rowH + gap) + 4;
+  const cx = 148;
+  const maxW = 248;
+  const minW = 76;
+  const topVal = Math.max(1, stages[0]?.count || 1);
+
+  return (
+    <svg className="yp-funnel-svg" viewBox={`0 0 ${W} ${H}`} dir="ltr" role="img" aria-label={isAr ? 'قمع تحويل الصفقات' : 'Sales conversion funnel'}>
+      {stages.map((st, idx) => {
+        const wTop = maxW - ((maxW - minW) * idx) / Math.max(1, stages.length);
+        const wBot = maxW - ((maxW - minW) * (idx + 1)) / Math.max(1, stages.length);
+        const y1 = idx * (rowH + gap) + 2;
+        const y2 = y1 + rowH;
+        const pts = `${(cx - wTop / 2).toFixed(1)},${y1} ${(cx + wTop / 2).toFixed(1)},${y1} ${(cx + wBot / 2).toFixed(1)},${y2} ${(cx - wBot / 2).toFixed(1)},${y2}`;
+        const pct = Math.round((st.count / topVal) * 100);
+        return (
+          <g
+            key={st.id}
+            className="yp-funnel-step"
+            onClick={() => st.leads?.length && onPickStage?.(st)}
+          >
+            <polygon className={`yp-funnel-poly yp-funnel-poly--${st.tone}`} points={pts} />
+            <text className="yp-funnel-count" x={cx} y={y1 + 25} textAnchor="middle">
+              {num(st.count)}
+            </text>
+            <text className="yp-funnel-label" x={cx + maxW / 2 + 16} y={y1 + 19} textAnchor="start">
+              {st.label}
+            </text>
+            <text className="yp-funnel-pct" x={cx + maxW / 2 + 16} y={y1 + 34} textAnchor="start">
+              {pct}%
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 
@@ -1141,12 +1191,18 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                     </span>
                     <div className="yp-inspector__stats">
                       <span>{L('هدف:', 'Tgt:')} <b className="yp-num">{num(inspectedTarget)}</b></span>
-                      <span>
-                        {L('فعلي:', 'Act:')}{' '}
-                        <button type="button" className="yp-drill-btn" onClick={() => openKpiDrill(activeFocusMeta, selectedMonth)}>
-                          <span className="yp-num">{num(inspectedActual)}</span>
-                        </button>
-                      </span>
+                      {isFutureYear ? (
+                        <span>
+                          {L('محاكي:', 'Sim:')} <b className="yp-num yp-sim-val">{num(chartForecastSeries[selectedMonth])}</b>
+                        </span>
+                      ) : (
+                        <span>
+                          {L('فعلي:', 'Act:')}{' '}
+                          <button type="button" className="yp-drill-btn" onClick={() => openKpiDrill(activeFocusMeta, selectedMonth)}>
+                            <span className="yp-num">{num(inspectedActual)}</span>
+                          </button>
+                        </span>
+                      )}
                       {inspectedPrev > 0 && <span>{year - 1}: <b className="yp-num">{num(inspectedPrev)}</b></span>}
                     </div>
                   </div>
@@ -1237,44 +1293,120 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                 </div>
               </div>
 
-              {/* Compact Executive Radar Strip (when alerts exist) */}
-              {diagnostics.length > 0 && (
-                <div className="yp-panel" role="region" aria-label={L('الرادار التنفيذي', 'Executive radar')}>
-                  <div className="yp-panel__head">
-                    <h4 className="yp-panel__title">
-                      <Sparkles size={17} aria-hidden="true" />
-                      {L('الرادار التنفيذي وتشخيص الخطة', 'Executive Radar & Diagnostics')}
-                    </h4>
-                    {funnel.impliedAvgCommission > 0 && (
-                      <Badge tone="info">{L(`متوسط العمولة المستهدف/صفقة: ${num(funnel.impliedAvgCommission)} ج.م`, `Avg comm/deal: ${num(funnel.impliedAvgCommission)}`)}</Badge>
-                    )}
-                  </div>
-                  <div className="yp-diag-list">
-                    {diagnostics.map((d) => (
-                      <div key={d.id} className={`yp-diag-item is-${d.severity}`}>
-                        {d.severity === 'success' ? <CheckCircle2 size={16} aria-hidden="true" /> : <AlertTriangle size={16} aria-hidden="true" />}
-                        <span>{isAr ? d.ar : d.en}</span>
+              {/* 2-Column Decision Storytelling: What's Working vs What Needs Attention */}
+              {(() => {
+                const wins = diagnostics.filter((d) => d.severity === 'success');
+                const attentions = diagnostics.filter((d) => d.severity === 'danger' || d.severity === 'warning');
+                const topAdvisor = teamRows[0];
+                const winItems = [
+                  ...wins.map((w) => ({ id: w.id, text: isAr ? w.ar : w.en })),
+                  ...(pipeline.commissionCoveragePct >= 75 ? [{
+                    id: 'win_pipe',
+                    text: L(`مسار الصفقات المفتوحة يغطي ${pipeline.commissionCoveragePct}% من الفجوة المتبقية للخطة.`, `Active pipeline covers ${pipeline.commissionCoveragePct}% of the remaining plan gap.`)
+                  }] : []),
+                  ...(topAdvisor && topAdvisor.commission > 0 ? [{
+                    id: 'win_top',
+                    text: L(`أعلى مساهم في الخطة: ${topAdvisor.name || 'مستشار'} بعمولة ${num(topAdvisor.commission)} ج.م (${topAdvisor.commissionSharePct}%).`, `Top contributor: ${topAdvisor.name || 'Advisor'} with ${num(topAdvisor.commission)} EGP (${topAdvisor.commissionSharePct}%).`)
+                  }] : []),
+                  ...(funnel.impliedAvgCommission > 0 && wins.length === 0 ? [{
+                    id: 'win_avg',
+                    text: L(`متوسط العمولة المخطط للصفقة: ${num(funnel.impliedAvgCommission)} ج.م بتوزيع ربعي متوازن.`, `Planned avg commission/deal: ${num(funnel.impliedAvgCommission)} EGP across balanced quarters.`)
+                  }] : [])
+                ];
+
+                const attentionItems = [
+                  ...attentions.map((a) => ({ id: a.id, severity: a.severity, text: isAr ? a.ar : a.en })),
+                  ...(funnel.neededLeadsPerMonth > 0 ? [{
+                    id: 'rec_leads',
+                    severity: 'info',
+                    text: L(`توصية التدفق: حافظ على ~${num(funnel.neededLeadsPerMonth)} عميل جديد شهرياً (~${num(funnel.neededLeads)}/سنة) لتأمين مستهدف المعاينات والصفقات.`, `Lead flow recommendation: maintain ~${num(funnel.neededLeadsPerMonth)} new leads/mo (~${num(funnel.neededLeads)}/yr).`)
+                  }] : [])
+                ];
+
+                if (!winItems.length && !attentionItems.length) return null;
+
+                return (
+                  <div className="yp-decision-grid" role="region" aria-label={L('ملخص القرار التنفيذي', 'Executive decision summary')}>
+                    <div className="yp-panel yp-decision-card yp-decision-card--good">
+                      <div className="yp-panel__head">
+                        <h4 className="yp-panel__title">
+                          <CheckCircle2 size={17} aria-hidden="true" />
+                          {L('ما ينجح الآن', "What's Working")}
+                        </h4>
+                        <Badge tone="success"><span className="yp-num">{winItems.length}</span></Badge>
                       </div>
-                    ))}
+                      <ul className="yp-decision-list">
+                        {winItems.length > 0 ? winItems.map((item) => (
+                          <li key={item.id} className="yp-decision-item is-good">
+                            <CheckCircle2 size={15} aria-hidden="true" />
+                            <span>{item.text}</span>
+                          </li>
+                        )) : (
+                          <li className="yp-decision-item is-neutral">
+                            <span>{L('ابدأ تسجيل المعاينات والصفقات لإظهار نقاط القوة والزخم تلقائياً.', 'Log viewings and deals to surface momentum highlights automatically.')}</span>
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+
+                    <div className="yp-panel yp-decision-card yp-decision-card--warn">
+                      <div className="yp-panel__head">
+                        <h4 className="yp-panel__title">
+                          <AlertTriangle size={17} aria-hidden="true" />
+                          {L('ما يحتاج انتباهك وتوصيات', 'Needs Attention & Actions')}
+                        </h4>
+                        <Badge tone={attentions.length > 0 ? 'warning' : 'info'}>
+                          <span className="yp-num">{attentionItems.length}</span>
+                        </Badge>
+                      </div>
+                      <ul className="yp-decision-list">
+                        {attentionItems.map((item) => (
+                          <li key={item.id} className={`yp-decision-item is-${item.severity}`}>
+                            {item.severity === 'info' ? <Sparkles size={15} aria-hidden="true" /> : <AlertTriangle size={15} aria-hidden="true" />}
+                            <span>{item.text}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              })()}
             </>
           )}
 
-          {/* ── SUB-VIEW 2: LIVE PIPELINE COVERAGE & TEAM CONTRIBUTION ── */}
-          {subView === 'pipeline' && (
+          {/* ── SUB-VIEW 2: VISUAL PIPELINE FUNNEL + LIVE COVERAGE & TEAM CONTRIBUTION ── */}
+          {subView === 'pipeline' && (() => {
+            const visitLeads = pipeline.leads.filter((l) => l.status === 'site_visit');
+            const negLeads = pipeline.leads.filter((l) => l.status === 'negotiating');
+            const closeLeads = pipeline.leads.filter((l) => l.status === 'closing');
+            const wonLeads = planLeadsFor(leads, year, 'closed', null, sideFilter);
+            const allActiveLeads = leads.filter((l) => l && !l.isArchived);
+            const funnelStages = [
+              { id: 'all', tone: 'info', label: L('كل العملاء', 'All Leads'), count: allActiveLeads.length, leads: allActiveLeads },
+              { id: 'visit', tone: 'violet', label: L('معاينة (30%)', 'Site Visit'), count: visitLeads.length, leads: visitLeads },
+              { id: 'neg', tone: 'accent', label: L('تفاوض (50%)', 'Negotiating'), count: negLeads.length, leads: negLeads },
+              { id: 'close', tone: 'teal', label: L('إغلاق (80%)', 'Closing'), count: closeLeads.length, leads: closeLeads },
+              { id: 'won', tone: 'success', label: L(`مغلق ${year}`, `Closed ${year}`), count: wonLeads.length, leads: wonLeads }
+            ];
+            return (
             <div className="yp-connect-grid">
               <div className="yp-panel">
                 <div className="yp-panel__head">
                   <h4 className="yp-panel__title">
                     <Briefcase size={18} aria-hidden="true" />
-                    {L('تغطية مسار الصفقات المفتوحة للخطة', 'Live Pipeline Plan Coverage')}
+                    {L('قمع مسار الصفقات وتغطية الخطة', 'Visual Pipeline Funnel & Coverage')}
                   </h4>
                   <Badge tone={pipeline.commissionCoveragePct >= 100 ? 'success' : pipeline.commissionCoveragePct >= 50 ? 'warning' : 'danger'}>
                     <span className="yp-num">{pipeline.commissionCoveragePct}%</span> {L('تغطية', 'covered')}
                   </Badge>
                 </div>
+
+                <VisualFunnel
+                  stages={funnelStages}
+                  isAr={isAr}
+                  onPickStage={(st) => openDrill(st.label, st.leads)}
+                />
+
                 <div className="yp-pipeline-stats">
                   <div className="yp-pipeline-box">
                     <span className="yp-pipeline-box__label">{L('عمولة مرجّحة في المسار', 'Weighted pipeline comm.')}</span>
@@ -1292,11 +1424,6 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                       {L('تغطية الصفقات المتبقية:', 'Covers remaining deals:')} <span className="yp-num">{pipeline.dealsCoveragePct}%</span>
                     </span>
                   </div>
-                </div>
-                <div className="yp-stage-pills">
-                  <span className="yp-stage-pill yp-stage-pill--closing">{L('إغلاق (80%):', 'Closing (80%):')} <span className="yp-num">{pipeline.closingCount}</span></span>
-                  <span className="yp-stage-pill yp-stage-pill--negotiating">{L('تفاوض (50%):', 'Negotiating (50%):')} <span className="yp-num">{pipeline.negotiatingCount}</span></span>
-                  <span className="yp-stage-pill yp-stage-pill--visit">{L('معاينة (30%):', 'Site visit (30%):')} <span className="yp-num">{pipeline.visitCount}</span></span>
                 </div>
                 {pipeline.openCount > 0 && (
                   <Button size="sm" variant="secondary" onClick={() => openDrill(L('الصفقات المفتوحة في مسار الإغلاق', 'Active pipeline deals'), pipeline.leads)}>
@@ -1355,7 +1482,8 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                 )}
               </div>
             </div>
-          )}
+            );
+          })()}
         </>
         );
       })()}

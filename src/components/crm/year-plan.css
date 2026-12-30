@@ -940,3 +940,115 @@
 .yp-tooltip__row--forecast { fill: var(--ui-teal); }
 .yp-tooltip__row--actual { fill: var(--ui-info); }
 
+.yp-curve-label {
+  fill: var(--ui-text);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Soft Floating Card Elevation (inspired by Nexora, 1Line tokens) ── */
+.yp-panel,
+.yp-kpi-card {
+  border-color: color-mix(in srgb, var(--ui-line) 75%, transparent);
+  box-shadow: 0 2px 10px -2px color-mix(in srgb, var(--ui-n900) 7%, transparent);
+}
+
+/* ── 2-Column Decision Storytelling: What's Working vs Needs Attention ── */
+.yp-decision-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-s-3);
+  align-items: stretch;
+}
+
+@media (max-width: 820px) {
+  .yp-decision-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.yp-decision-card--good {
+  border-top: 3px solid var(--ui-success);
+}
+
+.yp-decision-card--warn {
+  border-top: 3px solid var(--ui-warning);
+}
+
+.yp-decision-list {
+  display: grid;
+  gap: var(--ui-s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.yp-decision-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-s-2);
+  padding: 10px var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-medium);
+  line-height: var(--ui-lh);
+}
+
+.yp-decision-item svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.yp-decision-item.is-good { background: var(--ui-success-tint); color: var(--ui-success); }
+.yp-decision-item.is-warning { background: var(--ui-warning-tint); color: var(--ui-warning); }
+.yp-decision-item.is-danger { background: var(--ui-danger-tint); color: var(--ui-danger); }
+.yp-decision-item.is-info { background: var(--ui-info-tint); color: var(--ui-info); }
+.yp-decision-item.is-neutral { background: var(--ui-surface-2); color: var(--ui-text-2); }
+
+/* ── Visual Stepped Trapezoid Pipeline Funnel SVG ── */
+.yp-funnel-svg {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin-inline: auto;
+  height: auto;
+  font-family: var(--ui-font);
+}
+
+.yp-funnel-step {
+  cursor: pointer;
+  transition: opacity var(--ui-dur-1) ease;
+}
+
+.yp-funnel-step:hover {
+  opacity: 0.88;
+}
+
+.yp-funnel-poly--info { fill: var(--ui-info); }
+.yp-funnel-poly--violet { fill: var(--ui-violet); }
+.yp-funnel-poly--accent { fill: var(--ui-accent); }
+.yp-funnel-poly--teal { fill: var(--ui-teal); }
+.yp-funnel-poly--success { fill: var(--ui-success); }
+
+.yp-funnel-count {
+  fill: var(--ui-on-primary);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-funnel-label {
+  fill: var(--ui-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.yp-funnel-pct {
+  fill: var(--ui-text-3);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+
