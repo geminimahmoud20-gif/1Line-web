@@ -93,7 +93,7 @@ export default function PropertyFilters({
       });
     }
 
-    if (filters.maxPrice && Number(filters.maxPrice) < 20000000 && Number(filters.maxPrice) !== 15000000) {
+    if (filters.maxPrice && Number(filters.maxPrice) !== ANY_PRICE) {
       list.push({
         id: 'maxPrice',
         label: `${isAr ? 'حتى' : 'Up to'} ${Number((Number(filters.maxPrice) / 1000000).toFixed(1))} ${isAr ? 'مليون ج.م' : 'M EGP'}`,
@@ -237,10 +237,15 @@ export default function PropertyFilters({
         <div className="pbar-field">
           <Wallet size={15} aria-hidden="true" />
           <select
-            value={BUDGET_OPTIONS.some((o) => o.value === Number(filters.maxPrice)) ? Number(filters.maxPrice) : ANY_PRICE}
+            value={Number(filters.maxPrice) > 0 && Number(filters.maxPrice) !== ANY_PRICE ? Number(filters.maxPrice) : ANY_PRICE}
             aria-label={isAr ? 'الميزانية' : 'Budget'}
             onChange={(e) => onFilterChange('maxPrice', Number(e.target.value))}
           >
+            {Number(filters.maxPrice) > 0 && Number(filters.maxPrice) !== ANY_PRICE && !BUDGET_OPTIONS.some((o) => o.value === Number(filters.maxPrice)) && (
+              <option value={Number(filters.maxPrice)}>
+                {`${isAr ? 'حتى' : 'Up to'} ${Number((Number(filters.maxPrice) / 1000000).toFixed(1))} ${isAr ? 'مليون ج.م' : 'M EGP'}`}
+              </option>
+            )}
             {BUDGET_OPTIONS.map((o) => <option key={o.value} value={o.value}>{isAr ? o.ar : o.en}</option>)}
           </select>
         </div>
