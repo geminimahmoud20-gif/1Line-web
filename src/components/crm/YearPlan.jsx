@@ -618,7 +618,7 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
 
   if (!ready) return null;
 
-  const openDrill = (title, list) => setDrawerGroup({ title, leads: list || [] });
+  const openDrill = (title, list) => setDrawerGroup({ title, groups: [{ leads: list || [] }] });
 
   const openKpiDrill = (k, monthIdx = null) => {
     const list = planLeadsFor(leads, year, k.id, monthIdx, sideFilter);
@@ -1811,11 +1811,11 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
       )}
 
       <ReportListDrawer
-        group={drawerGroup}
+        list={drawerGroup}
         leads={leads}
         onClose={() => setDrawerGroup(null)}
         onOpenLead={onOpenLead}
-        lang={lang}
+        isAr={isAr}
       />
 
       {/* ── Advisor Quota Cascade Modal (Feature 1) ── */}
