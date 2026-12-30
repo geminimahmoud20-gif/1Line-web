@@ -173,7 +173,7 @@
 
 /* ===== The hub's frame: tabs, the period line, menus ===== */
 /* The messages button floats over the bottom corner: the page ends below it, so it never sits on the last line */
-.pr-hub { padding-block-end: calc(var(--ui-s-7) * 2); gap: var(--ui-s-3); }
+.pr-hub { padding-block-end: var(--ui-s-6); gap: var(--ui-s-3); }
 .pr-hub.is-focus {
   position: fixed;
   inset: 0;

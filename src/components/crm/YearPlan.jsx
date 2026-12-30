@@ -218,8 +218,8 @@ function PlanChart({
 
   const hasBlue = sum(monthsActual) > 0;
   const hasForecastDiff = monthsForecast.some((v, i) => Math.abs((Number(v) || 0) - (Number(monthsTarget[i]) || 0)) > 0);
-  const maxMonthly = Math.max(1, ...monthsTarget, ...monthsActual, ...monthsForecast);
-  const maxCum = Math.max(1, cumTarget[11] || 0, cumActual[11] || 0, cumForecast[11] || 0);
+  const maxMonthly = Math.max(1, ...monthsTarget, ...monthsActual, ...monthsForecast) * 1.08;
+  const maxCum = Math.max(1, cumTarget[11] || 0, cumActual[11] || 0, cumForecast[11] || 0) * 1.06;
   const maxVal = mode === 'cumulative' ? maxCum : maxMonthly;
 
   const yOf = (v) => padT + plotH - (Math.max(0, Number(v) || 0) / maxVal) * plotH;

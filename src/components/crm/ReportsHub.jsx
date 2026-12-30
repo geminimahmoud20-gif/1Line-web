@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
-  Users, Building, Target, ShieldAlert, Megaphone, Trophy, Calculator,
-  ChevronLeft, ChevronRight, Banknote, LayoutDashboard, X, Bookmark, MoreHorizontal, Maximize2, Minimize2,
+  Users, Building, Target, ShieldAlert, Megaphone,
+  Banknote, LayoutDashboard, X, Bookmark, MoreHorizontal, Maximize2, Minimize2,
   Printer, Hourglass, Network, Gauge, Compass, RefreshCw, Link2, AlertTriangle, Check, FileSpreadsheet, FileText
 } from 'lucide-react';
 import { resolveRange, comparisonRange, isRolling, rangeText } from '../../utils/reportPeriods';
@@ -66,11 +66,6 @@ const DECISIONS_TAB = {
 
 const LEGACY = { money: 'sales', portfolio: 'stock', demand: 'stock', calls: 'team', lost: 'risk' };
 const NO_RANGE = new Set(['goals', 'flow', 'org', 'kpi', 'decisions']);
-
-const LINKS = [
-  { tab: 'agents', icon: Trophy, ar: 'فريق المبيعات والعمولات', en: 'Sales team & commissions', sub_ar: 'ترتيب البياعين وأهدافهم', sub_en: 'Salesperson rankings and targets' },
-  { tab: 'financials', icon: Calculator, ar: 'المالية والأقساط', en: 'Financials & installments', sub_ar: 'التحصيل والالتزامات', sub_en: 'Collections and obligations' }
-];
 
 function readInitialParams(allowedIds) {
   try {
@@ -140,7 +135,6 @@ export default function ReportsHub({
   const prevRange = useMemo(() => comparisonRange(range, mode, { now, rolling: isRolling(preset) }), [range, mode, now, preset]);
   const ctl = { preset, setPreset, custom, setCustom, mode, setMode };
   const current = TABS.find((t) => t.id === tab) || TABS[0];
-  const Go = isAr ? ChevronLeft : ChevronRight;
   const bodyRef = useRef(null);
 
   // Keep `now` fresh: every minute while the page is open, and at once when the user returns to it
@@ -516,26 +510,6 @@ export default function ReportsHub({
           {tab === 'risk' && <LostReportPanel side={side} onSide={setSide} leads={leads} range={range} prevRange={prevRange} lang={lang} onOpenLead={onOpenLead} />}
         </SectionBoundary>}
       </div>
-
-      {onOpenTab && (
-        <div className="pr-block">
-          <h3>{L('تقارير تانية', 'More reports')}</h3>
-          <ul className="pr-links">
-            {LINKS.map((l) => {
-              const Icon = l.icon;
-              return (
-                <li key={l.tab}>
-                  <button type="button" onClick={() => onOpenTab(l.tab)}>
-                    <Icon size={18} aria-hidden="true" />
-                    <span><b>{L(l.ar, l.en)}</b><small>{L(l.sub_ar, l.sub_en)}</small></span>
-                    <Go size={16} aria-hidden="true" className="pr-links__go" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
     </section>
   );
 }
