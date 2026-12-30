@@ -130,8 +130,48 @@ function MiniBar({ pct = 0, cls = '' }) {
   );
 }
 
+/** Inline 12-month Mini Sparkline for KPI Cards (gives instant visual pulse) */
+function MiniSparkline({ values = [] }) {
+  const nums = Array.from({ length: 12 }, (_, i) => Math.max(0, Number(values[i]) || 0));
+  const max = Math.max(1, ...nums);
+  const W = 96;
+  const H = 28;
+  const pts = nums.map((v, i) => [4 + (i * (W - 8)) / 11, H - 4 - (v / max) * (H - 8)]);
+  const d = smoothPath(pts);
+  const areaD = `${d} L ${(W - 4).toFixed(1)} ${(H - 2).toFixed(1)} L 4 ${(H - 2).toFixed(1)} Z`;
+  return (
+    <svg className="yp-spark" viewBox={`0 0 ${W} ${H}`} dir="ltr" aria-hidden="true">
+      <path className="yp-spark__area" d={areaD} />
+      <path className="yp-spark__line" d={d} />
+    </svg>
+  );
+}
+
+/** Crisp Radial Progress Ring for active/past KPI attainment */
+function RadialRing({ pct = 0, cls = '' }) {
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  const offset = c - (clamped / 100) * c;
+  return (
+    <svg className={`yp-ring ${cls}`} viewBox="0 0 42 42" dir="ltr" aria-hidden="true">
+      <circle className="yp-ring__track" cx="21" cy="21" r={r} />
+      <circle
+        className="yp-ring__fill"
+        cx="21"
+        cy="21"
+        r={r}
+        strokeDasharray={c.toFixed(1)}
+        strokeDashoffset={offset.toFixed(1)}
+        transform="rotate(-90 21 21)"
+      />
+      <text className="yp-ring__text" x="21" y="24.5" textAnchor="middle">{clamped}%</text>
+    </svg>
+  );
+}
+
 /**
- * Executive Combined Bar + Smooth Bezier Curve SVG Chart:
+ * Executive Combined Bar + Smooth Bezier Curve SVG Chart with Live Hover Crosshair & Floating Tooltip:
  * - Blue (--ui-info): Actual / Prior year
  * - Gold (--ui-accent): Annual Plan Target
  * - Teal (--ui-teal): What-If Forecast Simulation (distinct from Green achieved!)
@@ -149,11 +189,12 @@ function PlanChart({
   onSelectMonth,
   isAr
 }) {
+  const [hoverMonth, setHoverMonth] = useState(null);
   const W = 740;
   const H = 236;
   const padL = 44;
   const padR = 14;
-  const padT = 26;
+  const padT = 24;
   const padB = 30;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
@@ -195,8 +236,19 @@ function PlanChart({
   const areaBaseD = hasForecastDiff ? forecastD : targetD;
   const areaPathD = `${areaBaseD} L ${xCenter(11).toFixed(1)} ${baselineY.toFixed(1)} L ${xCenter(0).toFixed(1)} ${baselineY.toFixed(1)} Z`;
 
+  const activeIdx = hoverMonth !== null ? hoverMonth : selectedMonth;
+  const activeCx = xCenter(activeIdx);
+  const tipTarget = mode === 'cumulative' ? cumTarget[activeIdx] : (Number(monthsTarget[activeIdx]) || 0);
+  const tipActual = mode === 'cumulative' ? cumActual[activeIdx] : (Number(monthsActual[activeIdx]) || 0);
+  const tipForecast = mode === 'cumulative' ? cumForecast[activeIdx] : (Number(monthsForecast[activeIdx]) || 0);
+  const tipW = 136;
+  const tipLines = 1 + (hasBlue ? 1 : 0) + (hasForecastDiff ? 1 : 0);
+  const tipH = 26 + tipLines * 15;
+  const tipX = activeIdx >= 8 ? activeCx - tipW - 10 : activeCx + 10;
+  const tipY = padT + 4;
+
   return (
-    <div className="yp-chart-wrap">
+    <div className="yp-chart-wrap" onMouseLeave={() => setHoverMonth(null)}>
       <svg
         className={`yp-chart-svg yp-chart-svg--${focusKey}`}
         viewBox={`0 0 ${W} ${H}`}
@@ -227,6 +279,9 @@ function PlanChart({
           );
         })}
 
+        {/* Live vertical Hover/Select Crosshair */}
+        <line className="yp-chart-crosshair" x1={activeCx} y1={padT} x2={activeCx} y2={baselineY} />
+
         {mode === 'monthly' && (
           <g>
             {monthsTarget.map((tVal, i) => {
@@ -243,14 +298,12 @@ function PlanChart({
               const barW = count === 1 ? Math.min(24, step * 0.44) : count === 2 ? Math.min(16, step * 0.32) : Math.max(8, step * 0.23);
               const groupW = count * barW + (count - 1) * gap;
               const startX = cx - groupW / 2;
-              const isSel = selectedMonth === i;
-              const peakVal = Math.max(...series.map((s) => s.val));
-              const pillY = Math.max(4, yOf(peakVal) - 21);
+              const isAct = activeIdx === i;
 
               return (
-                <g key={i} onClick={() => onSelectMonth(i)}>
+                <g key={i} onMouseEnter={() => setHoverMonth(i)} onClick={() => onSelectMonth(i)}>
                   <rect
-                    className={`yp-bar-hit ${isSel ? 'is-selected' : ''}`}
+                    className={`yp-bar-hit ${isAct ? 'is-selected' : ''}`}
                     x={padL + i * step + 2}
                     y={padT}
                     width={step - 4}
@@ -271,14 +324,6 @@ function PlanChart({
                       />
                     );
                   })}
-                  {isSel && peakVal > 0 && (
-                    <g>
-                      <rect className="yp-chart-pill-bg" x={cx - 22} y={pillY} width="44" height="17" rx="8.5" />
-                      <text className="yp-chart-pill-text" x={cx} y={pillY + 12} textAnchor="middle">
-                        {compactNum(peakVal)}
-                      </text>
-                    </g>
-                  )}
                 </g>
               );
             })}
@@ -286,11 +331,11 @@ function PlanChart({
             {hasForecastDiff && <path className="yp-line-forecast" d={forecastD} />}
             {monthsTarget.map((tVal, i) => {
               const fVal = Number(monthsForecast[i]) || 0;
-              const isSel = selectedMonth === i;
+              const isAct = activeIdx === i;
               return (
-                <g key={`dots-${i}`} onClick={() => onSelectMonth(i)}>
-                  <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(tVal)} r={isSel ? '4.5' : '3'} />
-                  {hasForecastDiff && <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(fVal)} r={isSel ? '4.5' : '3'} />}
+                <g key={`dots-${i}`} onMouseEnter={() => setHoverMonth(i)} onClick={() => onSelectMonth(i)}>
+                  <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(tVal)} r={isAct ? '4.8' : '3'} />
+                  {hasForecastDiff && <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(fVal)} r={isAct ? '4.8' : '3'} />}
                 </g>
               );
             })}
@@ -302,12 +347,13 @@ function PlanChart({
             {monthsTarget.map((_, i) => (
               <rect
                 key={i}
-                className={`yp-bar-hit ${selectedMonth === i ? 'is-selected' : ''}`}
+                className={`yp-bar-hit ${activeIdx === i ? 'is-selected' : ''}`}
                 x={padL + i * step + 2}
                 y={padT}
                 width={step - 4}
                 height={plotH}
                 rx="6"
+                onMouseEnter={() => setHoverMonth(i)}
                 onClick={() => onSelectMonth(i)}
               />
             ))}
@@ -316,24 +362,37 @@ function PlanChart({
             {hasForecastDiff && <path className="yp-line-forecast" d={forecastD} />}
             {hasBlue && <path className="yp-line-actual" d={actualD} />}
             {cumTarget.map((v, i) => {
-              const isSel = selectedMonth === i;
-              const labelVal = hasForecastDiff ? cumForecast[i] : v;
-              const pillY = Math.max(4, yOf(labelVal) - 24);
+              const isAct = activeIdx === i;
               return (
-                <g key={`cdots-${i}`} onClick={() => onSelectMonth(i)}>
-                  <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(v)} r={isSel ? '5' : '3.2'} />
-                  {hasForecastDiff && <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(cumForecast[i])} r={isSel ? '5' : '3.2'} />}
-                  {isSel && labelVal > 0 && (
-                    <g>
-                      <rect className="yp-chart-pill-bg" x={xCenter(i) - 24} y={pillY} width="48" height="17" rx="8.5" />
-                      <text className="yp-chart-pill-text" x={xCenter(i)} y={pillY + 12} textAnchor="middle">
-                        {compactNum(labelVal)}
-                      </text>
-                    </g>
-                  )}
+                <g key={`cdots-${i}`} onMouseEnter={() => setHoverMonth(i)} onClick={() => onSelectMonth(i)}>
+                  <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(v)} r={isAct ? '5.2' : '3.2'} />
+                  {hasForecastDiff && <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(cumForecast[i])} r={isAct ? '5.2' : '3.2'} />}
                 </g>
               );
             })}
+          </g>
+        )}
+
+        {/* Floating Live SVG Tooltip Card (auto-flips near right edge) */}
+        {hoverMonth !== null && (
+          <g className="yp-tooltip" pointerEvents="none">
+            <rect className="yp-tooltip__bg" x={tipX} y={tipY} width={tipW} height={tipH} rx="8" />
+            <text className="yp-tooltip__title" x={tipX + 10} y={tipY + 16}>
+              {isAr ? MONTHS_AR[activeIdx] : MONTHS_EN[activeIdx]} {year}
+            </text>
+            <text className="yp-tooltip__row yp-tooltip__row--target" x={tipX + 10} y={tipY + 32}>
+              {isAr ? 'هدف:' : 'Tgt:'} {compactNum(tipTarget)}
+            </text>
+            {hasForecastDiff && (
+              <text className="yp-tooltip__row yp-tooltip__row--forecast" x={tipX + 10} y={tipY + 47}>
+                {isAr ? 'محاكي:' : 'Sim:'} {compactNum(tipForecast)}
+              </text>
+            )}
+            {hasBlue && (
+              <text className="yp-tooltip__row yp-tooltip__row--actual" x={tipX + 10} y={tipY + (hasForecastDiff ? 62 : 47)}>
+                {isAr ? 'فعلي:' : 'Act:'} {compactNum(tipActual)}
+              </text>
+            )}
           </g>
         )}
 
@@ -649,37 +708,27 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             <h3>{L(`خطة سنة ${year}`, `${year} Plan`)}</h3>
           </span>
           {draft && <Badge tone="warning">{L('تعديلات غير محفوظة', 'Unsaved')}</Badge>}
-          <div className="yp-seg" role="group" aria-label={L('السنة', 'Year')}>
+          <select
+            className="yp-select-pill"
+            aria-label={L('السنة', 'Year')}
+            value={year}
+            onChange={(e) => switchYear(Number(e.target.value))}
+          >
             {[thisYear - 1, thisYear, thisYear + 1].map((y) => (
-              <button
-                key={y}
-                type="button"
-                className={`yp-seg__btn ${year === y ? 'is-active' : ''}`}
-                aria-pressed={year === y}
-                onClick={() => switchYear(y)}
-              >
-                {y}
-              </button>
+              <option key={y} value={y}>{y}</option>
             ))}
-          </div>
+          </select>
           {!draft && (
-            <div className="yp-seg" role="group" aria-label={L('القطاع', 'Side')}>
-              {[
-                { id: 'all', ar: 'الكل', en: 'All' },
-                { id: 'buyer', ar: 'المشترين', en: 'Buyers' },
-                { id: 'seller', ar: 'الملاك', en: 'Sellers' }
-              ].map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className={`yp-seg__btn ${sideFilter === s.id ? 'is-active' : ''}`}
-                  aria-pressed={sideFilter === s.id}
-                  onClick={() => setSideFilter(s.id)}
-                >
-                  {isAr ? s.ar : s.en}
-                </button>
-              ))}
-            </div>
+            <select
+              className="yp-select-pill"
+              aria-label={L('القطاع', 'Side')}
+              value={sideFilter}
+              onChange={(e) => setSideFilter(e.target.value)}
+            >
+              <option value="all">{L('كل القطاعات', 'All sides')}</option>
+              <option value="buyer">{L('عملاء الشراء', 'Buyers')}</option>
+              <option value="seller">{L('عروض الملاك', 'Sellers')}</option>
+            </select>
           )}
         </div>
 
@@ -869,9 +918,58 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
         </>
       )}
 
-      {/* ── View Mode: Always-Visible 3 Crisp KPI Cards with Explicit Interactive Selection Cue ── */}
-      {!draft && shown.length > 0 && (
+      {/* ── View Mode: Next Best Action + 3 Crisp KPI Cards with Sparklines & Radial Rings ── */}
+      {!draft && shown.length > 0 && (() => {
+        const closingLeads = pipeline.leads.filter((l) => l.status === 'closing');
+        const negotiatingLeads = pipeline.leads.filter((l) => l.status === 'negotiating');
+        const nba = closingLeads.length > 0
+          ? {
+            tone: 'success',
+            text: L(
+              `أقرب طريق للإنجاز الآن: لديك ${num(closingLeads.length)} صفقات في مرحلة الإغلاق بعمولة مرجّحة في المسار ${num(pipeline.weightedCommission)} ج.م — تابعها فوراً.`,
+              `Fastest win right now: ${num(closingLeads.length)} deals in Closing stage (${num(pipeline.weightedCommission)} EGP weighted pipeline).`
+            ),
+            cta: L(`متابعة الإغلاق (${closingLeads.length})`, `Open closing (${closingLeads.length})`),
+            onClick: () => openDrill(L('صفقات في مرحلة الإغلاق (80%)', 'Closing-stage deals'), closingLeads)
+          }
+          : negotiatingLeads.length > 0
+            ? {
+              tone: 'info',
+              text: L(
+                `فرصة تسريع الإنجاز: لديك ${num(negotiatingLeads.length)} صفقات في مرحلة التفاوض — تحويل نصفها يقرّبك مباشرة من مستهدف الشهر.`,
+                `Momentum opportunity: ${num(negotiatingLeads.length)} deals in Negotiation stage ready to push forward.`
+              ),
+              cta: L(`عرض التفاوض (${negotiatingLeads.length})`, `Open negotiating (${negotiatingLeads.length})`),
+              onClick: () => openDrill(L('صفقات في مرحلة التفاوض (50%)', 'Negotiating deals'), negotiatingLeads)
+            }
+            : funnel.neededLeadsPerMonth > 0
+              ? {
+                tone: 'accent',
+                text: L(
+                  `خارطة انطلاق ${year}: لتحقيق ${num(sum(plan.commission) || sum(plan.closed))} تحتاج ~${num(funnel.neededLeadsPerMonth)} عميل جديد/شهر و${num(Math.ceil((sum(plan.closed) || 0) / 12))} صفقة/شهر.`,
+                  `${year} Launchpad: hit targets with ~${num(funnel.neededLeadsPerMonth)} new leads/mo and ${num(Math.ceil((sum(plan.closed) || 0) / 12))} deals/mo.`
+                ),
+                cta: null,
+                onClick: null
+              }
+              : null;
+
+        return (
         <>
+          {nba && (
+            <div className={`yp-nba yp-nba--${nba.tone}`} role="region" aria-label={L('أولوية الإنجاز الآن', 'Next best action')}>
+              <span className="yp-nba__body">
+                <Zap size={16} aria-hidden="true" />
+                <span>{nba.text}</span>
+              </span>
+              {nba.cta && (
+                <Button size="xs" variant="secondary" onClick={nba.onClick}>
+                  {nba.cta}
+                </Button>
+              )}
+            </div>
+          )}
+
           <div className="yp-kpi-grid">
             {shown.map((k) => {
               const fc = forecasts[k.id];
@@ -888,6 +986,7 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
               const convRate = k.id === 'viewings' && sum(plan.closed) > 0 && fc.target > 0
                 ? Math.round((sum(plan.closed) / fc.target) * 100)
                 : 0;
+              const sparkValues = isFutureYear ? (plan[k.id] || []) : (sum(actual[k.id]) > 0 ? actual[k.id] : plan[k.id]);
 
               return (
                 <div
@@ -917,8 +1016,11 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
 
                   {isFutureYear ? (
                     <>
-                      <div className="yp-kpi-card__hero-num">
-                        <span className="yp-num">{num(fc.target)}</span>
+                      <div className="yp-kpi-card__hero-row">
+                        <span className="yp-kpi-card__hero-num">
+                          <span className="yp-num">{num(fc.target)}</span>
+                        </span>
+                        <MiniSparkline values={sparkValues} />
                       </div>
                       <div className="yp-kpi-pills">
                         <span className="yp-kpi-pill yp-kpi-pill--tone">
@@ -961,9 +1063,7 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                           </button>
                           <span className="yp-kpi-card__target"> / <span className="yp-num">{num(fc.target)}</span></span>
                         </div>
-                        <span className={`yp-kpi-card__pct-pill ${meta.cls}`}>
-                          <span className="yp-num">{fc.pct}%</span>
-                        </span>
+                        <RadialRing pct={fc.pct} cls={meta.cls} />
                       </div>
 
                       <GaugeBar pct={fc.pct} expectedPct={expectedPct} cls={meta.cls} showTick={year === thisYear} />
@@ -1257,7 +1357,8 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             </div>
           )}
         </>
-      )}
+        );
+      })()}
 
       {/* ── SUB-VIEW 3 (or Edit Mode): Precision Monthly & Quarterly Matrix ── */}
       {(draft || (shown.length > 0 && subView === 'matrix')) && (

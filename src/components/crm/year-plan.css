@@ -775,3 +775,168 @@
 .yp-empty__icon { width: 56px; height: 56px; border-radius: var(--ui-r-full); display: grid; place-items: center; background: var(--ui-info-tint); color: var(--ui-info); }
 .yp-empty h4 { margin: 0; font-size: var(--ui-fs-5); line-height: 1.4; }
 .yp-empty p { margin: 0; max-width: 480px; color: var(--ui-text-2); font-size: var(--ui-fs-3); }
+
+/* ── Compact Select Pills (de-clutters toolbar on iPad/laptop) ── */
+.yp-select-pill {
+  min-height: 36px;
+  padding: 0 var(--ui-s-3);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--ui-dur-1) ease, box-shadow var(--ui-dur-1) ease;
+}
+
+.yp-select-pill:hover {
+  border-color: var(--ui-line-strong);
+}
+
+.yp-select-pill:focus-visible {
+  outline: none;
+  border-color: var(--ui-info);
+  box-shadow: var(--ui-sh-focus);
+}
+
+/* ── Next Best Action Executive Momentum Strip ── */
+.yp-nba {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  padding: 10px var(--ui-s-4);
+  border-radius: var(--ui-r-md);
+  border: 1px solid var(--ui-line);
+  border-inline-start-width: 4px;
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-semibold);
+}
+
+.yp-nba__body {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  min-width: 0;
+}
+
+.yp-nba--success {
+  background: var(--ui-success-tint);
+  border-color: color-mix(in srgb, var(--ui-success) 35%, var(--ui-line));
+  border-inline-start-color: var(--ui-success);
+  color: var(--ui-success);
+}
+
+.yp-nba--info {
+  background: var(--ui-info-tint);
+  border-color: color-mix(in srgb, var(--ui-info) 35%, var(--ui-line));
+  border-inline-start-color: var(--ui-info);
+  color: var(--ui-info);
+}
+
+.yp-nba--accent {
+  background: var(--ui-accent-tint);
+  border-color: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-line));
+  border-inline-start-color: var(--ui-accent);
+  color: var(--ui-accent-text);
+}
+
+/* ── Inline Mini Sparkline & Radial Progress Ring on KPI Cards ── */
+.yp-kpi-card__hero-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+}
+
+.yp-spark {
+  width: 96px;
+  height: 28px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.yp-spark__area {
+  fill: var(--yp-tone, var(--ui-info));
+  opacity: 0.14;
+}
+
+.yp-spark__line {
+  fill: none;
+  stroke: var(--yp-tone, var(--ui-info));
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.yp-ring {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+
+.yp-ring__track {
+  fill: none;
+  stroke: var(--ui-surface-2);
+  stroke-width: 4;
+}
+
+.yp-ring__fill {
+  fill: none;
+  stroke: var(--yp-tone, var(--ui-info));
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--ui-dur-3) var(--ui-ease-out);
+}
+
+.yp-ring.is-ahead .yp-ring__fill { stroke: var(--ui-success); }
+.yp-ring.is-risk .yp-ring__fill { stroke: var(--ui-warning); }
+.yp-ring.is-critical .yp-ring__fill { stroke: var(--ui-danger); }
+
+.yp-ring__text {
+  fill: var(--ui-text);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Smooth Chart Transitions, Live Crosshair & Floating Tooltip ── */
+.yp-bar-actual,
+.yp-bar-target,
+.yp-bar-forecast {
+  transition: y var(--ui-dur-2) var(--ui-ease-out), height var(--ui-dur-2) var(--ui-ease-out);
+}
+
+.yp-chart-crosshair {
+  stroke: var(--ui-line-strong);
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}
+
+.yp-tooltip__bg {
+  fill: var(--ui-surface);
+  stroke: var(--ui-line-strong);
+  stroke-width: 1;
+  filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--ui-n900) 14%, transparent));
+}
+
+.yp-tooltip__title {
+  fill: var(--ui-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.yp-tooltip__row {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.yp-tooltip__row--target { fill: var(--ui-accent-text); }
+.yp-tooltip__row--forecast { fill: var(--ui-teal); }
+.yp-tooltip__row--actual { fill: var(--ui-info); }
+
