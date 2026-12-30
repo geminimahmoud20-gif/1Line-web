@@ -16,6 +16,7 @@ import ExecutiveSummaryPanel from './ExecutiveSummaryPanel';
 import TeamReportPanel from './TeamReportPanel';
 import ActivityReport from './ActivityReport';
 import YearPlan from './YearPlan';
+import YearSales from './YearSales';
 import SellerReportPanel from './SellerReportPanel';
 import OrgCapacityPanel from './OrgCapacityPanel';
 import KpiScorecardPanel from './KpiScorecardPanel';
@@ -436,6 +437,7 @@ export default function ReportsHub({
           {tab === 'sales' && (
             <>
               <PerformanceReportPanel leads={leads} lang={lang} range={range} prevRange={prevRange} now={now} side={side} onSide={setSide} onOpenLead={onOpenLead} />
+              <YearSales leads={leads} now={now} lang={lang} canManage={canManage} onOpenLead={onOpenLead} onOpenGoals={() => setTab('goals')} />
               <section className="xs-card" aria-labelledby="hub-money">
                 <div className="pr-sec-head">
                   <h2 id="hub-money" className="xs-h">{L('الفلوس: الإعلانات والعمولات والمتوقع', 'Money: ads, commission and forecast')}</h2>

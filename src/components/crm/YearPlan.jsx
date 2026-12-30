@@ -497,8 +497,8 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
 
   const actual = useMemo(() => yearActuals(leads, year, sideFilter), [leads, year, sideFilter]);
   const last = useMemo(() => yearActuals(leads, year - 1, sideFilter), [leads, year, sideFilter]);
-  const plan = goals.team?.plan?.[year] || {};
-  const baselinePlan = goals.team?.planBaseline?.[year] || {};
+  const plan = useMemo(() => goals.team?.plan?.[year] || {}, [goals, year]);
+  const baselinePlan = useMemo(() => goals.team?.planBaseline?.[year] || {}, [goals, year]);
   const baseDiff = useMemo(() => baselineDiff(plan, baselinePlan), [plan, baselinePlan]);
   const prevPlan = goals.team?.plan?.[year - 1] || {};
   const hasPrevPlan = PLAN_KEYS.some((k) => sum(prevPlan[k.id]) > 0);
@@ -736,16 +736,14 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
   };
 
   const cascadeMonthIdx = year === thisYear && curMonthIdx >= 0 && curMonthIdx < 12 ? curMonthIdx : 0;
-  const cascadeMonthTargets = useMemo(() => ({
+  // plain values: these sit below the «not ready» return, where a hook would break the next render
+  const cascadeMonthTargets = {
     closed: year === thisYear ? (Number(plan.closed?.[cascadeMonthIdx]) || 0) : Math.ceil(sum(plan.closed) / 12),
     commission: year === thisYear ? (Number(plan.commission?.[cascadeMonthIdx]) || 0) : Math.ceil(sum(plan.commission) / 12),
     viewings: year === thisYear ? (Number(plan.viewings?.[cascadeMonthIdx]) || 0) : Math.ceil(sum(plan.viewings) / 12)
-  }), [plan, year, thisYear, cascadeMonthIdx]);
+  };
 
-  const quotaPreview = useMemo(
-    () => cascadeQuotas({ monthTargets: cascadeMonthTargets, members, teamRows, mode: cascadeMode }),
-    [cascadeMonthTargets, members, teamRows, cascadeMode]
-  );
+  const quotaPreview = cascadeQuotas({ monthTargets: cascadeMonthTargets, members, teamRows, mode: cascadeMode });
 
   const applyQuotaCascade = async () => {
     if (!canManage || !quotaPreview.length) return;
@@ -822,7 +820,6 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
   const inspectedTarget = Number(focusMonthsTarget[selectedMonth]) || 0;
   const inspectedActual = Number(focusMonthsActual[selectedMonth]) || 0;
   const inspectedPrev = Number(focusMonthsPrev[selectedMonth]) || 0;
-  const inspectedPace = monthPace(inspectedTarget, inspectedActual, year, selectedMonth, now);
   const visibleQuarters = quarterFilter === 'all' ? [0, 1, 2, 3] : [Number(quarterFilter)];
   const unitSuffix = effectiveFocusKey === 'commission' ? L(' ج.م', ' EGP') : '';
 

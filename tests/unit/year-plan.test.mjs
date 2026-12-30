@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitYear, cleanPlan, planProgress, yearActuals, sum } from '../../src/utils/yearPlan.js';
+import { splitYear, cleanPlan, planProgress, yearActuals, sum, salesByMonth, salesYears } from '../../src/utils/yearPlan.js';
 
 test('a year splits into whole months that add up exactly', () => {
   assert.deepEqual(splitYear(24), Array(12).fill(2));
@@ -252,3 +252,17 @@ test('baselineDiff compares revised plan vs locked baseline and normalizeGoals p
 
 
 
+
+test('the month-by-month sales rows leave archived files out', () => {
+  const day = Date.UTC(2026, 2, 10);
+  const at = [{ s: 'closed', at: day }];
+  const leads = [
+    { id: 'a', createdAt: day, status: 'closed', stageHistory: at },
+    { id: 'b', createdAt: day, status: 'closed', stageHistory: at, isArchived: true },
+    { id: 'c', createdAt: Date.UTC(2025, 4, 1), status: 'new' }
+  ];
+  const rows = salesByMonth(leads, 2026);
+  assert.equal(rows.newLeads[2], 1);
+  assert.equal(rows.closed[2], 1);
+  assert.deepEqual(salesYears(leads, day), [2026, 2025]);
+});
