@@ -508,7 +508,9 @@ export default function ReportsHub({
           {tab === 'goals' && (
             <>
               <YearPlan leads={leads} members={members} onOpenLead={onOpenLead} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
-              <GoalsPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
+              <ReportFold title={L('أهداف الشهر التفصيلية (المشترين والملاك)', 'Monthly Team & Individual Goals')}>
+                <GoalsPanel onOpenLead={onOpenLead} side={side} onSide={setSide} leads={leads} members={members} me={me} canManage={canManage} lang={lang} triggerToast={triggerToast} />
+              </ReportFold>
             </>
           )}
           {tab === 'risk' && <LostReportPanel side={side} onSide={setSide} leads={leads} range={range} prevRange={prevRange} lang={lang} onOpenLead={onOpenLead} />}

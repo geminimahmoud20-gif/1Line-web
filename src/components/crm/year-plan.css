@@ -68,6 +68,9 @@
 }
 
 .yp-seg__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   min-height: 30px;
   padding: 0 11px;
   border: 0;
@@ -436,9 +439,9 @@
 
 .yp-dot-swatch--actual { background: var(--ui-info); }
 .yp-dot-swatch--target { background: var(--ui-accent); }
-.yp-dot-swatch--forecast { background: var(--ui-success); }
+.yp-dot-swatch--forecast { background: var(--ui-teal); }
 
-/* ── Combined Bar + Trend Line SVG Chart ── */
+/* ── Combined Bar + Smooth Bezier Curve SVG Chart ── */
 .yp-chart-wrap {
   width: 100%;
   overflow-x: auto;
@@ -448,7 +451,7 @@
   display: block;
   width: 100%;
   min-width: 520px;
-  height: 228px;
+  height: 236px;
   font-family: var(--ui-font);
 }
 
@@ -464,7 +467,7 @@
 
 .yp-chart-axis-text {
   fill: var(--ui-text-3);
-  font-size: 11px;
+  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -473,30 +476,34 @@
   font-weight: 700;
 }
 
-.yp-chart-val-label {
-  fill: var(--ui-text);
-  font-size: 10.5px;
+.yp-chart-pill-bg {
+  fill: var(--ui-primary);
+}
+
+.yp-chart-pill-text {
+  fill: var(--ui-on-primary);
+  font-size: 10px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .yp-bar-actual { fill: var(--ui-info); }
 .yp-bar-target { fill: color-mix(in srgb, var(--ui-accent) 78%, var(--ui-surface)); }
-.yp-bar-forecast { fill: var(--ui-success); }
+.yp-bar-forecast { fill: var(--ui-teal); }
 
 .yp-bar-hit { fill: transparent; cursor: pointer; }
 .yp-bar-hit:hover { fill: color-mix(in srgb, var(--ui-info) 8%, transparent); }
 .yp-bar-hit.is-selected { fill: color-mix(in srgb, var(--ui-info) 12%, transparent); }
 
-.yp-area-forecast { fill: var(--ui-success); opacity: 0.1; }
+.yp-area-forecast { fill: var(--ui-teal); opacity: 0.12; }
 .yp-line-actual { fill: none; stroke: var(--ui-info); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.yp-line-target { fill: none; stroke: var(--ui-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.yp-line-forecast { fill: none; stroke: var(--ui-success); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.yp-line-target { fill: none; stroke: var(--ui-accent); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.yp-line-forecast { fill: none; stroke: var(--ui-teal); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 .yp-dot-target { fill: var(--ui-accent); stroke: var(--ui-surface); stroke-width: 1.5; cursor: pointer; }
-.yp-dot-forecast { fill: var(--ui-success); stroke: var(--ui-surface); stroke-width: 1.5; cursor: pointer; }
+.yp-dot-forecast { fill: var(--ui-teal); stroke: var(--ui-surface); stroke-width: 1.5; cursor: pointer; }
 
-/* ── Sleek Horizontal What-If Simulator (matches mockup 1:1) ── */
+/* ── Sleek Horizontal What-If Simulator (Teal semantic accent) ── */
 .yp-sim {
   display: flex;
   flex-wrap: wrap;
@@ -505,8 +512,8 @@
   gap: var(--ui-s-3);
   padding: 12px var(--ui-s-4);
   border-radius: var(--ui-r-md);
-  border: 1px solid var(--ui-line);
-  background: var(--ui-surface-2);
+  border: 1px solid color-mix(in srgb, var(--ui-teal) 30%, var(--ui-line));
+  background: color-mix(in srgb, var(--ui-teal-tint) 55%, var(--ui-surface));
 }
 
 .yp-sim__copy {
@@ -520,12 +527,17 @@
   align-items: center;
   gap: 6px;
   font-weight: var(--ui-fw-bold);
-  color: var(--ui-text);
+  color: var(--ui-teal);
 }
 
 .yp-sim__result {
   color: var(--ui-text-2);
   font-weight: var(--ui-fw-medium);
+}
+
+.yp-sim-val {
+  color: var(--ui-teal);
+  font-weight: var(--ui-fw-bold);
 }
 
 .yp-sim__controls {
@@ -540,8 +552,45 @@
 .yp-sim-slider {
   flex: 1 1 160px;
   max-width: 240px;
-  accent-color: var(--ui-primary);
+  accent-color: var(--ui-teal);
   cursor: pointer;
+}
+
+/* ── Balanced Column Stretch & Active KPI Indicator ── */
+.yp-panel--stretch {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--ui-s-3);
+}
+
+.yp-inspector--docked {
+  margin-top: auto;
+}
+
+.yp-kpi-card__top-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.yp-active-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--ui-r-full);
+  background: var(--yp-tone-tint);
+  color: var(--yp-tone-fg, var(--yp-tone));
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-bold);
+}
+
+.yp-active-cue__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--ui-r-full);
+  background: var(--yp-tone);
 }
 
 /* ── Compact Month Inspector ── */

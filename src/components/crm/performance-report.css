@@ -213,6 +213,13 @@
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
+  padding-inline-end: var(--ui-s-4);
+  mask-image: linear-gradient(to left, black 92%, transparent);
+  -webkit-mask-image: linear-gradient(to left, black 92%, transparent);
+}
+[dir="ltr"] .pr-tabs {
+  mask-image: linear-gradient(to right, black 92%, transparent);
+  -webkit-mask-image: linear-gradient(to right, black 92%, transparent);
 }
 .pr-tabs::-webkit-scrollbar { display: none; }
 .pr-tabs button, .pr-tabs__more {
