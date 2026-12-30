@@ -16,14 +16,14 @@ import { teamStore, staffRegistry, accessStore } from './_team-core.js';
 import { eligible, sellersOf, withoutLocked, chooseSeller, ownerFields, loadOf, OPEN_STAGES, MAX_OPEN_COUNT } from './_assign-core.js';
 import { lookupReturning, withContact } from './_returning-core.js';
 import { mergeIntoOpen, plain } from './_merge-run.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 import { tellOwner } from './_push-core.js';
 import { cadenceTasks } from '../src/utils/followUpCadence.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
 const WRITE_TRIES = 3;
-const limitIp = createRateLimiter({ max: 40, windowMs: 10 * 60 * 1000 });
-const limitAll = createRateLimiter({ max: 600, windowMs: 60 * 60 * 1000 });
+const limitIp = createDistributedRateLimiter({ max: 40, windowMs: 10 * 60 * 1000, prefix: 'rl:asg:ip' });
+const limitAll = createDistributedRateLimiter({ max: 600, windowMs: 60 * 60 * 1000, prefix: 'rl:asg:all' });
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
@@ -256,7 +256,7 @@ export async function POST(request) {
   if (!sa?.private_key || !sa.client_email) return json(503, { error: 'not-configured' });
   if (!sameSite(request)) return json(403, { error: 'forbidden' });
   const ip = clientIp(request);
-  if (limitIp(ip) || limitAll('all')) return json(429, { error: 'slow-down' });
+  if ((await limitIp(ip)) || (await limitAll('all'))) return json(429, { error: 'slow-down' });
   let body;
   try { body = await request.json(); } catch { return json(400, { error: 'bad-request' }); }
   const id = String(body?.id || '');

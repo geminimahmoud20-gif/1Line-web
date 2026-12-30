@@ -10,7 +10,7 @@
 import { SignJWT, importPKCS8 } from 'jose';
 import { sanitizeOpen, openDocId, firstOpenFields, MAX_BODY_BYTES, OPEN_LIMITS } from './_link-open-core.js';
 import { isBot } from './_track-core.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 
 const reply = (status) => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
 const serviceAccount = () => {
@@ -38,8 +38,8 @@ async function accessToken(sa) {
   return token;
 }
 
-const limitIp = createRateLimiter(OPEN_LIMITS.perIp);
-const overall = createRateLimiter(OPEN_LIMITS.overall);
+const limitIp = createDistributedRateLimiter({ ...OPEN_LIMITS.perIp, prefix: 'rl:lo:ip' });
+const overall = createDistributedRateLimiter({ ...OPEN_LIMITS.overall, prefix: 'rl:lo:all' });
 
 // Only this site's pages may post (a beacon or a fetch from the page always sends Origin)
 const sameSite = (request) => {
@@ -60,7 +60,7 @@ export async function POST(request) {
   if (!sa?.project_id || (!emulator && (!sa.private_key || !sa.client_email))) return reply(503);
   if (!sameSite(request)) return reply(403);
   if (isBot(request.headers.get('user-agent') || '')) return reply(204);
-  if (limitIp(clientIp(request)) || overall('all')) return reply(429);
+  if ((await limitIp(clientIp(request))) || (await overall('all'))) return reply(429);
 
   let body;
   try {

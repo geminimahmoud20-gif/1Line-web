@@ -13,10 +13,10 @@
 import { createRemoteJWKSet, jwtVerify, decodeJwt } from 'jose';
 import { fetchAdInsights, fetchCampaignInsights, fetchMonthlyInsights, monthlyFromInsights, performanceFromInsights, spendFromInsights } from './_meta-spend-core.js';
 import { roleOf } from './_team-core.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
-const limit = createRateLimiter({ max: 12, windowMs: 10 * 60 * 1000 });
+const limit = createDistributedRateLimiter({ max: 12, windowMs: 10 * 60 * 1000, prefix: 'rl:as:ip' });
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
@@ -40,7 +40,7 @@ async function canManage(request) {
 
 export async function POST(request) {
   if (!(await canManage(request))) return json(403, { error: 'forbidden' });
-  if (limit(clientIp(request))) return json(429, { error: 'slow-down' });
+  if (await limit(clientIp(request))) return json(429, { error: 'slow-down' });
   const accountId = process.env.META_AD_ACCOUNT_ID;
   const token = process.env.META_ADS_TOKEN;
   if (!accountId || !token) return json(503, { error: 'not-configured', token: Boolean(token), account: Boolean(accountId) });

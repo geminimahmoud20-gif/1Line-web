@@ -9,9 +9,9 @@
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
 import { makeSenders, sendAll } from './_notify-core.js';
 import { jobAlert, AUDIENCE } from './_job-alert-core.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 
-const limit = createRateLimiter({ max: 10, windowMs: 60 * 60 * 1000 });
+const limit = createDistributedRateLimiter({ max: 10, windowMs: 60 * 60 * 1000, prefix: 'rl:ja:ip' });
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
   headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }
@@ -26,7 +26,7 @@ const keysOf = (email) => {
 };
 
 export async function POST(request) {
-  if (limit(clientIp(request))) return json(429, { error: 'slow-down' });
+  if (await limit(clientIp(request))) return json(429, { error: 'slow-down' });
   const senders = makeSenders(process.env);
   if (!senders.length) return json(503, { error: 'not-configured' });
   try {

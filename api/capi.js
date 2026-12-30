@@ -11,9 +11,9 @@
 //  Without the token the route answers 503 and the site carries on normally.
 // =============================================================
 import { buildCapiEvent, pickPixelId, CAPI_VERSION, MAX_CAPI_BODY } from './_capi-core.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 
-const limited = createRateLimiter({ max: 120, windowMs: 10 * 60 * 1000 });
+const limited = createDistributedRateLimiter({ max: 120, windowMs: 10 * 60 * 1000, prefix: 'rl:capi:ip' });
 const noContent = (status = 204) => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
 
 const siteHosts = (request) => {
@@ -27,7 +27,7 @@ const siteHosts = (request) => {
 export async function POST(request) {
   const token = process.env.META_CAPI_TOKEN;
   if (!token) return noContent(503);
-  if (limited(clientIp(request))) return noContent(429);
+  if (await limited(clientIp(request))) return noContent(429);
 
   let body;
   try {
