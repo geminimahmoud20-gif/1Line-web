@@ -13,14 +13,14 @@
 import { SignJWT, importPKCS8, createRemoteJWKSet, jwtVerify, decodeJwt } from 'jose';
 import { handleNotify, handleTest, makeSenders, sendAll, ALERT_LIMITS } from './_notify-core.js';
 import { roleOf } from './_team-core.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 
-const limitIp = createRateLimiter(ALERT_LIMITS.perIp);
-const overall = createRateLimiter(ALERT_LIMITS.overall);
+const limitIp = createDistributedRateLimiter({ ...ALERT_LIMITS.perIp, prefix: 'rl:ntf:ip' });
+const overall = createDistributedRateLimiter({ ...ALERT_LIMITS.overall, prefix: 'rl:ntf:all' });
 let floodWarnedAt = 0;
 // true over the limit; 'first' for the first refused alert of a window (sends one warning instead)
-const limitOverall = () => {
-  if (!overall('all')) return false;
+const limitOverall = async () => {
+  if (!(await overall('all'))) return false;
   const now = Date.now();
   if (now - floodWarnedAt > ALERT_LIMITS.overall.windowMs) { floodWarnedAt = now; return 'first'; }
   return true;

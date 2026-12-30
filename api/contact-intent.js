@@ -9,7 +9,7 @@
 import { SignJWT, importPKCS8 } from 'jose';
 import { handleIntent, intentFields, INTENT_LIMITS } from './_contact-intent-core.js';
 import { isBot } from './_track-core.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 
 const reply = (status) => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
 const serviceAccount = () => {
@@ -37,8 +37,8 @@ async function accessToken(sa) {
   return token;
 }
 
-const limitIp = createRateLimiter(INTENT_LIMITS.perIp);
-const overall = createRateLimiter(INTENT_LIMITS.overall);
+const limitIp = createDistributedRateLimiter({ ...INTENT_LIMITS.perIp, prefix: 'rl:ci:ip' });
+const overall = createDistributedRateLimiter({ ...INTENT_LIMITS.overall, prefix: 'rl:ci:all' });
 const limitOverall = () => overall('all');
 
 // Only this site's pages may post (sendBeacon always sends Origin)

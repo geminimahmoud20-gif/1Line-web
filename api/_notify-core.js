@@ -147,12 +147,12 @@ export const FLOOD_MESSAGE = (siteUrl) => [
 export async function handleNotify(body, deps, siteUrl, ip = 'unknown', { openId = '' } = {}) {
   const req = parseRequest(body);
   if (!req) return { status: 400, body: { error: 'bad-request' } };
-  if (deps.limitIp?.(ip)) return { status: 429, body: { error: 'too-many' } };
+  if (await deps.limitIp?.(ip)) return { status: 429, body: { error: 'too-many' } };
   const rec = await deps.readRecord(req.kind, req.id);
   if (!rec) return { status: 404, body: { error: 'not-found' } };
   if (!rec.createdAtMs || deps.now() - rec.createdAtMs > FRESH_MS) return { status: 200, body: { skipped: 'stale' } };
   if (!(await deps.claimOnce(req.kind, req.id))) return { status: 200, body: { skipped: 'already-sent' } };
-  const flood = deps.limitOverall?.();
+  const flood = await deps.limitOverall?.();
   if (flood) {
     if (flood === 'first') await deps.sendAll(FLOOD_MESSAGE(siteUrl));
     return { status: 200, body: { skipped: 'flood' } };

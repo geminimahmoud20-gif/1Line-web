@@ -51,7 +51,7 @@ export function intentFields(intent, now = Date.now()) {
  * Answers a status only: the browser never waits on or retries this.
  */
 export async function handleIntent(text, ip, deps) {
-  if (deps.limitIp(ip) || deps.limitOverall()) return 429;
+  if ((await deps.limitIp(ip)) || (await deps.limitOverall())) return 429;
   if (typeof text !== 'string' || text.length > MAX_BODY_BYTES) return 413;
   let body;
   try { body = JSON.parse(text); } catch { return 400; }
