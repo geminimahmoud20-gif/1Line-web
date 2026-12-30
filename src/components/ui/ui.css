@@ -401,6 +401,14 @@
 .ui-cols__bars { flex: 1; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
 .ui-cols__bar { position: relative; width: 100%; max-width: 28px; border-top-left-radius: var(--ui-r-sm); border-top-right-radius: var(--ui-r-sm); background: var(--tone); transition: height var(--ui-dur-3) var(--ui-ease-out); }
 .ui-cols__tip { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 10px; color: var(--ui-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+button.ui-cols__group { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: var(--ui-r-sm); }
+button.ui-cols__group:hover { background: var(--ui-surface-hover); }
+button.ui-cols__group:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
+.ui-cols__bars { position: relative; }
+.ui-cols__target { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 30px; border-top-left-radius: var(--ui-r-sm); border-top-right-radius: var(--ui-r-sm); background: color-mix(in srgb, var(--ui-text-3) 28%, transparent); }
+.ui-cols__target ~ .ui-cols__bar { width: 60%; max-width: 18px; }
+.ui-cols__swatch--target { background: color-mix(in srgb, var(--ui-text-3) 28%, transparent); }
+@media (max-width: 560px) { .ui-cols__tip { display: none; } button.ui-cols__group { min-width: 0; } }
 .ui-cols__label { margin-top: 6px; text-align: center; font-size: var(--ui-fs-1); color: var(--ui-text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .ui-iconbadge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: var(--ui-r-md); background: var(--tone-tint); color: var(--tone); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 22%, transparent); }

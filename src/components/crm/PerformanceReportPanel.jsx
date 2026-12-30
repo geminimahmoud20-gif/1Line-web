@@ -12,8 +12,10 @@ import TrendCard from './TrendCard';
 import FunnelCard from './FunnelCard';
 import ReportFold from './ReportFold';
 import ReportListDrawer from './ReportListDrawer';
+import ConversionCard from './ConversionCard';
 import './executive-summary.css';
 import './performance-report.css';
+import './sales-dashboard.css';
 
 /** The sales half of the sales tab: deals and money first, then what needs a hand, the trend, and each step of the funnel */
 export default function PerformanceReportPanel({ leads = [], lang = 'ar', range, prevRange = null, now, side, onSide, onOpenLead }) {
@@ -38,12 +40,15 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
           const { lost, topLostReason } = d.funnel;
           return (
             <>
-              <MetricTiles ids={['closed', 'commission', 'viewings', 'conversionPct']} report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} label={L('أهم الأرقام', 'Key figures')} />
-              <div className="xs-grid">
-                <TrendCard compare report={d} range={range} isAr={isAr} onOpenGroups={(title, parts) => drawer.openGroups(scope, title, parts)} />
-                <FunnelCard report={d} side={s} onOpen={open} detail isAr={isAr} />
+              <div className="sd-hero">
+                <TrendCard compare smooth report={d} range={range} isAr={isAr} onOpenGroups={(title, parts) => drawer.openGroups(scope, title, parts)} />
+                <ConversionCard report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} />
               </div>
-              <AttentionCard alerts={d.alerts} scope={scope} onOpen={open} isAr={isAr} />
+              <MetricTiles ids={['closed', 'commission', 'viewings', 'newLeads']} report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} label={L('أهم الأرقام', 'Key figures')} />
+              <div className="sd-two">
+                <FunnelCard report={d} side={s} onOpen={open} detail centered isAr={isAr} />
+                <AttentionCard alerts={d.alerts} scope={scope} onOpen={open} isAr={isAr} />
+              </div>
               {lost > 0 && (
                 <div className="xs-card pr-lost-line">
                   <p className="pr-note">{L(`${lost} من عملاء الفترة اتخسروا لحد دلوقتي`, `${lost} of the period's clients are lost by now`)}{topLostReason && <>. {L('أكتر سبب', 'Main reason')}: {reasonOf(topLostReason.id)} ({topLostReason.count})</>}</p>
@@ -51,7 +56,7 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
                 </div>
               )}
               <ReportFold title={L('باقي الأرقام', 'The other numbers')}>
-                <MetricTiles ids={['newLeads', 'replied', 'inTimePct', 'medianReplyMs', 'lost', 'tasksDone']} report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} label={L('باقي الأرقام', 'The other numbers')} />
+                <MetricTiles ids={['replied', 'inTimePct', 'medianReplyMs', 'lost', 'tasksDone']} report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} label={L('باقي الأرقام', 'The other numbers')} />
                 {d.notes.map((t) => <p key={t} className="xs-note">{t}</p>)}
               </ReportFold>
             </>

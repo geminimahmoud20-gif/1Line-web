@@ -3,7 +3,7 @@ import { dateText, addDays } from '../../utils/reportPeriods';
 import { AreaChart, EmptyState } from '../ui';
 
 /** New clients and closed deals day by day (or week by week); a point opens who arrived and who closed then */
-export default function TrendCard({ report, range, onOpenGroups, compare = false, isAr = true }) {
+export default function TrendCard({ report, range, onOpenGroups, compare = false, smooth = false, isAr = true }) {
   const L = (ar, en) => (isAr ? ar : en);
   const { trend, prevTrend } = report;
   const { buckets, step } = trend;
@@ -33,6 +33,8 @@ export default function TrendCard({ report, range, onOpenGroups, compare = false
           ]}
           labels={buckets.map((b) => dateText(b.day, isAr))}
           ariaLabel={title}
+          smooth={smooth}
+          height={smooth ? 220 : undefined}
           onSelect={openPoint}
           hint={L('اضغط على أي نقطة تشوف عملاءها', 'Tap a point to see its clients')}
         />

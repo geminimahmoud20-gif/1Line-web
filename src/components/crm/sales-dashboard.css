@@ -1,0 +1,24 @@
+/* The sales tab laid out as a dashboard: trend beside conversion, funnel beside what needs a hand, then the year */
+.crm-layout .sd-hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ui-s-4); }
+.sd-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: var(--ui-s-4); align-items: start; }
+@media (min-width: 1000px) { .crm-layout .sd-hero { grid-template-columns: minmax(0, 1fr) 17rem; } }
+.sd-ring { display: flex; flex-direction: column; align-items: center; gap: var(--ui-s-2); text-align: center; }
+.sd-ring .pr-card-head { align-self: stretch; }
+.sd-ring .ui-ring__center strong { font-size: var(--ui-fs-6); }
+/* bars centred under one another, so the steps narrow like a funnel while their widths stay the real shares */
+.xs-funnel--center .xs-funnel__bar { block-size: 18px; background: transparent; display: flex; justify-content: center; }
+.xs-funnel--center .xs-funnel__bar i { border-radius: var(--ui-r-sm); }
+.xs-funnel--center .xs-funnel__num { text-align: center; }
+.sd-year__select { width: auto; min-width: 6.5rem; }
+.sd-year__metrics { display: flex; flex-wrap: wrap; gap: var(--ui-s-2); }
+.sd-link { padding: 0; border: 0; background: none; font: inherit; color: var(--ui-primary); cursor: pointer; text-decoration: underline; }
+.sd-link:disabled { color: var(--ui-text-3); cursor: default; text-decoration: none; }
+.sd-table td { font-variant-numeric: tabular-nums; }
+.sd-table tfoot th, .sd-table tfoot td { font-weight: var(--ui-fw-bold); }
+/* the five columns fit a phone */
+@media (max-width: 560px) {
+  .crm-layout .sd-table { font-size: var(--ui-fs-1); }
+  .crm-layout .sd-table th, .crm-layout .sd-table td { padding: var(--ui-s-2) 3px; }
+  .crm-layout .sd-table thead th { white-space: normal; }
+  .crm-layout .sd-table small { display: block; }
+}

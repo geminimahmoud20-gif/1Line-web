@@ -3,7 +3,7 @@ import { countText } from '../../utils/sideReport';
 import { Button, EmptyState, InfoTip } from '../ui';
 
 /** «العميل بيوصل لحد فين؟»: each step opens the clients who got there. detail adds each step's days and the comparison. */
-export default function FunnelCard({ report, side, onOpen, detail = false, isAr = true }) {
+export default function FunnelCard({ report, side, onOpen, detail = false, centered = false, isAr = true }) {
   const L = (ar, en) => (isAr ? ar : en);
   const { funnel, prevFunnel, drop } = report;
   const name = (id) => (isAr ? side.labels[id].ar : side.labels[id].en);
@@ -21,7 +21,7 @@ export default function FunnelCard({ report, side, onOpen, detail = false, isAr 
           text={L('العملاء اللي وصلوا في الفترة بس، وكام واحد منهم وصل لكل مرحلة لحد دلوقتي.', 'Only clients who arrived in the period, and how many of them have reached each stage by now.')} />
       </div>
       {funnel.total === 0 ? <EmptyState title={L('مفيش عملاء جدد في الفترة', 'No new clients in this period')} description={L('جرّب فترة أطول من فوق.', 'Try a longer period above.')} /> : (
-        <ol className={`xs-funnel${detail ? ' xs-funnel--detail' : ''}`}>
+        <ol className={`xs-funnel${detail ? ' xs-funnel--detail' : ''}${centered ? ' xs-funnel--center' : ''}`}>
           {funnel.rows.map((r) => (
             <li key={r.id} className={drop?.id === r.id ? 'is-drop' : ''}>
               <button type="button" onClick={() => onOpen({ id: 'stage', key: r.id }, name(r.id))}>

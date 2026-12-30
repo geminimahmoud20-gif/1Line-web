@@ -6,7 +6,7 @@ import { outcomeMs } from './stageHistory.js';
 import { leadCommission } from './commission.js';
 import { activityEvents } from './activityStats.js';
 import { dayOf } from './reportPeriods.js';
-import { isSellerLead } from './crmLeadViews.js';
+import { isSellerLead, leadCreatedMs } from './crmLeadViews.js';
 
 export const PLAN_KEYS = [
   { id: 'closed', ar: 'صفقات', en: 'Deals' },
@@ -60,7 +60,8 @@ export function yearActuals(leads = [], year, side = 'all') {
   const filtered = leads.filter((l) => matchesSide(l, side));
   const monthOf = (ms) => { const d = ms ? dayOf(ms) : ''; return d.startsWith(`${year}-`) ? Number(d.slice(5, 7)) - 1 : -1; };
   for (const l of filtered) {
-    if (l.status !== 'closed') continue;
+    // an archived file is a test or a repeated request: the sales reports leave it out too
+    if (l.status !== 'closed' || l.isArchived) continue;
     const m = monthOf(outcomeMs(l, 'closed'));
     if (m < 0) continue;
     out.closed[m] += 1;
@@ -71,6 +72,31 @@ export function yearActuals(leads = [], year, side = 'all') {
     if (m >= 0) out.viewings[m] += 1;
   }
   return out;
+}
+
+/** One year month by month for the sales tab: who arrived, plus yearActuals for the whole team */
+export function salesByMonth(leads = [], year) {
+  const actual = yearActuals(leads, year);
+  const newLeads = Array(12).fill(0);
+  for (const l of leads) {
+    if (!l || l.isArchived) continue;
+    const d = dayOf(leadCreatedMs(l));
+    if (d.startsWith(`${year}-`)) newLeads[Number(d.slice(5, 7)) - 1] += 1;
+  }
+  return { newLeads, ...actual };
+}
+
+/** The years that have a client or a closed deal, newest first, this year always among them */
+export function salesYears(leads = [], now = Date.now()) {
+  const years = new Set([Number(dayOf(now).slice(0, 4))]);
+  for (const l of leads) {
+    if (!l || l.isArchived) continue;
+    for (const ms of [leadCreatedMs(l), l.status === 'closed' ? outcomeMs(l, 'closed') : 0]) {
+      const y = Number(dayOf(ms).slice(0, 4));
+      if (y) years.add(y);
+    }
+  }
+  return [...years].sort((a, b) => b - a);
 }
 
 /** Sum 12 monthly values into 4 quarters [Q1, Q2, Q3, Q4] */
@@ -253,7 +279,7 @@ export function yearForecast(months = [], actual = [], year, now = Date.now()) {
       ? Math.round(((requiredMonthlyRate - currentMonthlyRate) / currentMonthlyRate) * 100)
       : 100;
 
-  let status = 'on_track';
+  let status;
   if (target <= 0) status = 'future';
   else if (done >= target || ytdPct >= 105) status = 'ahead';
   else if (ytdPct >= 90) status = 'on_track';
@@ -543,7 +569,7 @@ export function planLeadsFor(leads = [], year, key, monthIndex = null, side = 'a
     return filtered.filter((l) => leadIds.has(String(l.id)));
   }
 
-  return filtered.filter((l) => l.status === 'closed' && matchesMonth(monthOf(outcomeMs(l, 'closed'))));
+  return filtered.filter((l) => l.status === 'closed' && !l.isArchived && matchesMonth(monthOf(outcomeMs(l, 'closed'))));
 }
 
 const ACTIVE_PIPELINE_STAGES = new Set(['site_visit', 'negotiating', 'closing']);
@@ -631,7 +657,7 @@ export function teamPlanContribution(leads = [], members = [], year, plan = {}, 
   for (const l of filtered) {
     const uid = l.ownerUid || l.claimedByUid || '';
     const fallbackName = l.ownerName || l.claimedBy || '';
-    if (l.status === 'closed' && monthOf(outcomeMs(l, 'closed')) >= 0) {
+    if (l.status === 'closed' && !l.isArchived && monthOf(outcomeMs(l, 'closed')) >= 0) {
       const row = ensure(uid, fallbackName);
       row.closed += 1;
       row.commission += leadCommission(l).gross;
