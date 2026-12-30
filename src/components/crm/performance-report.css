@@ -82,6 +82,9 @@
 ::view-transition-new(pr-hub-body) { animation-duration: 180ms; }
 
 /* Print / save as PDF: the open report only, on white, without the app around it */
+.pr-print-head {
+  display: none;
+}
 @media print {
   /* App.css hides everything but .print-area: show the report again, and let it use the whole page */
   body .pr-hub, body .pr-hub * { visibility: visible; }
@@ -89,17 +92,29 @@
   body .pr-hub { position: static; width: 100%; }
   body .pr-hub .rd-table-wrap { overflow: visible; }
   body .crm-layout .crm-sidebar, body .crm-layout .crm-topbar,
-  body .pr-hub .pr-tabs-wrap, body .pr-hub .pr-jump-bar, body .pr-hub .pr-filter__line, body .pr-hub .pr-seg, body .pr-hub .ui-info, body .pr-hub .pr-more, body .pr-hub .pr-side .ui-btn, body .pr-hub .ui-page-head__actions,
+  body .pr-hub .pr-topbar, body .pr-hub .pr-coverage-alert,
+  body .pr-hub .pr-tabs-wrap, body .pr-hub .pr-jump-bar, body .pr-hub .pr-filter, body .pr-hub .pr-filter__line, body .pr-hub .pr-seg, body .pr-hub .ui-info, body .pr-hub .pr-more, body .pr-hub .pr-side .ui-btn, body .pr-hub .ui-page-head__actions,
   body .pr-hub .pr-hub__actions, body .pr-hub .pr-links, body .pr-hub .pr-block:has(.pr-links), body .pr-hub .ui-spark,
   body .pr-hub .dc-filters, body .pr-hub .dc-insight__btn { display: none; }
+  body .pr-hub .pr-print-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--ui-s-3);
+    padding-bottom: var(--ui-s-2);
+    border-bottom: 2px solid var(--ui-text);
+    margin-bottom: var(--ui-s-2);
+  }
+  body .pr-hub .pr-print-head strong { font-size: var(--ui-fs-5); color: var(--ui-text); display: block; }
+  body .pr-hub .pr-print-head p { margin: 2px 0 0; font-size: var(--ui-fs-2); color: var(--ui-text-2); }
+  body .pr-hub .pr-print-head span { font-size: var(--ui-fs-2); color: var(--ui-text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
   body .pr-hub, body .pr-hub .xs-card, body .pr-hub .ui-kpi,
-  body .pr-hub .rd-card, body .pr-hub .gl-card, body .pr-hub .pr-card { box-shadow: none; break-inside: avoid; }
+  body .pr-hub .rd-card, body .pr-hub .gl-card, body .pr-hub .pr-card, body .pr-hub .pr-block { box-shadow: none; break-inside: avoid; }
   /* Both sides and every alert go on the paper, whatever is open on the screen */
   body .pr-hub .pr-side[hidden], body .pr-hub .xs-findings li.pr-alert[hidden] { display: grid; }
   body .pr-hub .ui-chart__say, body .pr-hub .pr-collapse__arrow { display: none; }
-  body .pr-hub :is(.xs-funnel__bar, .xs-funnel__bar i, .ui-bars__track, .ui-bars__fill, .ui-chart__legend *) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body .pr-hub :is(.xs-funnel__bar, .xs-funnel__bar i, .ui-bars__track, .ui-bars__fill, .ui-meter__track, .ui-meter__fill, .ui-chart__legend *, .ui-kpi::before, .pr-card::before, .gl-bar, .gl-bar i, .ui-badge, svg) { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   body .pr-hub .pr-side__title { position: static; width: auto; height: auto; clip-path: none; }
-  body .pr-hub .pr-filter { position: static; }
   body .pr-hub .pr-range__vs { display: inline; }
   body .pr-hub .ui-kpi-row { overflow: visible; flex-wrap: wrap; }
   body .pr-hub .pr-table-wrap { overflow: visible; }
@@ -329,3 +344,152 @@ html:not(.dark-theme):not([data-theme="dark"]) .pr-filter { background: var(--cr
 .pr-list-group + .pr-list-group { margin-top: var(--ui-s-5); }
 .pr-digest { margin: 0; padding: var(--ui-s-3); max-height: 260px; overflow: auto; white-space: pre-wrap; border-radius: var(--ui-r-md); background: var(--ui-surface-2); color: var(--ui-text-2); font: var(--ui-fs-2) / var(--ui-lh) var(--ui-font); }
 .pr-skeleton { display: grid; align-content: start; gap: var(--ui-s-3); }
+
+/* ===== Unified YearPlan Executive Aesthetic across ALL ReportsHub tabs ===== */
+.pr-topbar__pdf {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface);
+  color: var(--ui-text-2);
+  font: inherit;
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-bold);
+  cursor: pointer;
+  transition: background var(--ui-dur-1) ease, color var(--ui-dur-1) ease, border-color var(--ui-dur-1) ease;
+}
+.pr-topbar__pdf:hover {
+  background: var(--ui-surface-2);
+  color: var(--ui-text);
+  border-color: var(--ui-line-strong);
+}
+.pr-topbar__pdf:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
+
+/* Compact single-row executive filter bar on desktop */
+@media (min-width: 768px) {
+  .pr-hub .pr-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-s-2) var(--ui-s-4);
+    padding-block: var(--ui-s-2);
+  }
+  .pr-hub .pr-filter__btn {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: var(--ui-fs-2);
+    border-color: var(--ui-line);
+    box-shadow: var(--ui-sh-1);
+  }
+}
+
+/* Crisp pure-surface KPI cards with 3px solid top accent bar (matches YearPlan KPIs) */
+.pr-hub .ui-kpi,
+.pr-hub .pr-card {
+  position: relative;
+  overflow: hidden;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  box-shadow: var(--ui-sh-1);
+  transition: border-color var(--ui-dur-1) ease, box-shadow var(--ui-dur-2) ease, transform var(--ui-dur-1) ease;
+}
+.pr-hub .ui-kpi::before,
+.pr-hub .pr-card::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 3px;
+  background: var(--tone, var(--ui-info));
+}
+.pr-hub .ui-kpi.ui-card--interactive:hover,
+.pr-hub .pr-card:hover {
+  border-color: color-mix(in srgb, var(--tone, var(--ui-info)) 45%, var(--ui-line));
+  box-shadow: var(--ui-sh-2);
+  transform: translateY(-2px);
+}
+.pr-hub .ui-kpi__icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--ui-r-md);
+  box-shadow: none;
+  border: 1px solid color-mix(in srgb, var(--tone, var(--ui-info)) 28%, transparent);
+}
+.pr-hub .ui-kpi__value,
+.pr-hub .pr-card__value {
+  font-size: var(--ui-fs-8);
+  font-weight: var(--ui-fw-bold);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  justify-self: start;
+}
+.pr-hub .ui-kpi__delta,
+.pr-hub .pr-card__delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface-2);
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-bold);
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.pr-hub .ui-kpi__delta--good,
+.pr-hub .ui-kpi__delta--up,
+.pr-hub .pr-card__delta.is-good,
+.pr-hub .pr-card__delta.is-up {
+  background: var(--ui-success-tint);
+  color: var(--ui-success);
+}
+.pr-hub .ui-kpi__delta--bad,
+.pr-hub .ui-kpi__delta--down,
+.pr-hub .pr-card__delta.is-bad,
+.pr-hub .pr-card__delta.is-down {
+  background: var(--ui-danger-tint);
+  color: var(--ui-danger);
+}
+
+/* Executive tables across all tabs */
+.pr-hub .ui-table thead th,
+.pr-hub .pr-table thead th,
+.pr-hub .rd-table thead th {
+  font-size: var(--ui-fs-1);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text-3);
+  background: var(--ui-surface-2);
+  border-bottom: 1px solid var(--ui-line-strong);
+  padding-block: 10px;
+}
+.pr-hub .ui-table tbody tr,
+.pr-hub .pr-table tbody tr,
+.pr-hub .rd-table tbody tr {
+  transition: background var(--ui-dur-1) ease;
+}
+.pr-hub .ui-table tbody tr:hover,
+.pr-hub .pr-table tbody tr:hover,
+.pr-hub .rd-table tbody tr:hover {
+  background: var(--ui-surface-hover);
+}
+.pr-hub .rd-card {
+  transition: border-color var(--ui-dur-1) ease, box-shadow var(--ui-dur-2) ease;
+}
+.pr-hub .rd-card:hover {
+  border-color: var(--ui-line-strong);
+  box-shadow: var(--ui-sh-2);
+}
+.pr-hub .pr-collapse {
+  transition: border-color var(--ui-dur-1) ease, box-shadow var(--ui-dur-2) ease;
+}
+.pr-hub .pr-collapse:hover {
+  border-color: var(--ui-line-strong);
+}

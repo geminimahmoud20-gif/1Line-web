@@ -307,6 +307,17 @@ export default function ReportsHub({
               disabled={busy}
             />
           )}
+          {canExport && tab !== 'goals' && (
+            <button
+              type="button"
+              className="pr-topbar__pdf"
+              onClick={() => window.print()}
+              title={L('طباعة أو حفظ التقرير كـ PDF', 'Print or save report as PDF')}
+            >
+              <Printer size={14} aria-hidden="true" />
+              <span>PDF</span>
+            </button>
+          )}
           <IconButton
             variant={focusMode ? 'primary' : 'ghost'}
             size="sm"
@@ -379,6 +390,20 @@ export default function ReportsHub({
       </Modal>
 
       <div ref={bodyRef} id={`pr-panel-${tab}`} role="tabpanel" aria-labelledby={`pr-tab-${tab}`} className="pr-hub__body">
+        {tab !== 'goals' && (
+          <div className="pr-print-head" aria-hidden="true">
+            <div>
+              <strong>{L(`1Line CRM · تقرير ${current.ar}`, `1Line CRM · ${current.en} Report`)}</strong>
+              <p>
+                {!NO_RANGE.has(tab)
+                  ? `${rangeText(range, isAr)}${prevRange ? ` · ${L('مقابل', 'vs')} ${rangeText(prevRange, isAr)}` : ''}`
+                  : L(current.q_ar, current.q_en)}
+                {coverage?.count ? ` · ${coverage.count.toLocaleString('en-US')} ${L('عميل', 'leads')}` : ''}
+              </p>
+            </div>
+            <span>{new Date(now).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' })}</span>
+          </div>
+        )}
         {firstLoad ? <ReportSkeleton label={L('بيحمّل التقرير', 'Loading the report')} /> : <SectionBoundary name={`report:${tab}`} resetKey={tab} isAr={isAr}>
           {tab === 'decisions' && (
             <DecisionCenterPanel
