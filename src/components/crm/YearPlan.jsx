@@ -50,6 +50,7 @@ import {
 } from '../../utils/yearPlan';
 import { normalizeGoals } from '../../utils/goals';
 import { dayOf } from '../../utils/reportPeriods';
+import { isSellerLead } from '../../utils/crmLeadViews';
 import { Badge, Button, Modal } from '../ui';
 import ReportListDrawer from './ReportListDrawer';
 import './activity-report.css';
@@ -423,46 +424,89 @@ function PlanChart({
   );
 }
 
-/** Interactive Stepped Trapezoid SVG Sales Funnel (inspired by Nexora, adapted to 1Line tokens) */
+/** Interactive Proportional Sales Funnel — every bar width is strictly proportional to actual client count */
 function VisualFunnel({ stages = [], onPickStage, isAr }) {
-  const W = 420;
-  const rowH = 42;
-  const gap = 5;
-  const H = stages.length * (rowH + gap) + 4;
-  const cx = 148;
-  const maxW = 248;
-  const minW = 76;
-  const topVal = Math.max(1, stages[0]?.count || 1);
+  const maxVal = Math.max(1, ...stages.map((s) => Number(s.count) || 0));
+  const topVal = Math.max(1, Number(stages[0]?.count) || 1);
+  const trackW = 240;
+
+  const formatPct = (count) => {
+    if (!count) return '0%';
+    const raw = (count / topVal) * 100;
+    if (raw >= 99.95) return '100%';
+    if (raw < 10) return `${Math.max(0.1, raw).toFixed(1)}%`;
+    return `${Math.round(raw)}%`;
+  };
 
   return (
-    <svg className="yp-funnel-svg" viewBox={`0 0 ${W} ${H}`} dir="ltr" role="img" aria-label={isAr ? 'قمع تحويل الصفقات' : 'Sales conversion funnel'}>
+    <div className="yp-pfunnel" role="list" aria-label={isAr ? 'قمع تحويل الصفقات النسبي' : 'Proportional sales conversion funnel'}>
       {stages.map((st, idx) => {
-        const wTop = maxW - ((maxW - minW) * idx) / Math.max(1, stages.length);
-        const wBot = maxW - ((maxW - minW) * (idx + 1)) / Math.max(1, stages.length);
-        const y1 = idx * (rowH + gap) + 2;
-        const y2 = y1 + rowH;
-        const pts = `${(cx - wTop / 2).toFixed(1)},${y1} ${(cx + wTop / 2).toFixed(1)},${y1} ${(cx + wBot / 2).toFixed(1)},${y2} ${(cx - wBot / 2).toFixed(1)},${y2}`;
-        const pct = Math.round((st.count / topVal) * 100);
+        const count = Number(st.count) || 0;
+        const isZero = count === 0;
+        const barW = isZero ? 0 : Math.max(4, Math.round(((count / maxVal) * trackW) * 10) / 10);
+        const barX = (trackW - barW) / 2;
+        const pctText = formatPct(count);
+        const clickable = count > 0 && Boolean(st.leads?.length) && Boolean(onPickStage);
+        const Tag = clickable ? 'button' : 'div';
+        const prevCount = idx > 0 ? Number(stages[idx - 1]?.count) || 0 : 0;
+        const isInverted = idx > 1 && prevCount > 0 && count > prevCount;
+
         return (
-          <g
+          <Tag
             key={st.id}
-            className="yp-funnel-step"
-            onClick={() => st.leads?.length && onPickStage?.(st)}
+            type={clickable ? 'button' : undefined}
+            role="listitem"
+            className={`yp-pfunnel__row yp-pfunnel__row--${st.tone}${isZero ? ' is-zero' : ''}${clickable ? ' is-click' : ''}`}
+            onClick={clickable ? () => onPickStage(st) : undefined}
+            title={isAr
+              ? `${st.label}: ${num(count)} عميل (${pctText} من الإجمالي)`
+              : `${st.label}: ${num(count)} leads (${pctText} of total)`}
           >
-            <polygon className={`yp-funnel-poly yp-funnel-poly--${st.tone}`} points={pts} />
-            <text className="yp-funnel-count" x={cx} y={y1 + 25} textAnchor="middle">
-              {num(st.count)}
-            </text>
-            <text className="yp-funnel-label" x={cx + maxW / 2 + 16} y={y1 + 19} textAnchor="start">
-              {st.label}
-            </text>
-            <text className="yp-funnel-pct" x={cx + maxW / 2 + 16} y={y1 + 34} textAnchor="start">
-              {pct}%
-            </text>
-          </g>
+            <span className="yp-pfunnel__meta">
+              <span className="yp-pfunnel__dot" aria-hidden="true" />
+              <span className="yp-pfunnel__label">{st.label}</span>
+              {st.prob && (
+                <span className="yp-pfunnel__prob yp-num">{st.prob}</span>
+              )}
+              {isInverted && (
+                <span className="yp-pfunnel__flag" title={isAr ? 'أكبر من المرحلة السابقة' : 'Larger than previous stage'}>
+                  ▲
+                </span>
+              )}
+            </span>
+
+            <span className="yp-pfunnel__track" aria-hidden="true">
+              <svg className="yp-pfunnel__svg" viewBox={`0 0 ${trackW} 24`} preserveAspectRatio="none">
+                <line className="yp-pfunnel__axis" x1={trackW / 2} y1={0} x2={trackW / 2} y2={24} />
+                {barW > 0 && (
+                  <rect
+                    className={`yp-pfunnel__fill yp-pfunnel__fill--${st.tone}`}
+                    x={barX}
+                    y={0}
+                    width={barW}
+                    height={24}
+                  />
+                )}
+              </svg>
+            </span>
+
+            <span className="yp-pfunnel__nums">
+              <strong className="yp-pfunnel__count yp-num">{num(count)}</strong>
+              <span className="yp-pfunnel__pct yp-num">{pctText}</span>
+            </span>
+          </Tag>
         );
       })}
-    </svg>
+
+      <div className="yp-pfunnel__legend">
+        <span>
+          {isAr
+            ? `أبعاد كل مرحلة متناسبة فعلياً مع عدد العملاء (من أصل ${num(topVal)})`
+            : `Bar width is proportional to actual client count (out of ${num(topVal)})`}
+        </span>
+        <span className="yp-pfunnel__scale yp-num">0 — 50% — 100%</span>
+      </div>
+    </div>
   );
 }
 
@@ -1474,12 +1518,17 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             const negLeads = pipeline.leads.filter((l) => l.status === 'negotiating');
             const closeLeads = pipeline.leads.filter((l) => l.status === 'closing');
             const wonLeads = planLeadsFor(leads, year, 'closed', null, sideFilter);
-            const allActiveLeads = leads.filter((l) => l && !l.isArchived);
+            const allActiveLeads = leads.filter((l) => {
+              if (!l || l.isArchived) return false;
+              if (sideFilter === 'buyer') return !isSellerLead(l);
+              if (sideFilter === 'seller') return isSellerLead(l);
+              return true;
+            });
             const funnelStages = [
               { id: 'all', tone: 'info', label: L('كل العملاء', 'All Leads'), count: allActiveLeads.length, leads: allActiveLeads },
-              { id: 'visit', tone: 'violet', label: L('معاينة (30%)', 'Site Visit'), count: visitLeads.length, leads: visitLeads },
-              { id: 'neg', tone: 'accent', label: L('تفاوض (50%)', 'Negotiating'), count: negLeads.length, leads: negLeads },
-              { id: 'close', tone: 'teal', label: L('إغلاق (80%)', 'Closing'), count: closeLeads.length, leads: closeLeads },
+              { id: 'visit', tone: 'violet', label: L('معاينة', 'Site Visit'), prob: '30%', count: visitLeads.length, leads: visitLeads },
+              { id: 'neg', tone: 'accent', label: L('تفاوض', 'Negotiating'), prob: '50%', count: negLeads.length, leads: negLeads },
+              { id: 'close', tone: 'teal', label: L('إغلاق', 'Closing'), prob: '80%', count: closeLeads.length, leads: closeLeads },
               { id: 'won', tone: 'success', label: L(`مغلق ${year}`, `Closed ${year}`), count: wonLeads.length, leads: wonLeads }
             ];
             return (

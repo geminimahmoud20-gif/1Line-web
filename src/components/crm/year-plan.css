@@ -1006,49 +1006,206 @@
 .yp-decision-item.is-info { background: var(--ui-info-tint); color: var(--ui-info); }
 .yp-decision-item.is-neutral { background: var(--ui-surface-2); color: var(--ui-text-2); }
 
-/* ── Visual Stepped Trapezoid Pipeline Funnel SVG ── */
-.yp-funnel-svg {
-  display: block;
-  width: 100%;
-  max-width: 440px;
-  margin-inline: auto;
-  height: auto;
+/* ── True-Proportional Sales Pipeline Funnel (RTL/LTR Native, Zero Overlap) ── */
+.yp-pfunnel {
+  display: grid;
+  gap: 8px;
   font-family: var(--ui-font);
 }
 
-.yp-funnel-step {
+.yp-pfunnel__row {
+  --yp-fn-tone: var(--ui-info);
+  --yp-fn-tint: var(--ui-info-tint);
+  display: grid;
+  grid-template-columns: minmax(112px, 1.15fr) minmax(96px, 1.7fr) minmax(76px, auto);
+  align-items: center;
+  gap: var(--ui-s-3);
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
+  font: inherit;
+  text-align: start;
+  transition: border-color var(--ui-dur-1) ease, background var(--ui-dur-1) ease, box-shadow var(--ui-dur-1) ease;
+}
+
+.yp-pfunnel__row--info { --yp-fn-tone: var(--ui-info); --yp-fn-tint: var(--ui-info-tint); }
+.yp-pfunnel__row--violet { --yp-fn-tone: var(--ui-violet); --yp-fn-tint: var(--ui-violet-tint); }
+.yp-pfunnel__row--accent { --yp-fn-tone: var(--ui-accent); --yp-fn-tint: var(--ui-accent-tint); }
+.yp-pfunnel__row--teal { --yp-fn-tone: var(--ui-teal); --yp-fn-tint: var(--ui-teal-tint); }
+.yp-pfunnel__row--success { --yp-fn-tone: var(--ui-success); --yp-fn-tint: var(--ui-success-tint); }
+
+.yp-pfunnel__row.is-click {
   cursor: pointer;
-  transition: opacity var(--ui-dur-1) ease;
 }
 
-.yp-funnel-step:hover {
-  opacity: 0.88;
+.yp-pfunnel__row.is-click:hover {
+  background: var(--ui-surface-hover);
+  border-color: color-mix(in srgb, var(--yp-fn-tone) 45%, var(--ui-line));
+  box-shadow: var(--ui-sh-1);
 }
 
-.yp-funnel-poly--info { fill: var(--ui-info); }
-.yp-funnel-poly--violet { fill: var(--ui-violet); }
-.yp-funnel-poly--accent { fill: var(--ui-accent); }
-.yp-funnel-poly--teal { fill: var(--ui-teal); }
-.yp-funnel-poly--success { fill: var(--ui-success); }
-
-.yp-funnel-count {
-  fill: var(--ui-on-primary);
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+.yp-pfunnel__row.is-click:focus-visible {
+  outline: none;
+  box-shadow: var(--ui-sh-focus);
 }
 
-.yp-funnel-label {
-  fill: var(--ui-text);
-  font-size: 12px;
-  font-weight: 700;
+.yp-pfunnel__row.is-zero {
+  background: var(--ui-surface-2);
+  border-style: dashed;
 }
 
-.yp-funnel-pct {
-  fill: var(--ui-text-3);
+.yp-pfunnel__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.yp-pfunnel__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--ui-r-full);
+  background: var(--yp-fn-tone);
+  flex: none;
+}
+
+.yp-pfunnel__row.is-zero .yp-pfunnel__dot {
+  background: var(--ui-line-strong);
+}
+
+.yp-pfunnel__label {
+  font-size: var(--ui-fs-2);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+  white-space: nowrap;
+}
+
+.yp-pfunnel__row.is-zero .yp-pfunnel__label {
+  color: var(--ui-text-3);
+}
+
+.yp-pfunnel__prob {
+  padding: 1px 6px;
+  border-radius: var(--ui-r-full);
+  background: var(--yp-fn-tint);
+  color: var(--yp-fn-tone);
   font-size: 11px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-weight: var(--ui-fw-bold);
+  line-height: 1.4;
+}
+
+.yp-pfunnel__row.is-zero .yp-pfunnel__prob {
+  background: var(--ui-surface);
+  color: var(--ui-text-3);
+  border: 1px solid var(--ui-line);
+}
+
+.yp-pfunnel__flag {
+  font-size: 10px;
+  color: var(--ui-warning);
+  line-height: 1;
+}
+
+.yp-pfunnel__track {
+  display: block;
+  width: 100%;
+  height: 24px;
+  border-radius: var(--ui-r-sm);
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  overflow: hidden;
+}
+
+.yp-pfunnel__row.is-zero .yp-pfunnel__track {
+  background: transparent;
+  border-style: dashed;
+}
+
+.yp-pfunnel__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.yp-pfunnel__axis {
+  stroke: var(--ui-line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 2;
+  opacity: 0.6;
+}
+
+.yp-pfunnel__fill--info { fill: var(--ui-info); }
+.yp-pfunnel__fill--violet { fill: var(--ui-violet); }
+.yp-pfunnel__fill--accent { fill: var(--ui-accent); }
+.yp-pfunnel__fill--teal { fill: var(--ui-teal); }
+.yp-pfunnel__fill--success { fill: var(--ui-success); }
+
+.yp-pfunnel__nums {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.yp-pfunnel__count {
+  font-size: var(--ui-fs-3);
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-text);
+}
+
+.yp-pfunnel__row.is-zero .yp-pfunnel__count {
+  color: var(--ui-text-3);
+}
+
+.yp-pfunnel__pct {
+  min-width: 44px;
+  text-align: center;
+  padding: 2px 7px;
+  border-radius: var(--ui-r-full);
+  background: var(--yp-fn-tint);
+  color: var(--yp-fn-tone);
+  font-size: 11px;
+  font-weight: var(--ui-fw-bold);
+  line-height: 1.4;
+}
+
+.yp-pfunnel__row.is-zero .yp-pfunnel__pct {
+  background: var(--ui-surface);
+  color: var(--ui-text-3);
+  border: 1px solid var(--ui-line);
+}
+
+.yp-pfunnel__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  padding: 4px 2px 0;
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-3);
+}
+
+.yp-pfunnel__scale {
+  font-weight: var(--ui-fw-semibold);
+  color: var(--ui-text-3);
+}
+
+@media (max-width: 520px) {
+  .yp-pfunnel__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+  .yp-pfunnel__track {
+    grid-column: 1 / -1;
+    order: 3;
+    height: 18px;
+  }
 }
 
 /* ── Advisor Quota Cascade Modal ── */
@@ -1114,7 +1271,10 @@
 
   .yp-chart-svg,
   .yp-gauge-svg,
-  .yp-funnel-svg,
+  .yp-pfunnel__svg,
+  .yp-pfunnel__dot,
+  .yp-pfunnel__pct,
+  .yp-pfunnel__prob,
   .yp-spark,
   .yp-ring {
     print-color-adjust: exact;
