@@ -39,9 +39,11 @@ export default function PerformanceReportPanel({ leads = [], lang = 'ar', range,
           return (
             <>
               <MetricTiles ids={['closed', 'commission', 'viewings', 'conversionPct']} report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} label={L('أهم الأرقام', 'Key figures')} />
+              <div className="xs-grid">
+                <TrendCard compare report={d} range={range} isAr={isAr} onOpenGroups={(title, parts) => drawer.openGroups(scope, title, parts)} />
+                <FunnelCard report={d} side={s} onOpen={open} detail isAr={isAr} />
+              </div>
               <AttentionCard alerts={d.alerts} scope={scope} onOpen={open} isAr={isAr} />
-              <TrendCard compare report={d} range={range} isAr={isAr} onOpenGroups={(title, parts) => drawer.openGroups(scope, title, parts)} />
-              <FunnelCard report={d} side={s} onOpen={open} detail isAr={isAr} />
               {lost > 0 && (
                 <div className="xs-card pr-lost-line">
                   <p className="pr-note">{L(`${lost} من عملاء الفترة اتخسروا لحد دلوقتي`, `${lost} of the period's clients are lost by now`)}{topLostReason && <>. {L('أكتر سبب', 'Main reason')}: {reasonOf(topLostReason.id)} ({topLostReason.count})</>}</p>

@@ -21,7 +21,7 @@ export default function AttentionCard({ alerts = [], scope, onOpen, isAr = true 
   const acts = alerts.some((a) => a.level === 'urgent' || a.level === 'important');
   return (
     <section className="xs-card" aria-label={L('محتاج تدخّل دلوقتي', 'Needs you now')}>
-      <h3 className="xs-h">{L('محتاج تدخّل دلوقتي', 'Needs you now')}</h3>
+      <h3 className="xs-h pr-sec-title"><span className={`pr-sec-icon ${acts ? 'ui-tone-danger' : 'ui-tone-success'}`}>{acts ? <AlertTriangle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}</span><span>{L('محتاج تدخّل دلوقتي', 'Needs you now')}</span></h3>
       <ul className="xs-findings pr-alerts">
         {!acts && <li className="is-good"><CheckCircle2 size={20} aria-hidden="true" /><span>{L('مفيش حاجة عاجلة: محدش مستني من يوم، ومفيش مهام متأخرة على عملاء.', 'Nothing urgent: nobody waiting for a day and no late client tasks.')}</span></li>}
         {alerts.map((a, i) => {

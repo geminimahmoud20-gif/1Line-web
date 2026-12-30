@@ -1,3 +1,4 @@
+import { TrendingUp } from 'lucide-react';
 import { dateText, addDays } from '../../utils/reportPeriods';
 import { AreaChart, EmptyState } from '../ui';
 
@@ -22,7 +23,7 @@ export default function TrendCard({ report, range, onOpenGroups, compare = false
   };
   return (
     <section className="xs-card" aria-label={title}>
-      <h3 className="xs-h">{title}</h3>
+      <h3 className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-info"><TrendingUp size={16} aria-hidden="true" /></span><span>{title}</span></h3>
       {news.some(Boolean) || deals.some(Boolean) ? (
         <AreaChart
           series={[

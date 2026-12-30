@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Filter } from 'lucide-react';
 import { countText } from '../../utils/sideReport';
 import { Button, EmptyState, InfoTip } from '../ui';
 
@@ -16,7 +16,7 @@ export default function FunnelCard({ report, side, onOpen, detail = false, isAr 
   return (
     <section className="xs-card" aria-label={title}>
       <div className="pr-card-head">
-        <h3 className="xs-h">{title} <small>{countText(funnel.total, isAr)}</small></h3>
+        <h3 className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-violet"><Filter size={16} aria-hidden="true" /></span><span>{title} <small>{countText(funnel.total, isAr)}</small></span></h3>
         <InfoTip title={title} closeLabel={L('إغلاق', 'Close')} label={L(`${title} إزاي بيتحسب؟`, `${title}: how is it counted?`)}
           text={L('العملاء اللي وصلوا في الفترة بس، وكام واحد منهم وصل لكل مرحلة لحد دلوقتي.', 'Only clients who arrived in the period, and how many of them have reached each stage by now.')} />
       </div>

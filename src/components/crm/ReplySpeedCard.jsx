@@ -1,3 +1,4 @@
+import { Clock } from 'lucide-react';
 import { MIN_RATE_SAMPLE, rateText, shareText } from '../../utils/replyStats';
 import { durationText } from '../../utils/reportMetrics';
 import { BarList, InfoTip } from '../ui';
@@ -15,7 +16,7 @@ export default function ReplySpeedCard({ report, onOpen, isAr = true }) {
   return (
     <section className="xs-card" aria-label={L('سرعة رد الفريق', 'Team reply speed')}>
       <div className="pr-card-head">
-        <h3 className="xs-h">{L('سرعة رد الفريق', 'Team reply speed')} <small>{L('الكل', 'All')}: {rateText(m.inTime.cur, m.judged.cur, isAr)}</small></h3>
+        <h3 className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-info"><Clock size={16} aria-hidden="true" /></span><span>{L('سرعة رد الفريق', 'Team reply speed')} <small>{L('الكل', 'All')}: {rateText(m.inTime.cur, m.judged.cur, isAr)}</small></span></h3>
         <InfoTip title={L('سرعة رد الفريق', 'Team reply speed')} closeLabel={L('إغلاق', 'Close')} label={L('سرعة رد الفريق: إزاي بتتحسب؟', 'Team reply speed: how is it counted?')}
           text={L('نسبة عملاء الفترة اللي كل واحد رد عليهم خلال المهلة. أقل من 5 عملاء بيظهر رمادي لأن العدد قليل للحكم. الضغط على الاسم بيفتح العملاء اللي اتأخر عليهم.', 'The share of the period’s clients each person answered within the limit. Fewer than 5 clients shows grey: too few to judge. A name opens the clients answered late.')} />
       </div>
