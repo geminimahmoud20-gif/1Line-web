@@ -1,3 +1,4 @@
+import { TrendingUp } from 'lucide-react';
 import { metricList, metricTile } from '../../utils/reportMetrics';
 import { Button, InfoTip, RingGauge } from '../ui';
 
@@ -10,7 +11,7 @@ export default function ConversionCard({ report, hasPrev, onOpen, isAr = true })
   return (
     <section className="xs-card sd-ring" aria-label={tile.label}>
       <div className="pr-card-head">
-        <h3 className="xs-h">{tile.label}</h3>
+        <h3 className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-success"><TrendingUp size={16} aria-hidden="true" /></span><span>{tile.label}</span></h3>
         <InfoTip title={tile.label} closeLabel={L('إغلاق', 'Close')} label={L(`${tile.label}: إزاي بيتحسب؟`, `${tile.label}: how is it counted?`)} text={tile.info} />
       </div>
       <RingGauge value={tile.value} tone="success" size={160} />

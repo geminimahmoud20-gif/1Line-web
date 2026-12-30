@@ -7,7 +7,7 @@ import { Button, Input, Modal } from '../ui';
  * The period and what it is compared with, on one line that stays at the top while the report scrolls. Each opens its choices
  * (a bottom sheet on phones). Shared by every report tab; the state lives in the hub.
  */
-export default function ReportControls({ ctl, range, prevRange, now, isAr }) {
+export default function ReportControls({ ctl, range, prevRange, now, isAr, inline = false }) {
   const L = (ar, en) => (isAr ? ar : en);
   const { preset, setPreset, custom, setCustom, mode, setMode } = ctl;
   const [open, setOpen] = useState(null); // 'period' | 'compare'
@@ -38,20 +38,20 @@ export default function ReportControls({ ctl, range, prevRange, now, isAr }) {
   );
 
   return (
-    <div className="pr-filter">
+    <div className={inline ? 'pr-filter pr-filter--inline' : 'pr-filter'}>
       <div className="pr-filter__line" role="group" aria-label={L('الفترة والمقارنة', 'Period and comparison')}>
         <button type="button" className="pr-filter__btn" aria-haspopup="dialog" onClick={() => setOpen('period')}>
-          <CalendarDays size={16} aria-hidden="true" />
+          <CalendarDays size={15} aria-hidden="true" />
           <span>{preset === 'custom' ? rangeText(range, isAr) : L(periodName.ar, periodName.en)}</span>
-          <ChevronDown size={16} aria-hidden="true" />
+          <ChevronDown size={15} aria-hidden="true" />
         </button>
         <button type="button" className="pr-filter__btn" aria-haspopup="dialog" onClick={() => setOpen('compare')}>
-          <GitCompareArrows size={16} aria-hidden="true" />
+          <GitCompareArrows size={15} aria-hidden="true" />
           <span>{L(compareName.short_ar, compareName.short_en)}</span>
-          <ChevronDown size={16} aria-hidden="true" />
+          <ChevronDown size={15} aria-hidden="true" />
         </button>
       </div>
-      <p className="pr-range"><b>{rangeText(range, isAr)}</b> ({range.days} {L('يوم', 'days')}){prevRange && <span className="pr-range__vs"> · {L('مقابل', 'vs')} <b>{rangeText(prevRange, isAr)}</b>{prevRange.until && <> · {sameHour}</>}</span>}</p>
+      {!inline && <p className="pr-range"><b>{rangeText(range, isAr)}</b> ({range.days} {L('يوم', 'days')}){prevRange && <span className="pr-range__vs"> · {L('مقابل', 'vs')} <b>{rangeText(prevRange, isAr)}</b>{prevRange.until && <> · {sameHour}</>}</span>}</p>}
 
       <Modal open={open === 'period'} onClose={close} title={L('الفترة', 'Period')} size="sm" closeLabel={L('إغلاق', 'Close')}>
         {draft ? (

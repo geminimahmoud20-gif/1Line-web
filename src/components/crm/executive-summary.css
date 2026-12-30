@@ -4,9 +4,10 @@
 .xs-h { margin: 0 0 var(--ui-s-3); font: var(--ui-fw-bold) var(--ui-fs-4) / var(--ui-lh-tight) var(--ui-font); color: var(--ui-text); }
 .xs-h small { font-weight: var(--ui-fw-regular); font-size: var(--ui-fs-2); color: var(--ui-text-3); }
 .xs-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--ui-s-4); }
+.xs-grid--even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* The reply-speed card is left out when nobody can be judged */
 .xs-grid > :only-child { grid-column: 1 / -1; }
-@media (max-width: 900px) { .xs-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .xs-grid, .xs-grid--even { grid-template-columns: minmax(0, 1fr); } }
 .xs-findings { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--ui-s-2); }
 .xs-findings li { display: flex; align-items: flex-start; gap: var(--ui-s-2); padding: var(--ui-s-2) var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-surface-2); border: 1px solid var(--ui-line); border-inline-start: 3px solid var(--ui-info); font-size: var(--ui-fs-2); line-height: 1.6; color: var(--ui-text); }
 .xs-findings li svg { flex-shrink: 0; margin-top: 3px; }

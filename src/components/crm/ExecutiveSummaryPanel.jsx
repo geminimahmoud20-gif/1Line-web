@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ListTodo } from 'lucide-react';
+import { ListTodo, Share2, Users, Banknote } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { useReportList } from '../../hooks/useReportList';
 import { looseTasks } from '../../utils/performanceReport';
@@ -12,14 +12,13 @@ import AttentionCard from './AttentionCard';
 import ReplySpeedCard from './ReplySpeedCard';
 import TrendCard from './TrendCard';
 import FunnelCard from './FunnelCard';
-import ReportFold from './ReportFold';
 import ReportListDrawer from './ReportListDrawer';
 import ExecutiveDigestWidget from './ExecutiveDigestWidget';
 import './executive-summary.css';
 
 /**
- * «الملخص»: the four numbers that matter, who needs the manager now, the trend, how far clients get, then the rest folded.
- * Buyers and owners are always separate. Every number opens the clients behind it. Range and comparison come from the hub.
+ * «الملخص»: the headline executive numbers, who needs the manager now, the trend, how far clients get,
+ * and open Bento cards for conversion, sources, and team activity. Buyers and owners are always separate.
  */
 export default function ExecutiveSummaryPanel({ leads = [], properties = [], range, prevRange = null, now, side, onSide, lang = 'ar', onOpenLead, triggerToast }) {
   const isAr = lang !== 'en';
@@ -46,35 +45,40 @@ export default function ExecutiveSummaryPanel({ leads = [], properties = [], ran
             <>
               <MetricTiles ids={['newLeads', 'inTimePct', 'viewings', 'closed']} report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} label={L('أهم الأرقام', 'Key figures')} />
               <div className="xs-grid">
-                <AttentionCard alerts={d.alerts} scope={scope} onOpen={open} isAr={isAr} />
-                <ReplySpeedCard report={d} onOpen={open} isAr={isAr} />
-              </div>
-              <div className="xs-grid">
                 <TrendCard report={d} range={range} isAr={isAr} onOpenGroups={(title, parts) => drawer.openGroups(scope, title, parts)} />
                 <FunnelCard report={d} side={s} onOpen={open} isAr={isAr} />
               </div>
-              <ReportFold title={L('التحويل والعمولة', 'Conversion and commission')}>
+              <div className="xs-grid">
+                <AttentionCard alerts={d.alerts} scope={scope} onOpen={open} isAr={isAr} />
+                <ReplySpeedCard report={d} onOpen={open} isAr={isAr} />
+              </div>
+              <section className="xs-card" aria-label={L('التحويل والعمولة', 'Conversion and commission')}>
+                <h3 className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-accent"><Banknote size={16} aria-hidden="true" /></span><span>{L('التحويل والعمولة', 'Conversion and commission')}</span></h3>
                 <MetricTiles ids={['conversionPct', 'commission']} report={d} hasPrev={hasPrev} onOpen={open} isAr={isAr} label={L('التحويل والعمولة', 'Conversion and commission')} />
                 {d.notes.map((t) => <p key={t} className="xs-note">{t}</p>)}
-              </ReportFold>
-              <ReportFold title={L('مصادر العملاء', 'Lead sources')}>
-                {d.sources.length === 0 ? <EmptyState title={L('مفيش عملاء جدد في الفترة', 'No new clients in this period')} /> : (
-                  <BarList
-                    items={d.sources.map((x) => ({ id: x.id, label: L(x.label, x.label_en), value: x.leads, note: `${Math.round((x.leads / d.funnel.total) * 100)}% · ${x.visits} ${L('وصلوا لمعاينة', 'reached a viewing')}` }))}
-                    ariaLabel={L('العملاء الجدد من كل مصدر', 'New clients per source')}
-                    onSelect={(it) => open({ id: 'source', key: it.id }, it.label)}
-                  />
-                )}
-              </ReportFold>
-              <ReportFold title={L('عملاء كل واحد في الفريق', 'Clients per person')}>
-                {people.length === 0 ? <EmptyState title={L('مفيش نشاط فريق في الفترة دي', 'No team activity in this period')} /> : (
-                  <BarList
-                    items={people.map((p) => ({ id: p.key, label: p.name || L('من غير مسؤول', 'No owner'), value: p.leads, note: L(`${p.closed} اتقفل · ${p.visits} معاينة`, `${p.closed} closed · ${p.visits} viewings`) }))}
-                    ariaLabel={L('عملاء الفترة عند كل واحد', 'Clients of the period per person')}
-                    onSelect={(it) => open({ id: 'seller', key: it.id }, it.label)}
-                  />
-                )}
-              </ReportFold>
+              </section>
+              <div className="xs-grid xs-grid--even">
+                <section className="xs-card" aria-label={L('مصادر العملاء', 'Lead sources')}>
+                  <h3 className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-violet"><Share2 size={16} aria-hidden="true" /></span><span>{L('مصادر العملاء', 'Lead sources')}</span></h3>
+                  {d.sources.length === 0 ? <EmptyState title={L('مفيش عملاء جدد في الفترة', 'No new clients in this period')} /> : (
+                    <BarList
+                      items={d.sources.map((x) => ({ id: x.id, label: L(x.label, x.label_en), value: x.leads, note: `${Math.round((x.leads / d.funnel.total) * 100)}% · ${x.visits} ${L('وصلوا لمعاينة', 'reached a viewing')}` }))}
+                      ariaLabel={L('العملاء الجدد من كل مصدر', 'New clients per source')}
+                      onSelect={(it) => open({ id: 'source', key: it.id }, it.label)}
+                    />
+                  )}
+                </section>
+                <section className="xs-card" aria-label={L('عملاء كل واحد في الفريق', 'Clients per person')}>
+                  <h3 className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-info"><Users size={16} aria-hidden="true" /></span><span>{L('عملاء كل واحد في الفريق', 'Clients per person')}</span></h3>
+                  {people.length === 0 ? <EmptyState title={L('مفيش نشاط فريق في الفترة دي', 'No team activity in this period')} /> : (
+                    <BarList
+                      items={people.map((p) => ({ id: p.key, label: p.name || L('من غير مسؤول', 'No owner'), value: p.leads, note: L(`${p.closed} اتقفل · ${p.visits} معاينة`, `${p.closed} closed · ${p.visits} viewings`) }))}
+                      ariaLabel={L('عملاء الفترة عند كل واحد', 'Clients of the period per person')}
+                      onSelect={(it) => open({ id: 'seller', key: it.id }, it.label)}
+                    />
+                  )}
+                </section>
+              </div>
             </>
           );
         }}

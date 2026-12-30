@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CalendarRange } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import { useReportList } from '../../hooks/useReportList';
 import { salesByMonth, salesYears, sum } from '../../utils/yearPlan';
@@ -54,7 +55,7 @@ export default function YearSales({ leads = [], now, lang = 'ar', canManage = fa
   return (
     <section className="xs-card sd-year" aria-labelledby="hub-year">
       <div className="pr-sec-head">
-        <h2 id="hub-year" className="xs-h">{L('السنة شهر بشهر', 'The year, month by month')}</h2>
+        <h2 id="hub-year" className="xs-h pr-sec-title"><span className="pr-sec-icon ui-tone-info"><CalendarRange size={16} aria-hidden="true" /></span><span>{L('السنة شهر بشهر', 'The year, month by month')}</span></h2>
         <Badge tone="info">{L('كل الفريق · مشترين وملاك', 'Whole team · buyers and owners')}</Badge>
         <select className="ui-select sd-year__select" value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={L('السنة', 'Year')}>
           {years.map((y) => <option key={y} value={y}>{y}</option>)}

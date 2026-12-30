@@ -31,12 +31,12 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
   const stage = (id) => r.stageLabel(id, isAr);
 
   const cards = [
-    { id: 'spend', ar: 'الإنفاق على الإعلانات', en: 'Ad spend', v: ads.hasSpend ? egp(ads.spend, isAr) : '—' },
-    { id: 'leads', ar: 'عملاء من الإعلانات', en: 'Ad clients', v: num(ads.leads) },
-    { id: 'cpl', ar: 'تكلفة العميل', en: 'Cost per client', v: ads.costPerLead ? egp(ads.costPerLead, isAr) : '—' },
-    { id: 'cpv', ar: 'تكلفة المعاينة', en: 'Cost per viewing', v: ads.costPerVisit ? egp(ads.costPerVisit, isAr) : '—' },
-    { id: 'cpd', ar: 'تكلفة الصفقة', en: 'Cost per deal', v: ads.costPerDeal ? egp(ads.costPerDeal, isAr) : '—' },
-    { id: 'won', ar: 'عمولة الصفقات المقفولة', en: 'Commission won', v: ads.wonCommission ? egp(ads.wonCommission, isAr) : '—' }
+    { id: 'spend', tone: 'warning', ar: 'الإنفاق على الإعلانات', en: 'Ad spend', v: ads.hasSpend ? egp(ads.spend, isAr) : '—' },
+    { id: 'leads', tone: 'info', ar: 'عملاء من الإعلانات', en: 'Ad clients', v: num(ads.leads) },
+    { id: 'cpl', tone: 'violet', ar: 'تكلفة العميل', en: 'Cost per client', v: ads.costPerLead ? egp(ads.costPerLead, isAr) : '—' },
+    { id: 'cpv', tone: 'violet', ar: 'تكلفة المعاينة', en: 'Cost per viewing', v: ads.costPerVisit ? egp(ads.costPerVisit, isAr) : '—' },
+    { id: 'cpd', tone: 'accent', ar: 'تكلفة الصفقة', en: 'Cost per deal', v: ads.costPerDeal ? egp(ads.costPerDeal, isAr) : '—' },
+    { id: 'won', tone: 'success', ar: 'عمولة الصفقات المقفولة', en: 'Commission won', v: ads.wonCommission ? egp(ads.wonCommission, isAr) : '—' }
   ];
   const profitUp = ads.profit >= 0;
 
@@ -57,21 +57,20 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
 
       <div className="pr-cards">
         {cards.map((c) => (
-          <div key={c.id} className="pr-card">
+          <div key={c.id} className={`pr-card ui-tone-${c.tone}`}>
             <span className="pr-card__label">{L(c.ar, c.en)}</span>
             <strong className="pr-card__value">{c.v}</strong>
-            <span className="pr-card__delta">&nbsp;</span>
           </div>
         ))}
-        <div className="pr-card">
+        <div className={`pr-card ui-tone-${profitUp ? 'success' : 'danger'}`}>
           <span className="pr-card__label">{L('الربح من الإعلانات', 'Profit from ads')}</span>
           <strong className="pr-card__value">{ads.hasSpend ? egp(ads.profit, isAr) : '—'}</strong>
-          {ads.hasSpend ? (
+          {ads.hasSpend && (
             <span className={`pr-card__delta is-${profitUp ? 'up' : 'down'}`}>
               {profitUp ? <TrendingUp size={14} aria-hidden="true" /> : <TrendingDown size={14} aria-hidden="true" />}
               {ads.returnPerEgp ? `${ads.returnPerEgp} ${L('ج.م رجعت لكل 1 ج.م', 'EGP back per 1 EGP')}` : L('لسه مفيش صفقة مقفولة', 'No deal closed yet')}
             </span>
-          ) : <span className="pr-card__delta">&nbsp;</span>}
+          )}
         </div>
       </div>
 
@@ -81,9 +80,9 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
           {paidFailed ? <p className="pr-note">{L('ماقدرناش نجيب التحصيل دلوقتي.', 'Payments could not be loaded.')}</p> : (
             <>
               <div className="pr-cards">
-                <div className="pr-card"><span className="pr-card__label">{L('عمولة اتحصّلت الشهر ده', 'Collected this month')}</span><strong className="pr-card__value">{egp(paid.thisMonth, isAr)}</strong><span className="pr-card__delta">{L('من البداية:', 'All time:')} {egp(paid.collected, isAr)}</span></div>
-                <div className="pr-card"><span className="pr-card__label">{L('لسه عند العملاء', 'Still owed')}</span><strong className="pr-card__value">{egp(paid.remaining, isAr)}</strong><span className="pr-card__delta">{L('من صفقات اتحصّل جزء منها', 'On partly paid deals')}</span></div>
-                <div className="pr-card"><span className="pr-card__label">{L('عمولة كل الصفقات المقفولة', 'Commission on all won deals')}</span><strong className="pr-card__value">{egp(paid.due, isAr)}</strong><span className="pr-card__delta">&nbsp;</span></div>
+                <div className="pr-card ui-tone-success"><span className="pr-card__label">{L('عمولة اتحصّلت الشهر ده', 'Collected this month')}</span><strong className="pr-card__value">{egp(paid.thisMonth, isAr)}</strong><span className="pr-card__delta">{L('من البداية:', 'All time:')} {egp(paid.collected, isAr)}</span></div>
+                <div className="pr-card ui-tone-warning"><span className="pr-card__label">{L('لسه عند العملاء', 'Still owed')}</span><strong className="pr-card__value">{egp(paid.remaining, isAr)}</strong><span className="pr-card__delta">{L('من صفقات اتحصّل جزء منها', 'On partly paid deals')}</span></div>
+                <div className="pr-card ui-tone-accent"><span className="pr-card__label">{L('عمولة كل الصفقات المقفولة', 'Commission on all won deals')}</span><strong className="pr-card__value">{egp(paid.due, isAr)}</strong></div>
               </div>
               {paid.unrecorded > 0 && <p className="pr-note">{L(`${num(paid.unrecorded)} صفقة مقفولة التحصيل بتاعها مش مسجّل، فمش داخلة في «لسه عند العملاء». سجّله من ملف العميل ← بياناته ← العمولة.`, `${num(paid.unrecorded)} won deals have no payment recorded and are left out of what is owed.`)}</p>}
             </>
@@ -94,7 +93,7 @@ export default function MoneyReportPanel({ leads = [], lang = 'ar', onOpenTab, n
       <div className="pr-block">
         <h3>{L('اللي جاي', 'What is still coming')}</h3>
         <div className="pr-cards">
-          <div className="pr-card">
+          <div className="pr-card ui-tone-info">
             <span className="pr-card__label">{L('عمولة متوقعة من الصفقات المفتوحة', 'Expected from open deals')}</span>
             <strong className="pr-card__value">{egp(forecast.weighted, isAr)}</strong>
             <span className="pr-card__delta">{L('لو اتقفلت كلها:', 'If all close:')} {egp(forecast.gross, isAr)}</span>

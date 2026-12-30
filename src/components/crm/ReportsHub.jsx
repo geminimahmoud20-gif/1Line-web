@@ -308,17 +308,6 @@ export default function ReportsHub({
               disabled={busy}
             />
           )}
-          {canExport && tab !== 'goals' && (
-            <button
-              type="button"
-              className="pr-topbar__pdf"
-              onClick={() => window.print()}
-              title={L('طباعة أو حفظ التقرير كـ PDF', 'Print or save report as PDF')}
-            >
-              <Printer size={14} aria-hidden="true" />
-              <span>PDF</span>
-            </button>
-          )}
           <IconButton
             variant={focusMode ? 'primary' : 'ghost'}
             size="sm"
@@ -352,7 +341,43 @@ export default function ReportsHub({
         </div>
       )}
 
-      {!NO_RANGE.has(tab) && <ReportControls ctl={ctl} range={range} prevRange={prevRange} now={now} isAr={isAr} />}
+      {tab !== 'goals' && (() => {
+        const TabIcon = current.icon;
+        return (
+          <div className="pr-exec-head" aria-label={L('رأس التقرير', 'Report header')}>
+            <div className="pr-exec-head__start">
+              <span className="pr-exec-head__icon" aria-hidden="true"><TabIcon size={20} /></span>
+              <div className="pr-exec-head__titles">
+                <h2 className="pr-exec-head__title">{L(current.ar, current.en)}</h2>
+                <p className="pr-exec-head__sub">
+                  {L(current.q_ar, current.q_en)}
+                  {!NO_RANGE.has(tab) && (
+                    <span className="pr-exec-head__range">
+                      {' · '}<b>{rangeText(range, isAr)}</b>
+                      {prevRange && <span className="pr-range__vs"> · {L('مقابل', 'vs')} {rangeText(prevRange, isAr)}</span>}
+                    </span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="pr-exec-head__end">
+              {!NO_RANGE.has(tab) && <ReportControls ctl={ctl} range={range} prevRange={prevRange} now={now} isAr={isAr} inline />}
+              {canExport && (
+                <div className="pr-exec-head__exports">
+                  <button type="button" className="pr-topbar__pdf" onClick={() => exportAs('excel')} title={L('تصدير Excel', 'Export to Excel')}>
+                    <FileSpreadsheet size={14} aria-hidden="true" />
+                    <span>Excel</span>
+                  </button>
+                  <button type="button" className="pr-topbar__pdf" onClick={() => window.print()} title={L('طباعة أو حفظ التقرير كـ PDF', 'Print or save report as PDF')}>
+                    <Printer size={14} aria-hidden="true" />
+                    <span>PDF</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       <Modal open={menu} onClose={() => { setMenu(false); setConfirmRemoveId(null); }} title={L('خيارات التقرير', 'Report options')} size="sm" closeLabel={L('إغلاق', 'Close')}>
         <ul className="pr-menu">
