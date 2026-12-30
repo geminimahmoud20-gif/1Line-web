@@ -14,11 +14,11 @@ import { decodeFields } from './_catalog-core.js';
 import { roleOf } from './_team-core.js';
 import { toFirestore } from './_merge-core.js';
 import { LEGACY_PERMS } from '../src/utils/accessModel.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 
 const FIREBASE_PROJECT_ID = 'line-c9601';
-const limitIp = createRateLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
-const limitPhone = createRateLimiter({ max: 10, windowMs: 10 * 60 * 1000 });
+const limitIp = createDistributedRateLimiter({ max: 30, windowMs: 10 * 60 * 1000, prefix: 'rl:ca:ip' });
+const limitPhone = createDistributedRateLimiter({ max: 10, windowMs: 10 * 60 * 1000, prefix: 'rl:ca:ph' });
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
@@ -158,7 +158,7 @@ export async function POST(request) {
   if (!sa?.private_key || !sa.client_email) return json(503, { error: 'not-configured' });
   if (!sameSite(request)) return json(403, { error: 'forbidden' });
   const ip = clientIp(request);
-  if (limitIp(ip)) return json(429, { error: 'slow-down' });
+  if (await limitIp(ip)) return json(429, { error: 'slow-down' });
 
   let body;
   try { body = await request.json(); } catch { return json(400, { error: 'bad-request' }); }
@@ -169,7 +169,7 @@ export async function POST(request) {
   if (body?.action === 'lookup') {
     const docId = phoneDocId(body.phone);
     if (!docId) return json(400, { error: 'bad-request' });
-    if (limitPhone(docId)) return json(429, { error: 'slow-down' });
+    if (await limitPhone(docId)) return json(429, { error: 'slow-down' });
     try {
       const res = await fetch(`https://firestore.googleapis.com/v1/${docRoot}/client_accounts/${docId}?mask.fieldPaths=id`, {
         headers: { authorization: `Bearer ${await accessToken(sa)}` }
@@ -189,7 +189,7 @@ export async function POST(request) {
     if (!clean) return json(400, { error: 'bad-request' });
     const docId = phoneDocId(clean.whatsapp);
     if (!docId) return json(400, { error: 'bad-request' });
-    if (limitPhone(docId)) return json(429, { error: 'slow-down' });
+    if (await limitPhone(docId)) return json(429, { error: 'slow-down' });
     try {
       const fields = Object.fromEntries(Object.entries({ ...clean, createdAt: new Date().toISOString() }).map(([k, v]) => [k, toFirestore(v)]));
       // documentId = the phone: a second registration from another browser with the same number

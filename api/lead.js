@@ -17,7 +17,7 @@ import { SignJWT, importPKCS8 } from 'jose';
 import { randomBytes } from 'node:crypto';
 import { toFirestore } from './_merge-core.js';
 import { mergeIntoOpen } from './_merge-run.js';
-import { createRateLimiter, clientIp } from './_rate-limit.js';
+import { createDistributedRateLimiter, clientIp } from './_rate-limit.js';
 import { sanitizePublicLead, verifyTurnstile } from './_lead-core.js';
 import { sanitizeRequest } from './_request-core.js';
 import { requestDocId } from '../src/utils/requestId.js';
@@ -32,10 +32,10 @@ const FIREBASE_PROJECT_ID = 'line-c9601';
 // The team's alert waits at most this long to learn who got the client
 const ASSIGN_WAIT_MS = 6000;
 // Many phones share one address on a mobile network
-const limitIp = createRateLimiter({ max: 12, windowMs: 10 * 60 * 1000 });
-const limitPhone = createRateLimiter({ max: 3, windowMs: 10 * 60 * 1000 });
-const limitRequestIp = createRateLimiter({ max: 12, windowMs: 10 * 60 * 1000 });
-const limitAll = createRateLimiter({ max: 400, windowMs: 60 * 60 * 1000 });
+const limitIp = createDistributedRateLimiter({ max: 12, windowMs: 10 * 60 * 1000, prefix: 'rl:ld:ip' });
+const limitPhone = createDistributedRateLimiter({ max: 3, windowMs: 10 * 60 * 1000, prefix: 'rl:ld:ph' });
+const limitRequestIp = createDistributedRateLimiter({ max: 12, windowMs: 10 * 60 * 1000, prefix: 'rl:ld:req' });
+const limitAll = createDistributedRateLimiter({ max: 400, windowMs: 60 * 60 * 1000, prefix: 'rl:ld:all' });
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
@@ -128,7 +128,7 @@ export async function POST(request) {
   try { body = await request.json(); } catch { return json(400, { error: 'bad-request' }); }
   const kind = body?.kind;
   // A buyer's request arrives together with its client file: each has its own count
-  if ((kind ? limitRequestIp : limitIp)(ip) || limitAll('all')) return json(429, { error: 'slow-down' });
+  if ((await (kind ? limitRequestIp : limitIp)(ip)) || (await limitAll('all'))) return json(429, { error: 'slow-down' });
 
   const captcha = await verifyTurnstile({ secret: process.env.TURNSTILE_SECRET_KEY, token: body?.token, ip });
   if (!captcha.ok) {
@@ -146,7 +146,7 @@ export async function POST(request) {
   // a few times in a row faster than the limiter's own window).
   const phoneKey = String(clean.contact.phone || clean.contact.whatsapp || '').replace(/\D/g, '').slice(-9);
   // Signing up (and «wants to call») is counted apart, so it never uses up the tries of a real request
-  if (phoneKey && limitPhone(`${clean.lead.type === 'account' ? 'account:' : ''}${phoneKey}`)) return json(429, { error: 'slow-down-repeat' });
+  if (phoneKey && (await limitPhone(`${clean.lead.type === 'account' ? 'account:' : ''}${phoneKey}`))) return json(429, { error: 'slow-down-repeat' });
 
   try {
     const projectId = sa.project_id || FIREBASE_PROJECT_ID;
