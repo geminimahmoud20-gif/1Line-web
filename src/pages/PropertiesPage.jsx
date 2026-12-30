@@ -28,6 +28,7 @@ import { inArea } from '../utils/areaLookup';
 import { blockedByApproval } from '../utils/publishApproval';
 import { evaluateListingPricing } from '../utils/pricingEvaluation';
 import { paymentTerms, hasInstallmentPlan } from '../utils/paymentTerms';
+import { compareByRotation, rotationBucket, DEFAULT_ROTATION_HOURS } from '../utils/listingRotation';
 import './PropertiesPage.app.css';
 
 // Area centre for listings placed only by their area (map bubbles, "search this area")
@@ -72,6 +73,14 @@ export default function PropertiesPage({
   const [sortBy, setSortBy] = useState('featured'); // 'featured' | 'price_asc' | 'price_desc' | 'size_desc'
   const [marketAlignedOnly, setMarketAlignedOnly] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [rotWindow, setRotWindow] = useState(() => rotationBucket());
+  useEffect(() => {
+    const id = setInterval(() => {
+      const next = rotationBucket();
+      setRotWindow((prev) => (prev === next ? prev : next));
+    }, 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
   const PAGE_SIZE = 9;
 
   // Dynamic SEO for Properties Catalog
@@ -366,14 +375,15 @@ export default function PropertiesPage({
       // In default ranking, market-aligned & opportunity units appear before owner-priced units
       const aOwner = evaluateListingPricing(a, { lang, allListings: visibleProperties }).isOwnerPriced ? 1 : 0;
       const bOwner = evaluateListingPricing(b, { lang, allListings: visibleProperties }).isOwnerPriced ? 1 : 0;
-      return aOwner - bOwner;
+      if (aOwner !== bOwner) return aOwner - bOwner;
+      return compareByRotation(a, b, rotWindow * DEFAULT_ROTATION_HOURS * 60 * 60 * 1000);
     });
     // Listed field by field (not the whole `filters` object) so a keystroke in the query box only
     // recomputes once `debouncedQuery` settles, instead of on every keystroke.
   }, [
     visibleProperties, debouncedQuery, filters.type, filters.area, filters.minPrice, filters.maxPrice,
     filters.bedrooms, filters.completionStatus, filters.finishing, filters.paymentPlan,
-    filters.maxInstallmentYears, filters.smartTags, sortBy, familyFilter, marketAlignedOnly, lang
+    filters.maxInstallmentYears, filters.smartTags, sortBy, familyFilter, marketAlignedOnly, lang, rotWindow
   ]);
 
   // Map view: "ابحث في المنطقة دي" limits the list to what the map shows

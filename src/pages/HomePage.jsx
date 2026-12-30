@@ -10,7 +10,8 @@ import { heroSlides, slideIntervalMs } from '../utils/videoPoster';
 import { updatePageSeo, buildOrganizationSchema } from '../utils/seoHelper';
 import ScrollReveal from '../components/common/ScrollReveal';
 import { SELLER_PROOF } from '../config/siteConfig';
-import { getHomepageSlots } from '../utils/featuredSlots';
+import { HOME_FEATURED_SLOTS, homeGridCount, isPublishedProperty, featuredState } from '../utils/featuredSlots';
+import { pickRotatedHomepageProperties, rotationBucket } from '../utils/listingRotation';
 import { useAdCampaigns, pickHeroCampaign, getInlineCampaigns } from '../utils/adCampaigns';
 import { SponsoredStrip } from '../components/home/SponsoredPlacements';
 import HomeOffers from '../components/home/HomeOffers';
@@ -224,11 +225,25 @@ export default function HomePage({
     return activePublished.filter(p => p.areaKey === marketplaceAreaFilter || (p.locationName_ar || '').includes(marketplaceAreaFilter));
   }, [activePublished, marketplaceAreaFilter]);
 
-  // Homepage slots: scheduled/ordered featured listings from the CRM first, then newest listings
-  const displayProperties = useMemo(
-    () => getHomepageSlots(filteredMarketplaceProps).map((s) => s.property),
-    [filteredMarketplaceProps]
-  );
+  // Rotate homepage positions every 6 hours so repeat visitors see fresh order and all units get exposure
+  const [rotWindow, setRotWindow] = useState(() => rotationBucket());
+  useEffect(() => {
+    const id = setInterval(() => {
+      const next = rotationBucket();
+      setRotWindow((prev) => (prev === next ? prev : next));
+    }, 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Homepage slots: active featured listings from the CRM first (rotating among themselves),
+  // remaining slots rotated fairly across all eligible published listings
+  const displayProperties = useMemo(() => {
+    const nowMs = rotWindow * 6 * 60 * 60 * 1000;
+    const published = filteredMarketplaceProps.filter(isPublishedProperty);
+    const featured = published.filter((p) => featuredState(p, nowMs) === 'active');
+    const picked = pickRotatedHomepageProperties(published, { featuredList: featured, limit: HOME_FEATURED_SLOTS, now: nowMs });
+    return picked.slice(0, homeGridCount(picked.length));
+  }, [filteredMarketplaceProps, rotWindow]);
 
   // Active Demands List sorted with newest approved/published first
   const activeDemandsList = useMemo(() => {
