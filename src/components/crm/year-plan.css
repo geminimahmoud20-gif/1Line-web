@@ -5,7 +5,7 @@
 
 .yp-shell {
   display: grid;
-  gap: var(--ui-s-4);
+  gap: var(--ui-s-3);
   font-family: var(--ui-font);
   color: var(--ui-text);
   line-height: var(--ui-lh);
@@ -21,7 +21,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Modern Vibrant Executive Command Banner ── */
+/* ── Slim Single-Row Executive Command Toolbar ── */
 .yp-hero {
   position: relative;
   overflow: hidden;
@@ -29,13 +29,13 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ui-s-4);
-  padding: var(--ui-s-5);
+  gap: var(--ui-s-2);
+  padding: 10px var(--ui-s-4);
   border: 1px solid var(--ui-line);
   border-radius: var(--ui-r-lg);
   background:
-    linear-gradient(135deg, color-mix(in srgb, var(--ui-info-tint) 55%, var(--ui-surface)) 0%, var(--ui-surface) 58%, color-mix(in srgb, var(--ui-accent-tint) 50%, var(--ui-surface)) 100%);
-  box-shadow: var(--ui-sh-2);
+    linear-gradient(135deg, color-mix(in srgb, var(--ui-info-tint) 45%, var(--ui-surface)) 0%, var(--ui-surface) 60%, color-mix(in srgb, var(--ui-accent-tint) 40%, var(--ui-surface)) 100%);
+  box-shadow: var(--ui-sh-1);
 }
 
 .yp-hero::before {
@@ -50,26 +50,20 @@
 .yp-hero__left {
   display: flex;
   align-items: center;
-  gap: var(--ui-s-3);
+  gap: var(--ui-s-2);
   min-width: 0;
 }
 
 .yp-hero__icon {
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
   border-radius: var(--ui-r-md);
   display: grid;
   place-items: center;
   background: var(--ui-info-tint);
   color: var(--ui-info);
-  border: 1px solid color-mix(in srgb, var(--ui-info) 28%, transparent);
-  box-shadow: var(--ui-sh-1);
-}
-
-.yp-hero__title {
-  display: grid;
-  gap: 4px;
+  border: 1px solid color-mix(in srgb, var(--ui-info) 24%, transparent);
 }
 
 .yp-hero__title-row {
@@ -79,28 +73,13 @@
   gap: var(--ui-s-2);
 }
 
-.yp-hero__title h3 {
+.yp-hero__title-row h3 {
   margin: 0;
-  font-size: var(--ui-fs-6);
+  font-size: var(--ui-fs-5);
   font-weight: var(--ui-fw-bold);
-  line-height: 1.35;
+  line-height: 1.3;
   color: var(--ui-text);
   letter-spacing: 0;
-}
-
-.yp-hero__meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ui-s-2);
-}
-
-.yp-hero__meta {
-  margin: 0;
-  font-size: var(--ui-fs-2);
-  font-weight: var(--ui-fw-medium);
-  color: var(--ui-text-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .yp-year-clock {
@@ -121,7 +100,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-s-2);
+  gap: 6px;
 }
 
 /* ── Modern Segmented Pill Controls ── */
@@ -1122,4 +1101,85 @@
   color: var(--ui-text-2);
   font-size: var(--ui-fs-3);
 }
+
+/* ── Future-Year Execution Blueprint Pills ── */
+.yp-blueprint-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: var(--ui-s-2);
+  border-top: 1px dashed var(--ui-line);
+}
+
+.yp-bp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--ui-r-full);
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  font-size: var(--ui-fs-1);
+  color: var(--ui-text-2);
+}
+
+.yp-bp-pill b {
+  color: var(--ui-text);
+  font-weight: var(--ui-fw-bold);
+}
+
+.yp-bp-pill.is-good {
+  background: var(--ui-success-tint);
+  border-color: color-mix(in srgb, var(--ui-success) 30%, transparent);
+  color: var(--ui-success);
+}
+
+.yp-bp-pill.is-good b { color: var(--ui-success); }
+
+.yp-bp-pill.is-warn {
+  background: var(--ui-warning-tint);
+  border-color: color-mix(in srgb, var(--ui-warning) 30%, transparent);
+  color: var(--ui-warning);
+}
+
+.yp-bp-pill.is-warn b { color: var(--ui-warning); }
+
+/* ── Interactive What-If Simulator Bar ── */
+.yp-sim {
+  display: grid;
+  gap: var(--ui-s-2);
+  padding: var(--ui-s-3);
+  border-radius: var(--ui-r-md);
+  border: 1px solid color-mix(in srgb, var(--ui-accent) 35%, var(--ui-line));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ui-accent-tint) 55%, var(--ui-surface)), var(--ui-surface-2));
+}
+
+.yp-sim__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  font-size: var(--ui-fs-2);
+}
+
+.yp-sim__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: var(--ui-fw-bold);
+  color: var(--ui-accent-text);
+}
+
+.yp-sim__result {
+  color: var(--ui-text-2);
+  font-weight: var(--ui-fw-medium);
+}
+
+.yp-sim-slider {
+  width: 100%;
+  accent-color: var(--ui-primary);
+  cursor: pointer;
+}
+
 

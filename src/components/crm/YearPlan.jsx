@@ -18,7 +18,8 @@ import {
   Sparkles,
   Target,
   TrendingUp,
-  Users
+  Users,
+  Zap
 } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import {
@@ -308,6 +309,7 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
   const [quarterFilter, setQuarterFilter] = useState('all'); // 'all' | 0 | 1 | 2 | 3
   const [sideFilter, setSideFilter] = useState('all'); // 'all' | 'buyer' | 'seller'
   const [drawerGroup, setDrawerGroup] = useState(null);
+  const [simExtraDeals, setSimExtraDeals] = useState(1);
 
   const actual = useMemo(() => yearActuals(leads, year, sideFilter), [leads, year, sideFilter]);
   const last = useMemo(() => yearActuals(leads, year - 1, sideFilter), [leads, year, sideFilter]);
@@ -543,32 +545,21 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
 
   return (
     <section className="yp-shell" aria-label={L('خطة السنة', 'Year plan')}>
-      {/* ── Vibrant Executive Command Banner ── */}
+      {/* ── Slim Single-Row Plan Command Toolbar ── */}
       <header className="yp-hero">
         <div className="yp-hero__left">
           <div className="yp-hero__icon" aria-hidden="true">
-            <CalendarRange size={22} />
+            <CalendarRange size={19} />
           </div>
-          <div className="yp-hero__title">
-            <div className="yp-hero__title-row">
-              <h3>{L(`خطة سنة ${year}`, `${year} Annual Plan`)}</h3>
-              {draft && <Badge tone="warning">{L('تعديلات غير محفوظة', 'Unsaved draft')}</Badge>}
-              {!draft && overallStatus && <Badge tone={overallStatus.tone}>{overallStatus.label}</Badge>}
-            </div>
-            <div className="yp-hero__meta-row">
-              <p className="yp-hero__meta">
-                {year === thisYear
-                  ? L('مترابطة لحظياً مع مسار الصفقات وأداء الفريق وأهداف الشهر', 'Live-linked with Pipeline, Team & Monthly Goals')
-                  : year < thisYear
-                    ? L(`أرشيف أداء سنة ${year} بالكامل`, `Completed ${year} performance archive`)
-                    : L(`تخطيط استراتيجي واستشراف لسنة ${year}`, `Strategic plan for ${year}`)}
-              </p>
-              {year === thisYear && (
-                <span className="yp-year-clock">
-                  {L(`مضى ${yearElapsedPct}% من السنة · متبقي ${Math.ceil(focusForecast.remainingMonths)} شهر`, `${yearElapsedPct}% elapsed · ${Math.ceil(focusForecast.remainingMonths)} mo left`)}
-                </span>
-              )}
-            </div>
+          <div className="yp-hero__title-row">
+            <h3>{L(`خطة سنة ${year}`, `${year} Plan`)}</h3>
+            {draft && <Badge tone="warning">{L('تعديلات غير محفوظة', 'Unsaved')}</Badge>}
+            {!draft && overallStatus && <Badge tone={overallStatus.tone}>{overallStatus.label}</Badge>}
+            {year === thisYear && (
+              <span className="yp-year-clock">
+                {L(`مضى ${yearElapsedPct}% · متبقي ${Math.ceil(focusForecast.remainingMonths)} شهر`, `${yearElapsedPct}% · ${Math.ceil(focusForecast.remainingMonths)} mo left`)}
+              </span>
+            )}
           </div>
         </div>
 
@@ -611,23 +602,23 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             <Button
               size="sm"
               variant="secondary"
-              icon={<Link2 size={15} aria-hidden="true" />}
+              icon={<Link2 size={14} aria-hidden="true" />}
               disabled={syncingGoals}
               onClick={syncMonthToGoals}
             >
-              {syncingGoals ? L('جاري المزامنة…', 'Syncing…') : L(`مزامنة ${MONTHS_AR[curMonthIdx]} مع الأهداف`, `Sync ${MONTHS_EN[curMonthIdx]} to Goals`)}
+              {syncingGoals ? L('جاري المزامنة…', 'Syncing…') : L(`مزامنة ${MONTHS_AR[curMonthIdx]}`, `Sync ${MONTHS_EN[curMonthIdx]}`)}
             </Button>
           )}
 
           {!draft && shown.length > 0 && (
-            <Button size="sm" variant="ghost" icon={<Download size={15} aria-hidden="true" />} onClick={exportCsv}>
-              {L('تصدير CSV', 'Export CSV')}
+            <Button size="sm" variant="ghost" icon={<Download size={14} aria-hidden="true" />} onClick={exportCsv}>
+              {L('CSV', 'CSV')}
             </Button>
           )}
 
           {canManage && !draft && (
-            <Button size="sm" variant="primary" icon={<Pencil size={15} aria-hidden="true" />} onClick={edit}>
-              {shown.length ? L('تعديل الخطة', 'Edit plan') : L('إعداد خطة السنة', 'Create plan')}
+            <Button size="sm" variant="primary" icon={<Pencil size={14} aria-hidden="true" />} onClick={edit}>
+              {shown.length ? L('تعديل الخطة', 'Edit') : L('إعداد الخطة', 'Create')}
             </Button>
           )}
 
@@ -635,11 +626,11 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             <>
               {hasPrevPlan && (
                 <Button size="sm" variant="ghost" icon={<Copy size={14} aria-hidden="true" />} onClick={copyPrevPlan}>
-                  {L(`نسخ خطة ${year - 1}`, `Copy ${year - 1}`)}
+                  {L(`نسخ ${year - 1}`, `Copy ${year - 1}`)}
                 </Button>
               )}
               <Button size="sm" variant="ghost" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={resetDraft}>
-                {L('استعادة المحفوظ', 'Reset')}
+                {L('استعادة', 'Reset')}
               </Button>
             </>
           )}
@@ -759,7 +750,16 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
       )}
 
       {/* ── View Mode: Executive KPI Telemetry Cards ── */}
-      {!draft && shown.length > 0 && (
+      {!draft && shown.length > 0 && (() => {
+        const isFutureYear = year > thisYear;
+        const activeAdvisors = Math.max(1, (members || []).filter((m) => m && !m.disabled).length);
+        const avgDealComm = funnel.impliedAvgCommission || 50000;
+        const extraAnnualDeals = simExtraDeals * 12;
+        const extraAnnualComm = extraAnnualDeals * avgDealComm;
+        const baseAnnualComm = sum(plan.commission);
+        const simBoostPct = baseAnnualComm > 0 ? Math.round((extraAnnualComm / baseAnnualComm) * 100) : 0;
+
+        return (
         <>
           <div className="yp-kpi-grid">
             {shown.map((k) => {
@@ -772,6 +772,8 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                 ? monthPace(plan[k.id][curMonthIdx], actual[k.id][curMonthIdx], year, curMonthIdx, now)
                 : null;
               const selected = effectiveFocusKey === k.id;
+              const weeklyTarget = fc.target > 0 ? Math.max(1, Math.round(fc.target / 52)) : 0;
+              const perAdvisor = fc.target > 0 && activeAdvisors > 1 ? Math.ceil(fc.target / activeAdvisors) : 0;
 
               return (
                 <div
@@ -788,81 +790,274 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                       <span className="yp-kpi-card__icon">{kpiIcon(k.id)}</span>
                       <span className="yp-kpi-card__label">{isAr ? k.ar : k.en}</span>
                     </span>
-                    <Badge tone={meta.tone}>{meta.label}</Badge>
-                  </div>
-
-                  <div className="yp-kpi-card__figures">
-                    <div>
-                      <button
-                        type="button"
-                        className="yp-drill-btn yp-kpi-card__done"
-                        title={L('عرض العملاء المساهمين في هذا الرقم', 'View underlying clients')}
-                        onClick={(e) => { e.stopPropagation(); openKpiDrill(k, null); }}
-                      >
-                        <span className="yp-num">{num(fc.done)}</span>
-                      </button>
-                      <span className="yp-kpi-card__target"> / <span className="yp-num">{num(fc.target)}</span></span>
-                    </div>
-                    <span className={`yp-kpi-card__pct-pill ${meta.cls}`}>
-                      <span className="yp-num">{fc.pct}%</span>
-                    </span>
-                  </div>
-
-                  <div className="yp-gauge-wrap">
-                    <GaugeBar pct={fc.pct} expectedPct={expectedPct} cls={meta.cls} showTick={year === thisYear} />
-                    {year === thisYear && (
-                      <div className="yp-gauge-caption">
-                        <span>{L('المتوقع حتى اليوم:', 'Expected YTD:')} <b className="yp-num">{num(fc.expectedYtd)}</b></span>
-                        <span>{L('إيقاع اليوم:', 'YTD pace:')} <b className="yp-num">{fc.ytdPct}%</b></span>
-                      </div>
+                    {!isFutureYear && <Badge tone={meta.tone}>{meta.label}</Badge>}
+                    {isFutureYear && (
+                      <span className="yp-kpi-card__pct-pill">
+                        <span className="yp-num">{num(p.perMonth)}</span>/{L('شهر', 'mo')}
+                      </span>
                     )}
                   </div>
 
-                  <div className="yp-kpi-metrics">
-                    <div className="yp-kpi-metric">
-                      <span className="yp-kpi-metric__k">{L('التوقع بنهاية السنة', 'Year-end forecast')}</span>
-                      <span className={`yp-kpi-metric__v ${fc.projectedPct >= 100 ? 'is-good' : fc.projectedPct >= 85 ? 'is-warn' : 'is-bad'}`}>
-                        {year > thisYear ? '—' : <span className="yp-num">{num(fc.projectedTotal)} ({fc.projectedPct}%)</span>}
-                      </span>
-                    </div>
-
-                    <div className="yp-kpi-metric">
-                      <span className="yp-kpi-metric__k">{L('المطلوب للمتبقي', 'Needed / month')}</span>
-                      <span className="yp-kpi-metric__v">
-                        {p.monthsLeft > 0 ? (
-                          <>
-                            <span className="yp-num">{num(p.perMonth)}</span>/{L('شهر', 'mo')}
-                            {fc.accelerationPct > 0 && year === thisYear && (
-                              <> (<span className="yp-num">+{fc.accelerationPct}%</span>)</>
-                            )}
-                          </>
-                        ) : L('مكتمل', 'Done')}
-                      </span>
-                    </div>
-
-                    {curPace && (
-                      <div className="yp-kpi-metric">
-                        <span className="yp-kpi-metric__k">{L('معدل اليوم المطلوب', 'Daily target (now)')}</span>
-                        <span className={`yp-kpi-metric__v ${curPace.status === 'behind' ? 'is-bad' : 'is-good'}`}>
-                          {curPace.dailyNeeded > 0
-                            ? <><span className="yp-num">{num(curPace.dailyNeeded)}</span>/{L('يوم', 'day')}</>
-                            : L('مُحقق ✓', 'Hit ✓')}
+                  {isFutureYear ? (
+                    <>
+                      <div className="yp-kpi-card__figures">
+                        <span className="yp-kpi-card__done"><span className="yp-num">{num(fc.target)}</span></span>
+                        <span className="yp-kpi-card__target">{L(`مستهدف ${year}`, `${year} target`)}</span>
+                      </div>
+                      <div className="yp-blueprint-pills">
+                        <span className="yp-bp-pill">
+                          {L('المطلوب أسبوعياً:', 'Weekly:')} <b className="yp-num">{num(weeklyTarget)}</b>
+                        </span>
+                        {perAdvisor > 0 && (
+                          <span className="yp-bp-pill">
+                            {L('حصة المستشار:', 'Per advisor:')} <b className="yp-num">{num(perAdvisor)}</b>
+                          </span>
+                        )}
+                        {yoy.planVsPrevPct !== null && (
+                          <span className={`yp-bp-pill ${yoy.planVsPrevPct >= 0 ? 'is-good' : 'is-warn'}`}>
+                            {L(`عن ${year - 1}:`, `vs ${year - 1}:`)}{' '}
+                            <b className="yp-num">{yoy.planVsPrevPct >= 0 ? `+${yoy.planVsPrevPct}%` : `${yoy.planVsPrevPct}%`}</b>
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="yp-kpi-card__figures">
+                        <div>
+                          <button
+                            type="button"
+                            className="yp-drill-btn yp-kpi-card__done"
+                            title={L('عرض العملاء المساهمين في هذا الرقم', 'View underlying clients')}
+                            onClick={(e) => { e.stopPropagation(); openKpiDrill(k, null); }}
+                          >
+                            <span className="yp-num">{num(fc.done)}</span>
+                          </button>
+                          <span className="yp-kpi-card__target"> / <span className="yp-num">{num(fc.target)}</span></span>
+                        </div>
+                        <span className={`yp-kpi-card__pct-pill ${meta.cls}`}>
+                          <span className="yp-num">{fc.pct}%</span>
                         </span>
                       </div>
-                    )}
 
-                    {yoy.yoyPct !== null && (
-                      <div className="yp-kpi-metric">
-                        <span className="yp-kpi-metric__k">{L(`مقارنة بـ ${year - 1}`, `vs ${year - 1} YTD`)}</span>
-                        <span className={`yp-kpi-metric__v ${yoy.yoyPct >= 0 ? 'is-good' : 'is-bad'}`}>
-                          <span className="yp-num">{yoy.yoyPct >= 0 ? `+${yoy.yoyPct}%` : `${yoy.yoyPct}%`}</span>
-                        </span>
+                      <div className="yp-gauge-wrap">
+                        <GaugeBar pct={fc.pct} expectedPct={expectedPct} cls={meta.cls} showTick={year === thisYear} />
+                        {year === thisYear && (
+                          <div className="yp-gauge-caption">
+                            <span>{L('المتوقع حتى اليوم:', 'Expected YTD:')} <b className="yp-num">{num(fc.expectedYtd)}</b></span>
+                            <span>{L('إيقاع اليوم:', 'YTD pace:')} <b className="yp-num">{fc.ytdPct}%</b></span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
+
+                      <div className="yp-kpi-metrics">
+                        <div className="yp-kpi-metric">
+                          <span className="yp-kpi-metric__k">{L('التوقع بنهاية السنة', 'Year-end forecast')}</span>
+                          <span className={`yp-kpi-metric__v ${fc.projectedPct >= 100 ? 'is-good' : fc.projectedPct >= 85 ? 'is-warn' : 'is-bad'}`}>
+                            <span className="yp-num">{num(fc.projectedTotal)} ({fc.projectedPct}%)</span>
+                          </span>
+                        </div>
+
+                        <div className="yp-kpi-metric">
+                          <span className="yp-kpi-metric__k">{L('المطلوب للمتبقي', 'Needed / month')}</span>
+                          <span className="yp-kpi-metric__v">
+                            {p.monthsLeft > 0 ? (
+                              <>
+                                <span className="yp-num">{num(p.perMonth)}</span>/{L('شهر', 'mo')}
+                                {fc.accelerationPct > 0 && year === thisYear && (
+                                  <> (<span className="yp-num">+{fc.accelerationPct}%</span>)</>
+                                )}
+                              </>
+                            ) : L('مكتمل', 'Done')}
+                          </span>
+                        </div>
+
+                        {curPace && (
+                          <div className="yp-kpi-metric">
+                            <span className="yp-kpi-metric__k">{L('معدل اليوم المطلوب', 'Daily target (now)')}</span>
+                            <span className={`yp-kpi-metric__v ${curPace.status === 'behind' ? 'is-bad' : 'is-good'}`}>
+                              {curPace.dailyNeeded > 0
+                                ? <><span className="yp-num">{num(curPace.dailyNeeded)}</span>/{L('يوم', 'day')}</>
+                                : L('مُحقق ✓', 'Hit ✓')}
+                            </span>
+                          </div>
+                        )}
+
+                        {yoy.yoyPct !== null && (
+                          <div className="yp-kpi-metric">
+                            <span className="yp-kpi-metric__k">{L(`مقارنة بـ ${year - 1}`, `vs ${year - 1} YTD`)}</span>
+                            <span className={`yp-kpi-metric__v ${yoy.yoyPct >= 0 ? 'is-good' : 'is-bad'}`}>
+                              <span className="yp-num">{yoy.yoyPct >= 0 ? `+${yoy.yoyPct}%` : `${yoy.yoyPct}%`}</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}
+          </div>
+
+          {/* ── ABOVE-THE-FOLD: Interactive Analytics Chart + What-If Simulator + Quarterly Scorecard ── */}
+          <div className="yp-analytics-grid">
+            <div className="yp-panel">
+              <div className="yp-panel__head">
+                <h4 className="yp-panel__title">
+                  {chartMode === 'monthly' ? <BarChart3 size={18} aria-hidden="true" /> : <TrendingUp size={18} aria-hidden="true" />}
+                  {L(`تحليل ${activeFocusMeta.ar}`, `${activeFocusMeta.en} Analytics`)}
+                </h4>
+                <div className="yp-chart-controls">
+                  {shown.length > 1 && (
+                    <div className="yp-seg" role="group" aria-label={L('المؤشر', 'Metric')}>
+                      {shown.map((k) => (
+                        <button
+                          key={k.id}
+                          type="button"
+                          className={`yp-seg__btn ${effectiveFocusKey === k.id ? 'is-active' : ''}`}
+                          onClick={() => setFocusKey(k.id)}
+                        >
+                          {isAr ? k.ar : k.en}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="yp-seg" role="group" aria-label={L('نوع الرسم', 'Chart mode')}>
+                    <button
+                      type="button"
+                      className={`yp-seg__btn ${chartMode === 'monthly' ? 'is-active' : ''}`}
+                      onClick={() => setChartMode('monthly')}
+                    >
+                      {L('شهري', 'Monthly')}
+                    </button>
+                    <button
+                      type="button"
+                      className={`yp-seg__btn ${chartMode === 'cumulative' ? 'is-active' : ''}`}
+                      onClick={() => setChartMode('cumulative')}
+                    >
+                      {L('تراكمي', 'Cumulative')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="yp-legend">
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--target" /> {L('المستهدف', 'Target')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--met" /> {L('مُحقق', 'Met')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--actual" /> {L('على المسار', 'On pace')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--behind" /> {L('متأخر', 'Behind')}</span>
+                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--forecast" /> {chartMode === 'cumulative' ? L('التوقع السنوي', 'Forecast') : L(`أداء ${year - 1}`, `${year - 1} actual`)}</span>
+              </div>
+
+              <PlanChart
+                focusKey={effectiveFocusKey}
+                mode={chartMode}
+                monthsTarget={plan[effectiveFocusKey] || Array(12).fill(0)}
+                monthsActual={actual[effectiveFocusKey] || Array(12).fill(0)}
+                monthsPrev={last[effectiveFocusKey] || Array(12).fill(0)}
+                year={year}
+                thisYear={thisYear}
+                curMonthIdx={curMonthIdx}
+                selectedMonth={selectedMonth}
+                onSelectMonth={setSelectedMonth}
+                forecast={focusForecast}
+                isAr={isAr}
+                now={now}
+              />
+
+              <div className="yp-inspector">
+                <span className="yp-inspector__title">
+                  {isAr ? MONTHS_AR[selectedMonth] : MONTHS_EN[selectedMonth]} {year}
+                  {year === thisYear && selectedMonth === curMonthIdx && <Badge tone="accent">{L('الحالي', 'Now')}</Badge>}
+                </span>
+                <div className="yp-inspector__stats">
+                  <span>{L('المستهدف:', 'Target:')} <b className="yp-num">{num(inspectedTarget)}</b></span>
+                  <span>
+                    {L('الفعلي:', 'Actual:')}{' '}
+                    <button
+                      type="button"
+                      className="yp-drill-btn"
+                      onClick={() => openKpiDrill(activeFocusMeta, selectedMonth)}
+                    >
+                      <span className="yp-num">{num(inspectedActual)}</span>
+                    </button>
+                  </span>
+                  <span>{L('التحقيق:', 'Attainment:')} <b className="yp-num">{inspectedPace.pct}%</b></span>
+                  <span>
+                    {L('الفارق:', 'Variance:')}{' '}
+                    <b className={`yp-num ${inspectedPace.variance >= 0 ? 'yp-met' : 'yp-short'}`}>
+                      {inspectedPace.variance >= 0 ? `+${num(inspectedPace.variance)}` : num(inspectedPace.variance)}
+                    </b>
+                  </span>
+                  {inspectedPrev > 0 && <span>{L(`${year - 1}:`, `${year - 1}:`)} <b className="yp-num">{num(inspectedPrev)}</b></span>}
+                </div>
+              </div>
+
+              {/* Interactive What-If Simulator */}
+              <div className="yp-sim" role="region" aria-label={L('محاكي الإنجاز السريع', 'What-If Simulator')}>
+                <div className="yp-sim__head">
+                  <span className="yp-sim__title">
+                    <Zap size={15} aria-hidden="true" />
+                    {L('محاكي الإنجاز (ماذا لو؟)', 'What-If Simulator')}
+                  </span>
+                  <span className="yp-sim__result">
+                    {simExtraDeals === 0
+                      ? L('حرّك المؤشر لرؤية أثر الصفقات الإضافية على عمولة السنة', 'Slide to simulate extra monthly deals impact')
+                      : (
+                        <>
+                          <b className="yp-num">+{simExtraDeals}</b> {L('صفقة/شهر =', 'deal/mo =')}{' '}
+                          <b className="yp-num yp-met">+{num(extraAnnualComm)}</b> {L('ج.م إضافية', 'EGP extra')}
+                          {simBoostPct > 0 && <> (<b className="yp-num yp-met">+{simBoostPct}%</b>)</>}
+                        </>
+                      )}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  className="yp-sim-slider"
+                  min="0"
+                  max="5"
+                  step="1"
+                  value={simExtraDeals}
+                  aria-label={L('عدد الصفقات الإضافية شهرياً', 'Extra deals per month')}
+                  onChange={(e) => setSimExtraDeals(Number(e.target.value))}
+                />
+              </div>
+            </div>
+
+            {/* Interactive Quarterly Scorecard */}
+            <div className="yp-panel">
+              <div className="yp-panel__head">
+                <h4 className="yp-panel__title">{L('بطاقة الأرباع (Q1–Q4)', 'Quarterly Scorecard')}</h4>
+                <Badge tone="neutral">{isAr ? activeFocusMeta.ar : activeFocusMeta.en}</Badge>
+              </div>
+              <div className="yp-q-list">
+                {focusQuarters.map((q) => {
+                  const qMeta = quarterStatusMeta(q.status, L);
+                  const isCurQ = year === thisYear && Math.floor(curMonthIdx / 3) === q.q;
+                  const isFiltered = quarterFilter === q.q;
+                  return (
+                    <button
+                      key={q.code}
+                      type="button"
+                      className={`yp-q-card ${isCurQ ? 'is-current' : ''} ${isFiltered ? 'is-filtered' : ''}`}
+                      aria-pressed={isFiltered}
+                      onClick={() => toggleQuarterFilter(q.q)}
+                    >
+                      <div className="yp-q-card__head">
+                        <span className="yp-q-card__code">{q.code} <span className="yp-q-card__share">(<span className="yp-num">{q.shareOfYear}%</span> {L('من السنة', 'of yr')})</span></span>
+                        {!isFutureYear && <Badge tone={qMeta.tone}>{qMeta.label}</Badge>}
+                      </div>
+                      <div className="yp-q-card__vals">
+                        <strong className="yp-num">{isFutureYear ? num(q.target) : `${num(q.actual)} / ${num(q.target)}`}</strong>
+                        <span className="yp-num">{isFutureYear ? `${q.shareOfYear}%` : `${q.pct}%`}</span>
+                      </div>
+                      <GaugeBar pct={isFutureYear ? q.shareOfYear : q.pct} cls={qMeta.cls} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* ── System-Connected Deck: Live Pipeline Coverage + Team Contribution ── */}
@@ -983,136 +1178,6 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             </div>
           </div>
 
-          {/* ── Interactive Analytics Chart + Clickable Quarterly Scorecard ── */}
-          <div className="yp-analytics-grid">
-            <div className="yp-panel">
-              <div className="yp-panel__head">
-                <h4 className="yp-panel__title">
-                  {chartMode === 'monthly' ? <BarChart3 size={18} aria-hidden="true" /> : <TrendingUp size={18} aria-hidden="true" />}
-                  {L(`تحليل ${activeFocusMeta.ar}`, `${activeFocusMeta.en} Analytics`)}
-                </h4>
-                <div className="yp-chart-controls">
-                  {shown.length > 1 && (
-                    <div className="yp-seg" role="group" aria-label={L('المؤشر', 'Metric')}>
-                      {shown.map((k) => (
-                        <button
-                          key={k.id}
-                          type="button"
-                          className={`yp-seg__btn ${effectiveFocusKey === k.id ? 'is-active' : ''}`}
-                          onClick={() => setFocusKey(k.id)}
-                        >
-                          {isAr ? k.ar : k.en}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="yp-seg" role="group" aria-label={L('نوع الرسم', 'Chart mode')}>
-                    <button
-                      type="button"
-                      className={`yp-seg__btn ${chartMode === 'monthly' ? 'is-active' : ''}`}
-                      onClick={() => setChartMode('monthly')}
-                    >
-                      {L('شهري', 'Monthly')}
-                    </button>
-                    <button
-                      type="button"
-                      className={`yp-seg__btn ${chartMode === 'cumulative' ? 'is-active' : ''}`}
-                      onClick={() => setChartMode('cumulative')}
-                    >
-                      {L('تراكمي', 'Cumulative')}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="yp-legend">
-                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--target" /> {L('المستهدف', 'Target')}</span>
-                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--met" /> {L('مُحقق', 'Met')}</span>
-                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--actual" /> {L('على المسار', 'On pace')}</span>
-                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--behind" /> {L('متأخر', 'Behind')}</span>
-                <span className="yp-legend__item"><i className="yp-swatch yp-swatch--forecast" /> {chartMode === 'cumulative' ? L('التوقع السنوي', 'Forecast') : L(`أداء ${year - 1}`, `${year - 1} actual`)}</span>
-              </div>
-
-              <PlanChart
-                focusKey={effectiveFocusKey}
-                mode={chartMode}
-                monthsTarget={plan[effectiveFocusKey] || Array(12).fill(0)}
-                monthsActual={actual[effectiveFocusKey] || Array(12).fill(0)}
-                monthsPrev={last[effectiveFocusKey] || Array(12).fill(0)}
-                year={year}
-                thisYear={thisYear}
-                curMonthIdx={curMonthIdx}
-                selectedMonth={selectedMonth}
-                onSelectMonth={setSelectedMonth}
-                forecast={focusForecast}
-                isAr={isAr}
-                now={now}
-              />
-
-              <div className="yp-inspector">
-                <span className="yp-inspector__title">
-                  {isAr ? MONTHS_AR[selectedMonth] : MONTHS_EN[selectedMonth]} {year}
-                  {year === thisYear && selectedMonth === curMonthIdx && <Badge tone="accent">{L('الشهر الحالي', 'Current')}</Badge>}
-                </span>
-                <div className="yp-inspector__stats">
-                  <span>{L('المستهدف:', 'Target:')} <b className="yp-num">{num(inspectedTarget)}</b></span>
-                  <span>
-                    {L('الفعلي:', 'Actual:')}{' '}
-                    <button
-                      type="button"
-                      className="yp-drill-btn"
-                      onClick={() => openKpiDrill(activeFocusMeta, selectedMonth)}
-                    >
-                      <span className="yp-num">{num(inspectedActual)}</span>
-                    </button>
-                  </span>
-                  <span>{L('التحقيق:', 'Attainment:')} <b className="yp-num">{inspectedPace.pct}%</b></span>
-                  <span>
-                    {L('الفارق:', 'Variance:')}{' '}
-                    <b className={`yp-num ${inspectedPace.variance >= 0 ? 'yp-met' : 'yp-short'}`}>
-                      {inspectedPace.variance >= 0 ? `+${num(inspectedPace.variance)}` : num(inspectedPace.variance)}
-                    </b>
-                  </span>
-                  {inspectedPrev > 0 && <span>{L(`${year - 1}:`, `${year - 1}:`)} <b className="yp-num">{num(inspectedPrev)}</b></span>}
-                </div>
-              </div>
-            </div>
-
-            {/* Interactive Quarterly Scorecard */}
-            <div className="yp-panel">
-              <div className="yp-panel__head">
-                <h4 className="yp-panel__title">{L('بطاقة الأرباع (Q1–Q4)', 'Quarterly Scorecard')}</h4>
-                <Badge tone="neutral">{isAr ? activeFocusMeta.ar : activeFocusMeta.en}</Badge>
-              </div>
-              <div className="yp-q-list">
-                {focusQuarters.map((q) => {
-                  const qMeta = quarterStatusMeta(q.status, L);
-                  const isCurQ = year === thisYear && Math.floor(curMonthIdx / 3) === q.q;
-                  const isFiltered = quarterFilter === q.q;
-                  return (
-                    <button
-                      key={q.code}
-                      type="button"
-                      className={`yp-q-card ${isCurQ ? 'is-current' : ''} ${isFiltered ? 'is-filtered' : ''}`}
-                      aria-pressed={isFiltered}
-                      onClick={() => toggleQuarterFilter(q.q)}
-                    >
-                      <div className="yp-q-card__head">
-                        <span className="yp-q-card__code">{q.code} <span className="yp-q-card__share">(<span className="yp-num">{q.shareOfYear}%</span> {L('من السنة', 'of yr')})</span></span>
-                        <Badge tone={qMeta.tone}>{qMeta.label}</Badge>
-                      </div>
-                      <div className="yp-q-card__vals">
-                        <strong className="yp-num">{num(q.actual)} / {num(q.target)}</strong>
-                        <span className="yp-num">{q.pct}%</span>
-                      </div>
-                      <GaugeBar pct={q.pct} cls={qMeta.cls} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
           {/* ── Smart Diagnostics & Funnel Intelligence ── */}
           {(diagnostics.length > 0 || funnel.neededLeads > 0) && (
             <div className="yp-panel" role="region" aria-label={L('تشخيص الخطة والإنذارات المبكرة', 'Plan diagnostics')}>
@@ -1148,7 +1213,8 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             </div>
           )}
         </>
-      )}
+        );
+      })()}
 
       {/* ── Precision Monthly Matrix ── */}
       {(draft || shown.length > 0) && (

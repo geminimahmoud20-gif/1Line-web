@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   Users, Building, Target, ShieldAlert, Megaphone, Trophy, Calculator,
-  ChevronLeft, ChevronRight, Banknote, LayoutDashboard, X, Bookmark, MoreHorizontal,
+  ChevronLeft, ChevronRight, Banknote, LayoutDashboard, X, Bookmark, MoreHorizontal, Maximize2, Minimize2,
   Printer, Hourglass, Network, Gauge, Compass, RefreshCw, Link2, AlertTriangle, Check, FileSpreadsheet, FileText
 } from 'lucide-react';
 import { resolveRange, comparisonRange, isRolling, rangeText } from '../../utils/reportPeriods';
@@ -34,7 +34,7 @@ import ReportControls from './ReportControls';
 import ReportTabs from './ReportTabs';
 import ReportFold from './ReportFold';
 import SectionBoundary from '../common/SectionBoundary';
-import { PageHeader, Button, IconButton, Input, Modal, Badge, KpiRow, Skeleton } from '../ui';
+import { Button, IconButton, Input, Modal, Badge, KpiRow, Skeleton } from '../ui';
 import './performance-report.css';
 import './executive-summary.css';
 
@@ -290,22 +290,46 @@ export default function ReportsHub({
     document.getElementById(id)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   };
 
-  return (
-    <section className="pr-panel pr-hub" dir={isAr ? 'rtl' : 'ltr'}>
-      <PageHeader
-        compact
-        title={L('التقارير', 'Reports')}
-        description={L(current.q_ar, current.q_en)}
-        meta={<span role="status">{status}{coverage?.complete && !coverage.failed ? L(` · كل العملاء (${coverage.count.toLocaleString('en-US')})`, ` · all ${coverage.count.toLocaleString('en-US')} clients`) : ''}</span>}
-        actions={(
-          <>
-            {onRefresh && <Button variant="secondary" size="sm" loading={busy} icon={<RefreshCw size={16} aria-hidden="true" />} onClick={refresh}>{L('تحديث', 'Refresh')}</Button>}
-            <IconButton variant="secondary" label={L('خيارات التقرير', 'Report options')} icon={<MoreHorizontal size={20} />} aria-haspopup="dialog" onClick={() => setMenu(true)} />
-          </>
-        )}
-      />
+  const [focusMode, setFocusMode] = useState(false);
+  const statusTooltip = `${status}${coverage?.complete && !coverage.failed ? L(` · كل العملاء (${coverage.count.toLocaleString('en-US')})`, ` · all ${coverage.count.toLocaleString('en-US')} clients`) : ''}`;
 
-      <ReportTabs tabs={TABS} value={tab} onChange={changeTab} isAr={isAr} />
+  return (
+    <section className={`pr-panel pr-hub ${focusMode ? 'is-focus' : ''}`} dir={isAr ? 'rtl' : 'ltr'}>
+      <header className="pr-topbar" aria-label={L('شريط التقارير', 'Reports navigation')}>
+        <div className="pr-topbar__tabs">
+          <ReportTabs tabs={TABS} value={tab} onChange={changeTab} isAr={isAr} />
+        </div>
+        <div className="pr-topbar__actions">
+          <span className="pr-topbar__meta" role="status" title={statusTooltip}>
+            {coverage?.complete && !coverage.failed ? L(`${coverage.count.toLocaleString('en-US')} عميل`, `${coverage.count.toLocaleString('en-US')} leads`) : status}
+          </span>
+          {onRefresh && (
+            <IconButton
+              variant="ghost"
+              size="sm"
+              label={L(`تحديث (${statusTooltip})`, `Refresh (${statusTooltip})`)}
+              icon={<RefreshCw size={16} className={busy ? 'pr-spin' : ''} />}
+              onClick={refresh}
+              disabled={busy}
+            />
+          )}
+          <IconButton
+            variant={focusMode ? 'primary' : 'ghost'}
+            size="sm"
+            label={focusMode ? L('إنهاء وضع التركيز', 'Exit focus mode') : L('وضع التركيز (ملء الشاشة)', 'Focus mode')}
+            icon={focusMode ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+            onClick={() => setFocusMode((v) => !v)}
+          />
+          <IconButton
+            variant="ghost"
+            size="sm"
+            label={L('خيارات التقرير', 'Report options')}
+            icon={<MoreHorizontal size={18} />}
+            aria-haspopup="dialog"
+            onClick={() => setMenu(true)}
+          />
+        </div>
+      </header>
 
       {isPartialCoverage && (
         <div className="pr-coverage-alert ui-tone-warning" role="status">

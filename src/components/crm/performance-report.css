@@ -173,22 +173,58 @@
 
 /* ===== The hub's frame: tabs, the period line, menus ===== */
 /* The messages button floats over the bottom corner: the page ends below it, so it never sits on the last line */
-.pr-hub { padding-block-end: calc(var(--ui-s-7) * 2); }
+.pr-hub { padding-block-end: calc(var(--ui-s-7) * 2); gap: var(--ui-s-3); }
+.pr-hub.is-focus {
+  position: fixed;
+  inset: 0;
+  z-index: var(--ui-z-modal);
+  overflow-y: auto;
+  padding: var(--ui-s-3) var(--ui-s-4) var(--ui-s-7);
+  background: var(--ui-bg);
+}
 .pr-hub .ui-kpi__value { font-size: var(--ui-fs-7); }
 .pr-hub .xs-h, .pr-hub .pr-block h3 { font-size: var(--ui-fs-5); font-weight: var(--ui-fw-bold); }
-.pr-tabs-wrap { display: flex; gap: var(--ui-s-1); padding: var(--ui-s-1); min-width: 0; border: 1px solid var(--ui-line); border-radius: var(--ui-r-lg); background: var(--ui-surface); }
-.pr-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--ui-s-1); }
+.pr-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+  padding: var(--ui-s-1) var(--ui-s-2);
+  min-width: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-r-lg);
+  background: var(--ui-surface);
+  box-shadow: var(--ui-sh-1);
+}
+.pr-topbar__tabs { flex: 1; min-width: 0; }
+.pr-topbar__actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; padding-inline-start: var(--ui-s-2); border-inline-start: 1px solid var(--ui-line); }
+.pr-topbar__meta { font-size: var(--ui-fs-1); font-weight: var(--ui-fw-semibold); color: var(--ui-text-3); white-space: nowrap; padding-inline: 4px; font-variant-numeric: tabular-nums; }
+.pr-spin { animation: prSpin 900ms linear infinite; }
+@keyframes prSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.pr-tabs-wrap { display: flex; align-items: center; gap: var(--ui-s-1); min-width: 0; }
+.pr-tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pr-tabs::-webkit-scrollbar { display: none; }
 .pr-tabs button, .pr-tabs__more {
-  min-height: var(--ui-control-h); padding: 0 var(--ui-s-3); display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-s-2);
+  min-height: 36px; padding: 0 11px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   border: 0; border-radius: var(--ui-r-md); background: none; color: var(--ui-text-2); font: var(--ui-fw-semibold) var(--ui-fs-2) / var(--ui-lh-tight) var(--ui-font);
-  cursor: pointer; white-space: nowrap; transition: background-color var(--ui-dur-1) var(--ui-ease-out), color var(--ui-dur-1) var(--ui-ease-out);
+  cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: background-color var(--ui-dur-1) var(--ui-ease-out), color var(--ui-dur-1) var(--ui-ease-out);
 }
 .pr-tabs button:hover, .pr-tabs__more:hover { background: var(--ui-surface-2); color: var(--ui-text); }
 .pr-tabs button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); }
 .pr-tabs button:focus-visible, .pr-tabs__more:focus-visible, .pr-filter__btn:focus-visible, .pr-menu button:focus-visible, .pr-cell:focus-visible, .pr-meter:focus-visible, .pr-card--button:focus-visible, .pr-bar-btn:focus-visible, .xs-funnel button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 @media (max-width: 899px) {
+  .pr-topbar { flex-wrap: wrap; }
+  .pr-topbar__actions { width: 100%; justify-content: flex-end; border-inline-start: 0; padding-inline-start: 0; border-top: 1px solid var(--ui-line); padding-top: 4px; }
   .pr-tabs { flex: 4; flex-wrap: nowrap; }
-  .pr-tabs button, .pr-tabs__more { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; min-height: 52px; padding: var(--ui-s-1); font-size: var(--ui-fs-1); }
+  .pr-tabs button, .pr-tabs__more { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; min-height: 48px; padding: var(--ui-s-1); font-size: var(--ui-fs-1); }
 }
 
 /* Period and comparison: one line that stays under the top bar */
