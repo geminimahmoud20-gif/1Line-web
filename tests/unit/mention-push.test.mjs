@@ -11,7 +11,7 @@ test('one unread mention becomes one message that opens the client', () => {
   assert.deepEqual(p.ids, ['a']);
   assert.equal(p.title, 'منى ذكرك في عميل «عبدالعزيز»');
   assert.equal(p.body, 'كلميه');
-  assert.equal(p.url, '/crm?tab=leads');
+  assert.equal(p.url, '/crm?lead=L1');
   assert.equal(p.leadId, 'L1');
 });
 

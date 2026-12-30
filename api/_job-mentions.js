@@ -8,11 +8,11 @@
 //  Run every 10 minutes by api/jobs.js, or by hand: node scripts/run-job.mjs mention-pushes [--dry-run] [--force]
 // =============================================================
 import webpush from 'web-push';
-import { SUBJECT, sendToDevices } from './_push-core.js';
+import { SUBJECT, cairoHour, sendToDevices } from './_push-core.js';
 import { pushPlan, LOOKBACK_MS } from '../src/utils/mentionPush.js';
 
 export async function sendMentions({ db, now = new Date(), dryRun = false, force = false, log = console.log }) {
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Cairo' }).format(now));
+  const hour = cairoHour(now);
   if (!force && (hour < 8 || hour >= 23)) {
     log(`outside 08:00–23:00 Cairo (${hour}h): nothing sent`);
     return;

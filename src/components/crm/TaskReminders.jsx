@@ -55,36 +55,43 @@ export default function TaskReminders({ uid, triggerToast }) {
   }, [tasks, ready, uid, triggerToast]);
 
   useEffect(() => {
-    if (!uid) return undefined;
+    if (!uid || !ready) return undefined;
     const tick = () => {
       const { tasks: all, triggerToast: toast } = ref.current;
       const reminded = read();
       const due = dueReminders(all, uid, Date.now(), reminded);
-      if (!due.length) return;
-      playNotificationChime();
-      for (const t of due.slice(0, 3)) {
-        const text = `${t.title}${t.leadName ? ` — ${t.leadName}` : ''} (${dueLabel(t, true)})`;
-        toast?.(`تذكير: ${text}`, 'info');
-        if (typeof document !== 'undefined' && document.hidden) {
-          showSystemAlert('تذكير بمهمة', {
-            body: text,
-            tag: `task-${t.id}`,
-            data: taskTargetData(t),
-            onClick: () => openTaskTarget(t)
-          });
+      if (due.length) {
+        playNotificationChime();
+        for (const t of due.slice(0, 3)) {
+          const text = `${t.title}${t.leadName ? ` — ${t.leadName}` : ''} (${dueLabel(t, true)})`;
+          toast?.(`تذكير: ${text}`, 'info');
+          if (typeof document !== 'undefined' && document.hidden) {
+            showSystemAlert('تذكير بمهمة', {
+              body: text,
+              tag: `task-${t.id}`,
+              data: taskTargetData(t),
+              onClick: () => openTaskTarget(t)
+            });
+          }
+          reminded[t.id] = t.dueAt;
         }
-        reminded[t.id] = t.dueAt;
+        for (const t of due.slice(3)) reminded[t.id] = t.dueAt;
       }
-      for (const t of due.slice(3)) reminded[t.id] = t.dueAt;
-      // keep the memory small: only ids still open
+      // keep the memory small: only ids still open (safe now because ready === true)
       const open = new Set(all.map((t) => t.id));
-      for (const id of Object.keys(reminded)) if (!open.has(id)) delete reminded[id];
-      write(reminded);
+      let changed = due.length > 0;
+      for (const id of Object.keys(reminded)) {
+        if (!open.has(id)) {
+          delete reminded[id];
+          changed = true;
+        }
+      }
+      if (changed) write(reminded);
     };
     tick();
     const id = setInterval(tick, 30_000);
     return () => clearInterval(id);
-  }, [uid]);
+  }, [uid, ready]);
 
   return null;
 }

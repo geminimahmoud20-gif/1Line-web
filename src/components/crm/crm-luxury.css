@@ -1596,9 +1596,31 @@ button.crm-lead-chip.is-dupe:hover { text-decoration: underline; }
   border-color: var(--crm-info-line);
 }
 .crm-notif-card.is-demands {
+  display: block;
+  width: 100%;
+  text-align: start;
+  font: inherit;
   background: var(--crm-danger-soft);
   border-color: var(--crm-danger-line);
   cursor: pointer;
+}
+.crm-notif-card.is-demands:focus-visible {
+  outline: 2px solid var(--crm-danger);
+  outline-offset: 2px;
+}
+.crm-notif-card__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--crm-danger);
+  font-weight: 700;
+  font-size: var(--crm-text-xs);
+}
+.crm-notif-card__sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--crm-muted);
+  font-size: var(--crm-text-xs);
 }
 .crm-notif-card.is-sync {
   background: var(--crm-positive-soft);

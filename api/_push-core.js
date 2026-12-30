@@ -63,7 +63,14 @@ export async function tellOwner({ fs, id, uid, lead = {}, kind = 'new', now = Da
     const vapid = keyDoc.ok ? plain(await keyDoc.json()) : {};
     if (!vapid.privateKey || !vapid.publicKey) return 'no-phone';
     webpush.setVapidDetails(SUBJECT, vapid.publicKey, vapid.privateKey);
-    const { delivered } = await sendToDevices(subs, message, { urgent: true, who: uid });
+    const { alive, delivered } = await sendToDevices(subs, message, { urgent: true, who: uid });
+    if (alive.length !== subs.length) {
+      await fs(
+        'PATCH',
+        `push_subscriptions/${encodeURIComponent(uid)}?updateMask.fieldPaths=subs`,
+        { fields: { subs: toFirestore(alive) } }
+      ).catch(() => {});
+    }
     if (!delivered) return await later();
     if (kind === 'new') {
       const field = `told.\`${id}\``;

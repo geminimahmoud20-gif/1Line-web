@@ -337,7 +337,11 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
             });
             const ownerName = subscribers.find((d) => d.id === entry.owner)?.data()?.name || '';
             const followUp = linkOpenFollowUpTask(entry, { ownerName });
-            if (followUp) await db.doc(`crm_tasks/${followUp.id}`).set(followUp.task);
+            if (followUp) {
+              try {
+                await db.doc(`crm_tasks/${followUp.id}`).create(followUp.task);
+              } catch { /* ALREADY_EXISTS: never reset a completed or edited follow-up task */ }
+            }
           }
         }
       }
@@ -362,19 +366,33 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
       if (res.delivered) sent += 1;
       return res.delivered > 0;
     };
-    // An alert this run will not work out again: kept for this person when none of their phones took it
+    // An alert this run will not work out again: kept for this person when none of their phones took it (deduped by tag)
+    const state = alertHours ? (await stateRef.get()).data() || {} : {};
+    const pendingList = Array.isArray(state.pending) ? [...state.pending] : [];
+    let pendingDirty = false;
     const sendOrKeep = async (message, opts) => {
       if (!message || await send(message, opts) || dryRun || !subs.length) return;
-      await stateRef.set({ pending: FieldValue.arrayUnion({ message, at: now.toISOString() }) }, { merge: true });
+      const tag = message.tag || '';
+      const entry = { message, at: now.toISOString() };
+      const idx = tag ? pendingList.findIndex((p) => p?.message?.tag === tag) : -1;
+      if (idx >= 0) pendingList[idx] = entry;
+      else pendingList.push(entry);
+      pendingDirty = true;
     };
-    const state = alertHours ? (await stateRef.get()).data() || {} : {};
 
-    // 0. What did not go out before, oldest first
-    const done = [];
-    for (const p of state.pending || []) {
-      if (!(nowMs - Date.parse(p.at) < PENDING_FOR_MS) || await send(p.message)) done.push(p);
+    // 0. What did not go out before, oldest first (skip stale or duplicate tags)
+    const seenTags = new Set();
+    const keepPending = [];
+    for (const p of pendingList) {
+      if (!p?.message || !(nowMs - Date.parse(p.at) < PENDING_FOR_MS)) { pendingDirty = true; continue; }
+      const tag = p.message.tag || '';
+      if (tag && seenTags.has(tag)) { pendingDirty = true; continue; }
+      if (tag) seenTags.add(tag);
+      if (await send(p.message)) { pendingDirty = true; continue; }
+      keepPending.push(p);
     }
-    if (done.length && !dryRun) await stateRef.set({ pending: FieldValue.arrayRemove(...done) }, { merge: true });
+    pendingList.length = 0;
+    pendingList.push(...keepPending);
 
     // 0b. Clients given to this person
     const given = newByOwner.get(doc.id) || [];
@@ -432,6 +450,9 @@ export async function sendReminders({ db, admin, now = new Date(), dryRun = fals
     // the assignee already hears about their own overdue count in the digest line above)
     if (member.manager) await sendOrKeep(slaPayload, { urgent: true });
 
+    if (pendingDirty && !dryRun) {
+      await stateRef.set({ pending: pendingList.slice(-25), updatedAt: now.toISOString() }, { merge: true });
+    }
     if (!dryRun && (subs.length !== data.subs.length || Object.keys(patch).length)) await doc.ref.update({ subs, ...patch });
   }
 

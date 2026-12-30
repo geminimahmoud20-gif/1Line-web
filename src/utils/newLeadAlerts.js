@@ -160,10 +160,11 @@ export const formatLeadHeadline = (lead, isAr = true) => {
   return isAr ? `🔔 طلب جديد: ${name}` : `🔔 New request: ${name}`;
 };
 
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+
 /** Call with the CRM's current lead list whenever it changes. */
-export function announceNewLeads(leads, { isAr = true, toast } = {}) {
+export function announceNewLeads(leads, { isAr = true, toast, now = Date.now() } = {}) {
   if (!Array.isArray(leads)) return;
-  const now = Date.now();
   const leadsSeenAt = readSeenAt('oneline_crm_leads_seen_at');
   const fresh = [];
   const toMark = [];
@@ -172,11 +173,12 @@ export function announceNewLeads(leads, { isAr = true, toast } = {}) {
     if (!lead?._cloud || lead.id == null) continue; // only leads that came from Firestore
     const key = `lead:${lead.id}`;
     if (hasBeenAnnounced(key)) continue;
-    toMark.push(key);
     const ts = createdMillis(lead);
-    if (leadsSeenAt && ts && ts <= leadsSeenAt) continue;
+    if (!ts) continue; // wait for pending serverTimestamp instead of permanently silencing it
+    toMark.push(key);
+    if (leadsSeenAt && ts <= leadsSeenAt) continue;
     const age = now - ts;
-    if (age >= 0 && age <= ALERT_WINDOW_MS) fresh.push(lead);
+    if (age >= -CLOCK_SKEW_MS && age <= ALERT_WINDOW_MS) fresh.push(lead);
   }
   markAnnounced(toMark);
   if (fresh.length === 0) return;
@@ -222,20 +224,20 @@ export const intakeHeadline = (item, isAr = true) => {
 };
 
 /** Call with the CRM's latest intake requests (each tagged _kind): rings once for each fresh one */
-export function announceIntake(items, { isAr = true, toast } = {}) {
+export function announceIntake(items, { isAr = true, toast, now = Date.now() } = {}) {
   if (!Array.isArray(items)) return;
-  const now = Date.now();
   const leadsSeenAt = readSeenAt('oneline_crm_leads_seen_at');
   const fresh = [];
   const toMark = [];
   for (const it of items) {
     const key = `intake:${it?._kind}/${it?.id}`;
     if (!it?.id || hasBeenAnnounced(key)) continue;
+    const ts = createdMillis(it) || Date.parse(it.createdAtIso || '') || 0;
+    if (!ts) continue;
     toMark.push(key);
-    const ts = Date.parse(it.createdAtIso || '') || 0;
-    if (leadsSeenAt && ts && ts <= leadsSeenAt) continue;
+    if (leadsSeenAt && ts <= leadsSeenAt) continue;
     const age = now - ts;
-    if (age >= 0 && age <= ALERT_WINDOW_MS) fresh.push(it);
+    if (age >= -CLOCK_SKEW_MS && age <= ALERT_WINDOW_MS) fresh.push(it);
   }
   markAnnounced(toMark);
   if (fresh.length === 0) return;
@@ -264,9 +266,8 @@ export const describeDownload = (d, isAr = true) => {
 };
 
 /** Call with the CRM's latest client downloads: rings once for each one from the last few minutes */
-export function announceDownloads(downloads, { isAr = true, toast } = {}) {
+export function announceDownloads(downloads, { isAr = true, toast, now = Date.now() } = {}) {
   if (!Array.isArray(downloads)) return;
-  const now = Date.now();
   const dlSeenAt = readSeenAt('oneline_crm_downloads_seen_at');
   const fresh = [];
   const toMark = [];
@@ -274,11 +275,12 @@ export function announceDownloads(downloads, { isAr = true, toast } = {}) {
     if (!d?.id) continue;
     const key = `dl:${d.id}`;
     if (hasBeenAnnounced(key)) continue;
-    toMark.push(key);
     const ts = createdMillis(d);
-    if (dlSeenAt && ts && ts <= dlSeenAt) continue;
+    if (!ts) continue;
+    toMark.push(key);
+    if (dlSeenAt && ts <= dlSeenAt) continue;
     const age = now - ts;
-    if (age >= 0 && age <= ALERT_WINDOW_MS) fresh.push(d);
+    if (age >= -CLOCK_SKEW_MS && age <= ALERT_WINDOW_MS) fresh.push(d);
   }
   markAnnounced(toMark);
   if (fresh.length === 0) return;

@@ -38,7 +38,9 @@ export function pushPlan(mentions = [], { now = Date.now(), lookbackMs = LOOKBAC
       ids: list.map((m) => m.id),
       title: sentBack ? `${latest.fromName || 'المدير'} رجّع ${place}` : one ? `${latest.fromName || 'زميل'} ذكرك في ${place}` : `${list.length} رسايل من الفريق ليك`,
       body: one ? noteSnippet(sentBack ? latest.snippet.slice(REJECT_MARK.length) : latest.snippet, 110) : `${senders.slice(0, 3).join('، ')}: ${noteSnippet(latest.snippet, 80)}`,
-      url: `/crm?tab=${TAB[latest.entityType] || 'chat'}`,
+      url: latest.entityType === 'lead' && latest.entityId
+        ? `/crm?lead=${encodeURIComponent(latest.entityId)}`
+        : `/crm?tab=${TAB[latest.entityType] || 'chat'}`,
       leadId: latest.entityType === 'lead' ? latest.entityId : '',
       tag: `mention-${latest.id}`
     });

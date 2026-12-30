@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, Send, CheckCircle2, AlertTriangle, Loader2, FileText } from 'lucide-react';
-import { loadNotifyStatus, sendTestAlert, runDailyReport } from '../../firebaseLazy';
+import { loadNotifyStatus, sendTestAlert, runDailyReport, enablePushReminders } from '../../firebaseLazy';
 import { desktopAlertsState, enableDesktopAlerts, showSystemAlert } from '../../utils/newLeadAlerts';
 import { playNotificationChime } from '../../utils/notificationHub';
 import './alert-health-banner.css';
@@ -134,7 +134,7 @@ export default function AlertsSettingsPanel() {
         {deviceState === 'granted' && <p className="crm-alerts-line crm-alerts-line--ok"><CheckCircle2 size={14} /> مفعّلة على الجهاز ده</p>}
         {deviceState === 'default' && (
           <div>
-            <button type="button" className="crm-btn-primary-gold" onClick={async () => { await enableDesktopAlerts(); setDeviceState(desktopAlertsState()); }}>
+            <button type="button" className="crm-btn-primary-gold" onClick={async () => { if (await enableDesktopAlerts()) await enablePushReminders().catch(() => {}); setDeviceState(desktopAlertsState()); }}>
               <Bell size={16} /><span>فعّل الإشعارات على الجهاز ده</span>
             </button>
           </div>

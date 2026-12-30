@@ -9,8 +9,11 @@ import { canUnlockOffline } from '../../utils/offlineSession';
 import { LOCK_OPTIONS, getLockMinutes, setLockMinutes, lockLabel, markCrmActive } from '../../utils/idleLock';
 import { getActiveAccessConfig, subscribeToAccessConfig } from '../../services/accessConfig';
 import { desktopAlertsState, enableDesktopAlerts, describeDownload, panelHeadline, intakeHeadline, INTAKE_KINDS } from '../../utils/newLeadAlerts';
-import { loadAlertsSeenAt, saveAlertsSeenAt, enablePushReminders } from '../../firebaseLazy';
+import { loadAlertsSeenAt, saveAlertsSeenAt, enablePushReminders, markMentionsRead } from '../../firebaseLazy';
 import { addOpened, unseenOf, loadOpened, saveOpened } from '../../utils/bellSeen';
+import { useMentions } from '../../hooks/useMentions';
+import { unreadMentions } from '../../utils/teamNotes';
+import { MentionsList } from './MentionsList';
 import PushToggleItem from './PushToggleItem';
 import { ageLabel } from '../../utils/inboxView';
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
@@ -77,7 +80,7 @@ export default function CrmTopbar({
   const userMenuRef = useRef(null);
   const searchRef = useRef(null);
 
-  // Close dropdowns on outside click
+  // Close dropdowns on outside click or Escape key
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (quickActionRef.current && !quickActionRef.current.contains(e.target)) {
@@ -90,18 +93,38 @@ export default function CrmTopbar({
         setShowUserMenu(false);
       }
     };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowQuickActionMenu(false);
+        setShowNotifMenu(false);
+        setShowUserMenu(false);
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
+  const { mentions } = useMentions();
+  const unreadMentionCount = useMemo(() => unreadMentions(mentions), [mentions]);
   const pendingDemands = useMemo(() => demands.filter(d => d.status === 'pending'), [demands]);
 
-  // Downloads since the panel was last closed (they are only read, not opened) count towards the badge
+  const createdMs = (r) => {
+    const c = r?.createdAt;
+    if (c && typeof c.toMillis === 'function') return c.toMillis();
+    if (c && typeof c.seconds === 'number') return c.seconds * 1000;
+    return Date.parse(c || r?.createdAtIso || r?.timestamp || '') || 0;
+  };
+
+  // Downloads stay visible until «تحديد الكل كمقروء» (same rule as leads — closing the panel is not reading)
   const [downloadsSeenAt, setDownloadsSeenAt] = useState(() => {
     try { return Number(localStorage.getItem('oneline_crm_downloads_seen_at')) || 0; } catch { return 0; }
   });
   const recentDownloads = useMemo(
-    () => clientDownloads.filter((d) => (d.createdAt?.toMillis ? d.createdAt.toMillis() : 0) > downloadsSeenAt),
+    () => clientDownloads.filter((d) => createdMs(d) > downloadsSeenAt),
     [clientDownloads, downloadsSeenAt]
   );
 
@@ -120,10 +143,6 @@ export default function CrmTopbar({
     }).catch(() => {});
     return () => { live = false; };
   }, []);
-  const createdMs = (r) => {
-    const c = r.createdAt;
-    return (c && typeof c.toMillis === 'function') ? c.toMillis() : (Date.parse(c || r.createdAtIso || r.timestamp || '') || 0);
-  };
   // The clock the bell's «منذ …» ages count from: read when the panel opens
   const [bellNow, setBellNow] = useState(() => Date.now());
   const [opened, setOpened] = useState(loadOpened);
@@ -169,23 +188,18 @@ export default function CrmTopbar({
       localStorage.setItem('oneline_crm_leads_seen_at', String(now));
     } catch { /* not remembered */ }
     saveAlertsSeenAt(now).catch(() => {});
+    const unreadIds = mentions.filter((m) => !m.readAt).map((m) => m.id);
+    if (unreadIds.length) markMentionsRead(unreadIds).catch(() => {});
   };
 
-  // Closing the panel is not reading it: a request stays until it is opened or «تحديد الكل كمقروء» is pressed
-  const wasOpen = useRef(false);
+  // Refresh relative timestamps while open; closing the panel does NOT mark items as read
   useEffect(() => {
-    if (wasOpen.current && !showNotifMenu) {
-      const now = Date.now();
-      setDownloadsSeenAt(now);
-      try { localStorage.setItem('oneline_crm_downloads_seen_at', String(now)); } catch { /* not remembered */ }
-    }
-    wasOpen.current = showNotifMenu;
     if (!showNotifMenu) return undefined;
     const timer = setInterval(() => setBellNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, [showNotifMenu]);
 
-  const totalNotifications = pendingDemands.length + unseenNewLeads.length + unseenIntake.length + recentDownloads.length;
+  const totalNotifications = pendingDemands.length + groupedUnseenLeads.length + unseenIntake.length + recentDownloads.length + unreadMentionCount;
 
   // Dynamic breadcrumb labels
   const tabTitles = {
@@ -516,25 +530,34 @@ export default function CrmTopbar({
                 >
                   {isAr ? 'الكل' : 'All'} ({totalNotifications})
                 </button>
-                {((unseenNewLeads.length + unseenIntake.length) > 0 || notifTab === 'leads') && (
+                {((groupedUnseenLeads.length + unseenIntake.length) > 0 || notifTab === 'leads') && (
                 <button
                   type="button"
                   className={`crm-notif-tab-btn ${notifTab === 'leads' ? 'is-active' : ''}`}
                   onClick={() => setNotifTab('leads')}
                 >
-                  {isAr ? 'العملاء' : 'Leads'} ({unseenNewLeads.length + unseenIntake.length})
+                  {isAr ? 'العملاء' : 'Leads'} ({groupedUnseenLeads.length + unseenIntake.length})
                 </button>
                 )}
-                {((clientDownloads.length) > 0 || notifTab === 'downloads') && (
+                {(unreadMentionCount > 0 || notifTab === 'mentions') && (
+                <button
+                  type="button"
+                  className={`crm-notif-tab-btn ${notifTab === 'mentions' ? 'is-active' : ''}`}
+                  onClick={() => setNotifTab('mentions')}
+                >
+                  {isAr ? 'إشارات' : 'Mentions'} ({unreadMentionCount})
+                </button>
+                )}
+                {(recentDownloads.length > 0 || notifTab === 'downloads') && (
                 <button
                   type="button"
                   className={`crm-notif-tab-btn ${notifTab === 'downloads' ? 'is-active' : ''}`}
                   onClick={() => setNotifTab('downloads')}
                 >
-                  {isAr ? 'التحميلات' : 'Downloads'} ({clientDownloads.length})
+                  {isAr ? 'التحميلات' : 'Downloads'} ({recentDownloads.length})
                 </button>
                 )}
-                {((pendingDemands.length) > 0 || notifTab === 'demands') && (
+                {(pendingDemands.length > 0 || notifTab === 'demands') && (
                 <button
                   type="button"
                   className={`crm-notif-tab-btn ${notifTab === 'demands' ? 'is-active' : ''}`}
@@ -567,12 +590,34 @@ export default function CrmTopbar({
                   </small>
                 )}
 
-                {/* Unseen new leads: every one, the list scrolls */}
-                {(notifTab === 'all' || notifTab === 'leads') && unseenNewLeads.length > 0 && (
+                {/* Team @mentions */}
+                {(notifTab === 'mentions' || (notifTab === 'all' && unreadMentionCount > 0)) && (
+                  <section className="crm-notif-group">
+                    <header className="crm-notif-group__head">
+                      <span>{isAr ? 'إشارات الفريق ليك' : 'Team mentions'}</span>
+                      <b>{unreadMentionCount}</b>
+                    </header>
+                    <MentionsList
+                      isAr={isAr}
+                      withHead={false}
+                      onOpen={(m) => {
+                        if (m.entityType === 'lead' && m.entityId) {
+                          window.dispatchEvent(new CustomEvent('oneline_open_lead', { detail: { leadId: m.entityId } }));
+                        } else if (m.entityType === 'property') setActiveTab('properties');
+                        else if (m.entityType === 'project') setActiveTab('projects');
+                        else setActiveTab('chat');
+                        setShowNotifMenu(false);
+                      }}
+                    />
+                  </section>
+                )}
+
+                {/* Unseen new leads: deduplicated by customer, the list scrolls */}
+                {(notifTab === 'all' || notifTab === 'leads') && groupedUnseenLeads.length > 0 && (
                   <section className="crm-notif-group">
                     <header className="crm-notif-group__head">
                       <span>{isAr ? 'طلبات جديدة مستنية رد' : 'New requests to answer'}</span>
-                      <b>{unseenNewLeads.length}</b>
+                      <b>{groupedUnseenLeads.length}</b>
                     </header>
                     {groupedUnseenLeads.slice(0, NOTIF_LIMIT).map(({ latest: l, count, ids }) => {
                       const kind = leadKind(l);
@@ -641,14 +686,14 @@ export default function CrmTopbar({
                   </section>
                 )}
 
-                {/* Client Downloads */}
-                {(notifTab === 'all' || notifTab === 'downloads') && clientDownloads.length > 0 && (
+                {/* Unseen Client Downloads (matches badge count & clears on mark all read) */}
+                {(notifTab === 'all' || notifTab === 'downloads') && recentDownloads.length > 0 && (
                   <section className="crm-notif-group">
                     <header className="crm-notif-group__head">
                       <span>{isAr ? 'آخر تحميلات البروشورات' : 'Client downloads'}</span>
-                      <b>{clientDownloads.length}</b>
+                      <b>{recentDownloads.length}</b>
                     </header>
-                    {clientDownloads.slice(0, NOTIF_LIMIT).map((d) => (
+                    {recentDownloads.slice(0, NOTIF_LIMIT).map((d) => (
                       <div key={d.id} className="crm-notif-row is-download">
                         <span className="crm-notif-row__icon" aria-hidden="true"><Download size={16} /></span>
                         <span className="crm-notif-row__text">
@@ -660,20 +705,21 @@ export default function CrmTopbar({
                   </section>
                 )}
 
-                {/* Pending Buyer Demands */}
+                {/* Pending Buyer Demands (accessible button) */}
                 {(notifTab === 'all' || notifTab === 'demands') && pendingDemands.length > 0 && (
-                  <div
+                  <button
+                    type="button"
                     className="crm-notif-card is-demands"
                     onClick={() => { setActiveTab('demands'); setShowNotifMenu(false); }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--crm-danger)', fontWeight: 'bold', fontSize: 'var(--crm-text-xs)' }}>
-                      <AlertTriangle size={13} />
+                    <span className="crm-notif-card__title">
+                      <AlertTriangle size={13} aria-hidden="true" />
                       <span>{isAr ? `يوجد ${pendingDemands.length} طلب مشترٍ بحاجة للمراجعة!` : `${pendingDemands.length} pending demands`}</span>
-                    </div>
-                    <small style={{ color: 'var(--crm-muted)', fontSize: 'var(--crm-text-xs)', display: 'block', marginTop: '2px' }}>
+                    </span>
+                    <small className="crm-notif-card__sub">
                       {isAr ? 'انقر للذهاب لصفحة الطلبات واعتمادها' : 'Click to review and approve'}
                     </small>
-                  </div>
+                  </button>
                 )}
 
                 {totalNotifications === 0 && (
