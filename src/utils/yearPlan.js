@@ -667,4 +667,84 @@ export function teamPlanContribution(leads = [], members = [], year, plan = {}, 
     .sort((a, b) => b.commission - a.commission || b.closed - a.closed || b.viewings - a.viewings);
 }
 
+/** Largest-remainder whole-number distribution across N buckets */
+function splitBuckets(total, weights = []) {
+  const t = whole(total);
+  const n = weights.length;
+  if (!n) return [];
+  const wSum = sum(weights);
+  const w = wSum > 0 ? weights.map((x) => Math.max(0, Number(x) || 0)) : Array(n).fill(1);
+  const denom = sum(w);
+  const exact = w.map((x) => (t * x) / denom);
+  const out = exact.map(Math.floor);
+  const order = exact.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0, left = t - sum(out); k < left; k += 1) out[order[k][1]] += 1;
+  return out;
+}
+
+/**
+ * Cascades monthly plan targets down to individual active advisors (equal or weighted by historical performance).
+ * Guarantees advisor quotas sum up to the exact monthly target.
+ */
+export function cascadeQuotas({ monthTargets = {}, members = [], teamRows = [], mode = 'equal' } = {}) {
+  const active = (members || [])
+    .filter((m) => m && !m.disabled && (m.uid || m.id))
+    .map((m) => ({
+      uid: String(m.uid || m.id),
+      name: m.name || m.displayName || m.email || ''
+    }));
+  if (!active.length) return [];
+
+  const perfByUid = new Map((teamRows || []).map((r) => [String(r.uid), r]));
+  const rawWeights = mode === 'performance'
+    ? active.map((a) => {
+      const p = perfByUid.get(a.uid);
+      const score = (Number(p?.commission) || 0) + (Number(p?.closed) || 0) * 25000 + (Number(p?.viewings) || 0) * 2000;
+      return score > 0 ? score : 0;
+    })
+    : active.map(() => 1);
+
+  const hasPerf = mode === 'performance' && sum(rawWeights) > 0;
+  // Blend 75% historical performance + 25% equal floor so newer advisors still get realistic quotas
+  const totalPerf = sum(rawWeights);
+  const weights = hasPerf
+    ? rawWeights.map((w) => (w / totalPerf) * 0.75 + (1 / active.length) * 0.25)
+    : active.map(() => 1);
+
+  const closedArr = splitBuckets(monthTargets.closed, weights);
+  const commArr = splitBuckets(monthTargets.commission, weights);
+  const viewArr = splitBuckets(monthTargets.viewings, weights);
+  const wTotal = sum(weights);
+
+  return active.map((a, i) => ({
+    uid: a.uid,
+    name: a.name,
+    closed: closedArr[i] || 0,
+    commission: commArr[i] || 0,
+    viewings: viewArr[i] || 0,
+    sharePct: wTotal > 0 ? Math.round((weights[i] / wTotal) * 100) : Math.round(100 / active.length)
+  }));
+}
+
+/**
+ * Compares the current revised annual plan against the locked original baseline snapshot.
+ */
+export function baselineDiff(currentPlan = {}, baselinePlan = {}) {
+  const keys = {};
+  let hasBaseline = false;
+  let hasChanges = false;
+  for (const k of PLAN_KEYS) {
+    const cur = sum(currentPlan[k.id]);
+    const base = sum(baselinePlan[k.id]);
+    if (base > 0) hasBaseline = true;
+    const delta = cur - base;
+    const deltaPct = base > 0 ? Math.round((delta / base) * 100) : null;
+    const changed = base > 0 && delta !== 0;
+    if (changed) hasChanges = true;
+    keys[k.id] = { current: cur, baseline: base, delta, deltaPct, changed };
+  }
+  return { hasBaseline, hasChanges, keys };
+}
+
+
 

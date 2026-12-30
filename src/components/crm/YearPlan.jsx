@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Award,
   BarChart3,
+  BookmarkCheck,
   Briefcase,
   CalendarRange,
   Check,
@@ -13,6 +14,7 @@ import {
   Eye,
   Link2,
   Pencil,
+  Printer,
   RefreshCw,
   RotateCcw,
   Sparkles,
@@ -27,7 +29,9 @@ import {
   PLAN_KEYS,
   RAMP_WEIGHTS,
   SEASONAL_WEIGHTS,
+  baselineDiff,
   buildPlanCsv,
+  cascadeQuotas,
   funnelCheck,
   monthPace,
   pipelineCoverage,
@@ -46,7 +50,7 @@ import {
 } from '../../utils/yearPlan';
 import { normalizeGoals } from '../../utils/goals';
 import { dayOf } from '../../utils/reportPeriods';
-import { Badge, Button } from '../ui';
+import { Badge, Button, Modal } from '../ui';
 import ReportListDrawer from './ReportListDrawer';
 import './activity-report.css';
 import './year-plan.css';
@@ -487,10 +491,15 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
   const [sideFilter, setSideFilter] = useState('all'); // 'all' | 'buyer' | 'seller'
   const [drawerGroup, setDrawerGroup] = useState(null);
   const [simExtraDeals, setSimExtraDeals] = useState(1);
+  const [cascadeOpen, setCascadeOpen] = useState(false);
+  const [cascadeMode, setCascadeMode] = useState('equal'); // 'equal' | 'performance'
+  const [cascading, setCascading] = useState(false);
 
   const actual = useMemo(() => yearActuals(leads, year, sideFilter), [leads, year, sideFilter]);
   const last = useMemo(() => yearActuals(leads, year - 1, sideFilter), [leads, year, sideFilter]);
   const plan = goals.team?.plan?.[year] || {};
+  const baselinePlan = goals.team?.planBaseline?.[year] || {};
+  const baseDiff = useMemo(() => baselineDiff(plan, baselinePlan), [plan, baselinePlan]);
   const prevPlan = goals.team?.plan?.[year - 1] || {};
   const hasPrevPlan = PLAN_KEYS.some((k) => sum(prevPlan[k.id]) > 0);
 
@@ -688,7 +697,16 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
       }
     }
     setSaving(true);
-    const next = normalizeGoals({ ...goals, team: { ...goals.team, plan: { ...(goals.team?.plan || {}), [year]: months } } });
+    const existingBaselines = goals.team?.planBaseline || {};
+    const nextBaselines = baseDiff.hasBaseline ? existingBaselines : { ...existingBaselines, [year]: months };
+    const next = normalizeGoals({
+      ...goals,
+      team: {
+        ...goals.team,
+        plan: { ...(goals.team?.plan || {}), [year]: months },
+        planBaseline: nextBaselines
+      }
+    });
     const ok = await save(next, me?.uid);
     setSaving(false);
     triggerToast?.(
@@ -696,6 +714,66 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
       ok ? 'success' : 'error'
     );
     if (ok) setDraft(null);
+  };
+
+  /** Explicitly lock the current saved plan as the new original baseline snapshot */
+  const lockBaseline = async () => {
+    if (!canManage || !shown.length) return;
+    setSaving(true);
+    const next = normalizeGoals({
+      ...goals,
+      team: {
+        ...goals.team,
+        planBaseline: { ...(goals.team?.planBaseline || {}), [year]: plan }
+      }
+    });
+    const ok = await save(next, me?.uid);
+    setSaving(false);
+    triggerToast?.(
+      ok ? L(`تم تثبيت خطة ${year} كمرجع أصلي (Baseline)`, `Locked ${year} plan as baseline`) : L('تعذّر تثبيت المرجع', 'Failed to lock baseline'),
+      ok ? 'success' : 'error'
+    );
+  };
+
+  const cascadeMonthIdx = year === thisYear && curMonthIdx >= 0 && curMonthIdx < 12 ? curMonthIdx : 0;
+  const cascadeMonthTargets = useMemo(() => ({
+    closed: year === thisYear ? (Number(plan.closed?.[cascadeMonthIdx]) || 0) : Math.ceil(sum(plan.closed) / 12),
+    commission: year === thisYear ? (Number(plan.commission?.[cascadeMonthIdx]) || 0) : Math.ceil(sum(plan.commission) / 12),
+    viewings: year === thisYear ? (Number(plan.viewings?.[cascadeMonthIdx]) || 0) : Math.ceil(sum(plan.viewings) / 12)
+  }), [plan, year, thisYear, cascadeMonthIdx]);
+
+  const quotaPreview = useMemo(
+    () => cascadeQuotas({ monthTargets: cascadeMonthTargets, members, teamRows, mode: cascadeMode }),
+    [cascadeMonthTargets, members, teamRows, cascadeMode]
+  );
+
+  const applyQuotaCascade = async () => {
+    if (!canManage || !quotaPreview.length) return;
+    setCascading(true);
+    const nextPeople = { ...(goals.people || {}) };
+    for (const row of quotaPreview) {
+      const prev = nextPeople[row.uid] || {};
+      const prevBuyer = prev.buyer || {};
+      nextPeople[row.uid] = {
+        ...prev,
+        buyer: {
+          ...prevBuyer,
+          ...(row.closed > 0 ? { closed: row.closed } : {}),
+          ...(row.commission > 0 ? { commission: row.commission } : {}),
+          ...(row.viewings > 0 ? { viewings: row.viewings } : {})
+        }
+      };
+    }
+    const next = normalizeGoals({ ...goals, people: nextPeople });
+    const ok = await save(next, me?.uid);
+    setCascading(false);
+    if (ok) setCascadeOpen(false);
+    triggerToast?.(
+      ok
+        ? L(`تم توزيع واعتماد حصص ${quotaPreview.length} مستشارين في «أهداف الفريق»`, `Cascaded quotas to ${quotaPreview.length} advisors`)
+        : L('تعذّر حفظ الحصص. جرّب مرة أخرى.', 'Failed to save quotas'),
+      ok ? 'success' : 'error'
+    );
   };
 
   const isFutureYear = year > thisYear;
@@ -750,6 +828,12 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
 
   return (
     <section className="yp-shell" aria-label={L('خطة السنة', 'Year plan')}>
+      {/* Print-only Executive Brief Header */}
+      <div className="yp-print-head">
+        <h2>{L(`1Line — التقرير التنفيذي لخطة سنة ${year}`, `1Line — ${year} Executive Annual Plan Brief`)}</h2>
+        <span>{dayOf(now)}</span>
+      </div>
+
       {/* ── Clean Borderless Single-Row Toolbar ── */}
       <header className="yp-toolbar">
         <div className="yp-toolbar__start">
@@ -758,6 +842,9 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             <h3>{L(`خطة سنة ${year}`, `${year} Plan`)}</h3>
           </span>
           {draft && <Badge tone="warning">{L('تعديلات غير محفوظة', 'Unsaved')}</Badge>}
+          {!draft && baseDiff.hasChanges && (
+            <Badge tone="info">{L('معدّلة عن الأصل', 'Revised vs baseline')}</Badge>
+          )}
           <select
             className="yp-select-pill"
             aria-label={L('السنة', 'Year')}
@@ -830,9 +917,14 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
             </Button>
           )}
           {!draft && shown.length > 0 && (
-            <Button size="sm" variant="secondary" icon={<Download size={14} aria-hidden="true" />} onClick={exportCsv}>
-              {L('CSV', 'CSV')}
-            </Button>
+            <>
+              <Button size="sm" variant="secondary" icon={<Download size={14} aria-hidden="true" />} onClick={exportCsv}>
+                {L('CSV', 'CSV')}
+              </Button>
+              <Button size="sm" variant="ghost" icon={<Printer size={14} aria-hidden="true" />} onClick={() => window.print()}>
+                {L('PDF', 'PDF')}
+              </Button>
+            </>
           )}
           {canManage && !draft && (
             <Button size="sm" variant="primary" icon={<Pencil size={14} aria-hidden="true" />} onClick={edit}>
@@ -844,6 +936,11 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
               {hasPrevPlan && (
                 <Button size="sm" variant="ghost" icon={<Copy size={14} aria-hidden="true" />} onClick={copyPrevPlan}>
                   {L(`نسخ ${year - 1}`, `Copy ${year - 1}`)}
+                </Button>
+              )}
+              {baseDiff.hasChanges && (
+                <Button size="sm" variant="ghost" icon={<BookmarkCheck size={14} aria-hidden="true" />} disabled={saving} onClick={lockBaseline}>
+                  {L('تثبيت كأصل', 'Lock baseline')}
                 </Button>
               )}
               <Button size="sm" variant="ghost" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={resetDraft}>
@@ -1438,7 +1535,14 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                     <Users size={18} aria-hidden="true" />
                     {L(`مساهمة الفريق في خطة ${year}`, `${year} Team Contribution`)}
                   </h4>
-                  <Badge tone="neutral"><span className="yp-num">{teamRows.length}</span> {L('عضو نشط', 'active')}</Badge>
+                  <div className="yp-actions">
+                    <Badge tone="neutral"><span className="yp-num">{teamRows.length}</span> {L('عضو نشط', 'active')}</Badge>
+                    {canManage && quotaPreview.length > 0 && (
+                      <Button size="xs" variant="secondary" icon={<Users size={13} aria-hidden="true" />} onClick={() => setCascadeOpen(true)}>
+                        {L('توزيع حصص الفريق', 'Cascade quotas')}
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 {teamRows.length === 0 ? (
                   <p className="ar-small">{L('لا توجد مساهمات مسجلة لأعضاء الفريق في هذه السنة حتى الآن.', 'No team contributions logged for this year yet.')}</p>
@@ -1667,6 +1771,88 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
         onOpenLead={onOpenLead}
         lang={lang}
       />
+
+      {/* ── Advisor Quota Cascade Modal (Feature 1) ── */}
+      <Modal
+        open={cascadeOpen}
+        onClose={() => setCascadeOpen(false)}
+        title={L(
+          `توزيع حصص الفريق — ${year === thisYear ? MONTHS_AR[cascadeMonthIdx] : `متوسط شهري ${year}`}`,
+          `Cascade Team Quotas — ${year === thisYear ? MONTHS_EN[cascadeMonthIdx] : `${year} Monthly Avg`}`
+        )}
+        size="md"
+        closeLabel={L('إغلاق', 'Close')}
+      >
+        <div className="yp-cascade">
+          <div className="yp-cascade__bar">
+            <span className="ar-small">
+              {L('طريقة التوزيع على المستشارين:', 'Distribution method:')}
+            </span>
+            <div className="yp-seg" role="group" aria-label={L('طريقة التوزيع', 'Cascade mode')}>
+              <button
+                type="button"
+                className={`yp-seg__btn ${cascadeMode === 'equal' ? 'is-active' : ''}`}
+                onClick={() => setCascadeMode('equal')}
+              >
+                {L('بالتساوي', 'Equal')}
+              </button>
+              <button
+                type="button"
+                className={`yp-seg__btn ${cascadeMode === 'performance' ? 'is-active' : ''}`}
+                onClick={() => setCascadeMode('performance')}
+              >
+                {L('حسب الأداء التاريخي', 'By performance')}
+              </button>
+            </div>
+          </div>
+
+          <div className="yp-scroll">
+            <table className="yp-matrix-table">
+              <thead>
+                <tr>
+                  <th scope="col">{L('المستشار', 'Advisor')}</th>
+                  <th scope="col">{L('الحصة', 'Share')}</th>
+                  <th scope="col">{L('صفقات', 'Deals')}</th>
+                  <th scope="col">{L('عمولة (ج)', 'Comm.')}</th>
+                  <th scope="col">{L('معاينات', 'Viewings')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {quotaPreview.map((r) => (
+                  <tr key={r.uid}>
+                    <th scope="row">{r.name || r.uid}</th>
+                    <td><Badge tone="info"><span className="yp-num">{r.sharePct}%</span></Badge></td>
+                    <td><span className="yp-num">{num(r.closed)}</span></td>
+                    <td><span className="yp-num">{num(r.commission)}</span></td>
+                    <td><span className="yp-num">{num(r.viewings)}</span></td>
+                  </tr>
+                ))}
+                <tr className="is-grand">
+                  <th scope="row">{L('الإجمالي الشهري', 'Monthly Total')}</th>
+                  <td><span className="yp-num">100%</span></td>
+                  <td><span className="yp-num">{num(cascadeMonthTargets.closed)}</span></td>
+                  <td><span className="yp-num">{num(cascadeMonthTargets.commission)}</span></td>
+                  <td><span className="yp-num">{num(cascadeMonthTargets.viewings)}</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="yp-footer-actions">
+            <Button
+              variant="primary"
+              icon={<Check size={15} aria-hidden="true" />}
+              disabled={cascading || !quotaPreview.length}
+              onClick={applyQuotaCascade}
+            >
+              {cascading ? L('جاري الحفظ…', 'Saving…') : L('اعتماد وحفظ في أهداف الفريق', 'Apply to team goals')}
+            </Button>
+            <Button variant="ghost" disabled={cascading} onClick={() => setCascadeOpen(false)}>
+              {L('إلغاء', 'Cancel')}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </section>
   );
 }

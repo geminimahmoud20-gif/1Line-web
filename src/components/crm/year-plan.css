@@ -1051,4 +1051,80 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Advisor Quota Cascade Modal ── */
+.yp-cascade {
+  display: grid;
+  gap: var(--ui-s-3);
+}
+
+.yp-cascade__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-s-2);
+}
+
+/* ── Print-Only Executive Brief Header & Boardroom PDF Layout ── */
+.yp-print-head {
+  display: none;
+}
+
+@media print {
+  .yp-print-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: var(--ui-s-2);
+    border-bottom: 2px solid var(--ui-primary);
+    margin-bottom: var(--ui-s-2);
+  }
+
+  .yp-print-head h2 {
+    margin: 0;
+    font-size: var(--ui-fs-5);
+    color: var(--ui-text);
+  }
+
+  .yp-print-head span {
+    font-size: var(--ui-fs-2);
+    color: var(--ui-text-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .yp-toolbar,
+  .yp-sim,
+  .yp-nba button,
+  .yp-active-cue {
+    display: none;
+  }
+
+  .yp-shell {
+    gap: var(--ui-s-3);
+  }
+
+  .yp-panel,
+  .yp-kpi-card,
+  .yp-q-card {
+    box-shadow: none;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .yp-chart-svg,
+  .yp-gauge-svg,
+  .yp-funnel-svg,
+  .yp-spark,
+  .yp-ring {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .yp-drill-btn {
+    text-decoration: none;
+  }
+}
+
+
 

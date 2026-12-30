@@ -75,11 +75,18 @@ export function normalizeGoals(raw) {
     const clean = { ...sidesOf(t), ...cleanCapacity(t) };
     if (Object.keys(clean).length) people[uid] = clean;
   }
-  // The year plan and the daily contact target are kept on the team entry (utils/yearPlan, the activity report)
+  // The year plan, its locked baseline snapshot, and the daily contact target are kept on the team entry
   const plan = cleanPlan(raw?.team?.plan);
+  const planBaseline = cleanPlan(raw?.team?.planBaseline);
   const daily = num(raw?.team?.activity?.contactsPerDay);
   return {
-    team: { ...sidesOf(raw?.team), ...cleanCapacity(raw?.team), ...(Object.keys(plan).length ? { plan } : {}), ...(daily ? { activity: { contactsPerDay: daily } } : {}) },
+    team: {
+      ...sidesOf(raw?.team),
+      ...cleanCapacity(raw?.team),
+      ...(Object.keys(plan).length ? { plan } : {}),
+      ...(Object.keys(planBaseline).length ? { planBaseline } : {}),
+      ...(daily ? { activity: { contactsPerDay: daily } } : {})
+    },
     people
   };
 }

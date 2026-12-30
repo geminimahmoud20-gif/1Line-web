@@ -205,4 +205,50 @@ test('teamPlanContribution ranks advisors by annual commission and calculates sh
   assert.equal(rows[1].commissionSharePct, 25);
 });
 
+import { cascadeQuotas, baselineDiff } from '../../src/utils/yearPlan.js';
+import { normalizeGoals } from '../../src/utils/goals.js';
+
+test('cascadeQuotas distributes monthly targets equally and by performance with exact sum preservation', () => {
+  const members = [
+    { uid: 'u1', name: 'Ahmed' },
+    { uid: 'u2', name: 'Sara' },
+    { uid: 'u3', name: 'Omar', disabled: true },
+    { uid: 'u4', name: 'Mona' }
+  ];
+  const monthTargets = { closed: 10, commission: 500000, viewings: 35 };
+
+  const eq = cascadeQuotas({ monthTargets, members, mode: 'equal' });
+  assert.equal(eq.length, 3); // disabled member excluded
+  assert.equal(sum(eq.map((r) => r.closed)), 10);
+  assert.equal(sum(eq.map((r) => r.commission)), 500000);
+  assert.equal(sum(eq.map((r) => r.viewings)), 35);
+
+  const perf = cascadeQuotas({
+    monthTargets,
+    members,
+    teamRows: [{ uid: 'u1', commission: 300000, closed: 6, viewings: 20 }, { uid: 'u2', commission: 100000, closed: 2, viewings: 8 }],
+    mode: 'performance'
+  });
+  assert.equal(sum(perf.map((r) => r.closed)), 10);
+  assert.equal(sum(perf.map((r) => r.commission)), 500000);
+  assert.ok(perf[0].commission > perf[1].commission);
+  assert.ok(perf[2].commission > 0); // 25% floor guarantees newer advisor still gets a realistic quota
+});
+
+test('baselineDiff compares revised plan vs locked baseline and normalizeGoals preserves planBaseline', () => {
+  const base = { closed: Array(12).fill(2), commission: Array(12).fill(100000) }; // 24 deals, 1.2M
+  const revised = { closed: Array(12).fill(3), commission: Array(12).fill(125000) }; // 36 deals, 1.5M
+  const diff = baselineDiff(revised, base);
+  assert.equal(diff.hasBaseline, true);
+  assert.equal(diff.hasChanges, true);
+  assert.equal(diff.keys.closed.delta, 12);
+  assert.equal(diff.keys.closed.deltaPct, 50);
+  assert.equal(diff.keys.commission.delta, 300000);
+  assert.equal(diff.keys.commission.deltaPct, 25);
+
+  const normalized = normalizeGoals({ team: { plan: { 2027: revised }, planBaseline: { 2027: base } } });
+  assert.equal(sum(normalized.team.planBaseline['2027'].commission), 1200000);
+});
+
+
 
