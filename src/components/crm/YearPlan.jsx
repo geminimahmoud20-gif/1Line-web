@@ -153,6 +153,8 @@ function PlanChart({
     cumForecast.push(cf);
   }
 
+  const hasBlue = sum(monthsActual) > 0;
+  const hasForecastDiff = monthsForecast.some((v, i) => Math.abs((Number(v) || 0) - (Number(monthsTarget[i]) || 0)) > 0);
   const maxMonthly = Math.max(1, ...monthsTarget, ...monthsActual, ...monthsForecast);
   const maxCum = Math.max(1, cumTarget[11] || 0, cumActual[11] || 0, cumForecast[11] || 0);
   const maxVal = mode === 'cumulative' ? maxCum : maxMonthly;
@@ -165,7 +167,8 @@ function PlanChart({
   const targetPoints = (mode === 'cumulative' ? cumTarget : monthsTarget).map((v, i) => `${xCenter(i)},${yOf(v)}`).join(' ');
   const forecastPoints = (mode === 'cumulative' ? cumForecast : monthsForecast).map((v, i) => `${xCenter(i)},${yOf(v)}`).join(' ');
   const actualPoints = (mode === 'cumulative' ? cumActual : monthsActual).map((v, i) => `${xCenter(i)},${yOf(v)}`).join(' ');
-  const forecastArea = `${xCenter(0)},${baselineY} ${forecastPoints} ${xCenter(11)},${baselineY}`;
+  const areaBase = hasForecastDiff ? forecastPoints : targetPoints;
+  const forecastArea = `${xCenter(0)},${baselineY} ${areaBase} ${xCenter(11)},${baselineY}`;
 
   return (
     <div className="yp-chart-wrap">
@@ -205,12 +208,19 @@ function PlanChart({
               const aVal = Number(monthsActual[i]) || 0;
               const fVal = Number(monthsForecast[i]) || 0;
               const cx = xCenter(i);
-              const barW = Math.max(7, step * 0.22);
-              const gap = 2;
-              const aH = Math.max(0, baselineY - yOf(aVal));
-              const tH = Math.max(0, baselineY - yOf(tVal));
-              const fH = Math.max(0, baselineY - yOf(fVal));
+              const series = [];
+              if (hasBlue) series.push({ key: 'actual', val: aVal, cls: 'yp-bar-actual' });
+              series.push({ key: 'target', val: Number(tVal) || 0, cls: 'yp-bar-target' });
+              if (hasForecastDiff) series.push({ key: 'forecast', val: fVal, cls: 'yp-bar-forecast' });
+
+              const count = series.length;
+              const gap = 3;
+              const barW = count === 1 ? Math.min(24, step * 0.44) : count === 2 ? Math.min(16, step * 0.32) : Math.max(8, step * 0.23);
+              const groupW = count * barW + (count - 1) * gap;
+              const startX = cx - groupW / 2;
               const isSel = selectedMonth === i;
+              const peakVal = Math.max(...series.map((s) => s.val));
+
               return (
                 <g key={i} onClick={() => onSelectMonth(i)}>
                   <rect
@@ -221,24 +231,37 @@ function PlanChart({
                     height={plotH}
                     rx="6"
                   />
-                  {aVal > 0 && (
-                    <rect className="yp-bar-actual" x={cx - barW * 1.5 - gap} y={yOf(aVal)} width={barW} height={aH} rx="3" />
+                  {series.map((s, idx) => {
+                    const h = Math.max(0, baselineY - yOf(s.val));
+                    return (
+                      <rect
+                        key={s.key}
+                        className={s.cls}
+                        x={startX + idx * (barW + gap)}
+                        y={yOf(s.val)}
+                        width={barW}
+                        height={h}
+                        rx="3.5"
+                      />
+                    );
+                  })}
+                  {isSel && peakVal > 0 && (
+                    <text className="yp-chart-val-label" x={cx} y={Math.max(12, yOf(peakVal) - 6)} textAnchor="middle">
+                      {compactNum(peakVal)}
+                    </text>
                   )}
-                  <rect className="yp-bar-target" x={cx - barW / 2} y={yOf(tVal)} width={barW} height={tH} rx="3" />
-                  <rect className="yp-bar-forecast" x={cx + barW / 2 + gap} y={yOf(fVal)} width={barW} height={fH} rx="3" />
                 </g>
               );
             })}
-            {/* Smooth overlaid trend lines (Gold Target + Emerald Forecast) */}
             <polyline className="yp-line-target" points={targetPoints} />
-            <polyline className="yp-line-forecast" points={forecastPoints} />
+            {hasForecastDiff && <polyline className="yp-line-forecast" points={forecastPoints} />}
             {monthsTarget.map((tVal, i) => {
               const fVal = Number(monthsForecast[i]) || 0;
               const isSel = selectedMonth === i;
               return (
                 <g key={`dots-${i}`} onClick={() => onSelectMonth(i)}>
                   <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(tVal)} r={isSel ? '4.5' : '3'} />
-                  <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(fVal)} r={isSel ? '4.5' : '3'} />
+                  {hasForecastDiff && <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(fVal)} r={isSel ? '4.5' : '3'} />}
                 </g>
               );
             })}
@@ -261,14 +284,23 @@ function PlanChart({
             ))}
             <polygon className="yp-area-forecast" points={forecastArea} />
             <polyline className="yp-line-target" points={targetPoints} />
-            <polyline className="yp-line-forecast" points={forecastPoints} />
-            {sum(monthsActual) > 0 && <polyline className="yp-line-actual" points={actualPoints} />}
-            {cumTarget.map((v, i) => (
-              <g key={`cdots-${i}`} onClick={() => onSelectMonth(i)}>
-                <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(v)} r={selectedMonth === i ? '5' : '3.2'} />
-                <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(cumForecast[i])} r={selectedMonth === i ? '5' : '3.2'} />
-              </g>
-            ))}
+            {hasForecastDiff && <polyline className="yp-line-forecast" points={forecastPoints} />}
+            {hasBlue && <polyline className="yp-line-actual" points={actualPoints} />}
+            {cumTarget.map((v, i) => {
+              const isSel = selectedMonth === i;
+              const labelVal = hasForecastDiff ? cumForecast[i] : v;
+              return (
+                <g key={`cdots-${i}`} onClick={() => onSelectMonth(i)}>
+                  <circle className="yp-dot-target" cx={xCenter(i)} cy={yOf(v)} r={isSel ? '5' : '3.2'} />
+                  {hasForecastDiff && <circle className="yp-dot-forecast" cx={xCenter(i)} cy={yOf(cumForecast[i])} r={isSel ? '5' : '3.2'} />}
+                  {isSel && labelVal > 0 && (
+                    <text className="yp-chart-val-label" x={xCenter(i)} y={Math.max(12, yOf(labelVal) - 9)} textAnchor="middle">
+                      {compactNum(labelVal)}
+                    </text>
+                  )}
+                </g>
+              );
+            })}
           </g>
         )}
 
@@ -533,6 +565,25 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
   const baseAnnualComm = sum(plan.commission);
   const simBoostPct = baseAnnualComm > 0 ? Math.round((extraAnnualComm / baseAnnualComm) * 100) : 0;
 
+  const applySimToDraft = () => {
+    if (!canManage || simExtraDeals <= 0) return;
+    const nextClosedTotal = sum(plan.closed) + extraAnnualDeals;
+    const nextCommTotal = baseAnnualComm + extraAnnualComm;
+    const nextViewingsTotal = sum(plan.viewings) + extraAnnualDeals * 4;
+    const nextDraft = {
+      closed: splitYear(nextClosedTotal, sum(plan.closed) > 0 ? plan.closed : null),
+      commission: splitYear(nextCommTotal, baseAnnualComm > 0 ? plan.commission : null),
+      viewings: splitYear(nextViewingsTotal, sum(plan.viewings) > 0 ? plan.viewings : null)
+    };
+    setDraft(nextDraft);
+    setTotals({
+      closed: String(nextClosedTotal),
+      commission: String(nextCommTotal),
+      viewings: String(nextViewingsTotal)
+    });
+    triggerToast?.(L(`تم تطبيق سيناريو +${simExtraDeals} صفقة/شهر على مسودة التعديل — راجع واحفظ`, `Applied +${simExtraDeals} deal/mo scenario to draft`), 'info');
+  };
+
   // Live Forecast Series for the Chart: Target + What-If Simulation lift!
   const focusMonthsTarget = plan[effectiveFocusKey] || Array(12).fill(0);
   const focusMonthsActual = actual[effectiveFocusKey] || Array(12).fill(0);
@@ -633,6 +684,12 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
               )}
               <Button size="sm" variant="ghost" icon={<RotateCcw size={14} aria-hidden="true" />} onClick={resetDraft}>
                 {L('استعادة', 'Reset')}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>
+                {L('إلغاء', 'Cancel')}
+              </Button>
+              <Button size="sm" variant="primary" icon={<Check size={14} aria-hidden="true" />} disabled={saving} onClick={submit}>
+                {saving ? L('جاري الحفظ…', 'Saving…') : L('حفظ الخطة', 'Save')}
               </Button>
             </>
           )}
@@ -966,16 +1023,23 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                       )}
                   </span>
                 </div>
-                <input
-                  type="range"
-                  className="yp-sim-slider"
-                  min="0"
-                  max="5"
-                  step="1"
-                  value={simExtraDeals}
-                  aria-label={L('عدد الصفقات الإضافية شهرياً', 'Extra deals per month')}
-                  onChange={(e) => setSimExtraDeals(Number(e.target.value))}
-                />
+                <div className="yp-sim__controls">
+                  <input
+                    type="range"
+                    className="yp-sim-slider"
+                    min="0"
+                    max="5"
+                    step="1"
+                    value={simExtraDeals}
+                    aria-label={L('عدد الصفقات الإضافية شهرياً', 'Extra deals per month')}
+                    onChange={(e) => setSimExtraDeals(Number(e.target.value))}
+                  />
+                  {canManage && simExtraDeals > 0 && (
+                    <Button size="xs" variant="secondary" onClick={applySimToDraft}>
+                      {L('تطبيق على الخطة', 'Apply to plan')}
+                    </Button>
+                  )}
+                </div>
               </div>
 
               {/* Compact Month Inspector */}

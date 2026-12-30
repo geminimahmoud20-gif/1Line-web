@@ -136,28 +136,31 @@
 
 .yp-kpi-card--closed {
   --yp-tone: var(--ui-info);
+  --yp-tone-fg: var(--ui-info);
   --yp-tone-tint: var(--ui-info-tint);
 }
 
 .yp-kpi-card--commission {
   --yp-tone: var(--ui-accent);
+  --yp-tone-fg: var(--ui-accent-text);
   --yp-tone-tint: var(--ui-accent-tint);
 }
 
 .yp-kpi-card--viewings {
   --yp-tone: var(--ui-violet);
+  --yp-tone-fg: var(--ui-violet);
   --yp-tone-tint: var(--ui-violet-tint);
 }
 
 .yp-kpi-card:hover {
-  border-color: color-mix(in srgb, var(--yp-tone) 45%, var(--ui-line));
+  border-color: color-mix(in srgb, var(--yp-tone) 50%, var(--ui-line));
   box-shadow: var(--ui-sh-2);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
 }
 
 .yp-kpi-card.is-selected {
   border-color: var(--yp-tone);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--yp-tone) 20%, transparent), var(--ui-sh-2);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--yp-tone) 24%, transparent), var(--ui-sh-2);
 }
 
 .yp-kpi-card__top {
@@ -174,13 +177,14 @@
 }
 
 .yp-kpi-card__icon {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--ui-r-md);
   display: grid;
   place-items: center;
-  background: var(--yp-tone);
-  color: var(--ui-on-primary);
+  background: var(--yp-tone-tint);
+  color: var(--yp-tone-fg, var(--yp-tone));
+  border: 1px solid color-mix(in srgb, var(--yp-tone) 28%, transparent);
 }
 
 .yp-kpi-card__label {
@@ -469,8 +473,15 @@
   font-weight: 700;
 }
 
+.yp-chart-val-label {
+  fill: var(--ui-text);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .yp-bar-actual { fill: var(--ui-info); }
-.yp-bar-target { fill: color-mix(in srgb, var(--ui-accent) 75%, var(--ui-surface)); }
+.yp-bar-target { fill: color-mix(in srgb, var(--ui-accent) 78%, var(--ui-surface)); }
 .yp-bar-forecast { fill: var(--ui-success); }
 
 .yp-bar-hit { fill: transparent; cursor: pointer; }
@@ -517,9 +528,18 @@
   font-weight: var(--ui-fw-medium);
 }
 
+.yp-sim__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-s-2);
+  flex: 1 1 220px;
+  justify-content: flex-end;
+}
+
 .yp-sim-slider {
-  flex: 1 1 200px;
-  max-width: 300px;
+  flex: 1 1 160px;
+  max-width: 240px;
   accent-color: var(--ui-primary);
   cursor: pointer;
 }

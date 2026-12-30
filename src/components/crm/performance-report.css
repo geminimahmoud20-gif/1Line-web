@@ -185,6 +185,9 @@
 .pr-hub .ui-kpi__value { font-size: var(--ui-fs-7); }
 .pr-hub .xs-h, .pr-hub .pr-block h3 { font-size: var(--ui-fs-5); font-weight: var(--ui-fw-bold); }
 .pr-topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--ui-z-sticky);
   display: flex;
   align-items: center;
   justify-content: space-between;
