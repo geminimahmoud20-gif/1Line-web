@@ -120,6 +120,20 @@ export function reportStore(sa) {
     return (await res.json()).filter((r) => r.found).map((r) => docOf(r.found));
   };
 
+  // Only open tasks are used by checkSlaEscalations and openTaskLeadIds (avoids reading all completed tasks daily)
+  const openTasks = async (limit = 1000) => {
+    const res = await call('POST', ':runQuery', {
+      structuredQuery: {
+        from: [{ collectionId: 'crm_tasks' }],
+        select: { fields: ['title', 'status', 'dueAt', 'leadId', 'priority', 'assigneeUid', 'assigneeName'].map((fieldPath) => ({ fieldPath })) },
+        where: { fieldFilter: { field: { fieldPath: 'status' }, op: 'EQUAL', value: { stringValue: 'open' } } },
+        limit
+      }
+    });
+    if (!res.ok) throw new Error(`query crm_tasks ${res.status}`);
+    return (await res.json()).filter((r) => r.document).map((r) => docOf(r.document));
+  };
+
   return {
     list,
     get,
@@ -134,7 +148,7 @@ export function reportStore(sa) {
         list('leads', ['createdAt', 'timestamp', 'status', 'type', 'source', 'utmSource', 'landingPage', 'notes', 'area', 'details', 'propertyId',
           'assignedTo', 'firstContactedAt', 'lastContactedAt', 'lastActivityAt', 'updatedAt', 'stageHistory', 'closedAt', 'lostAt', 'statusUpdatedAt', 'lastStatusUpdate', 'utmCampaign', 'marketingAttribution', 'nextFollowUpAt', 'followUp',
           'isArchived', 'isDeleted', 'lostReason', 'budget', 'dealValue']),
-        optional(list('crm_tasks', ['title', 'status', 'dueAt', 'leadId', 'priority', 'assigneeUid', 'assigneeName'], 3000), []),
+        optional(openTasks(1000), []),
         optional(list('properties', ['title_ar', 'type', 'price', 'size', 'areaKey', 'area', 'status', 'isDeleted', 'isArchived', 'createdAt']), []),
         optional(since('demands', weekStart), []),
         optional(since('remote_inspections', weekStart), []),
