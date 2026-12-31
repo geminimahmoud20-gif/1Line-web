@@ -11,8 +11,8 @@ import { isInboxActive, needsAction } from '../../utils/inboxView';
 import { useConfirm } from '../ui';
 
 const SLIDE = { duration: 0.42, ease: [0.22, 1, 0.36, 1] };
-// Slides from the page you leave to the page you open
-const ActiveMark = () => <m.i layoutId="crm-nav-mark" className="crm-nav-mark" transition={SLIDE} aria-hidden="true" />;
+// Slides from the page you leave to the page you open, and only then: folding a section moves it with its button
+const ActiveMark = ({ page }) => <m.i layoutId="crm-nav-mark" layoutDependency={page} className="crm-nav-mark" transition={SLIDE} aria-hidden="true" />;
 
 export default function CrmSidebar({
   activeTab,
@@ -587,7 +587,7 @@ export default function CrmSidebar({
                             data-tooltip={label}
                             aria-current={isActive ? 'page' : undefined}
                           >
-                            {isActive && <ActiveMark />}
+                            {isActive && <ActiveMark page={activeTab} />}
                             <div className="crm-item-main">
                               <span className="crm-item-icon">
                                 <Icon size={17} />
@@ -632,7 +632,7 @@ export default function CrmSidebar({
                   aria-expanded={systemExpanded}
                   aria-controls="crm-sidebar-system-subnav"
                 >
-                  {['system', 'areas', 'corporate'].includes(activeTab) && <ActiveMark />}
+                  {['system', 'areas', 'corporate'].includes(activeTab) && <ActiveMark page={activeTab} />}
                   <div className="crm-item-main">
                     <span className="crm-item-icon">
                       <ShieldCheck size={17} />

@@ -21,7 +21,7 @@ export default function LeadsKpiStrip({ isAr, counts, kpiStats, shown = (n) => n
         <button key={id} type="button" aria-pressed={on} className={`crm-kpi ${tone}${on ? ' is-on' : ''}`} onClick={act}>
           <span className="crm-kpi__icon" aria-hidden="true"><Icon size={18} /></span>
           <span className="crm-kpi__text"><span className="crm-kpi__label">{label}</span><small>{hint}</small></span>
-          <b className="crm-kpi__value"><RollingText text={shown(value)} /></b>
+          <b className="crm-kpi__value"><RollingText text={value} />{shown(value) === value ? '' : '+'}</b>
         </button>
       ))}
       <div className="crm-kpi is-static ui-tone-success">
