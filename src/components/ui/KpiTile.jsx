@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { animate, useInView, useReducedMotion } from 'motion/react';
 import { Skeleton } from './States';
 import InfoTip from './InfoTip';
@@ -7,17 +7,25 @@ import { cx } from './cx';
 
 const fmt = (n, digits) => Number(n).toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 
-// Counts up to `value` the first time it scrolls into view (instantly when motion is reduced).
+// Counts up the first time it scrolls into view, then rolls from the figure on screen to the new one
+// (instantly when motion is reduced).
 export function AnimatedNumber({ value, digits = 0 }) {
   const ref = useRef(null);
   const inView = useInView(ref, { once: true });
   const reduce = useReducedMotion();
   const target = Number(value) || 0;
-  useEffect(() => {
+  const shown = useRef(0);
+  // Layout effect: React has just written the new figure into the span, so restore the old one before paint
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    if (!inView || reduce) { el.textContent = fmt(target, digits); return undefined; }
-    const ctl = animate(0, target, { duration: DUR.base, ease: EASE_OUT, onUpdate: (v) => { el.textContent = fmt(v, digits); } });
+    if (!inView || reduce) {
+      el.textContent = fmt(target, digits);
+      if (reduce) shown.current = target;
+      return undefined;
+    }
+    el.textContent = fmt(shown.current, digits);
+    const ctl = animate(shown.current, target, { duration: DUR.slow, ease: EASE_OUT, onUpdate: (v) => { shown.current = v; el.textContent = fmt(v, digits); } });
     return () => ctl.stop();
   }, [inView, reduce, target, digits]);
   return <span ref={ref} className="ui-num">{fmt(target, digits)}</span>;

@@ -26,3 +26,16 @@
   .hx-match-btn { width: 100%; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { .hx-match-btn { animation: none; } }
+
+/* A light that crosses the button now and then (transform only; off when motion is reduced) */
+@media (prefers-reduced-motion: no-preference) {
+  .hx-match-btn { position: relative; overflow: hidden; isolation: isolate; }
+  .hx-match-btn::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%);
+    transform: translateX(-100%); animation: hx-match-sheen 4.5s cubic-bezier(0.4, 0, 0.2, 1) 1.5s infinite;
+  }
+  [dir='rtl'] .hx-match-btn::after { animation-name: hx-match-sheen-rtl; transform: translateX(100%); }
+}
+@keyframes hx-match-sheen { 0% { transform: translateX(-100%); } 35%, 100% { transform: translateX(100%); } }
+@keyframes hx-match-sheen-rtl { 0% { transform: translateX(100%); } 35%, 100% { transform: translateX(-100%); } }

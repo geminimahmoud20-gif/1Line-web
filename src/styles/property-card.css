@@ -686,3 +686,12 @@ html .pcx-chip--remote.pcx-chip--icon::after { content: ''; position: absolute; 
 .pcx-price-tag--plan { color: #1E40AF; background: #EFF6FF; }
 .dark-theme .pcx-price-tag--plan, :root[data-theme="dark"] .pcx-price-tag--plan { color: #93C5FD; background: rgba(59, 130, 246, 0.14); }
 .pcx-plan { display: block; margin-top: -4px; font-size: 0.8rem; font-weight: 700; line-height: 1.6; color: var(--text-secondary, #475569); }
+
+/* Cards settle in as a grid appears. It starts half visible, never hidden, so the first photo still
+   counts for loading speed (LCP). */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.properties-grid-full, .properties-grid-3, .properties-grid-4) > .pcx { animation: pcx-in 0.5s var(--pcx-ease) backwards; }
+  :is(.properties-grid-full, .properties-grid-3, .properties-grid-4) > .pcx:nth-child(3n + 2) { animation-delay: 70ms; }
+  :is(.properties-grid-full, .properties-grid-3, .properties-grid-4) > .pcx:nth-child(3n) { animation-delay: 140ms; }
+}
+@keyframes pcx-in { from { opacity: 0.4; transform: translateY(14px); } to { opacity: 1; transform: none; } }
