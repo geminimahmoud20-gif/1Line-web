@@ -249,7 +249,7 @@ export default function ReportsHub({
   const [refreshing, setRefreshing] = useState(false);
   const firstLoad = Boolean(coverage?.loading) && leads.length === 0; // zeros would read as real numbers
   const busy = refreshing || Boolean(coverage?.loading);
-  useReportMotion(bodyRef, `${tab}:${firstLoad}`);
+  useReportMotion(bodyRef, `${tab}:${side}:${firstLoad}`);
   const refresh = async () => {
     setRefreshing(true);
     const res = await onRefresh();

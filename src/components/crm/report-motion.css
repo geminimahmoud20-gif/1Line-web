@@ -7,9 +7,11 @@
 /* The digits take the look of the number they sit in, not of the caption beside it */
 .rd-score__item :is(.ui-roll, .ui-roll__layer) { font-size: inherit; font-weight: inherit; color: inherit; }
 
-/* ── Glass top bar. On ::before, so the bar itself never becomes the frame of something fixed inside it ── */
-@media screen {
+/* ── Computers: the bar stays in sight, as glass, just under the CRM's own header. At top: 0 it stuck behind that header.
+   The glass is on ::before, so the bar itself never becomes the frame of something fixed inside it ── */
+@media screen and (min-width: 900px) {
   .pr-hub .pr-topbar { background: none; border-color: color-mix(in srgb, var(--ui-line-strong) 70%, transparent); box-shadow: var(--ui-sh-2); }
+  .pr-hub:not(.is-focus) .pr-topbar { top: calc(var(--crm-topbar-h, 0px) + var(--ui-s-2)); }
   .pr-hub .pr-topbar::before {
     content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
     background:
@@ -19,15 +21,10 @@
     backdrop-filter: blur(16px) saturate(1.7);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ui-surface) 90%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--ui-accent) 22%, transparent);
   }
-}
-
-/* On a computer the bar stays in sight, under the CRM's own header. The page's overflow-x: hidden made <body> a scroll box
-   of its own, which nothing could stick to; clip hides the same overflow without that (touch-performance.css does it on phones) */
-@media screen and (min-width: 900px) {
-  html:has(.pr-hub), body:has(.pr-hub) { overflow-x: clip; }
-  .pr-hub:not(.is-focus) .pr-topbar { top: calc(var(--crm-topbar-h, 0px) + var(--ui-s-2)); }
   .pr-hub__body [id] { scroll-margin-top: calc(var(--crm-topbar-h, 0px) + 72px); }
 }
+/* Phones and tablets: two rows tall, it would cover too much, and half of it showed from behind the header. It scrolls away */
+@media screen and (max-width: 899px) { .pr-hub:not(.is-focus) .pr-topbar { position: relative; } }
 
 /* ── A soft light under the mouse, brightest on the card's edge ── */
 @media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {

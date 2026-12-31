@@ -6,7 +6,7 @@ const CHARTS = '.ui-bars, .ui-meter, .ui-ring, .ui-cols, .ui-chart, .ui-donut, .
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * bodyRef: the open report; view: changes when another report opens. Cards get their turn (--rise) in reading order, a chart
+ * bodyRef: the open report; view: changes when another report, or the other side of it, opens. Cards get their turn (--rise) in reading order, a chart
  * below the fold waits (data-wait) and is drawn when it is reached, and the card under the mouse knows where the light is (--mx, --my).
  */
 export function useReportMotion(bodyRef, view) {
@@ -14,7 +14,7 @@ export function useReportMotion(bodyRef, view) {
     const body = bodyRef.current;
     if (!body || reduced() || !window.IntersectionObserver) return undefined;
     const fold = window.innerHeight;
-    [...body.querySelectorAll(CARDS)].slice(0, 24).forEach((card, i) => card.style.setProperty('--rise', String(Math.min(i, 8))));
+    [...body.querySelectorAll(CARDS)].filter((card) => card.offsetParent).forEach((card, i) => card.style.setProperty('--rise', String(Math.min(i, 8))));
     const seen = new IntersectionObserver((entries) => entries.forEach((e) => {
       if (!e.isIntersecting) return;
       delete e.target.dataset.wait;
