@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { cx } from './cx';
+import RollingText from './RollingText';
 import { niceMax, fmt } from '../../utils/chartMath';
 
 // Small visuals for dashboards, drawn from the design tokens (colour through .ui-tone-*), no chart library.
@@ -38,7 +39,7 @@ export function RingGauge({ value, tone = 'info', size = 88, center, caption }) 
         <circle className="ui-ring__fill" cx="50" cy="50" r={R} strokeDasharray={`${(v / 100) * C} ${C}`} transform="rotate(-90 50 50)" />
       </svg>
       <span className="ui-ring__center">
-        <strong>{center ?? (value === null || value === undefined ? '—' : `${Math.round(value)}%`)}</strong>
+        <strong>{typeof (center ?? '') === 'string' ? <RollingText text={center ?? (value === null || value === undefined ? '—' : `${Math.round(value)}%`)} /> : center}</strong>
         {caption && <small>{caption}</small>}
       </span>
     </div>

@@ -1,4 +1,5 @@
 import { verdictOf } from '../../utils/activityStats';
+import { RollingText } from '../ui';
 import './activity-report.css';
 
 const num = (n) => Number(n || 0).toLocaleString('en-US');
@@ -41,7 +42,7 @@ export default function ActivityCard({ row, team, target = 0, due = 0, goal = nu
       <div className="ar-nums">
         {ORDER.map((m) => {
           const list = row.lists?.[m] || [];
-          const inside = <><b>{num(row[m])}</b><span>{isAr ? METRIC_LABELS[m].ar : METRIC_LABELS[m].en}</span></>;
+          const inside = <><b><RollingText text={num(row[m])} /></b><span>{isAr ? METRIC_LABELS[m].ar : METRIC_LABELS[m].en}</span></>;
           const cls = `ar-num ${m === 'tasksLate' && row[m] > 0 ? 'is-late' : ''}`;
           return onOpen && list.length > 0
             ? <button key={m} type="button" className={cls} onClick={() => onOpen(`${title}: ${isAr ? METRIC_LABELS[m].ar : METRIC_LABELS[m].en}`, list)}>{inside}</button>

@@ -53,7 +53,7 @@ import {
 import { normalizeGoals } from '../../utils/goals';
 import { dayOf } from '../../utils/reportPeriods';
 import { isSellerLead } from '../../utils/crmLeadViews';
-import { Badge, Button, Modal } from '../ui';
+import { Badge, Button, Modal, RollingText } from '../ui';
 import ReportListDrawer from './ReportListDrawer';
 import './activity-report.css';
 import './year-plan.css';
@@ -1244,7 +1244,7 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                     <>
                       <div className="yp-kpi-card__hero-row">
                         <span className="yp-kpi-card__hero-num">
-                          <span className="yp-num">{num(fc.target)}</span>
+                          <RollingText className="yp-num" text={num(fc.target)} />
                         </span>
                         <MiniSparkline values={sparkValues} />
                       </div>
@@ -1285,7 +1285,7 @@ export default function YearPlan({ leads = [], members = [], onOpenLead, me, can
                             title={L('عرض العملاء المساهمين في هذا الرقم', 'View underlying clients')}
                             onClick={(e) => { e.stopPropagation(); openKpiDrill(k, null); }}
                           >
-                            <span className="yp-num">{num(fc.done)}</span>
+                            <RollingText className="yp-num" text={num(fc.done)} />
                           </button>
                           <span className="yp-kpi-card__target"> / <span className="yp-num">{num(fc.target)}</span></span>
                         </div>

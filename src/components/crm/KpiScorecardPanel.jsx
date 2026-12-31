@@ -8,7 +8,7 @@ import { kpiScorecard, KPI_TARGETS, KPI_TARGETS_SELLER } from '../../utils/kpiSc
 import { MIN_RATE_SAMPLE } from '../../utils/replyStats';
 import { CONVERSION_KEYS, applyKpiOverrides } from '../../utils/kpiTargets';
 import { isSellerLead } from '../../utils/crmLeadViews';
-import { RingGauge, Badge, Button, IconBadge } from '../ui';
+import { RingGauge, RollingText, Badge, Button, IconBadge } from '../ui';
 import { countText } from '../../utils/sideReport';
 import { useReportList } from '../../hooks/useReportList';
 import SideReports from './SideReports';
@@ -180,9 +180,9 @@ export default function KpiScorecardPanel({ side, onSide, onOpenLead, leads = []
         return (
         <>
           <div className="rd-score" role="group" aria-label={L('ملخص المؤشرات', 'KPI summary')}>
-            <div className="rd-score__item ui-tone-success"><IconBadge icon={<CircleCheck size={22} />} tone="success" /><div><strong>{r.counts.good}</strong><span>{L('في الهدف', 'On target')}</span></div></div>
-            <div className="rd-score__item ui-tone-warning"><IconBadge icon={<CircleAlert size={22} />} tone="warning" /><div><strong>{r.counts.ok}</strong><span>{L('قريبين', 'Close')}</span></div></div>
-            <div className="rd-score__item ui-tone-danger"><IconBadge icon={<TriangleAlert size={22} />} tone="danger" /><div><strong>{r.counts.bad}</strong><span>{L('بعيدين', 'Off target')}</span></div></div>
+            <div className="rd-score__item ui-tone-success"><IconBadge icon={<CircleCheck size={22} />} tone="success" /><div><strong><RollingText text={String(r.counts.good)} /></strong><span>{L('في الهدف', 'On target')}</span></div></div>
+            <div className="rd-score__item ui-tone-warning"><IconBadge icon={<CircleAlert size={22} />} tone="warning" /><div><strong><RollingText text={String(r.counts.ok)} /></strong><span>{L('قريبين', 'Close')}</span></div></div>
+            <div className="rd-score__item ui-tone-danger"><IconBadge icon={<TriangleAlert size={22} />} tone="danger" /><div><strong><RollingText text={String(r.counts.bad)} /></strong><span>{L('بعيدين', 'Off target')}</span></div></div>
           </div>
           <div className="rd-grid rd-grid--3">
             {GROUPS.flatMap((g) => r.items.filter((k) => k.group === g.id).map((k) => <KpiCard onOpen={drawer.show} key={k.id} k={k} group={isAr ? g.ar : g.en} isAr={isAr} />))}

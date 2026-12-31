@@ -447,3 +447,17 @@ button.ui-cols__group:focus-visible { outline: none; box-shadow: var(--ui-sh-foc
 .ui-bars__row--button:hover { background: var(--ui-surface-hover); }
 .ui-bars__row--button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 .ui-chart__line--dashed { stroke-width: 1.5; stroke-dasharray: 5 4; }
+
+/* ── RollingText: the real figure stays in the span; while it rolls, digit strips are drawn over it ── */
+.ui-roll { position: relative; display: inline-block; direction: ltr; unicode-bidi: isolate; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ui-roll__layer { display: none; }
+@media screen {
+  .ui-roll.is-rolling { -webkit-text-fill-color: transparent; }
+  .ui-roll.is-rolling .ui-roll__layer {
+    position: absolute; inset: 0; display: flex; overflow: hidden; -webkit-text-fill-color: currentColor;
+    -webkit-mask-image: linear-gradient(transparent, black 18%, black 82%, transparent);
+    mask-image: linear-gradient(transparent, black 18%, black 82%, transparent);
+  }
+  .ui-roll__layer i { display: block; height: max-content; font-style: normal; }
+  .ui-roll__layer i::before { content: attr(data-strip); display: block; white-space: pre; }
+}
