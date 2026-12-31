@@ -7,7 +7,7 @@ import { sellersOf, chooseSeller, ownerFields, loadOf, OPEN_STAGES } from '../..
 import { routeLeadAutomatically } from '../../utils/leadRoutingEngine';
 import { cadenceTasks } from '../../utils/followUpCadence';
 import { isUnassigned } from '../../utils/crmLeadViews';
-import { Badge, Button, useConfirm } from '../ui';
+import { Badge, Button, useConfirm, RollingText } from '../ui';
 import './automation.css';
 import CadenceEditor from './CadenceEditor';
 import StageRulesTable from './StageRulesTable';
@@ -275,15 +275,15 @@ export default function AutomationTab({ isAr, leads = [], onUpdateLead, triggerT
       <div className="crm-auto-kpis">
         <div className="crm-auto-kpi">
           <span className="crm-auto-kpi__label">{isAr ? 'عملاء غير مُسندين' : 'Unassigned leads'}</span>
-          <strong className="crm-auto-kpi__val">{pending.length}</strong>
+          <strong className="crm-auto-kpi__val"><RollingText text={pending.length} /></strong>
         </div>
         <div className="crm-auto-kpi">
           <span className="crm-auto-kpi__label">{isAr ? 'بياعين في التوزيع' : 'Sellers in rotation'}</span>
-          <strong className="crm-auto-kpi__val">{sellerCount ?? '—'}</strong>
+          <strong className="crm-auto-kpi__val">{sellerCount == null ? '—' : <RollingText text={sellerCount} />}</strong>
         </div>
         <div className="crm-auto-kpi">
           <span className="crm-auto-kpi__label">{isAr ? 'عملاء بدون مهام متابعة' : 'Leads without tasks'}</span>
-          <strong className="crm-auto-kpi__val">{needingCadence.length}</strong>
+          <strong className="crm-auto-kpi__val"><RollingText text={needingCadence.length} /></strong>
         </div>
         <div className="crm-auto-kpi">
           <span className="crm-auto-kpi__label">{isAr ? 'آخر توزيع يدوي' : 'Last manual run'}</span>

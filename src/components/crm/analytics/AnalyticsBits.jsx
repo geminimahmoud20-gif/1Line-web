@@ -1,11 +1,12 @@
 // Small presentational pieces of the visitor analytics dashboard (theme tokens only).
 import { card, LEVEL_STYLE } from './analyticsStyles';
+import { RollingText } from '../../ui';
 import './analytics-bits.css';
 
 
 export function Section({ title, hint, children, style }) {
   return (
-    <section style={{ ...card, ...style }}>
+    <section className="ai-card" style={{ ...card, ...style }}>
       <h3 style={{ margin: 0, fontSize: 'var(--crm-text-md)', color: 'var(--crm-ink)' }}>{title}</h3>
       {hint && <p style={{ margin: '4px 0 12px', fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', lineHeight: 1.6 }}>{hint}</p>}
       {!hint && <div style={{ height: '10px' }} />}
@@ -29,12 +30,12 @@ export function Kpi({ label, value, sub, tone = 'info', delta, isAr = true }) {
     </span>
   );
   return (
-    <div style={{ ...card, padding: '14px 16px' }}>
+    <div className="ai-card" style={{ ...card, padding: '14px 16px' }}>
       <div className="ai-kpi-head">
         <div style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', fontWeight: 600 }}>{label}</div>
         {deltaNode}
       </div>
-      <div style={{ fontSize: 'var(--crm-text-xl)', fontWeight: 800, color: `var(--crm-${tone})`, margin: '4px 0 2px', fontVariantNumeric: 'tabular-nums' }}>{value}</div>
+      <div style={{ fontSize: 'var(--crm-text-xl)', fontWeight: 800, color: `var(--crm-${tone})`, margin: '4px 0 2px', fontVariantNumeric: 'tabular-nums' }}>{/^[\d.,%]+$/.test(value) ? <RollingText text={value} /> : value}</div>
       {sub && <div style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-faint)' }}>{sub}</div>}
     </div>
   );
@@ -47,7 +48,7 @@ export function BarList({ rows, tone = 'info', empty, format = (v) => v.toLocale
     return <p style={{ margin: 0, fontSize: 'var(--crm-text-sm)', color: 'var(--crm-faint)' }}>{empty}</p>;
   }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+    <div className="ai-bars" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {rows.map((r) => (
         <div key={r.key}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', fontSize: 'var(--crm-text-sm)', color: 'var(--crm-body)' }}>
@@ -55,7 +56,7 @@ export function BarList({ rows, tone = 'info', empty, format = (v) => v.toLocale
             <strong style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--crm-ink)' }}>{format(r.value)}{r.sub ? <span style={{ color: 'var(--crm-faint)', fontWeight: 500 }}> {r.sub}</span> : null}</strong>
           </div>
           <div style={{ height: '6px', background: 'var(--crm-subtle)', borderRadius: '4px', marginTop: '4px', overflow: 'hidden' }}>
-            <div style={{ width: `${(r.value / max) * 100}%`, height: '100%', background: `var(--crm-${tone}-solid, var(--crm-${tone}))`, borderRadius: '4px' }} />
+            <div className="ai-bars__fill" style={{ width: `${(r.value / max) * 100}%`, height: '100%', background: `var(--crm-${tone}-solid, var(--crm-${tone}))`, borderRadius: '4px' }} />
           </div>
         </div>
       ))}

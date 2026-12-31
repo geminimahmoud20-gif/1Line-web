@@ -1,4 +1,5 @@
 import { Clock, CalendarClock, CheckCircle2, Flame, UserX } from 'lucide-react';
+import { RollingText } from '../ui';
 
 /** What needs doing now, one tap each (a second tap shows everyone again). Who the clients are is in the chips below */
 export default function LeadsKpiStrip({ isAr, counts, kpiStats, shown = (n) => n, leadFilter, setLeadFilter, temperatureFilter, setTemperatureFilter }) {
@@ -20,13 +21,13 @@ export default function LeadsKpiStrip({ isAr, counts, kpiStats, shown = (n) => n
         <button key={id} type="button" aria-pressed={on} className={`crm-kpi ${tone}${on ? ' is-on' : ''}`} onClick={act}>
           <span className="crm-kpi__icon" aria-hidden="true"><Icon size={18} /></span>
           <span className="crm-kpi__text"><span className="crm-kpi__label">{label}</span><small>{hint}</small></span>
-          <b className="crm-kpi__value">{shown(value)}</b>
+          <b className="crm-kpi__value"><RollingText text={value} />{shown(value) === value ? '' : '+'}</b>
         </button>
       ))}
       <div className="crm-kpi is-static ui-tone-success">
         <span className="crm-kpi__icon" aria-hidden="true"><CheckCircle2 size={18} /></span>
         <span className="crm-kpi__text"><span className="crm-kpi__label">{L('نسبة الإغلاق', 'Win rate')}</span><small>{kpiStats.decided > 0 ? L(`${kpiStats.won} من ${kpiStats.decided} قرار`, `${kpiStats.won} of ${kpiStats.decided} decided`) : L('لسه مفيش قرارات', 'No decisions yet')}</small></span>
-        <b className="crm-kpi__value"><bdi>{kpiStats.decided > 0 ? `${kpiStats.winRate}%` : '—'}</bdi></b>
+        <b className="crm-kpi__value"><bdi>{kpiStats.decided > 0 ? <RollingText text={`${kpiStats.winRate}%`} /> : '—'}</bdi></b>
       </div>
     </div>
   );

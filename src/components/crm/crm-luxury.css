@@ -368,10 +368,12 @@
 .crm-sidebar-item { color: var(--ui-n200) !important; border-radius: var(--ui-r-md) !important; font-weight: 500 !important; }
 .crm-sidebar-item:hover { background: color-mix(in srgb, var(--ui-n0) 6%, transparent) !important; color: var(--ui-n0) !important; }
 .crm-sidebar-item.is-active {
-  background: color-mix(in srgb, var(--ui-n0) 10%, transparent) !important;
+  isolation: isolate;
+  background: none !important;
   color: var(--ui-n0) !important;
-  box-shadow: inset -3px 0 0 var(--ui-gold) !important;
+  box-shadow: none !important;
 }
+.crm-nav-mark { position: absolute; inset: 0; z-index: -1; border-radius: var(--ui-r-md); background: color-mix(in srgb, var(--ui-n0) 10%, transparent); box-shadow: inset -3px 0 0 var(--ui-gold); }
 .crm-sidebar-item.is-active .crm-item-icon { color: var(--ui-gold) !important; }
 .crm-item-badge {
   background: color-mix(in srgb, var(--ui-n0) 10%, transparent) !important;

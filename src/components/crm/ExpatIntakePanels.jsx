@@ -6,6 +6,7 @@ import { GOVERNORATES } from '../../utils/propertyInsights';
 import { getFxState, subscribeFx, initFxRates } from '../../utils/fxRates';
 import './crm-intake.css';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
+import { RollingText } from '../ui';
 
 const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('en-US');
 const waLink = (phone, text) => `https://wa.me/${formatWhatsAppPhone(String(phone || ''))}?text=${encodeURIComponent(text)}`;
@@ -144,8 +145,8 @@ export function RemoteInspectionsPanel({ properties = [], canEdit = false, isSup
           <p className="cxi-muted">كل طلب هنا عميل VIP مقيم بالخارج. الطلب يظهر كمان في صندوق العملاء بمصدر «معاينة الغربة».</p>
         </div>
         <div className="cxi-kpis">
-          <span><b>{counts.new}</b> جديد</span>
-          <span><b>{counts.total}</b> إجمالي</span>
+          <span><b><RollingText text={counts.new} /></b> جديد</span>
+          <span><b><RollingText text={counts.total} /></b> إجمالي</span>
         </div>
       </header>
 
@@ -227,9 +228,9 @@ export function TradeInsPanel({ properties = [], canEdit = false, triggerToast }
           <p className="cxi-muted">محرك المطابقة يقارن ما يعرضه كل عميل بما يطلبه الآخرون، ويقترح عقارات من المخزون تناسب ميزانية البدل.</p>
         </div>
         <div className="cxi-kpis">
-          <span><b>{items.length}</b> طلب</span>
-          <span><b>{mutualCount}</b> بدل متبادل</span>
-          <span><b>{matches.length}</b> مطابقة</span>
+          <span><b><RollingText text={items.length} /></b> طلب</span>
+          <span><b><RollingText text={mutualCount} /></b> بدل متبادل</span>
+          <span><b><RollingText text={matches.length} /></b> مطابقة</span>
         </div>
       </header>
 

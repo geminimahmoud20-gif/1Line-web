@@ -1,0 +1,80 @@
+/*
+ * Motion for the whole CRM: a screen's parts arrive in turn, charts are drawn, a light follows the mouse, digits roll.
+ * For the screen only (a print never catches a chart half drawn) and off when the device asks for less motion.
+ * hooks/useScreenMotion marks what plays (data-enter, data-draw, data-wait) once per opened screen, then clears it.
+ * The reports hub keeps its own cards (report-motion.css) and shares the charts here.
+ */
+
+/* Rolling digits take the look of the number they sit in, not of the caption beside it */
+.crm-content-area :is(.ui-roll, .ui-roll__layer):not(.pr-hub *) { font-size: inherit; font-weight: inherit; color: inherit; }
+
+/* ── A soft light under the mouse, brightest on the card's edge ── */
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .crm-content-area :is(.ui-card, .crm-kpi, .crm-stat-card, .crm-metric-card-executive, .smh__kpi, .crm-auto-kpi, .crm-auto-card, .tm-card, .dvp-card, .agent-rank-card, .ai-card, .dm-card):not(.pr-hub *) { position: relative; --glow: var(--tone, var(--ui-accent)); }
+  .crm-content-area :is(.ui-card, .crm-kpi, .crm-stat-card, .crm-metric-card-executive, .smh__kpi, .crm-auto-kpi, .crm-auto-card, .tm-card, .dvp-card, .agent-rank-card, .ai-card, .dm-card):not(.pr-hub *)::after {
+    content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+    background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 0), color-mix(in srgb, var(--glow) 13%, transparent), transparent 70%);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--glow) 38%, transparent);
+    transition: opacity var(--ui-dur-2) var(--ui-ease-out);
+  }
+  .crm-content-area :is(.ui-card, .crm-kpi, .crm-stat-card, .crm-metric-card-executive, .smh__kpi, .crm-auto-kpi, .crm-auto-card, .tm-card, .dvp-card, .agent-rank-card, .ai-card, .dm-card):not(.pr-hub *):hover:not(:has(:is(.ui-card, .crm-kpi, .crm-stat-card, .crm-metric-card-executive, .smh__kpi, .crm-auto-kpi, .crm-auto-card, .tm-card, .dvp-card, .agent-rank-card, .ai-card, .dm-card):hover))::after { opacity: 1; }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .crm-content-area { --draw: 850ms; --draw-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+
+  /* ── A screen's parts arrive one after the other ── */
+  .crm-content-area [data-enter] { animation: pr-rise 520ms var(--draw-ease) backwards; animation-delay: calc(var(--rise, 0) * 40ms); }
+
+  /* ── Bars grow from where they start ── */
+  :is(.pr-hub__body, [data-draw]) :is(.ui-bars__fill, .ui-meter__fill, .xs-funnel__bar i, .pr-bar i, .gl-bar i, .ui-stack, .ai-bars__fill) {
+    transform-origin: right center;
+    animation: pr-grow-x var(--draw) var(--draw-ease) backwards;
+    animation-delay: calc(160ms + var(--rise, 0) * 40ms + var(--step, 0) * 70ms);
+  }
+  .ltr-dir :is(.pr-hub__body, [data-draw]) :is(.ui-bars__fill, .ui-meter__fill, .xs-funnel__bar i, .pr-bar i, .gl-bar i, .ui-stack, .ai-bars__fill) { transform-origin: left center; }
+  .crm-content-area :is(.pr-hub__body, [data-draw]) .xs-funnel--center .xs-funnel__bar i { transform-origin: center; }
+  :is(.ui-bars, .xs-funnel, .pr-funnel, .ai-bars) > :nth-child(2) { --step: 1; }
+  :is(.ui-bars, .xs-funnel, .pr-funnel, .ai-bars) > :nth-child(3) { --step: 2; }
+  :is(.ui-bars, .xs-funnel, .pr-funnel, .ai-bars) > :nth-child(4) { --step: 3; }
+  :is(.ui-bars, .xs-funnel, .pr-funnel, .ai-bars) > :nth-child(5) { --step: 4; }
+  :is(.ui-bars, .xs-funnel, .pr-funnel, .ai-bars) > :nth-child(n + 6) { --step: 5; }
+
+  /* ── Columns rise month by month; the plan behind them first ── */
+  :is(.pr-hub__body, [data-draw]) :is(.ui-cols__bar, .ui-cols__target, .ai-daychart-bar) {
+    transform-origin: bottom;
+    animation: pr-grow-y var(--draw) var(--draw-ease) backwards;
+    animation-delay: calc(200ms + var(--rise, 0) * 40ms + var(--step, 0) * 45ms);
+  }
+  :is(.pr-hub__body, [data-draw]) .ui-cols__target { animation-delay: calc(80ms + var(--rise, 0) * 40ms + var(--step, 0) * 45ms); }
+  :is(.pr-hub__body, [data-draw]) .ui-cols__tip { animation: pr-show 300ms ease backwards; animation-delay: calc(800ms + var(--rise, 0) * 40ms + var(--step, 0) * 45ms); }
+  .ui-cols__group:nth-of-type(2) { --step: 1; }
+  .ui-cols__group:nth-of-type(3) { --step: 2; }
+  .ui-cols__group:nth-of-type(4) { --step: 3; }
+  .ui-cols__group:nth-of-type(5) { --step: 4; }
+  .ui-cols__group:nth-of-type(6) { --step: 5; }
+  .ui-cols__group:nth-of-type(7) { --step: 6; }
+  .ui-cols__group:nth-of-type(8) { --step: 7; }
+  .ui-cols__group:nth-of-type(9) { --step: 8; }
+  .ui-cols__group:nth-of-type(10) { --step: 9; }
+  .ui-cols__group:nth-of-type(11) { --step: 10; }
+  .ui-cols__group:nth-of-type(12) { --step: 11; }
+
+  /* ── Lines are drawn the way time runs; rings and donuts fill round ── */
+  :is(.pr-hub__body, [data-draw]) :is(.ui-chart__plot > svg, .ui-spark) { animation: pr-draw 1200ms var(--draw-ease) calc(180ms + var(--rise, 0) * 40ms) backwards; }
+  :is(.pr-hub__body, [data-draw]) .ui-spark { animation-delay: calc(300ms + var(--rise, 0) * 40ms); }
+  :is(.pr-hub__body, [data-draw]) .ui-ring__fill { animation: pr-ring 1100ms var(--draw-ease) calc(200ms + var(--rise, 0) * 40ms) backwards; }
+  :is(.pr-hub__body, [data-draw]) .ui-donut__slice { animation: pr-donut 1000ms var(--draw-ease) calc(200ms + var(--rise, 0) * 40ms) backwards; }
+  .ui-stack[data-draw] { transform-origin: right center; animation: pr-grow-x var(--draw) var(--draw-ease) 160ms backwards; }
+  .ltr-dir .ui-stack[data-draw] { transform-origin: left center; }
+  .ui-spark[data-draw] { animation: pr-draw 1200ms var(--draw-ease) 300ms backwards; }
+  .crm-content-area [data-draw][data-wait], .crm-content-area [data-draw][data-wait] * { animation-play-state: paused; }
+}
+
+@keyframes pr-rise { from { opacity: 0; translate: 0 18px; } }
+@keyframes pr-show { from { opacity: 0; } }
+@keyframes pr-grow-x { from { scale: 0 1; } }
+@keyframes pr-grow-y { from { scale: 1 0; } }
+@keyframes pr-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes pr-ring { from { stroke-dasharray: 0 252; } }
+@keyframes pr-donut { from { stroke-dasharray: 0 302; stroke-dashoffset: 0; } }

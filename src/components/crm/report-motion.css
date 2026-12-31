@@ -1,7 +1,8 @@
 /*
  * Motion for the reports hub: cards arrive in turn, charts are drawn, a light follows the mouse, and the bar is glass.
  * Everything that moves is for the screen only (a print must never catch a chart half drawn) and off when the device
- * asks for less motion. hooks/useReportMotion sets --rise, --mx, --my and data-wait.
+ * asks for less motion. hooks/useReportMotion sets --rise, --mx, --my and data-wait. Charts are drawn by crm-motion.css, with the
+ * other CRM screens'.
  */
 
 /* The digits take the look of the number they sit in, not of the caption beside it */
@@ -39,8 +40,6 @@
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {
-  .pr-hub { --draw: 850ms; --draw-ease: cubic-bezier(0.22, 1, 0.36, 1); }
-
   /* ── Cards arrive one after the other ── */
   .pr-hub__body :is(.xs-card, .ui-kpi, .pr-card, .rd-card, .rd-kpi, .rd-score__item, .rd-alert, .dpm-card, .ar-person, .gl-card, .pdr-card, .yp-kpi-card, .yp-panel, .yp-q-card):not(:is(.xs-card, .rd-card, .yp-panel, .pdr-card) *) {
     animation: pr-rise 520ms var(--draw-ease) backwards;
@@ -48,51 +47,12 @@
   }
   .pr-hub__body .ar-person { animation: pr-rise 520ms var(--draw-ease) backwards; animation-delay: calc(var(--rise, 0) * 40ms); }
 
-  /* ── Bars grow from where they start ── */
-  .pr-hub__body :is(.ui-bars__fill, .ui-meter__fill, .xs-funnel__bar i, .pr-bar i, .gl-bar i, .ui-stack) {
-    transform-origin: right center;
-    animation: pr-grow-x var(--draw) var(--draw-ease) backwards;
-    animation-delay: calc(160ms + var(--rise, 0) * 40ms + var(--step, 0) * 70ms);
-  }
-  .pr-hub[dir='ltr'] .pr-hub__body :is(.ui-bars__fill, .ui-meter__fill, .xs-funnel__bar i, .pr-bar i, .gl-bar i, .ui-stack) { transform-origin: left center; }
-  .pr-hub .pr-hub__body .xs-funnel--center .xs-funnel__bar i { transform-origin: center; }
-  .pr-hub__body :is(.ui-bars, .xs-funnel, .pr-funnel) > :nth-child(2) { --step: 1; }
-  .pr-hub__body :is(.ui-bars, .xs-funnel, .pr-funnel) > :nth-child(3) { --step: 2; }
-  .pr-hub__body :is(.ui-bars, .xs-funnel, .pr-funnel) > :nth-child(4) { --step: 3; }
-  .pr-hub__body :is(.ui-bars, .xs-funnel, .pr-funnel) > :nth-child(5) { --step: 4; }
-  .pr-hub__body :is(.ui-bars, .xs-funnel, .pr-funnel) > :nth-child(n + 6) { --step: 5; }
-
-  /* ── Columns rise month by month; the plan behind them first ── */
-  .pr-hub__body :is(.ui-cols__bar, .ui-cols__target) {
-    transform-origin: bottom;
-    animation: pr-grow-y var(--draw) var(--draw-ease) backwards;
-    animation-delay: calc(200ms + var(--rise, 0) * 40ms + var(--step, 0) * 45ms);
-  }
-  .pr-hub__body .ui-cols__target { animation-delay: calc(80ms + var(--rise, 0) * 40ms + var(--step, 0) * 45ms); }
-  .pr-hub__body .ui-cols__tip { animation: pr-show 300ms ease backwards; animation-delay: calc(800ms + var(--rise, 0) * 40ms + var(--step, 0) * 45ms); }
-  .pr-hub__body .ui-cols__group:nth-of-type(2) { --step: 1; }
-  .pr-hub__body .ui-cols__group:nth-of-type(3) { --step: 2; }
-  .pr-hub__body .ui-cols__group:nth-of-type(4) { --step: 3; }
-  .pr-hub__body .ui-cols__group:nth-of-type(5) { --step: 4; }
-  .pr-hub__body .ui-cols__group:nth-of-type(6) { --step: 5; }
-  .pr-hub__body .ui-cols__group:nth-of-type(7) { --step: 6; }
-  .pr-hub__body .ui-cols__group:nth-of-type(8) { --step: 7; }
-  .pr-hub__body .ui-cols__group:nth-of-type(9) { --step: 8; }
-  .pr-hub__body .ui-cols__group:nth-of-type(10) { --step: 9; }
-  .pr-hub__body .ui-cols__group:nth-of-type(11) { --step: 10; }
-  .pr-hub__body .ui-cols__group:nth-of-type(12) { --step: 11; }
-
-  /* ── Lines are drawn the way time runs; rings and donuts fill round ── */
-  .pr-hub__body :is(.ui-chart__plot > svg, .ui-spark) { animation: pr-draw 1200ms var(--draw-ease) calc(180ms + var(--rise, 0) * 40ms) backwards; }
-  .pr-hub__body .ui-spark { animation-delay: calc(300ms + var(--rise, 0) * 40ms); }
-  .pr-hub__body .ui-ring__fill { animation: pr-ring 1100ms var(--draw-ease) calc(200ms + var(--rise, 0) * 40ms) backwards; }
   /* the year plan draws its own SVG bars, rings and funnel */
   .pr-hub__body :is(.yp-gauge-fill, .yp-pfunnel__fill) { transform-box: fill-box; transform-origin: left center; animation: pr-grow-x var(--draw) var(--draw-ease) calc(260ms + var(--rise, 0) * 40ms) backwards; }
   .pr-hub__body .yp-pfunnel__fill { transform-origin: center; }
   .pr-hub__body :is(.yp-bar-actual, .yp-bar-target, .yp-bar-forecast) { transform-box: fill-box; transform-origin: bottom; animation: pr-grow-y var(--draw) var(--draw-ease) calc(260ms + var(--rise, 0) * 40ms) backwards; }
   .pr-hub__body :is(.yp-spark, .yp-line-target, .yp-line-forecast, .yp-line-actual, .yp-area-forecast) { animation: pr-draw 1200ms var(--draw-ease) calc(260ms + var(--rise, 0) * 40ms) backwards; }
   .pr-hub__body .yp-ring__fill { animation: pr-yp-ring 1100ms var(--draw-ease) calc(260ms + var(--rise, 0) * 40ms) backwards; }
-  .pr-hub__body .ui-donut__slice { animation: pr-donut 1000ms var(--draw-ease) calc(200ms + var(--rise, 0) * 40ms) backwards; }
 
   /* ── Below the fold: drawn when it is reached ── */
   .pr-hub__body [data-wait] :is(.ui-bars__fill, .ui-meter__fill, .xs-funnel__bar i, .pr-bar i, .ui-cols__bar, .ui-cols__target, .ui-cols__tip, .ui-ring__fill, .ui-donut__slice, .yp-gauge-fill, .yp-ring__fill, .yp-pfunnel__fill, .yp-bar-actual, .yp-bar-target, .yp-bar-forecast, svg),
@@ -110,11 +70,4 @@
   .pr-list-group .xs-list > li:nth-child(n + 7) { animation-delay: 360ms; }
 }
 
-@keyframes pr-rise { from { opacity: 0; translate: 0 18px; } }
-@keyframes pr-show { from { opacity: 0; } }
-@keyframes pr-grow-x { from { scale: 0 1; } }
-@keyframes pr-grow-y { from { scale: 1 0; } }
-@keyframes pr-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-@keyframes pr-ring { from { stroke-dasharray: 0 252; } }
-@keyframes pr-donut { from { stroke-dasharray: 0 302; stroke-dashoffset: 0; } }
 @keyframes pr-yp-ring { from { stroke-dashoffset: 106.8; } }

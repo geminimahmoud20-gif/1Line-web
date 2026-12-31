@@ -315,25 +315,6 @@
   font-weight: 700;
 }
 
-.crm-sidebar-item.is-active::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  background: var(--crm-gold);
-  border-radius: 3px;
-  box-shadow: 0 0 10px var(--crm-gold-glow);
-}
-
-.rtl-dir .crm-sidebar-item.is-active::before {
-  right: 2px;
-}
-
-.ltr-dir .crm-sidebar-item.is-active::before {
-  left: 2px;
-}
-
 .crm-item-main {
   display: flex;
   align-items: center;
@@ -882,22 +863,6 @@
   max-width: 1680px;
   width: 100%;
   margin: 0 auto;
-}
-
-/* Micro-Animation: Smooth Route / Tab Transition */
-@keyframes crmTabFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.crm-content-area > * {
-  animation: crmTabFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ==========================================================================

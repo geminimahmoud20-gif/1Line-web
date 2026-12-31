@@ -11,6 +11,7 @@ import {
 import { amountInArabicWords } from '../../utils/tafqeet';
 import { issueReceipt } from '../../firebaseLazy';
 import { BRAND } from '../../config/siteConfig';
+import { RollingText } from '../ui';
 
 export default function PaymentScheduleBuilder({
   properties = [],
@@ -295,7 +296,7 @@ export default function PaymentScheduleBuilder({
             <DollarSign size={20} />
           </div>
           <div className="crm-stat-info">
-            <span className="crm-stat-num">{downPaymentAmount.toLocaleString('en-US')}</span>
+            <span className="crm-stat-num"><RollingText text={downPaymentAmount.toLocaleString('en-US')} /></span>
             <span className="crm-stat-lbl">{isAr ? 'مقدم التعاقد المطلوب (ج.م)' : 'Required Down Payment'}</span>
           </div>
         </div>
@@ -305,7 +306,7 @@ export default function PaymentScheduleBuilder({
             <Calendar size={20} />
           </div>
           <div className="crm-stat-info">
-            <span className="crm-stat-num">{installmentAmount.toLocaleString('en-US')}</span>
+            <span className="crm-stat-num"><RollingText text={installmentAmount.toLocaleString('en-US')} /></span>
             <span className="crm-stat-lbl">
               {isAr ? `قيمة القسط (${frequency === 'quarterly' ? 'الربع سنوي' : 'الشهري'})` : 'Installment Value'}
             </span>
@@ -317,7 +318,7 @@ export default function PaymentScheduleBuilder({
             <ShieldCheck size={20} />
           </div>
           <div className="crm-stat-info">
-            <span className="crm-stat-num">{maintenanceAmount.toLocaleString('en-US')}</span>
+            <span className="crm-stat-num"><RollingText text={maintenanceAmount.toLocaleString('en-US')} /></span>
             <span className="crm-stat-lbl">{isAr ? 'وديعة الصيانة عند الاستلام (ج.م)' : 'Maintenance Deposit'}</span>
           </div>
         </div>

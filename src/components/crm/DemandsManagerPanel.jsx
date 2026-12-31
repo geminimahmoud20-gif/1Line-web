@@ -17,7 +17,7 @@ import { liveListings } from '../../utils/marketStats';
 import { recordTimeLabel } from '../../utils/relativeTime';
 import { phoneProblem } from '../../utils/contactValidation';
 import { validateCashBudget, validateInstallmentPlan } from '../../utils/buyerRequest';
-import { useConfirm } from '../ui';
+import { useConfirm, RollingText } from '../ui';
 import AccountBadge from './AccountBadge';
 import usePlatformAccounts from '../../hooks/usePlatformAccounts';
 import { accountStatus } from '../../utils/platformAccounts';
@@ -395,7 +395,7 @@ export default function DemandsManagerPanel({
         <div className="crm-metric-card-executive">
           <span style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', fontWeight: '600' }}>{isAr ? 'إجمالي الطلبات' : 'Total Demands'}</span>
           <div style={{ fontSize: 'var(--crm-text-xl)', fontWeight: 800, color: 'var(--crm-ink)', marginTop: '4px' }}>
-            {totalDemandsCount}
+            <RollingText text={totalDemandsCount} />
           </div>
         </div>
 
@@ -405,7 +405,7 @@ export default function DemandsManagerPanel({
             <span>{isAr ? 'قيد مراجعة الإدارة' : 'Pending Review'}</span>
           </span>
           <div style={{ fontSize: 'var(--crm-text-xl)', fontWeight: 800, color: pendingCount > 0 ? 'var(--crm-warn)' : 'var(--crm-ink)', marginTop: '4px' }}>
-            {pendingCount}
+            <RollingText text={pendingCount} />
           </div>
         </div>
 
@@ -415,7 +415,7 @@ export default function DemandsManagerPanel({
             <span>{isAr ? 'منشور نشط على الموقع' : 'Published Live'}</span>
           </span>
           <div style={{ fontSize: 'var(--crm-text-xl)', fontWeight: 800, color: 'var(--crm-positive)', marginTop: '4px' }}>
-            {publishedCount}
+            <RollingText text={publishedCount} />
           </div>
         </div>
 
@@ -425,7 +425,7 @@ export default function DemandsManagerPanel({
             <span>{isAr ? 'القوة الشرائية الجاهزة' : 'Total Buying Power'}</span>
           </span>
           <div style={{ fontSize: 'var(--crm-text-xl)', fontWeight: 800, color: 'var(--crm-info)', marginTop: '4px' }}>
-            {(totalPurchasingPower / 1000000).toFixed(1)} {isAr ? 'مليون ج.م' : 'M EGP'}
+            <RollingText text={(totalPurchasingPower / 1000000).toFixed(1)} /> {isAr ? 'مليون ج.م' : 'M EGP'}
           </div>
         </div>
       </div>
@@ -585,8 +585,9 @@ export default function DemandsManagerPanel({
             const budgetNum = parseMoney(demand.budget);
 
             return (
-              <div 
-                key={demand.id} 
+              <div
+                key={demand.id}
+                className="dm-card"
                 style={{
                   background: isPending ? 'var(--crm-card)' : 'var(--crm-card)',
                   border: isPending ? '2px solid var(--crm-warn)' : '1px solid var(--crm-line)',

@@ -30,7 +30,8 @@ function roll(el, from, to) {
  * A figure whose digits roll to their new value, like a counter. The span always holds the final text: the moving
  * digits are drawn over it by CSS (attr), so an export, a print or a screen reader never meets a half-way number.
  */
-export default function RollingText({ text, className }) {
+export default function RollingText({ text: value, className }) {
+  const text = String(value ?? '');
   const ref = useRef(null);
   const shown = useRef('');
   useLayoutEffect(() => {
