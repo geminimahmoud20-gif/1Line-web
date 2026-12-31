@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { m } from 'motion/react';
 import { MoreHorizontal } from 'lucide-react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { Modal } from '../ui';
+import { Modal, motionPresets } from '../ui';
 
 const SHOWN = 4;
+const SLIDE = { duration: motionPresets.DUR.slow, ease: motionPresets.EASE_OUT };
 
 /**
  * The report sections. A wide screen shows them all; a phone shows four and «المزيد», and an open section that is not one
@@ -38,6 +40,7 @@ export default function ReportTabs({ tabs, value, onChange, isAr = true }) {
           const on = t.id === value;
           return (
             <button key={t.id} ref={(el) => { refs.current[t.id] = el; }} id={`pr-tab-${t.id}`} type="button" role="tab" aria-selected={on} aria-controls={on ? `pr-panel-${t.id}` : undefined} tabIndex={on ? 0 : -1} title={L(t.ar, t.en)} className={on ? 'is-on' : ''} onClick={() => onChange(t.id)}>
+              {on && <m.i layoutId="pr-tabs-pill" className="pr-tabs__pill" transition={SLIDE} aria-hidden="true" />}
               <Icon size={16} aria-hidden="true" />
               <span>{L(t.short_ar || t.ar, t.short_en || t.en)}</span>
             </button>

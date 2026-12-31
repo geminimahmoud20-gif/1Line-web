@@ -38,6 +38,8 @@ import SectionBoundary from '../common/SectionBoundary';
 import { Button, IconButton, Input, Modal, Badge, KpiRow, Skeleton } from '../ui';
 import './performance-report.css';
 import './executive-summary.css';
+import { useReportMotion } from '../../hooks/useReportMotion';
+import './report-motion.css';
 
 // Ordered from executive overview -> decisions -> revenue & team -> marketing & stock -> ops & targets
 const BASE_TABS = [
@@ -247,6 +249,7 @@ export default function ReportsHub({
   const [refreshing, setRefreshing] = useState(false);
   const firstLoad = Boolean(coverage?.loading) && leads.length === 0; // zeros would read as real numbers
   const busy = refreshing || Boolean(coverage?.loading);
+  useReportMotion(bodyRef, `${tab}:${firstLoad}`);
   const refresh = async () => {
     setRefreshing(true);
     const res = await onRefresh();

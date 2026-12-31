@@ -16,6 +16,7 @@
 .ar-num { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border: 1px solid var(--ui-line); border-radius: var(--ui-r-md); background: var(--ui-surface); color: var(--ui-text); font: inherit; text-align: center; }
 button.ar-num { cursor: pointer; }
 button.ar-num:hover { border-color: var(--ui-primary); }
+.ar-num :is(.ui-roll, .ui-roll__layer) { font-size: inherit; font-weight: inherit; color: inherit; }
 .ar-num b { font-size: var(--ui-fs-4); line-height: 1.2; font-variant-numeric: tabular-nums; }
 .ar-num span { font-size: var(--ui-fs-1); color: var(--ui-text-3); }
 .ar-num.is-late b { color: var(--ui-danger); }

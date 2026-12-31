@@ -243,7 +243,9 @@
   cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: background-color var(--ui-dur-1) var(--ui-ease-out), color var(--ui-dur-1) var(--ui-ease-out);
 }
 .pr-tabs button:hover, .pr-tabs__more:hover { background: var(--ui-surface-2); color: var(--ui-text); }
-.pr-tabs button.is-on { background: var(--ui-primary); color: var(--ui-on-primary); }
+.pr-tabs button { position: relative; isolation: isolate; }
+.pr-tabs button.is-on { background: none; color: var(--ui-on-primary); }
+.pr-tabs__pill { position: absolute; inset: 0; z-index: -1; border-radius: var(--ui-r-md); background: var(--ui-primary); box-shadow: var(--ui-sh-2); }
 .pr-tabs button:focus-visible, .pr-tabs__more:focus-visible, .pr-filter__btn:focus-visible, .pr-menu button:focus-visible, .pr-cell:focus-visible, .pr-meter:focus-visible, .pr-card--button:focus-visible, .pr-bar-btn:focus-visible, .xs-funnel button:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 @media (max-width: 899px) {
   .pr-topbar { flex-wrap: wrap; }

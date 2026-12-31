@@ -1,26 +1,13 @@
-import { useEffect, useRef } from 'react';
-import { animate, useInView, useReducedMotion } from 'motion/react';
 import { Skeleton } from './States';
 import InfoTip from './InfoTip';
-import { DUR, EASE_OUT } from './motionPresets';
+import RollingText from './RollingText';
 import { cx } from './cx';
 
 const fmt = (n, digits) => Number(n).toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 
-// Counts up to `value` the first time it scrolls into view (instantly when motion is reduced).
+// A figure whose digits roll to their new value (at once when motion is reduced)
 export function AnimatedNumber({ value, digits = 0 }) {
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true });
-  const reduce = useReducedMotion();
-  const target = Number(value) || 0;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    if (!inView || reduce) { el.textContent = fmt(target, digits); return undefined; }
-    const ctl = animate(0, target, { duration: DUR.base, ease: EASE_OUT, onUpdate: (v) => { el.textContent = fmt(v, digits); } });
-    return () => ctl.stop();
-  }, [inView, reduce, target, digits]);
-  return <span ref={ref} className="ui-num">{fmt(target, digits)}</span>;
+  return <RollingText text={fmt(Number(value) || 0, digits)} />;
 }
 
 // Tiny trend line. points: numbers, oldest first.
