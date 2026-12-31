@@ -5,7 +5,7 @@ import { countWord } from '../../utils/arabicCount';
 import { DESK_BY_ROLE } from '../../utils/rbacRules';
 import { Users, Briefcase, Clock, Target, AlertTriangle, CheckCircle2, TrendingUp, Phone, Sparkles, Award, FileText, ChevronLeft, ChevronRight } from 'lucide-react';
 import { leadScore, LEAD_SCORE_HIGH } from '../../utils/crmLeadViews';
-import { PageHeader, KpiRow, KpiTile, Card, CardHeader, Button, Badge, Avatar, AreaChart, Donut, BarList } from '../ui';
+import { PageHeader, KpiRow, KpiTile, Card, CardHeader, Button, Badge, Avatar, AreaChart, Donut, BarList, RollingText } from '../ui';
 import { rateText } from '../../utils/replyStats';
 import { dashboardView, MIN_FOR_CHARTS } from '../../utils/dashboardView';
 import { TeamGoals } from './GoalsPanel';
@@ -380,8 +380,8 @@ export default function CrmExecutiveDashboard({
             actions={<Button variant="ghost" size="sm" onClick={() => onSwitchTab?.('properties')}>{L('إدارة العقارات', 'Manage listings')}</Button>}
           />
           <dl className="crm-dash__stats">
-            <div><dt>{L('وحدات معروضة على الموقع', 'Listed on the site')}</dt><dd>{properties.filter(isListedOnSite).length}<small> / {properties.filter((p) => p && !p.isDemo && !p.isDeleted).length} {L('في المحفظة', 'in the portfolio')}</small></dd></div>
-            <div><dt>{L('مشروعات', 'Projects')}</dt><dd>{projects.filter((p) => p && !p.isDemo).length}</dd></div>
+            <div><dt>{L('وحدات معروضة على الموقع', 'Listed on the site')}</dt><dd><RollingText text={properties.filter(isListedOnSite).length} /><small> / {properties.filter((p) => p && !p.isDemo && !p.isDeleted).length} {L('في المحفظة', 'in the portfolio')}</small></dd></div>
+            <div><dt>{L('مشروعات', 'Projects')}</dt><dd><RollingText text={projects.filter((p) => p && !p.isDemo).length} /></dd></div>
           </dl>
           <div className="crm-dash__tools">
             <Button variant="secondary" size="sm" icon={<Sparkles size={16} aria-hidden="true" />} onClick={() => onSwitchTab?.('matching')}>{L('المطابقات', 'Matching')}</Button>

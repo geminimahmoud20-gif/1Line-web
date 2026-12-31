@@ -47,6 +47,7 @@ import '../styles/crm-bridge.css';
 import '../components/crm/crm-mobile-modals.css';
 import '../components/crm/crm-type.css';
 import { MotionRoot, ConfirmProvider } from '../components/ui';
+import CrmContentArea from '../components/crm/CrmContentArea';
 import { isFirebaseAuthAvailable, loginUser, requestPasswordReset } from '../firebaseService';
 import { useAuth } from '../context/AuthContext';
 import { useTasks, useTasksSync, setHiddenTaskLeads } from '../hooks/useTasks';
@@ -1113,7 +1114,7 @@ export default function CrmPage({
         )}
 
         {/* 3. Main Dynamic Content Area */}
-        <div className="crm-content-area" id="crm-main-content">
+        <CrmContentArea view={`${activeTab}:${systemSubTab}`}>
           <TaskReminders uid={currentUser?.uid} triggerToast={triggerToast} />
           <MessagesHub uid={currentUser?.uid} lang={lang} hidden={activeTab === 'chat'} onOpenMention={openMention} />
           {/* The setup notices share one card instead of stacking as separate boxes above every page */}
@@ -1298,7 +1299,7 @@ export default function CrmPage({
             />
           )}
           </SectionBoundary>
-        </div>
+        </CrmContentArea>
 
         {/* 4. Footer: just the company and year (it claimed "v2.4 Enterprise" and "TLS 1.3 • AES-256") */}
         <footer className="crm-footer">

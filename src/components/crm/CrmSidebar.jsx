@@ -3,11 +3,16 @@ import { useLeadCounts } from '../../hooks/useLeadCounts';
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { Inbox, LayoutGrid, Users, Target, Building, Zap, Sparkles, Calculator, Activity, ShieldCheck, ChevronDown, Search, X, Moon, Sun, LogOut, MapPin, Database, Award, Cpu, PanelLeftClose, PanelLeftOpen, Trophy, Flame, Megaphone, Globe2, Repeat2, Bug, UserCog, Palette, Bell, ListChecks, MessagesSquare, BarChart3, CalendarCheck,
   CalendarDays, Briefcase, Building2 } from 'lucide-react';
+import { m } from 'motion/react';
 import LogoEmblem from '../LogoEmblem';
 import { usePreferences } from '../../context/PreferencesContext';
 import { CRM_ROLES } from './crmRoles';
 import { isInboxActive, needsAction } from '../../utils/inboxView';
 import { useConfirm } from '../ui';
+
+const SLIDE = { duration: 0.42, ease: [0.22, 1, 0.36, 1] };
+// Slides from the page you leave to the page you open
+const ActiveMark = () => <m.i layoutId="crm-nav-mark" className="crm-nav-mark" transition={SLIDE} aria-hidden="true" />;
 
 export default function CrmSidebar({
   activeTab,
@@ -525,7 +530,7 @@ export default function CrmSidebar({
           )}
 
           {/* Navigation Sections */}
-          <nav className="crm-sidebar-nav">
+          <m.nav layoutScroll className="crm-sidebar-nav">
             {navSections.map((section, idx) => {
               const filteredItems = section.items.filter(item => {
                 if (!isFiltering) return true;
@@ -582,6 +587,7 @@ export default function CrmSidebar({
                             data-tooltip={label}
                             aria-current={isActive ? 'page' : undefined}
                           >
+                            {isActive && <ActiveMark />}
                             <div className="crm-item-main">
                               <span className="crm-item-icon">
                                 <Icon size={17} />
@@ -626,6 +632,7 @@ export default function CrmSidebar({
                   aria-expanded={systemExpanded}
                   aria-controls="crm-sidebar-system-subnav"
                 >
+                  {['system', 'areas', 'corporate'].includes(activeTab) && <ActiveMark />}
                   <div className="crm-item-main">
                     <span className="crm-item-icon">
                       <ShieldCheck size={17} />
@@ -747,7 +754,7 @@ export default function CrmSidebar({
                 )}
               </div>
             )}
-          </nav>
+          </m.nav>
 
           {/* Bottom Controls */}
           <div className="crm-sidebar-bottom">

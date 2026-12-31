@@ -8,6 +8,7 @@ import useCommissionPayments from '../../hooks/useCommissionPayments';
 import { getLiveLeadDesks, UNASSIGNED_DESK } from '../../utils/rbacRules';
 import { getActiveAccessConfig } from '../../services/accessConfig';
 import { loadSettings, saveSettings } from '../../firebaseLazy';
+import { RollingText } from '../ui';
 
 export default function AgentCommissionLeaderboard({
   leads: allLeads = [],
@@ -151,7 +152,7 @@ export default function AgentCommissionLeaderboard({
             <DollarSign size={22} />
           </div>
           <div className="crm-stat-info">
-            <span className="crm-stat-num">{(totalCompanyClosedVolume / 1000000).toFixed(1)} {isAr ? 'مليون ج.م' : 'M EGP'}</span>
+            <span className="crm-stat-num"><RollingText text={(totalCompanyClosedVolume / 1000000).toFixed(1)} /> {isAr ? 'مليون ج.م' : 'M EGP'}</span>
             <span className="crm-stat-lbl">{isAr ? 'إجمالي المبيعات المغلقة' : 'Total Closed Volume (EGP)'}</span>
           </div>
         </div>
@@ -161,7 +162,7 @@ export default function AgentCommissionLeaderboard({
             <Award size={22} />
           </div>
           <div className="crm-stat-info">
-            <span className="crm-stat-num">{totalCompanyCommission.toLocaleString('en-US')}</span>
+            <span className="crm-stat-num"><RollingText text={totalCompanyCommission.toLocaleString('en-US')} /></span>
             <span className="crm-stat-lbl">{isAr ? 'عمولة الشركة من الصفقات المقفولة (ج.م)' : "The company's commission on won deals (EGP)"}</span>
           </div>
         </div>
@@ -172,7 +173,7 @@ export default function AgentCommissionLeaderboard({
               <DollarSign size={22} />
             </div>
             <div className="crm-stat-info">
-              <span className="crm-stat-num">{paid.collected.toLocaleString('en-US')}</span>
+              <span className="crm-stat-num"><RollingText text={paid.collected.toLocaleString('en-US')} /></span>
               <span className="crm-stat-lbl">
                 {isAr ? 'اتحصّل منها فعلًا (ج.م)' : 'Actually collected (EGP)'}
                 {paid.unrecorded > 0 && (isAr ? ` · ${paid.unrecorded} صفقة التحصيل بتاعها مش مسجّل` : ` · ${paid.unrecorded} deals with no payment recorded`)}
@@ -186,7 +187,7 @@ export default function AgentCommissionLeaderboard({
             <Target size={22} />
           </div>
           <div className="crm-stat-info">
-            <span className="crm-stat-num">{totalSiteVisits}</span>
+            <span className="crm-stat-num"><RollingText text={totalSiteVisits} /></span>
             <span className="crm-stat-lbl">{isAr ? 'معاينات ميدانية منجزة' : 'Site Visits Conducted'}</span>
           </div>
         </div>

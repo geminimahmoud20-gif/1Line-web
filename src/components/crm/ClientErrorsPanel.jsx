@@ -72,7 +72,7 @@ export default function ClientErrorsPanel({ lang = 'ar', triggerToast }) {
         const k = KIND_LABEL[g.kind] || KIND_LABEL.error;
         const expanded = open === g.key;
         return (
-          <div key={g.key} style={card}>
+          <div key={g.key} className="ce-card" style={card}>
             <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <k.Icon size={18} style={{ color: g.kind === 'csp' ? 'var(--crm-accent-text)' : 'var(--crm-danger)', flexShrink: 0, marginTop: 2 }} />
               <div style={{ flex: '1 1 260px', minWidth: 0 }}>

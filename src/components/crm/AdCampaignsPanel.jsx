@@ -15,6 +15,7 @@ import { toDayInput, addDays } from '../../utils/featuredSlots';
 import './homepage-slots.css';
 import ImageUploadField from './ImageUploadField';
 import './AdCampaignsPanel.app.css';
+import { RollingText } from '../ui';
 
 const PLACEMENTS = {
   hero: { ar: 'خلفية الصفحة الرئيسية', en: 'Homepage hero', hint_ar: 'صورة 1920×1080 للكمبيوتر + 900×1200 للموبايل، أقل من 400KB. العنوان والبحث يبقيان فوقها.' },
@@ -171,9 +172,9 @@ export default function AdCampaignsPanel({ lang = 'ar', triggerToast }) {
 
       <div className="ad-kpis">
         <div><span>الخلفية الآن</span><strong>{heroNow ? heroNow.advertiser : 'الصورة الافتراضية'}</strong></div>
-        <div><span>بانرات نشطة</span><strong>{liveInline}</strong></div>
-        <div><span>مشاهدات (كل الحملات)</span><strong>{totals.v.toLocaleString('en-US')}</strong></div>
-        <div><span>نقرات</span><strong>{totals.c.toLocaleString('en-US')}</strong></div>
+        <div><span>بانرات نشطة</span><strong><RollingText text={liveInline} /></strong></div>
+        <div><span>مشاهدات (كل الحملات)</span><strong><RollingText text={totals.v.toLocaleString('en-US')} /></strong></div>
+        <div><span>نقرات</span><strong><RollingText text={totals.c.toLocaleString('en-US')} /></strong></div>
       </div>
 
       {liveHeroCount > 1 && (

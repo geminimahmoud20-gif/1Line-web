@@ -9,6 +9,7 @@ import './smart-matching.css';
 import PhoneText from './PhoneText';
 import { shortMoney } from '../../utils/pipelineCards';
 import { BUYER_COMMISSION_PCT } from '../../utils/commissionRates';
+import { RollingText } from '../ui';
 
 const DISMISS_KEY = 'crm_match_dismissed';
 const IDEAL = 85;
@@ -217,21 +218,21 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
         <div className="smh__kpi">
           <span className="smh__kpi-icon smh__kpi-icon--primary"><Users size={16} aria-hidden="true" /></span>
           <div className="smh__kpi-body">
-            <span className="smh__kpi-val">{stats.buyers}</span>
+            <span className="smh__kpi-val"><RollingText text={stats.buyers} /></span>
             <span className="smh__kpi-lbl">{isAr ? 'مشترين مطابقين' : 'Matched buyers'}</span>
           </div>
         </div>
         <div className="smh__kpi">
           <span className="smh__kpi-icon smh__kpi-icon--accent"><Sparkles size={16} aria-hidden="true" /></span>
           <div className="smh__kpi-body">
-            <span className="smh__kpi-val">{stats.unsent}</span>
+            <span className="smh__kpi-val"><RollingText text={stats.unsent} /></span>
             <span className="smh__kpi-lbl">{isAr ? 'فرصة جاهزة للإرسال' : 'Ready to send'}</span>
           </div>
         </div>
         <div className="smh__kpi">
           <span className="smh__kpi-icon smh__kpi-icon--success"><CheckCircle2 size={16} aria-hidden="true" /></span>
           <div className="smh__kpi-body">
-            <span className="smh__kpi-val">{stats.sent}</span>
+            <span className="smh__kpi-val"><RollingText text={stats.sent} /></span>
             <span className="smh__kpi-lbl">{isAr ? 'تم إرسالها' : 'Sent'}</span>
           </div>
         </div>

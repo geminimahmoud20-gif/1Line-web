@@ -3,6 +3,7 @@ import { RefreshCw, TrendingUp, AlertTriangle, Lightbulb, CheckCircle2 } from 'l
 import { pullMetaPerformance } from '../../firebaseLazy';
 import { adsTotals, adsFindings, campaignHealth, campaignRates } from '../../utils/adsInsights';
 import './ads-performance.css';
+import { RollingText } from '../ui';
 
 // «أداء الإعلانات»: what the Facebook / Instagram campaigns spent and got (spend, reach, clicks, leads, messages),
 // straight from Meta (api/ads-spend.js, mode 'performance'), with what to do next. It does not need the CRM's own
@@ -97,12 +98,12 @@ export default function AdsPerformance({ lang = 'ar' }) {
       ) : (
         <>
           <dl className="ap__kpis">
-            <div><dt>{L('الصرف', 'Spend')}</dt><dd>{nf(totals.spend)} <small>{L('ج.م', 'EGP')}</small></dd></div>
-            <div><dt>{L('النتائج', 'Results')}</dt><dd>{nf(totals.results)} <small>{totals.messages ? L(`${nf(totals.leads)} عميل + ${nf(totals.messages)} محادثة`, '') : ''}</small></dd></div>
-            <div><dt>{L('تكلفة النتيجة', 'Cost / result')}</dt><dd>{totals.results ? nf(totals.cpr) : '—'} <small>{totals.results ? L('ج.م', 'EGP') : ''}</small></dd></div>
-            <div><dt>{L('ظهور', 'Impressions')}</dt><dd>{nf(totals.impressions)}</dd></div>
-            <div><dt>{L('نسبة النقر', 'CTR')}</dt><dd>{totals.ctr.toFixed(2)}<small>%</small></dd></div>
-            <div><dt>{L('تكلفة النقرة', 'CPC')}</dt><dd>{totals.linkClicks ? totals.cpc.toFixed(1) : '—'}</dd></div>
+            <div><dt>{L('الصرف', 'Spend')}</dt><dd><RollingText text={nf(totals.spend)} /> <small>{L('ج.م', 'EGP')}</small></dd></div>
+            <div><dt>{L('النتائج', 'Results')}</dt><dd><RollingText text={nf(totals.results)} /> <small>{totals.messages ? L(`${nf(totals.leads)} عميل + ${nf(totals.messages)} محادثة`, '') : ''}</small></dd></div>
+            <div><dt>{L('تكلفة النتيجة', 'Cost / result')}</dt><dd>{totals.results ? <RollingText text={nf(totals.cpr)} /> : '—'} <small>{totals.results ? L('ج.م', 'EGP') : ''}</small></dd></div>
+            <div><dt>{L('ظهور', 'Impressions')}</dt><dd><RollingText text={nf(totals.impressions)} /></dd></div>
+            <div><dt>{L('نسبة النقر', 'CTR')}</dt><dd><RollingText text={totals.ctr.toFixed(2)} /><small>%</small></dd></div>
+            <div><dt>{L('تكلفة النقرة', 'CPC')}</dt><dd>{totals.linkClicks ? <RollingText text={totals.cpc.toFixed(1)} /> : '—'}</dd></div>
           </dl>
 
           {findings.length > 0 && (
