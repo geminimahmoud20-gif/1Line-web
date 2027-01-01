@@ -1,7 +1,34 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { AlertCircle, FolderOpen, ShieldAlert } from 'lucide-react';
 import { parseMoney } from '../../utils/crmLeadViews';
-import { AlertCircle, ArrowLeft, CheckCircle2, ShieldAlert, X } from 'lucide-react';
+import { shortMoney } from '../../utils/pipelineCards';
+import { Button, Input, Modal, Textarea } from '../ui';
+import { cx } from '../ui/cx';
+import './stage-deliverable.css';
 
+const TITLES = {
+  founder_high_value_approval: 'الصفقة دي محتاجة اعتماد المؤسس',
+  site_visit_report: 'اكتب تقرير المعاينة الأول',
+  gate2_and_written_offer: 'سجّل عرض الشراء المكتوب',
+  gate3_and_executed_price: 'سجّل العقد والسعر النهائي',
+  seller_executed_price: 'سجّل سعر البيع النهائي'
+};
+const digits = (v) => v.replace(/[^0-9]/g, '');
+const inWords = (v) => (Number(v) >= 1000 ? `${shortMoney(Number(v), true)} ج.م` : undefined);
+
+function Confirm({ checked, onChange, error, children }) {
+  return (
+    <div>
+      <label className="sdm__check">
+        <input type="checkbox" checked={checked} aria-invalid={error ? true : undefined} onChange={(e) => onChange(e.target.checked)} />
+        <span>{children}</span>
+      </label>
+      {error && <p className="sdm__error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** What a stage needs before a client can enter it: filled in here when it can be, else from the client's file */
 export default function StageDeliverableModal({
   isOpen,
   onClose,
@@ -17,7 +44,11 @@ export default function StageDeliverableModal({
   const [gate3Checked, setGate3Checked] = useState(Boolean(lead?.gate3Passed));
   const [errorMsg, setErrorMsg] = useState('');
 
+  const formId = useId();
+
   if (!isOpen || !blockerInfo) return null;
+
+  const edit = (set, value) => { setErrorMsg(''); set(value); };
 
   const key = blockerInfo.deliverableKey;
   const isHighValue = key === 'founder_high_value_approval';
@@ -27,6 +58,11 @@ export default function StageDeliverableModal({
     'gate3_and_executed_price',
     'seller_executed_price'
   ].includes(key);
+
+  const unchecked = key === 'gate2_and_written_offer' ? !gate2Checked : key === 'gate3_and_executed_price' && !gate3Checked;
+  const amountMissing = !(Math.round(parseMoney(key === 'gate2_and_written_offer' ? offerAmount : executedPrice)) > 0);
+  const priceError = errorMsg && amountMissing ? errorMsg : '';
+  const checkError = errorMsg && !amountMissing && unchecked ? errorMsg : '';
 
   const handleQuickSubmit = (e) => {
     e.preventDefault();
@@ -97,199 +133,43 @@ export default function StageDeliverableModal({
     }
   };
 
+  const canOpenFile = !canQuickComplete && Boolean(onOpenDeliverableAction);
+
   return (
-    <div className="crm-modal-overlay" style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.75)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 'var(--ui-z-modal, 9999)',
-      padding: '16px'
-    }}>
-      <div className="crm-modal-card" style={{
-        backgroundColor: 'var(--crm-card)',
-        color: 'var(--crm-ink)',
-        borderRadius: '16px',
-        border: '1px solid var(--crm-line)',
-        width: '100%',
-        maxWidth: '520px',
-        boxShadow: 'var(--crm-shadow, 0 25px 50px -12px rgba(0, 0, 0, 0.5))',
-        overflow: 'hidden'
-      }}>
-        {/* Header */}
-        <div style={{
-          padding: '20px 24px',
-          borderBottom: '1px solid var(--crm-line)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          backgroundColor: isHighValue ? 'var(--crm-danger-soft)' : 'var(--crm-warn-soft)'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            {isHighValue ? (
-              <ShieldAlert size={24} style={{ color: 'var(--crm-danger)' }} />
-            ) : (
-              <AlertCircle size={24} style={{ color: 'var(--crm-warn)' }} />
-            )}
-            <div>
-              <h3 style={{ margin: 0, fontSize: 'var(--crm-text-lg)', fontWeight: 'bold' }}>
-                {isHighValue ? 'اعتماد المؤسس إلزامي (صفقة كبرى)' : 'المخرج الإلزامي للمرحلة مطلوب'}
-              </h3>
-              <p style={{ margin: 0, fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)' }}>
-                قواعد تشغيل 1Line OS — لا انتقال بدون مخرج موثّق
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--crm-muted)',
-              cursor: 'pointer',
-              padding: '4px'
-            }}
-          >
-            <X size={20} />
-          </button>
-        </div>
-
-        {/* Content */}
-        <form onSubmit={handleQuickSubmit}>
-          <div style={{ padding: '24px' }}>
-            <div style={{
-              backgroundColor: 'var(--crm-subtle)',
-              borderRadius: '12px',
-              padding: '16px',
-              border: '1px solid var(--crm-line)',
-              marginBottom: '16px'
-            }}>
-              <div style={{ fontSize: 'var(--crm-text-sm)', fontWeight: 'bold', marginBottom: '8px', color: 'var(--crm-warn)' }}>
-                ⚠️ سبب إيقاف الانتقال:
-              </div>
-              <p style={{ margin: 0, fontSize: 'var(--crm-text-sm)', lineHeight: 1.6 }}>
-                {blockerInfo.missingDeliverable}
-              </p>
-            </div>
-
-            {canQuickComplete && (
-              <div className="crm-sdm-form">
-                {key === 'site_visit_report' && (
-                  <label className="crm-sdm-field">
-                    <span>ملخص المعاينة ورأي العميل</span>
-                    <textarea
-                      rows={3}
-                      value={feedback}
-                      onChange={(e) => setFeedback(e.target.value)}
-                      placeholder="مثال: العميل عاين الوحدة وأعجب بالموقع وطلب التفاوض على السعر..."
-                      className="crm-sdm-input"
-                    />
-                  </label>
-                )}
-
-                {key === 'gate2_and_written_offer' && (
-                  <>
-                    <label className="crm-sdm-field">
-                      <span>قيمة عرض الشراء المكتوب (ج.م)</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        dir="ltr"
-                        value={offerAmount}
-                        onChange={(e) => setOfferAmount(e.target.value.replace(/[^0-9]/g, ''))}
-                        placeholder="2500000"
-                        className="crm-sdm-input"
-                      />
-                    </label>
-                    <label className="crm-sdm-check">
-                      <input type="checkbox" checked={gate2Checked} onChange={(e) => setGate2Checked(e.target.checked)} />
-                      <span>تم استيفاء بنود البوابة 2 (تأكيد السعر والتوفر ومذكرة العقار)</span>
-                    </label>
-                  </>
-                )}
-
-                {(key === 'gate3_and_executed_price' || key === 'seller_executed_price') && (
-                  <>
-                    <label className="crm-sdm-field">
-                      <span>السعر المنفذ النهائي (ج.م)</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        dir="ltr"
-                        value={executedPrice}
-                        onChange={(e) => setExecutedPrice(e.target.value.replace(/[^0-9]/g, ''))}
-                        placeholder="2400000"
-                        className="crm-sdm-input"
-                      />
-                    </label>
-                    {key === 'gate3_and_executed_price' && (
-                      <label className="crm-sdm-check">
-                        <input type="checkbox" checked={gate3Checked} onChange={(e) => setGate3Checked(e.target.checked)} />
-                        <span>تم توقيع العقد واستيفاء البوابة 3 القانونية</span>
-                      </label>
-                    )}
-                  </>
-                )}
-
-                {errorMsg && (
-                  <p className="crm-sdm-error">{errorMsg}</p>
-                )}
-              </div>
-            )}
-
-            <div style={{ fontSize: 'var(--crm-text-xs)', color: 'var(--crm-muted)', lineHeight: 1.5 }}>
-              <strong>تعليمات الدليل الرسمي:</strong> لضمان عدم ضياع الصفقات بين التأهيل والمعاينة، يفرض النظام استيفاء متطلبات كل مرحلة بدقة لإنشاء مهمة التسليم الآلية للقسم التالي.
-            </div>
-          </div>
-
-          {/* Footer Actions */}
-          <div style={{
-            padding: '16px 24px',
-            borderTop: '1px solid var(--crm-line)',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            gap: '12px',
-            backgroundColor: 'var(--crm-subtle)'
-          }}>
-            <button
-              type="button"
-              onClick={onClose}
-              className="crm-btn crm-btn-ghost"
-            >
-              إلغاء الأمر
-            </button>
-            {canQuickComplete ? (
-              <button type="submit" className="crm-btn crm-btn-primary crm-sdm-submit">
-                <CheckCircle2 size={16} />
-                <span>حفظ المخرج ونقل المرحلة</span>
-              </button>
-            ) : onOpenDeliverableAction && (
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenDeliverableAction(lead, key);
-                }}
-                className="crm-btn crm-btn-primary"
-                style={{
-                  background: isHighValue ? 'var(--crm-danger)' : 'var(--crm-accent)',
-                  color: 'var(--crm-on-dark)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}
-              >
-                <span>استكمال المخرج الآن</span>
-                <ArrowLeft size={16} />
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
-    </div>
+    <Modal
+      open
+      onClose={onClose}
+      title={TITLES[key] || 'ناقص خطوة قبل النقل'}
+      description={lead?.name}
+      footer={(
+        <>
+          <Button variant="secondary" onClick={onClose}>إلغاء</Button>
+          {canQuickComplete && <Button type="submit" form={formId}>احفظ وانقل المرحلة</Button>}
+          {canOpenFile && <Button icon={<FolderOpen size={18} aria-hidden="true" />} onClick={() => { onClose(); onOpenDeliverableAction(lead, key); }}>افتح ملف العميل</Button>}
+        </>
+      )}
+    >
+      <form id={formId} className="sdm" onSubmit={handleQuickSubmit} noValidate>
+        <p className={cx('sdm__why', isHighValue && 'is-high')}>
+          {isHighValue ? <ShieldAlert size={18} aria-hidden="true" /> : <AlertCircle size={18} aria-hidden="true" />}
+          <span>{blockerInfo.missingDeliverable}</span>
+        </p>
+        {canQuickComplete && key === 'site_visit_report' && (
+          <Textarea label="ملخص المعاينة ورأي العميل" rows={3} value={feedback} error={errorMsg} placeholder="مثال: عجبه الموقع، وطلب يتفاوض على السعر" onChange={(e) => edit(setFeedback, e.target.value)} />
+        )}
+        {canQuickComplete && key === 'gate2_and_written_offer' && (
+          <>
+            <Input label="قيمة عرض الشراء المكتوب (ج.م)" inputMode="numeric" dir="ltr" value={offerAmount} error={priceError} hint={inWords(offerAmount)} placeholder="2500000" onChange={(e) => edit(setOfferAmount, digits(e.target.value))} />
+            <Confirm checked={gate2Checked} onChange={(v) => edit(setGate2Checked, v)} error={checkError}>أكّدت السعر والتوفر ومذكرة العقار (البوابة 2)</Confirm>
+          </>
+        )}
+        {canQuickComplete && (key === 'gate3_and_executed_price' || key === 'seller_executed_price') && (
+          <>
+            <Input label="السعر المنفذ النهائي (ج.م)" inputMode="numeric" dir="ltr" value={executedPrice} error={priceError} hint={inWords(executedPrice)} placeholder="2400000" onChange={(e) => edit(setExecutedPrice, digits(e.target.value))} />
+            {key === 'gate3_and_executed_price' && <Confirm checked={gate3Checked} onChange={(v) => edit(setGate3Checked, v)} error={checkError}>العقد اتوقّع والبوابة 3 القانونية مستوفاة</Confirm>}
+          </>
+        )}
+      </form>
+    </Modal>
   );
 }
