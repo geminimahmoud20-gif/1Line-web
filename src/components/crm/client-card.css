@@ -21,16 +21,12 @@
   box-shadow: 0 1px 2px color-mix(in srgb, var(--ui-n900) 6%, transparent), 0 16px 30px -20px color-mix(in srgb, var(--ui-n900) 32%, transparent);
 }
 
-/* The pipeline's deal cards: crisp white cards, clean border, and accent edge only when overdue */
-.kb-card.is-overdue { --lead-accent: var(--ui-danger); }
+/* The pipeline's deal cards: crisp white cards, clean border. The red edge is kanban-decision.css's, for the few most urgent */
 .kb-card {
   border-radius: var(--ui-r-md);
   border: 1px solid var(--ui-line);
   background: var(--ui-surface);
   box-shadow: var(--ui-sh-1);
-}
-.kb-card.is-overdue {
-  border-inline-start: 3px solid var(--ui-danger);
 }
 .kb-card:hover {
   border-color: var(--ui-line-strong);

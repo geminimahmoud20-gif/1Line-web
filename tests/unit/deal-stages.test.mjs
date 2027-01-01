@@ -75,3 +75,15 @@ test('exported stage names import back to the same status', () => {
   assert.equal(mapLeadStatus('صفقة خسرانة'), 'lost');
   assert.equal(mapLeadStatus('inactive'), 'inactive');
 });
+
+test('every client is somewhere: what the sidebar counts as active is open on the board, whatever name the stage was stored under', async () => {
+  const { isOpenLead } = await import('../../src/utils/crmLeadViews.js');
+  const { bucketOfLead } = await import('../../src/utils/leadCounts.js');
+  const { boardColumnOf: column, BOARD_STAGE_IDS: columns } = await import('../../src/utils/dealStages.js');
+  for (const status of [undefined, '', 'new', 'contacted', 'site_visit', 'negotiating', 'closing', 'closed', 'lost', 'inactive', 'qualified', 'negotiation', 'proposal', 'something_else']) {
+    assert.ok(columns.includes(column(status)), String(status));
+    for (const isArchived of [false, true]) assert.equal(isOpenLead({ status, isArchived }), bucketOfLead({ status, isArchived }) === 'active', String(status));
+  }
+  assert.equal(column('qualified'), 'contacted');
+  assert.equal(column('something_else'), 'new');
+});

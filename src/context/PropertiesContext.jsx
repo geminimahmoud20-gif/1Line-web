@@ -930,7 +930,7 @@ export function PropertiesProvider({ children }) {
   useEffect(() => {
     if (!isFirebaseActive()) return undefined;
       const unsubLeads = subscribeToLeads((cloudLeads, meta) => {
-        if (meta?.error) { setLeadsError(meta.error); return; }
+        if (meta?.error) { setLeadsError(meta.error); if (leadsWindow > LEADS_PAGE) setLeadsHasMore(true); return; }
         if (meta?.signedOut) {
           // Signed out: drop every CRM lead from memory, keep only this device's own requests
           setLeadsError('');
@@ -962,7 +962,11 @@ export function PropertiesProvider({ children }) {
     return () => { if (unsubLeads) unsubLeads(); };
   }, [leadsWindow]);
 
-  const loadMoreLeads = useCallback(() => setLeadsWindow((w) => w + LEADS_PAGE), []);
+  /** One page more, or up to `to` clients at once (each step reads the whole window again, so one big step costs less) */
+  const loadMoreLeads = useCallback((to) => {
+    if (navigator.onLine !== false) setLeadsHasMore(null); // not known again until the server answers
+    setLeadsWindow((w) => Math.max(w + LEADS_PAGE, Number(to) || 0));
+  }, []);
 
   /** Keeps a client opened from outside the loaded list (a link, a task) in it, so its edits start from a real copy */
   const keepLead = useCallback((lead) => {
@@ -1054,7 +1058,8 @@ export function PropertiesProvider({ children }) {
     // When the lead entered each stage (the lead itself keeps only its current one)
     if (current && updatedFields.status) {
       const history = stageHistoryAfter(current, updatedFields.status, nowIso);
-      if (history) extra.stageHistory = history;
+      // Undo brings its own: the stage it takes back never happened
+      if (history && !(isUndo && updatedFields.stageHistory)) extra.stageHistory = history;
     }
     // When a deal is won, for this month's commission figures
     if (updatedFields.status === 'closed' && current?.status !== 'closed' && !updatedFields.closedAt && !isUndo) {
@@ -1089,7 +1094,8 @@ export function PropertiesProvider({ children }) {
       ...(activityLogs ? { activityLogs } : {}),
       version: nextVersion,
       updatedAt: nowIso,
-      lastActivityAt: nowIso
+      // Undo puts the old time back, so a client nobody touched does not look busy
+      lastActivityAt: isUndo && 'lastActivityAt' in updatedFields ? updatedFields.lastActivityAt : nowIso
     };
 
     // Optimistic update: the UI changes now and Firestore saves in the background.
@@ -1277,6 +1283,7 @@ export function PropertiesProvider({ children }) {
     leads,
     setLeads,
     leadsHasMore,
+    leadsWindow,
     leadsError,
     loadMoreLeads,
     searchAllLeads,

@@ -1,6 +1,7 @@
 // Pipeline decisions: which deals need a person today, why, and what to do next.
 // Pure helpers (no React), unit-tested in tests/unit/deal-signals.test.mjs.
-import { toMs, createdMs, stageSinceMs, isStalled, isNewOverdue } from './pipelineCards.js';
+import { toMs, createdMs, stageSinceMs, isStalled, isNewOverdue, daysLabel } from './pipelineCards.js';
+import { stageOf } from './dealStages.js';
 import { awaitingReplyMs, isAccountLead, isSellerLead } from './crmLeadViews.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -37,14 +38,15 @@ export const nextStepFor = (lead, status = lead?.status || 'new') => {
 };
 
 const REASONS = {
-  client_wrote: { tone: 'danger', label: 'بعت على واتساب ومستني رد', weight: 110 },
-  new_overdue: { tone: 'danger', label: 'محدش كلّمه +24 ساعة', weight: 100 },
-  follow_overdue: { tone: 'danger', label: 'متابعة فاتت', weight: 90 },
-  big_idle: { tone: 'danger', label: 'صفقة كبيرة من غير حركة', weight: 80 },
-  stalled: { tone: 'warn', label: 'راكدة في المرحلة', weight: 50 },
-  idle: { tone: 'warn', label: 'من غير تواصل', weight: 40 }
+  client_wrote: { tone: 'danger', label: 'بعت على واتساب ومستني رد', en: 'Wrote on WhatsApp, waiting for a reply', weight: 110 },
+  new_overdue: { tone: 'danger', label: 'محدش كلّمه', en: 'Nobody has called', weight: 100 },
+  follow_overdue: { tone: 'danger', label: 'متابعة فاتت', en: 'Follow-up missed', weight: 90 },
+  big_idle: { tone: 'danger', label: 'صفقة كبيرة من غير حركة', en: 'Large deal, no activity', weight: 80 },
+  stalled: { tone: 'warn', label: 'راكدة في المرحلة', en: 'Stuck in this stage', weight: 50 },
+  idle: { tone: 'warn', label: 'من غير تواصل', en: 'No contact', weight: 40 }
 };
 
+const daysSince = (ms, now) => (Number.isFinite(ms) ? Math.max(0, Math.floor((now - ms) / DAY)) : 0);
 const startOfDay = (ms) => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
 const lastTouchMs = (lead) => {
@@ -58,11 +60,11 @@ const lastTouchMs = (lead) => {
 
 /**
  * Why a deal needs attention now, or null. One reason per deal (the most urgent), with a score
- * to sort by: the reason first, the money second.
+ * to sort by: the reason first, then how many days it has waited, then the money.
  * @returns {{ id: string, tone: 'danger'|'warn', label: string, next: string, score: number, days?: number } | null}
  */
 export function attentionOf(lead, { now = Date.now(), value = 0 } = {}) {
-  const status = lead?.status || 'new';
+  const status = stageOf(lead?.status);
   if (!NEXT_STEP[status]) return null; // won, lost, inactive: nothing to decide
   let id = null;
   let days;
@@ -71,19 +73,24 @@ export function attentionOf(lead, { now = Date.now(), value = 0 } = {}) {
   const idleDays = Number.isFinite(touched) ? Math.floor((now - touched) / DAY) : 0;
 
   let customLabel = null;
+  let customEn = '';
   let customWeight = null;
 
   if (isNewOverdue(lead, now)) {
     id = 'new_overdue';
+    days = daysSince(createdMs(lead), now);
     if (value >= 10_000_000) {
-      customLabel = 'صفقة VIP كبرى (+10م)';
+      customLabel = 'صفقة فوق 10 مليون محدش كلّمها';
+      customEn = 'Over 10M, nobody has called';
       customWeight = 125;
     } else if (value >= BIG_DEAL) {
-      customLabel = 'صفقة كبرى (+5م)';
+      customLabel = 'صفقة فوق 5 مليون محدش كلّمها';
+      customEn = 'Over 5M, nobody has called';
       customWeight = 115;
     }
   } else if (awaitingReplyMs(lead, now)) {
     id = 'client_wrote';
+    days = Math.floor(awaitingReplyMs(lead, now) / DAY);
   } else if (Number.isFinite(follow) && follow < startOfDay(now)) {
     id = 'follow_overdue';
     days = Math.max(1, Math.round((startOfDay(now) - startOfDay(follow)) / DAY));
@@ -92,6 +99,7 @@ export function attentionOf(lead, { now = Date.now(), value = 0 } = {}) {
     days = idleDays;
   } else if (isStalled(lead, now)) {
     id = 'stalled';
+    days = daysSince(stageSinceMs(lead), now);
   } else if (idleDays >= IDLE_DAYS) {
     id = 'idle';
     days = idleDays;
@@ -101,10 +109,13 @@ export function attentionOf(lead, { now = Date.now(), value = 0 } = {}) {
   const r = REASONS[id];
   const label = customLabel || r.label;
   const weight = customWeight !== null ? customWeight : r.weight;
-  // Money breaks ties inside one reason: up to +9 for 10M and above
+  // Inside one reason the longest wait comes first; money (up to 9, for 10M and above) only breaks a tie in days
   const money = Math.min(9, Math.floor((Number(value) || 0) / 1_000_000 * 0.9));
-  return { id, tone: r.tone, label, next: nextStepFor(lead, status), score: weight + money, ...(days ? { days } : {}) };
+  return { id, tone: r.tone, label, en: customEn || r.en, next: nextStepFor(lead, status), score: weight * 100_000 + Math.min(9_999, days || 0) * 10 + money, ...(days ? { days } : {}) };
 }
+
+/** «محدش كلّمه من 12 يوم» */
+export const signalText = (signal, isAr = true) => (signal ? `${isAr ? signal.label : signal.en}${signal.days ? ` ${daysLabel(signal.days * DAY, isAr)}` : ''}` : '');
 
 /** Deals that need attention, most urgent first: [{ lead, value, signal }] */
 export function decisionList(leads, { now = Date.now(), worth = () => 0, limit = 5 } = {}) {

@@ -7,7 +7,8 @@
 //  2.5% for an owner (seller), 1.5% for a buyer. A client who only opened an account counts as a buyer.
 //  On top of it the legal review fee (500 EGP per million) from the same side; gross = both.
 // =============================================================
-import { parseMoney, isSellerLead } from './crmLeadViews.js';
+import { parseMoney, isSellerLead, leadBudget } from './crmLeadViews.js';
+import { stageOf } from './dealStages.js';
 import { BUYER_COMMISSION_PCT, SELLER_COMMISSION_PCT, LEGAL_FEE_PER_MILLION, legalFee } from './commissionRates.js';
 
 export { BUYER_COMMISSION_PCT, SELLER_COMMISSION_PCT, LEGAL_FEE_PER_MILLION, legalFee };
@@ -28,6 +29,9 @@ export const dealValue = (l) => (l?.status === 'closed' ? parseMoney(l?.executed
   || parseMoney(l?.details?.expectedPrice)
   || parseMoney(l?.propertyPrice);
 
+/** What the board shows and adds up: the value the commission is worked out on, or the price an owner wrote elsewhere */
+export const boardValue = (l) => dealValue(l) || leadBudget(l) || parseMoney(l?.expectedPrice) || parseMoney(l?.details?.propertyPrice) || Number(l?.estimatedAvg) || 0;
+
 export const commissionPct = (l, fallback = defaultPctFor(l)) => {
   const own = Number(l?.commissionPct);
   return own > 0 && own <= 20 ? own : fallback;
@@ -40,7 +44,7 @@ export function leadCommission(l, fallback = defaultPctFor(l)) {
   const commission = Math.round(value * (pct / 100));
   const legal = legalFee(value);
   const gross = commission;
-  const probability = STAGE_PROBABILITY[l?.status || 'new'] ?? 0;
+  const probability = STAGE_PROBABILITY[stageOf(l?.status)] ?? 0;
   return { value, pct, commission, legal, gross, probability, weighted: Math.round(commission * probability) };
 }
 

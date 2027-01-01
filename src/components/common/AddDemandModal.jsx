@@ -11,7 +11,7 @@ import { SUPPORTED_COUNTRIES } from '../../utils/phoneCountries';
 import { getAreas } from '../../utils/areasData';
 import { groupedAreas, shortAreaName, mainAreaOf } from '../../utils/areaLookup';
 import { checkFormSpamProtection } from '../../utils/securityShield';
-import { arabicNameProblem } from '../../utils/contactValidation';
+import { arabicNameProblem, toFullPhone } from '../../utils/contactValidation';
 import { matchAnswersFromManualIntake, rankUnits } from '../../utils/buyerMatch';
 import { validateInstallmentPlan, validateCashBudget } from '../../utils/buyerRequest';
 import { thumbUrl } from '../../utils/imageThumbs';
@@ -346,8 +346,8 @@ export default function AddDemandModal({
 
     setIsSubmitting(true);
 
-    const fullPhone = `${phoneCountry}${formData.phone.replace(/^0+/, '')}`;
-    const fullWhatsapp = (!whatsappSameAsPhone && formData.whatsapp) ? `${whatsappCountry}${formData.whatsapp.replace(/^0+/, '')}` : fullPhone;
+    const fullPhone = toFullPhone(formData.phone, phoneCountry) || `${phoneCountry}${formData.phone.replace(/^0+/, '')}`;
+    const fullWhatsapp = (!whatsappSameAsPhone && formData.whatsapp) ? (toFullPhone(formData.whatsapp, whatsappCountry) || `${whatsappCountry}${formData.whatsapp.replace(/^0+/, '')}`) : fullPhone;
 
     const allAreas = getAreas().filter((a) => a.id !== 'all');
     const areaObj = allAreas.find((a) => a.id === formData.area) || { name_ar: formData.area, name_en: formData.area };

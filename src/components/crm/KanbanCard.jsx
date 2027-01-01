@@ -1,6 +1,6 @@
 import {
   Calendar, Car, Clock, Edit3, Trash2, ChevronRight, ChevronLeft,
-  AlertTriangle, FolderOpen, MoreHorizontal, ShieldAlert, Hourglass,
+  AlertTriangle, FolderOpen, MoreHorizontal, Hourglass,
   CopyPlus, FileText, Flame, Phone, MessageSquare, Archive, Banknote
 } from 'lucide-react';
 import PhoneText from './PhoneText';
@@ -9,10 +9,16 @@ import { clientRoleOf } from '../../utils/clientRole';
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import { isAccountLead } from '../../utils/crmLeadViews';
 import { STALE_DAYS, shortMoney } from '../../utils/pipelineCards';
-import { BIG_DEAL } from '../../utils/dealSignals';
+import { BIG_DEAL, signalText } from '../../utils/dealSignals';
 import { leadCommission } from '../../utils/commission';
 
 const PROGRESS_COUNT = PROGRESS_STAGE_IDS.length;
+
+/** «23 نوفمبر»: the day first and the month by name, so it can't be read backwards */
+const dayMonth = (value, isAr) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? String(value || '') : d.toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
+};
 
 const leadInitials = (name) => {
   const clean = String(name || '').trim();
@@ -37,10 +43,12 @@ export default function KanbanCard({
   stalled,
   signal,
   isOverdue,
+  isUrgent,
   isPropRejected,
   situation,
   sameNumber,
   ownerName,
+  noOwner,
   isDragging,
   onDragStart,
   onDragEnd,
@@ -69,8 +77,8 @@ export default function KanbanCard({
   const pulse = signal && (!situation || signal.id !== 'new_overdue')
     ? {
         tone: signal.tone,
-        text: `${signal.label}${signal.days ? (isAr ? ` · ${signal.days}ي` : ` · ${signal.days}d`) : ''}`,
-        hint: `${signal.label} — ${signal.next}`,
+        text: signalText(signal, isAr),
+        hint: `${signalText(signal, isAr)} — ${signal.next}`,
         isAlert: true
       }
     : situation
@@ -93,7 +101,7 @@ export default function KanbanCard({
         else onOpenEditLead?.(lead);
       }}
       data-stage={stage.id}
-      className={`kb-card animate-fadeIn ${isDragging ? 'is-dragging' : ''} ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}`}
+      className={`kb-card animate-fadeIn ${isDragging ? 'is-dragging' : ''} ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}${isUrgent ? ' is-urgent' : ''}`}
       aria-label={`${leadName} — ${isAr ? stage.title_ar : stage.title_en}`}
     >
       {/* Top Row: Avatar + Name/Subtitle on start, Menu on end */}
@@ -209,12 +217,12 @@ export default function KanbanCard({
         {lead.siteVisit ? (
           <span className="kb-card-date-chip" title={`${lead.siteVisit.visitDate} (${lead.siteVisit.visitTime})`}>
             <Car size={11} aria-hidden="true" />
-            <span>{lead.siteVisit.visitDate}</span>
+            <span>{isAr ? 'معاينة' : 'Viewing'} <bdi>{dayMonth(lead.siteVisit.visitDate, isAr)}</bdi></span>
           </span>
         ) : lead.nextFollowUpAt ? (
           <span className="kb-card-date-chip" title={new Date(lead.nextFollowUpAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US')}>
             <Calendar size={11} aria-hidden="true" />
-            <span>{new Date(lead.nextFollowUpAt).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-US', { month: 'numeric', day: 'numeric' })}</span>
+            <span>{isAr ? 'متابعة' : 'Follow up'} <bdi>{dayMonth(lead.nextFollowUpAt, isAr)}</bdi></span>
           </span>
         ) : null}
       </div>
@@ -239,10 +247,9 @@ export default function KanbanCard({
             {lead.temperature === 'hot' ? (isAr ? 'ساخن' : 'Hot') : (isAr ? 'دافئ' : 'Warm')}
           </span>
         )}
-        {budget >= BIG_DEAL && (
+        {budget >= BIG_DEAL && !signal?.label.includes('صفقة') && (
           <span className="kb-high-value-pill" title={isAr ? 'صفقة كبرى (≥ 5 مليون ج)' : 'High value (5M+)'}>
-            <ShieldAlert size={10} aria-hidden="true" />
-            {isAr ? '+5م' : '5M+'}
+            {isAr ? 'صفقة كبيرة' : 'Large deal'}
           </span>
         )}
         {isPropRejected && (
@@ -257,6 +264,7 @@ export default function KanbanCard({
           </span>
         )}
         {ownerName && <span className="kb-owner">{ownerName}</span>}
+        {noOwner && <span className="kb-owner is-none">{isAr ? 'من غير مسؤول' : 'No owner'}</span>}
         {inStage && !signal && (
           <span className={`kb-time${stalled ? ' is-stalled' : ''}`} title={STALE_DAYS[stage.id] ? `${inStage} / ${STALE_DAYS[stage.id]}d` : inStage}>
             <Clock size={10} aria-hidden="true" />

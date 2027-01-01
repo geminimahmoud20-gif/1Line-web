@@ -53,7 +53,7 @@ import useTeamMembers from '../../hooks/useTeamMembers';
 import AccountBadge from './AccountBadge';
 import usePlatformAccounts from '../../hooks/usePlatformAccounts';
 import { accountStatus } from '../../utils/platformAccounts';
-import { attentionOf, nextStepFor as stepFor } from '../../utils/dealSignals';
+import { attentionOf, signalText, nextStepFor as stepFor } from '../../utils/dealSignals';
 import { clientRoleOf, missingFor } from '../../utils/clientRole';
 import { clientMessages } from '../../utils/clientMessage';
 import { stageSinceMs, toMs, daysLabel, shortMoney } from '../../utils/pipelineCards';
@@ -784,7 +784,7 @@ export default function LeadQuickDrawer({
               {nextLine && <span className="crm-ld__decide-icon" aria-hidden="true">{signal ? <AlertTriangle size={18} /> : <CircleCheckBig size={18} />}</span>}
               <div className="crm-ld__decide-text">
                 {nextLine && <strong>{isAr ? 'الخطوة الجاية: ' : 'Next: '}{nextLine}</strong>}
-                <small>{[nextLine && (signal ? `${signal.label}${signal.days ? (isAr ? ` ${signal.days} يوم` : ` ${signal.days}d`) : ''}` : (isAr ? 'ماشي في معاده' : 'On track')), ...facts].filter(Boolean).join(' · ')}</small>
+                <small>{[nextLine && (signal ? signalText(signal, isAr) : (isAr ? 'ماشي في معاده' : 'On track')), ...facts].filter(Boolean).join(' · ')}</small>
             {accountOnly && onUpdateLead && (
               <div className="crm-ld__classify" role="group" aria-label={isAr ? 'حدّد نوع العميل' : 'Set the client type'}>
                 <span>{isAr ? 'عايز إيه؟' : 'Wants to:'}</span>

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Ban, Copy, CopyPlus, Plane, AlertTriangle } from 'lucide-react';
 import { Avatar, Badge, Skeleton } from '../ui';
 import { cx } from '../ui/cx';
@@ -8,7 +9,7 @@ import PhoneText from './PhoneText';
 import { Highlight, NextStep, OwnerPick, Pick, ReplyBadge, STAGES, StagePick, StageTrack, TEMPERATURES, VisitBadge, WaitBadge, leadFacts, waitText } from './leadCells';
 import { useAuth } from '../../context/AuthContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { addTask } from '../../firebaseLazy';
+import { addTask, removeTask } from '../../firebaseLazy';
 import { handoffToCrmTask, validateStageTransition } from '../../services/stateMachineEngine';
 import { assigneeValue, assignmentUpdates, personFor } from '../../utils/assignees';
 import { auditPhoneCopy } from '../../utils/contactAudit';
@@ -19,6 +20,7 @@ import { LEAD_SCORE_HIGH, getLeadVisitDate, isOverdue, isSellerLead, isViewingLe
 import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { leadSituation } from '../../utils/leadSituation';
 import { guardStage, lastOutcomeLabel, outcomesOf } from '../../utils/stageGate';
+import { saveStageMove } from '../../utils/stageMove';
 import { generatePlaybookTasksForStage } from '../../utils/tasks';
 import './stage-colors.css';
 import './leads-table.css';
@@ -37,6 +39,8 @@ export default function LeadsTable({
   const L = (ar, en) => (isAr ? ar : en);
   const cards = useMediaQuery('(max-width: 1023px)');
   const { currentUser } = useAuth();
+  const latestRows = useRef(rows);
+  useEffect(() => { latestRows.current = rows; }, [rows]);
 
   const setTemperature = (lead, next) => {
     if (!canEdit || !onUpdateLead || next === (lead.temperature || '')) return;
@@ -46,7 +50,6 @@ export default function LeadsTable({
   };
 
   const setStage = async (l, next) => {
-    const prev = l.status || 'new';
     if (!guardStage(l, { status: next, ...(next === 'lost' ? { lostReason: 'pending' } : {}) }, { role: activeRole, toast: triggerToast })) return;
     if (next === 'lost') { onLost(l); return; }
     const check = validateStageTransition(l, next, { userRole: activeRole, isFounderApproved: l.isFounderApproved || activeRole === 'super_admin' });
@@ -64,12 +67,16 @@ export default function LeadsTable({
       lastActivityAt: at
     };
     if (check.nextTask) updates.latestHandoffTask = check.nextTask;
-    if ((await onUpdateLead(l.id, updates, l.version)) === false) return;
-    // The stage's tasks, once the move is saved
-    [handoffToCrmTask(check.nextTask, l, currentUser), ...generatePlaybookTasksForStage(l, next, currentUser)].forEach((t) => { if (t) addTask(t).catch(() => {}); });
+    const saved = await saveStageMove({
+      lead: l, updates, onUpdateLead, addTask, removeTask, latest: (id) => latestRows.current.find((r) => r.id === id),
+      tasks: [handoffToCrmTask(check.nextTask, l, currentUser), ...generatePlaybookTasksForStage(l, next, currentUser)]
+    });
+    if (!saved) return;
     const name = STAGES.find((s) => s.value === next)?.[isAr ? 'ar' : 'en'] || next;
     triggerToast?.(L(`تم تغيير مرحلة (${l.name || 'العميل'}) إلى: ${name}`, `Status changed to ${name}`), 'info', {
-      onUndo: () => onUpdateLead(l.id, { status: prev, _undo: true, statusUpdatedAt: nowIso(), lastActivityAt: nowIso() }, (l.version || 0) + 1),
+      onUndo: async () => {
+        if (await saved.undo() === 'moved') triggerToast?.(isAr ? 'العميل اتنقل تاني بعد الخطوة دي. ارجع في آخر نقلة بس.' : 'The client has moved again since. Only the latest move can be undone.', 'error');
+      },
       undoLabel: L('تراجع', 'Undo'),
       duration: 6000
     });

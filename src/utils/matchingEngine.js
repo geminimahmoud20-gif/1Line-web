@@ -9,6 +9,7 @@ import { liveListings } from './marketStats.js';
 import { matchUnit, hardFit } from './buyerMatch.js';
 import { requestOf, missingInRequest } from './buyerRequest.js';
 import { paymentTerms, planSummary } from './paymentTerms.js';
+import { egyptMobile } from './egyptMobile.js';
 import { trackedListingUrl } from './linkTracking.js';
 
 /**
@@ -16,6 +17,8 @@ import { trackedListingUrl } from './linkTracking.js';
  */
 export function formatWhatsAppPhone(phone) {
   if (!phone) return '';
+  const local = egyptMobile(phone);
+  if (local) return `2${local}`;
   let cleaned = phone.replace(/[^0-9]/g, '');
   if (cleaned.startsWith('01')) {
     cleaned = '2' + cleaned;

@@ -17,7 +17,7 @@ import { getAreas } from '../utils/areasData';
 import { getWhatsAppUrl } from '../utils/founderCmsData';
 import { checkFormSpamProtection } from '../utils/securityShield';
 import AreaOptions from './common/AreaOptions';
-import { arabicNameProblem, phoneProblem } from '../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, toFullPhone } from '../utils/contactValidation';
 
 export const SpecialRequests = ({
   lang = 'ar',
@@ -122,8 +122,8 @@ export const SpecialRequests = ({
 
     setSubmitting(true);
 
-    const fullPhone = `${phoneCountry}${form.phone.trim()}`;
-    const fullWhatsapp = `${whatsappCountry}${form.whatsapp.trim()}`;
+    const fullPhone = toFullPhone(form.phone, phoneCountry) || `${phoneCountry}${form.phone.trim()}`;
+    const fullWhatsapp = toFullPhone(form.whatsapp, whatsappCountry) || `${whatsappCountry}${form.whatsapp.trim()}`;
     const refCode = `REQ-${Math.floor(100000 + Math.random() * 900000)}`;
 
     const payload = {

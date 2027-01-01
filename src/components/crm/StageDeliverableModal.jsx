@@ -37,12 +37,12 @@ export default function StageDeliverableModal({
         setErrorMsg('اكتب ملخص نتيجة المعاينة أو رأي العميل.');
         return;
       }
+      onClose(); // before: completing this one may open the next requirement
       onCompleteDeliverable(lead, key, {
         siteVisitReport: { date: nowIso.slice(0, 10), clientFeedback: feedback.trim(), completed: true },
         siteVisit: { ...(lead?.siteVisit || {}), completed: true, completedAt: nowIso },
         _logAction: `تقرير معاينة: ${feedback.trim()}`
       });
-      onClose();
       return;
     }
     if (key === 'gate2_and_written_offer') {
@@ -55,12 +55,12 @@ export default function StageDeliverableModal({
         setErrorMsg('يرجى تأكيد استيفاء بنود البوابة 2 (تأكيد السعر والتوفر ومذكرة العقار).');
         return;
       }
+      onClose();
       onCompleteDeliverable(lead, key, {
         gate2Passed: true,
         writtenOffer: { amount, date: nowIso.slice(0, 10) },
         _logAction: `عرض شراء مكتوب (${amount.toLocaleString('en-US')} ج.م) + اعتماد البوابة 2`
       });
-      onClose();
       return;
     }
     if (key === 'gate3_and_executed_price') {
@@ -73,6 +73,7 @@ export default function StageDeliverableModal({
         setErrorMsg('يرجى تأكيد استيفاء البوابة 3 القانونية وتوقيع العقد.');
         return;
       }
+      onClose();
       onCompleteDeliverable(lead, key, {
         gate2Passed: true,
         writtenOffer: lead?.writtenOffer || { amount: price, date: nowIso.slice(0, 10) },
@@ -80,7 +81,6 @@ export default function StageDeliverableModal({
         executedPrice: price,
         _logAction: `توقيع العقد والبوابة 3 · السعر المنفذ ${price.toLocaleString('en-US')} ج.م`
       });
-      onClose();
       return;
     }
     if (key === 'seller_executed_price') {
@@ -89,11 +89,11 @@ export default function StageDeliverableModal({
         setErrorMsg('أدخل السعر المنفذ النهائي للبيع.');
         return;
       }
+      onClose();
       onCompleteDeliverable(lead, key, {
         executedPrice: price,
         _logAction: `تسجيل السعر المنفذ للبيع: ${price.toLocaleString('en-US')} ج.م`
       });
-      onClose();
     }
   };
 
