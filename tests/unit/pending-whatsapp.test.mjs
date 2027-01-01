@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { firstContactPatch } from '../../src/utils/crmLeadViews.js';
 import { MAX_AGE, clearPendingWhatsApp, dueWhatsAppTask, markWhatsAppOpened, readPendingWhatsApp, sentPatch, takePendingChat } from '../../src/utils/pendingWhatsApp.js';
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
@@ -61,6 +62,21 @@ test('a viewing given a new time before the answer keeps it', () => {
   const moved = sentPatch(entry, { ...lead, siteVisit: { ...sv, visitTime: '17:00' } }, {}, NOW + 9);
   assert.equal('siteVisit' in moved, false);
   assert.match(moved.activityLogs[0].action, /معاينة 2026-12-03/);
+  // The message quoted an hour the booking had already left when it was opened
+  const late = { ...lead, siteVisit: { ...sv, visitTime: '17:00' } };
+  const stale = sentPatch(opened(late, { viewing: { day: '2026-12-03', time: '11:00' }, step: 'sent' }), late, {}, NOW + 9);
+  assert.equal('siteVisit' in stale, false);
+  assert.equal(stale.lastContactedAt, iso(NOW));
+});
+
+test('the first message to a new client, or to one waiting for an answer, counts as the reply to them', () => {
+  const fresh = { id: 1, status: 'new', createdAt: iso(NOW - 9e5) };
+  const waiting = { id: 1, lastContactedAt: iso(NOW - 9e8), lastInboundAt: iso(NOW - 9e5) };
+  for (const lead of [fresh, waiting]) {
+    const p = sentPatch(opened(lead, {}), lead, {}, NOW + 60_000);
+    for (const field of Object.keys(firstContactPatch(lead, iso(NOW)) || { lastContactedAt: 1 })) assert.ok(p[field], field);
+    assert.equal(p.lastContactedAt, iso(NOW));
+  }
 });
 
 test('only an open WhatsApp task that is due is closed', () => {

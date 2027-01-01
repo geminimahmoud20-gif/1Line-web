@@ -79,8 +79,11 @@ export function sentPatch(entry, lead, me = {}, now = Date.now()) {
   const contact = entry.contact === false ? {} : { lastContactedAt: toMs(lead.lastContactedAt) > entry.at ? lead.lastContactedAt : opened };
   const closed = entry.task ? `اتقفلت مهمة: ${entry.task.title}` : '';
   const v = entry.viewing;
-  // A viewing moved, confirmed or ended since keeps its own record: only the message is logged
-  if (v && slotOf(lead.siteVisit) === v.slot) {
+  // A viewing moved, confirmed or ended since, or booked for another hour than the message said, keeps its own
+  // record: only the message is logged
+  const booked = lead.siteVisit || {};
+  const otherHour = booked.visitDate === v?.day && Boolean(booked.visitTime && v.time) && booked.visitTime !== v.time;
+  if (v && !otherHour && slotOf(lead.siteVisit) === v.slot) {
     return { ...viewingPatch({ ...v, lead, task: v.taskId ? { id: v.taskId } : null }, entry.step, me, { now }), ...contact };
   }
   const base = { ...contact, ...(entry.stamp ? { [entry.stamp]: opened } : {}), lastActivityAt: at };
