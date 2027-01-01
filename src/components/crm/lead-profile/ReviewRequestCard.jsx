@@ -1,4 +1,5 @@
 import { Star, Send } from 'lucide-react';
+import { markWhatsAppOpened } from '../../../utils/pendingWhatsApp';
 import { reviewRequestMessage, reviewRequestedAt } from '../../../utils/reviewRequest';
 
 const dayText = (iso, isAr) => {
@@ -11,8 +12,8 @@ export default function ReviewRequestCard({ lead, egWhatsapp, googleUrl, isAr, o
   const L = (ar, en) => (isAr ? ar : en);
   const asked = reviewRequestedAt(lead);
   const send = () => {
-    // The first ask is logged on the client (who asked, when) so nobody asks the same person twice
-    if (!asked && onUpdateLead) onUpdateLead(lead.id, { reviewRequestedAt: new Date().toISOString(), _logAction: 'طلب مراجعة Google من العميل' });
+    // The first ask that was really sent is logged on the client, so nobody asks the same person twice
+    if (!asked && onUpdateLead) markWhatsAppOpened(lead, { what: L('طلب المراجعة', 'the review request'), contact: false, stamp: 'reviewRequestedAt', logs: ['طلب مراجعة Google من العميل'] });
   };
   return (
     <section className="crm-ld__block" aria-labelledby="crm-ld-review">

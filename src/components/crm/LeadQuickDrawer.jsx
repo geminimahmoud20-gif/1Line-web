@@ -25,6 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
 import NextStepSheet from './NextStepSheet';
+import { WHATSAPP_SENT, dueWhatsAppTask, markWhatsAppOpened, takePendingChat } from '../../utils/pendingWhatsApp';
 import { completion, dayKeyFrom, dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
 import useAreas from '../../hooks/useAreas';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
@@ -219,6 +220,14 @@ export default function LeadQuickDrawer({
     setBookingOpen(false);
     setLostOpen(false);
   }, [leadIdKey]);
+
+  // «أيوه، اتبعتت» for this client: what they said and the next step come after it
+  useEffect(() => {
+    const onSent = (e) => { if (leadIdKey && String(e.detail?.id) === String(leadIdKey)) setNextStepConfig({ channel: 'whatsapp' }); };
+    window.addEventListener(WHATSAPP_SENT, onSent);
+    return () => window.removeEventListener(WHATSAPP_SENT, onSent);
+  }, [leadIdKey]);
+
   if (!lead) return null;
 
   // Next / Prev lead navigation index
@@ -344,8 +353,15 @@ export default function LeadQuickDrawer({
     return null;
   };
 
+  // The person has just logged the WhatsApp contact here themselves: it is not asked about again, and its task is done
+  const settleChat = () => {
+    const chat = takePendingChat(lead.id);
+    if (chat?.task) updateTask(chat.task.id, completion({ uid: currentUser?.uid, name: userDisplayName(currentUser) }));
+  };
+
   const handleUnifiedSave = (meta = {}, task = null) => {
     const { newStage, note, channel } = meta;
+    if (channel === 'whatsapp') settleChat();
     const nowIso = new Date().toISOString();
     const channelLabels = {
       whatsapp: isAr ? 'واتساب' : 'WhatsApp',
@@ -441,27 +457,25 @@ export default function LeadQuickDrawer({
 
   // firstContactPatch only sets lastContactedAt on the first tap (or to stop the "waiting for reply" clock);
   // every tap still belongs in the client's history, so a plain lastActivityAt bump logs it when that patch is null.
-  // All the app actually knows is that it opened WhatsApp/the dialer, not what got said, so an open task of the
+  // All the app actually knows is that it opened the dialer, not what got said, so an open task of the
   // same kind due today or earlier is closed on that honest wording rather than a guessed outcome.
-  const markContacted = (channel) => {
+  const markContacted = (channel, { next = false } = {}) => {
     tapped.current = { lead: String(lead.id), via: channel, at: Date.now() };
     auditContactUse(lead, channel);
     if (!onUpdateLead) return;
-    const at = new Date().toISOString();
     const today = dayKeyFrom();
+    // A WhatsApp chat counts once the person says the message went out (WhatsAppSentPrompt)
+    if (channel === 'whatsapp') { markWhatsAppOpened(lead, { task: dueWhatsAppTask(tasks, lead.id, today), next }); return; }
+    const at = new Date().toISOString();
     const dueTask = tasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === channel && String(t.dueAt || '').slice(0, 10) <= today);
     const patch = firstContactPatch(lead, at) || { lastActivityAt: at };
-    const label = channel === 'whatsapp' ? 'تواصل بالواتساب' : 'اتصال بالعميل';
+    const label = 'اتصال بالعميل';
     onUpdateLead(lead.id, { ...patch, _logAction: dueTask ? `${label} — اتقفلت مهمة: ${dueTask.title}` : label }, lead.version);
     if (dueTask) updateTask(dueTask.id, completion({ uid: currentUser?.uid, name: userDisplayName(currentUser) }));
   };
 
   const handleWhatsAppClick = () => {
-    markContacted('whatsapp');
-    setNextStepConfig({
-      channel: 'whatsapp',
-      targetStage: nextStageFor(lead.status)
-    });
+    markContacted('whatsapp', { next: true });
   };
 
   const handleCallClick = () => {
@@ -488,6 +502,7 @@ export default function LeadQuickDrawer({
       return;
     }
     const patch = outcomeSave(lead, entry, { lose: extra.lose });
+    if (via === 'whatsapp') settleChat();
     const label = outcomeById(outcomeId)?.ar || outcomeId;
     if (outcomeId === 'viewing_done') {
       // The booked viewing is this one: off the calendar's «ميعادها فات» list, and its reminder is closed
@@ -956,6 +971,7 @@ export default function LeadQuickDrawer({
               onReply={handleWhatsAppClick}
               onReplied={() => {
                 const at = new Date().toISOString();
+                settleChat();
                 onUpdateLead?.(lead.id, { lastContactedAt: at, lastActivityAt: at, _logAction: isAr ? 'رد على العميل في واتساب' : 'Replied on WhatsApp' }, lead.version);
               }}
             />

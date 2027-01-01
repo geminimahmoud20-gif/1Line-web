@@ -24,7 +24,7 @@ import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } 
 import { addTask, removeTask } from '../../firebaseLazy';
 import { isManagerRole, outcomeEntry, outcomesSinceEntry } from '../../utils/stageGate';
 import { moveBlock, outcomeChoices, outcomeFields, saveStageMove, OUTCOME_OF_DELIVERABLE } from '../../utils/stageMove';
-import { markWhatsAppOpened } from '../../utils/pendingWhatsApp';
+import { dueWhatsAppTask, markWhatsAppOpened } from '../../utils/pendingWhatsApp';
 import { boardValue, STAGE_PROBABILITY } from '../../utils/commission';
 import { useTasks } from '../../hooks/useTasks';
 import { userDisplayName } from '../../utils/assignees';
@@ -713,10 +713,7 @@ export default function KanbanPipeline({
     auditContactUse(lead, 'whatsapp');
     // Opening WhatsApp is not a contact yet: «بعتّ الرسالة؟» asks on the way back (WhatsAppSentPrompt), and only
     // «أيوه» records it and closes the WhatsApp task that was due
-    if (onUpdateLead) {
-      const today = dayKeyFrom();
-      markWhatsAppOpened(lead, allTasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === 'whatsapp' && String(t.dueAt || '').slice(0, 10) <= today));
-    }
+    if (onUpdateLead) markWhatsAppOpened(lead, { task: dueWhatsAppTask(allTasks, lead.id, dayKeyFrom()) });
     // An owner gets an owner's message for his stage (valuation, exclusive contract…); a buyer gets a
     // buyer's message for his own stage (shortlist, viewing, negotiation…), not one flat request wording
     const text = clientMessageFor(lead, { agentName: userDisplayName(currentUser) }).msg;

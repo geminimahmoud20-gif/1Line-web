@@ -14,6 +14,7 @@ import { Section, Kpi, BarList, DayColumns, LevelBadge } from './analytics/Analy
 import { card } from './analytics/analyticsStyles';
 import { isInternalBrowser, setInternalBrowser } from '../../utils/analytics';
 import ReportControls from './ReportControls';
+import { Table } from '../ui';
 import './performance-report.css';
 
 const DEVICE_LABELS = { mobile: ['موبايل', 'Mobile'], tablet: ['تابلت', 'Tablet'], desktop: ['كمبيوتر', 'Desktop'] };
@@ -257,32 +258,19 @@ export default function VisitorIntelligencePanel({ properties = [], leads = [], 
         {state.props.length === 0 ? (
           <p style={{ margin: 0, color: 'var(--crm-faint)', fontSize: 'var(--crm-text-sm)' }}>{isAr ? 'لسه مفيش مشاهدات مسجلة.' : 'No views recorded yet.'}</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table className="crm-table" style={{ width: '100%', fontSize: 'var(--crm-text-sm)' }}>
-              <thead>
-                <tr>
-                  <th>{isAr ? 'العقار' : 'Listing'}</th>
-                  <th>{isAr ? 'مشاهدات' : 'Views'}</th>
-                  <th>{isAr ? 'متوسط القراءة' : 'Avg read'}</th>
-                  <th>{isAr ? 'مفضلة / مقارنة' : 'Saved / compared'}</th>
-                  <th>{isAr ? 'تواصل' : 'Contacts'}</th>
-                  <th>{isAr ? 'نسبة التواصل' : 'Contact rate'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {state.props.map((p) => (
-                  <tr key={p.id}>
-                    <td data-label={isAr ? 'العقار' : 'Listing'} style={{ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{propertyName(p.id)}</td>
-                    <td data-label={isAr ? 'مشاهدات' : 'Views'}>{n(p.views)}</td>
-                    <td data-label={isAr ? 'متوسط القراءة' : 'Avg read'}>{p.engagedViews ? formatSeconds((p.engagedSeconds || 0) / p.engagedViews, isAr) : '—'}</td>
-                    <td data-label={isAr ? 'مفضلة / مقارنة' : 'Saved / compared'}>{n(p.favorites)} / {n(p.compares)}</td>
-                    <td data-label={isAr ? 'تواصل' : 'Contacts'}>{n(p.contacts)}</td>
-                    <td data-label={isAr ? 'نسبة التواصل' : 'Contact rate'}>{p.views ? `${Math.round(((p.contacts || 0) / p.views) * 1000) / 10}%` : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <Table
+            rows={state.props}
+            caption={isAr ? 'أكتر العقارات جذباً' : 'Most engaging listings'}
+            columns={[
+              { key: 'name', label: isAr ? 'العقار' : 'Listing', render: (p) => <strong dir="auto">{propertyName(p.id)}</strong> },
+              { key: 'views', label: isAr ? 'مشاهدات' : 'Views', render: (p) => n(p.views) },
+              { key: 'read', label: isAr ? 'متوسط القراءة' : 'Avg read', render: (p) => (p.engagedViews ? formatSeconds((p.engagedSeconds || 0) / p.engagedViews, isAr) : '—') },
+              { key: 'favorites', label: isAr ? 'مفضلة' : 'Saved', render: (p) => n(p.favorites) },
+              { key: 'compares', label: isAr ? 'مقارنة' : 'Compared', render: (p) => n(p.compares) },
+              { key: 'contacts', label: isAr ? 'تواصل' : 'Contacts', render: (p) => n(p.contacts) },
+              { key: 'rate', label: isAr ? 'نسبة التواصل' : 'Contact rate', render: (p) => (p.views ? `${Math.round(((p.contacts || 0) / p.views) * 1000) / 10}%` : '—') }
+            ]}
+          />
         )}
       </Section>
 
