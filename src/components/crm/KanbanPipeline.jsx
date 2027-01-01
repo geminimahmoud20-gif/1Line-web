@@ -1134,11 +1134,11 @@ export default function KanbanPipeline({
         style={{
           display: 'grid',
           gridTemplateColumns: isPhone ? 'minmax(0, 1fr)' : PIPELINE_STAGES.map((s) => {
-            if (collapsedStages.includes(colKey(s))) return '50px';
+            if (collapsedStages.includes(colKey(s))) return '46px';
             const empty = !(leadsByStage[colKey(s)] || []).length;
             const first = s.id === 'new'; // its head also holds «+»
-            if (compact) return empty ? `minmax(${first ? 215 : 155}px, 0.55fr)` : 'minmax(220px, 1fr)';
-            return empty ? `minmax(${first ? 240 : 195}px, 0.65fr)` : 'minmax(272px, 1fr)';
+            if (compact) return empty ? `minmax(${first ? 190 : 135}px, 0.45fr)` : 'minmax(220px, 1fr)';
+            return empty ? `minmax(${first ? 215 : 155}px, 0.5fr)` : 'minmax(276px, 1fr)';
           }).join(' ')
         }}
       >

@@ -1224,12 +1224,45 @@
 /* The floating chat button sits over the board's corner: the last card can always be scrolled clear of it */
 .crm-kanban .kanban-cards-container { padding-block-end: calc(var(--ui-touch) + var(--ui-s-6)); }
 
-/* Sharper readability & tablet polish */
-.crm-kanban .kanban-stage-volume-sub { color: var(--ui-text-2); font-weight: var(--ui-fw-semibold); }
-.crm-kanban .kb-meta { color: var(--ui-text-2); font-size: 0.76rem; }
+/* Sharper readability, client-first hierarchy & tablet polish */
+.crm-kanban { gap: 6px; }
+.crm-kanban .kb-command-bar {
+  padding: 5px 8px;
+  gap: 6px 8px;
+  border-radius: var(--ui-r-md);
+}
+.crm-kanban .kb-seg__btn { height: 28px; padding: 0 9px; font-size: 0.78rem; }
+.crm-kanban .kb-filter-strip .ui-chip { height: 28px; }
+.crm-kanban .kb-command-bar .crm-kanban__search,
+.crm-kanban .kb-command-bar .crm-kanban__sort { height: 28px; min-height: 28px; }
+@media (max-width: 1280px) {
+  .crm-kanban__sortby > span:first-child { display: none; }
+}
+
+.crm-kanban .kanban-stage-column { padding: 10px; }
+.crm-kanban .kanban-stage-header { padding-bottom: 6px; margin-bottom: 8px; gap: 5px; }
+.crm-kanban .kb-col-bar { padding: 6px 9px; gap: 6px; }
+.crm-kanban .kb-col-bar .kanban-stage-title { font-size: 0.85rem; line-height: 1.25; }
+.crm-kanban .kanban-stage-volume-sub { color: var(--ui-text-2); font-weight: var(--ui-fw-semibold); font-size: 0.72rem; }
+.crm-kanban .kanban-cards-container { gap: 8px; }
+
+/* Client-first card design */
+.crm-kanban .kb-card {
+  padding: 9px 11px;
+  gap: 5px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.crm-kanban .kb-name {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--ui-text);
+  letter-spacing: -0.01em;
+}
+.crm-kanban .kb-name:hover { text-decoration: underline; }
+.crm-kanban .kb-meta { color: var(--ui-text-2); font-size: 0.75rem; }
 .crm-kanban .kb-card-menu-btn {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
   background: var(--ui-surface-2);
   border: 1px solid var(--ui-line);
   color: var(--ui-text-2);
@@ -1240,12 +1273,25 @@
   border-color: var(--ui-line-strong);
   color: var(--ui-text);
 }
+.crm-kanban .kb-card-tags:empty { display: none; }
+.crm-kanban .kb-owner {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 2px;
+  font-size: 0.7rem;
+  font-weight: var(--ui-fw-medium);
+  color: var(--ui-text-3);
+}
+.crm-kanban .kb-owner.is-none {
+  background: var(--ui-warning-tint, rgba(217, 119, 6, 0.08));
+  border-color: color-mix(in srgb, var(--ui-warning) 35%, transparent);
+  padding-inline: 6px;
+  color: var(--ui-warning);
+}
 .crm-kanban .crm-kanban__layout-desktop-only {
   padding-inline-start: 8px;
   margin-inline-start: 2px;
   border-inline-start: 1px solid var(--ui-line);
 }
-.crm-kanban .kb-col-bar {
-  padding: 7px 10px;
-}
+
 

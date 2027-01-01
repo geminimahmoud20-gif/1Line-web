@@ -208,7 +208,7 @@ export default function KanbanCard({
             <Car size={11} aria-hidden="true" />
             <span>{isAr ? 'معاينة' : 'Viewing'} <bdi>{dayMonth(lead.siteVisit.visitDate, isAr)}</bdi></span>
           </span>
-        ) : lead.nextFollowUpAt ? (
+        ) : (lead.nextFollowUpAt && signal?.id !== 'follow_overdue') ? (
           <span className="kb-card-date-chip" title={new Date(lead.nextFollowUpAt).toLocaleString(isAr ? 'ar-EG-u-nu-latn' : 'en-US')}>
             <Calendar size={11} aria-hidden="true" />
             <span>{isAr ? 'متابعة' : 'Follow up'} <bdi>{dayMonth(lead.nextFollowUpAt, isAr)}</bdi></span>
