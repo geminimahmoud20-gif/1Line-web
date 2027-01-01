@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { Users, Share2, Banknote, RotateCcw } from 'lucide-react';
 import { formatWhatsAppPhone } from '../../../utils/matchingEngine';
 import { sellerUnitOf } from '../../../utils/leadPipeline';
-import { firstContactPatch } from '../../../utils/crmLeadViews';
+import { markWhatsAppOpened } from '../../../utils/pendingWhatsApp';
 import { shortMoney } from '../../../utils/pipelineCards';
 import { SELLER_COMMISSION_PCT } from '../../../utils/commissionRates';
 import { Badge, Button, EmptyState } from '../../ui';
@@ -42,20 +42,11 @@ export default function LeadDrawerBuyers({ lead, buyers = [], areaName, propType
   const handleSendBuyer = (buyer, wa, msg) => {
     if (!wa) return;
     window.open(`https://wa.me/${wa}?text=${msg}`, '_blank', 'noopener,noreferrer');
+    // Logged on the owner's file as sent once the person says so. It went to the buyer, so the owner was not contacted
     if (onUpdateLead && lead) {
-      const nowIso = new Date().toISOString();
-      const log = {
-        timestamp: nowIso,
-        action: `${SENT_BUYER_MARK}${buyer.id}] — ${buyer.name} (${buyer.score}% توافق)`
-      };
-      onUpdateLead(lead.id, {
-        ...(firstContactPatch(lead) || {}),
-        lastContactedAt: nowIso,
-        lastActivityAt: nowIso,
-        activityLogs: [log, ...(lead.activityLogs || [])].slice(0, 100)
-      }, lead.version);
+      markWhatsAppOpened(lead, { to: buyer.name, what: L('عرض الوحدة', 'the unit'), contact: false, logs: [`${SENT_BUYER_MARK}${buyer.id}] — ${buyer.name} (${buyer.score}% توافق)`] });
     }
-    triggerToast?.(L('اتفتح واتساب واتسجّل التواصل في سجل العميل', 'WhatsApp opened and logged in history'), 'success');
+    triggerToast?.(L('اتفتح واتساب. هيتسجّل لما تأكد إنه اتبعت', 'WhatsApp opened. Logged once you confirm it was sent'), 'success');
   };
 
   const dismissBuyer = (buyerId) => {

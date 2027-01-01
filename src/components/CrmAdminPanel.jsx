@@ -9,9 +9,10 @@ import { exportToCsv } from '../utils/exportCsv';
 import { exportRows } from '../utils/transfer/exportTable';
 import { leadToRow } from '../utils/transfer/leadSchema';
 
-import { mergeLeads, mergeDuplicateGroups, fetchLeadById, fetchFullBackupSnapshot, restoreFullBackupSnapshot, logBackupEvent, fetchBackupHistory, updateTask } from '../firebaseLazy';
+import { mergeLeads, mergeDuplicateGroups, fetchLeadById, fetchFullBackupSnapshot, restoreFullBackupSnapshot, logBackupEvent, fetchBackupHistory } from '../firebaseLazy';
 import { useTasks } from '../hooks/useTasks';
-import { completion, dayKeyFrom } from '../utils/tasks';
+import { dayKeyFrom } from '../utils/tasks';
+import { dueWhatsAppTask, markWhatsAppOpened } from '../utils/pendingWhatsApp';
 import { encryptBackup, decryptBackup, isEncryptedBackup } from '../utils/backupCrypto';
 import BackupPassphrasePrompt from './crm/BackupPassphrasePrompt';
 import { auditLeadDeleted, auditContactUse, auditBackupRestored } from '../utils/contactAudit';
@@ -62,7 +63,7 @@ import CrmLoginGate from './crm/CrmLoginGate';
 import useLeadKeyboardTriage from './crm/useLeadKeyboardTriage';
 import { leadChangeBlocked, LIMIT_MESSAGES } from '../utils/leadLimits';
 import { applyQuick, needsEveryLead, NO_QUICK } from '../utils/leadQuickFilters';
-import { filterLeads, sortLeads, duplicatesById, buildMergedLead, firstContactPatch } from '../utils/crmLeadViews';
+import { filterLeads, sortLeads, duplicatesById, buildMergedLead } from '../utils/crmLeadViews';
 import { guardStage } from '../utils/stageGate';
 import { validateStageTransition } from '../services/stateMachineEngine';
 import { formatWhatsAppPhone } from '../utils/matchingEngine';
@@ -877,20 +878,9 @@ export const CrmAdminPanel = ({
   // Quick Action Handler (WhatsApp Direct Contact)
 
   const onWhatsAppClick = (lead) => {
-    // Counts as contacting the client (first reply time, last contact), and every tap logs — not just the first.
-    // All we actually know is that the app opened WhatsApp for this client, not what got typed or sent, so an
-    // open «واتساب» task due today or earlier is closed on that honest wording, never with a made-up outcome.
-    if (onUpdateLead && lead?.id) {
-      const at = new Date().toISOString();
-      const today = dayKeyFrom();
-      const dueTask = allTasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === 'whatsapp' && String(t.dueAt || '').slice(0, 10) <= today);
-      onUpdateLead(lead.id, {
-        ...(firstContactPatch(lead, at) || { lastActivityAt: at }),
-        lastContactedAt: at,
-        _logAction: dueTask ? `تواصل بالواتساب — اتقفلت مهمة: ${dueTask.title}` : 'تواصل بالواتساب'
-      }, lead.version);
-      if (dueTask) updateTask(dueTask.id, completion({ uid: currentUser?.uid, name: userDisplayName(currentUser) }));
-    }
+    // Opening WhatsApp is not a contact yet: «بعتّ الرسالة؟» asks on the way back, and only «أيوه» records it
+    // and closes the «واتساب» task that was due (WhatsAppSentPrompt)
+    if (onUpdateLead) markWhatsAppOpened(lead, { task: dueWhatsAppTask(allTasks, lead?.id, dayKeyFrom()) });
     auditContactUse(lead, 'whatsapp');
     if (handleWhatsAppAction) {
       handleWhatsAppAction(lead);

@@ -1,26 +1,30 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MessageSquare, X } from 'lucide-react';
-import { firstContactPatch } from '../../utils/crmLeadViews';
 import { completion } from '../../utils/tasks';
 import { readPendingCall } from '../../utils/pendingCall';
-import { readPendingWhatsApp, clearPendingWhatsApp } from '../../utils/pendingWhatsApp';
-import { updateTask } from '../../firebaseLazy';
+import { readPendingWhatsApp, clearPendingWhatsApp, sentPatch, WHATSAPP_SENT } from '../../utils/pendingWhatsApp';
+import { fetchLeadById, updateTask } from '../../firebaseLazy';
 import './call-outcome.css';
 
 // A chat open beside the CRM (split screen) never hides it, so the question also comes by itself after this long
 const ASK_ANYWAY_MS = 20_000;
+// A form being filled is not covered by a question. The client's file is: the question sits above it
+const formOpen = () => Boolean(document.querySelector('.ui-overlay:not(.ui-overlay--drawer)'));
 
 /**
- * «بعتّ الرسالة؟» after a WhatsApp chat was opened from the board. Opening WhatsApp proves nothing, so only «أيوه»
- * records the contact and closes the WhatsApp task that was due.
+ * «بعتّ الرسالة؟» after WhatsApp was opened from any CRM screen. Opening it proves nothing, so only «أيوه» records
+ * the contact, what was sent, and closes the WhatsApp task that was due.
  */
 export default function WhatsAppSentPrompt({ leads = [], onUpdateLead, me, isAr = true, enabled = true }) {
   const [pending, setPending] = useState(null);
+  const [state, setState] = useState('');
 
   const check = useCallback((minAge = 1500) => {
-    if (!enabled || document.visibilityState === 'hidden' || readPendingCall()) return;
-    const due = readPendingWhatsApp().find((p) => Date.now() - p.at >= minAge);
-    setPending((cur) => cur || due || null);
+    if (!enabled || document.visibilityState === 'hidden') return;
+    const all = readPendingWhatsApp();
+    const due = readPendingCall() || formOpen() ? null : all.find((p) => Date.now() - p.at >= minAge);
+    // One answered elsewhere (another tab, the client's file) is not asked about any more
+    setPending((cur) => (cur && all.find((p) => p.key === cur.key)) || due || null);
   }, [enabled]);
 
   useEffect(() => {
@@ -33,29 +37,32 @@ export default function WhatsAppSentPrompt({ leads = [], onUpdateLead, me, isAr 
   }, [check]);
 
   if (!pending) return null;
-  const close = () => { clearPendingWhatsApp(pending.id); setPending(null); };
+  // The next message waiting, if any, is asked about right away
+  const close = () => { clearPendingWhatsApp(pending.key); setState(''); setPending(readPendingWhatsApp()[0] || null); };
   const sent = async () => {
-    const at = new Date().toISOString();
-    const lead = leads.find((l) => String(l.id) === pending.id);
-    const { task } = pending;
+    setState('busy');
+    // A client outside the loaded list is read first: their history is added to, never replaced
+    const lead = leads.find((l) => String(l.id) === pending.id) || (await fetchLeadById(pending.id).catch(() => null))?.lead;
+    if (!lead || !onUpdateLead) { setState('failed'); return; }
+    const saved = await onUpdateLead(pending.id, sentPatch(pending, lead, me), lead.version);
+    if (saved === false) { setState('failed'); return; }
+    if (pending.task) updateTask(pending.task.id, completion(me));
     close();
-    const saved = await onUpdateLead?.(pending.id, {
-      ...(lead ? firstContactPatch(lead, at) || { lastActivityAt: at } : { lastContactedAt: at, lastActivityAt: at }),
-      _logAction: task ? `اتبعتت رسالة واتساب — اتقفلت مهمة: ${task.title}` : 'اتبعتت رسالة واتساب'
-    });
-    if (task && saved !== false) updateTask(task.id, completion(me));
+    if (pending.next) window.dispatchEvent(new CustomEvent(WHATSAPP_SENT, { detail: { id: pending.id } }));
   };
+  const name = pending.name || (isAr ? 'العميل' : 'the client');
 
   return (
     <div className="co-sheet" role="dialog" aria-label={isAr ? 'رسالة الواتساب' : 'WhatsApp message'}>
       <div className="co-sheet__head">
         <MessageSquare size={18} aria-hidden="true" />
-        <strong>{isAr ? `بعتّ الرسالة لـ ${pending.name || 'العميل'}؟` : `Did you send the message to ${pending.name || 'the client'}?`}</strong>
+        <strong>{isAr ? `بعتّ ${pending.what || 'الرسالة'} لـ ${name}؟` : `Did you send ${pending.what || 'the message'} to ${name}?`}</strong>
         <button type="button" className="co-x" onClick={close} aria-label={isAr ? 'تجاهل' : 'Dismiss'}><X size={18} aria-hidden="true" /></button>
       </div>
+      {state === 'failed' && <p className="co-sheet__error" role="alert">{isAr ? 'ما اتسجّلتش. اتأكد من النت وجرّب تاني.' : 'Not saved. Check the connection and try again.'}</p>}
       <div className="co-choices">
-        <button type="button" className="co-btn co-btn--answered" onClick={sent}>{isAr ? 'أيوه، اتبعتت' : 'Yes, sent'}</button>
-        <button type="button" className="co-btn" onClick={close}>{isAr ? 'لأ، ما بعتّش' : 'No'}</button>
+        <button type="button" className="co-btn co-btn--answered" onClick={sent} disabled={state === 'busy'}>{isAr ? 'أيوه، اتبعتت' : 'Yes, sent'}</button>
+        <button type="button" className="co-btn" onClick={close} disabled={state === 'busy'}>{isAr ? 'لأ، ما بعتّش' : 'No'}</button>
       </div>
     </div>
   );

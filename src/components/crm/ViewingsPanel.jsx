@@ -5,6 +5,7 @@ import { useProperties } from '../../context/PropertiesContext';
 import { useTasks } from '../../hooks/useTasks';
 import useViewingActions from '../../hooks/useViewingActions';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
+import { markWhatsAppOpened } from '../../utils/pendingWhatsApp';
 import { localDayKey } from '../../utils/crmLeadViews';
 import { VIEWING_STATUS, clockText, isLive, viewingMessage, viewingsFrom, viewingsToHandle, weekDays } from '../../utils/viewings';
 import { VIEWING_SLOTS } from '../../config/siteConfig';
@@ -83,7 +84,7 @@ export default function ViewingsPanel({ leads = [], properties = [], lang = 'ar'
   const sendLink = (v, kind, small = true) => {
     const href = waOf(v, kind);
     if (!href || !canEdit) return null;
-    return <a className={cx('ui-btn ui-btn--primary', small && 'ui-btn--sm')} href={href} target="_blank" rel="noopener noreferrer" onClick={() => step(v, kind === 'remind' ? 'reminded' : 'sent')}><MessageCircle size={16} aria-hidden="true" />{kind === 'remind' ? L('فكّره', 'Remind') : v.lead?.siteVisit?.confirmSentAt && v.lead.siteVisit.visitDate === v.day ? L('ابعت تاني', 'Send again') : L('ابعت تأكيد', 'Ask to confirm')}</a>;
+    return <a className={cx('ui-btn ui-btn--primary', small && 'ui-btn--sm')} href={href} target="_blank" rel="noopener noreferrer" onClick={() => onUpdateLead && markWhatsAppOpened(v.lead, { viewing: v, step: kind === 'remind' ? 'reminded' : 'sent', what: kind === 'remind' ? L('تذكير المعاينة', 'the reminder') : L('طلب تأكيد المعاينة', 'the confirmation request') })}><MessageCircle size={16} aria-hidden="true" />{kind === 'remind' ? L('فكّره', 'Remind') : v.lead?.siteVisit?.confirmSentAt && v.lead.siteVisit.visitDate === v.day ? L('ابعت تاني', 'Send again') : L('ابعت تأكيد', 'Ask to confirm')}</a>;
   };
   const chip = (v) => (
     <button key={v.key} type="button" className={cx('vw-chip', `is-${v.status}`, isLive(v) && v.at < now && 'is-late')} onClick={() => openViewing(v)}>

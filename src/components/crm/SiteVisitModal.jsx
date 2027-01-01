@@ -3,6 +3,7 @@ import { AlertTriangle, CalendarPlus, CircleCheckBig, ExternalLink, FileText, Me
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../utils/calendarHelper';
 import { unitDisplayCode } from '../../utils/propertyCode';
+import { markWhatsAppOpened } from '../../utils/pendingWhatsApp';
 import { quickLeadSearch } from '../../utils/crmLeadViews';
 import { dayKeyFrom } from '../../utils/tasks';
 import { bookingProblem, clashes, clockText, viewingMessage, viewingsFrom } from '../../utils/viewings';
@@ -38,7 +39,7 @@ export default function SiteVisitModal({ isOpen, onClose, lead: leadProp, leads 
   const [inspect, setInspect] = useState(false);
   const { tasks } = useTasks();
   const members = useTeamMembers(leads);
-  const { book, step, me, mayAssign } = useViewingActions({ onUpdateLead, triggerToast, isAr, activeRole });
+  const { book, me, mayAssign } = useViewingActions({ onUpdateLead, triggerToast, isAr, activeRole });
   const calendar = useMemo(() => viewingsFrom({ tasks, leads }), [tasks, leads]);
 
   const people = useMemo(() => {
@@ -105,7 +106,7 @@ export default function SiteVisitModal({ isOpen, onClose, lead: leadProp, leads 
         <div className="vw-saved">
           <p className="vw-saved__when"><CircleCheckBig size={20} aria-hidden="true" />{new Date(`${saved.visitDate}T12:00`).toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · {clockText(saved.visitTime, isAr)}</p>
           {phone && (
-            <a className="ui-btn ui-btn--primary" href={`https://wa.me/${formatWhatsAppPhone(phone)}?text=${encodeURIComponent(viewingMessage(said, 'confirm', isAr))}`} target="_blank" rel="noopener noreferrer" onClick={() => { step({ ...said, status: 'booked' }, 'sent'); onClose(); }}>
+            <a className="ui-btn ui-btn--primary" href={`https://wa.me/${formatWhatsAppPhone(phone)}?text=${encodeURIComponent(viewingMessage(said, 'confirm', isAr))}`} target="_blank" rel="noopener noreferrer" onClick={() => { markWhatsAppOpened(said.lead, { viewing: said, step: 'sent', what: L('ميعاد المعاينة', 'the viewing time') }); onClose(); }}>
               <MessageCircle size={18} aria-hidden="true" />{L('ابعت الميعاد للعميل على واتساب', 'Send it to the client on WhatsApp')}
             </a>
           )}

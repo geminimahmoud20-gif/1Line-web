@@ -7,6 +7,7 @@ import { formatPhoneNumber } from '../../utils/crmNoteSanitizer';
 import { countPhrase } from '../../utils/arabicCount';
 import './smart-matching.css';
 import PhoneText from './PhoneText';
+import { markWhatsAppOpened } from '../../utils/pendingWhatsApp';
 import { shortMoney } from '../../utils/pipelineCards';
 import { BUYER_COMMISSION_PCT } from '../../utils/commissionRates';
 import { RollingText } from '../ui';
@@ -181,15 +182,12 @@ export default function SmartMatchingHub({ leads = [], properties = [], demands 
     }
     const text = generateWhatsAppMessage('new_unit', { name: row.name, id: lead?.id }, property);
     window.open(`https://wa.me/${formatWhatsAppPhone(digits)}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    // Logged as sent once the person says so («بعتّ الرسالة؟»)
     if (lead && onUpdateLead) {
-      const nowIso = new Date().toISOString();
       const title = isAr ? property.title_ar : property.title_en;
-      onUpdateLead(lead.id, {
-        lastContactedAt: nowIso,
-        activityLogs: [{ timestamp: nowIso, action: `${SENT_MARK}${property.id}] — ${title} (${item.score}% توافق)` }, ...(lead.activityLogs || [])]
-      });
+      markWhatsAppOpened(lead, { what: `«${title || property.id}»`, logs: [`${SENT_MARK}${property.id}] — ${title} (${item.score}% توافق)`] });
+      triggerToast?.(isAr ? 'اتفتح واتساب. هيتسجّل لما تأكد إنه اتبعت' : 'WhatsApp opened. Logged once you confirm it was sent', 'success');
     }
-    triggerToast?.(isAr ? 'اتفتح واتساب واتسجّل الإرسال في سجل العميل' : 'WhatsApp opened and logged in the client history', 'success');
   };
 
   const when = (iso) => {

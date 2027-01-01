@@ -8,7 +8,7 @@ import { liveListings } from '../../../utils/marketStats';
 import { Badge, Button } from '../../ui';
 import LeadRequestEditor from './LeadRequestEditor';
 import { trackedListingUrl } from '../../../utils/linkTracking';
-import { firstContactPatch } from '../../../utils/crmLeadViews';
+import { markWhatsAppOpened } from '../../../utils/pendingWhatsApp';
 import { shortMoney } from '../../../utils/pipelineCards';
 import { BUYER_COMMISSION_PCT } from '../../../utils/commissionRates';
 import { requestOf, requestAreaText, notAskedYet } from '../../../utils/buyerRequest';
@@ -72,20 +72,14 @@ export default function LeadDrawerMatching({
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
   };
 
+  // Logged as sent once the person says so («بعتّ الرسالة؟»), one line for each unit
   const logSentListings = (items = []) => {
     if (!onUpdateLead || !lead || !items.length) return;
-    const nowIso = new Date().toISOString();
-    const newLogs = items.map(({ property, score }) => {
-      const title = property?.title_ar || property?.title_en || property?.id;
-      return { timestamp: nowIso, action: `${SENT_MARK}${property.id}] — ${title} (${score}% توافق)` };
+    const titleOf = (p) => p?.title_ar || p?.title_en || p?.id;
+    markWhatsAppOpened(lead, {
+      what: items.length === 1 ? `«${titleOf(items[0].property)}»` : L('الترشيحات', 'the picks'),
+      logs: items.map(({ property, score }) => `${SENT_MARK}${property.id}] — ${titleOf(property)} (${score}% توافق)`)
     });
-    const contactPatch = firstContactPatch(lead) || {};
-    onUpdateLead(lead.id, {
-      ...contactPatch,
-      lastContactedAt: nowIso,
-      lastActivityAt: nowIso,
-      activityLogs: [...newLogs, ...(lead.activityLogs || [])].slice(0, 100)
-    }, lead.version);
   };
 
   const handleSendFullPack = () => {
@@ -96,14 +90,14 @@ export default function LeadDrawerMatching({
       .map((n) => ({ property: propertiesMap[n.propertyId], score: n.matchScore }))
       .filter((x) => x.property);
     logSentListings(packItems);
-    triggerToast?.(L('اتفتح واتساب واتسجّلت الترشيحات التلاتة في سجل العميل', 'WhatsApp opened and 3 picks logged'), 'success');
+    triggerToast?.(L('اتفتح واتساب. هتتسجّل لما تأكد إنها اتبعتت', 'WhatsApp opened. Logged once you confirm it was sent'), 'success');
   };
 
   const handleSendSingleListing = (property, score, shareMsg) => {
     if (!egWhatsapp) return;
     window.open(`https://wa.me/${egWhatsapp}?text=${shareMsg}`, '_blank', 'noopener,noreferrer');
     logSentListings([{ property, score }]);
-    triggerToast?.(L('اتفتح واتساب واتسجّل الإرسال في سجل العميل', 'WhatsApp opened and logged in client history'), 'success');
+    triggerToast?.(L('اتفتح واتساب. هيتسجّل لما تأكد إنه اتبعت', 'WhatsApp opened. Logged once you confirm it was sent'), 'success');
   };
 
   const handleSendAvailableMatches = () => {
@@ -118,7 +112,7 @@ export default function LeadDrawerMatching({
     ].join('\n');
     window.open(`https://wa.me/${egWhatsapp}?text=${encodeURIComponent(lines)}`, '_blank', 'noopener,noreferrer');
     logSentListings(top);
-    triggerToast?.(L('اتفتح واتساب بالترشيحات واتسجّل الإرسال', 'WhatsApp opened and logged'), 'success');
+    triggerToast?.(L('اتفتح واتساب. هتتسجّل لما تأكد إنها اتبعتت', 'WhatsApp opened. Logged once you confirm it was sent'), 'success');
   };
 
   const handleApproveNominations = () => {

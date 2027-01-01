@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { openWhatsAppSafely } from '../../utils/founderCmsData';
 import { amountOf, segmentLeads, RETARGETING_COOLDOWN_DAYS, daysSinceRetargeted, inCooldown } from '../../utils/retargetingSegments';
+import { markWhatsAppOpened } from '../../utils/pendingWhatsApp';
 import LeadScorePill from './LeadScorePill';
 
 export default function RetargetingHub({
@@ -154,16 +155,10 @@ export default function RetargetingHub({
     if (cleanPhone) {
       openWhatsAppSafely(text, cleanPhone);
       
-      // Update Lead Activity Log
+      // Logged, and the wait before the next campaign starts, once the person says it was sent. A campaign is not a
+      // reply, so it does not stop a waiting client's clock
       if (onUpdateLead) {
-        const newLog = {
-          timestamp: new Date().toISOString(),
-          action: `إرسال حملة إعادة استهداف (${activeSegment}) عبر واتساب`
-        };
-        onUpdateLead(lead.id, {
-          activityLogs: [newLog, ...(lead.activityLogs || [])],
-          lastRetargeted: new Date().toISOString()
-        }, lead.version);
+        markWhatsAppOpened(lead, { what: isAr ? 'رسالة الحملة' : 'the campaign message', contact: false, stamp: 'lastRetargeted', logs: [`إرسال حملة إعادة استهداف (${activeSegment}) عبر واتساب`] });
       }
 
       if (triggerToast) {

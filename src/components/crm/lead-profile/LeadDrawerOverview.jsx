@@ -2,7 +2,8 @@ import { Phone, MessageSquare, Calendar, Send, Building, Download, ExternalLink,
 import { getGoogleCalendarUrl, downloadIcsFile } from '../../../utils/calendarHelper';
 import { Button, Badge, Select } from '../../ui';
 import { auditContactUse } from '../../../utils/contactAudit';
-import { isSellerLead, firstContactPatch, sellerMissing, leadBudget, parseMoney, SELLER_DETAIL_LABELS } from '../../../utils/crmLeadViews';
+import { markWhatsAppOpened } from '../../../utils/pendingWhatsApp';
+import { isSellerLead, sellerMissing, leadBudget, parseMoney, SELLER_DETAIL_LABELS } from '../../../utils/crmLeadViews';
 import { askingPriceOf } from '../../../utils/leadPipeline';
 import { sharePagesFor, sharePageMessage, completeDetailsMessage } from '../../../utils/sharePages';
 import { SITE_URL } from '../../../config/siteConfig';
@@ -150,13 +151,7 @@ export default function LeadDrawerOverview({
   const completeMessage = completeDetailsMessage({ name: lead?.name, missing, siteUrl: SITE_URL });
   const sendCompletion = () => {
     auditContactUse(lead, 'whatsapp');
-    if (!onUpdateLead) return;
-    const at = new Date().toISOString();
-    onUpdateLead(lead.id, {
-      ...(firstContactPatch(lead, at) || {}),
-      activityLogs: [{ timestamp: at, action: `بعتّله رابط تكملة البيانات (${missing.join('، ')})`, kind: 'note', ...(agentName ? { agent: agentName } : {}) }, ...(Array.isArray(lead.activityLogs) ? lead.activityLogs : [])].slice(0, 100),
-      lastActivityAt: at
-    }, lead.version);
+    if (onUpdateLead) markWhatsAppOpened(lead, { what: L('رابط تكملة البيانات', 'the form link'), logs: [`بعتّله رابط تكملة البيانات (${missing.join('، ')})`] });
   };
 
   const handleDownloadCalendar = () => {
