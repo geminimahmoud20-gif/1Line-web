@@ -4,6 +4,7 @@
 //  run them directly.
 // =============================================================
 
+import { stageOf } from './dealStages.js';
 import { egyptMobile } from './egyptMobile.js';
 import { attemptsOf } from './stageGate.js';
 import { STAGE_RANK } from './stages.js';
@@ -353,7 +354,7 @@ export function isStale(l, now = Date.now(), hours = STALE_HOURS) {
 // Shared with the pipeline's summary, so both screens give the same open-deal numbers
 export const ACTIVE_STAGES = ['new', 'contacted', 'site_visit', 'negotiating', 'closing'];
 /** An open deal: not archived, and in a working stage (not won, lost or paused). The one definition every screen counts with. */
-export const isOpenLead = (l) => Boolean(l) && !l.isArchived && ACTIVE_STAGES.includes(l.status || 'new');
+export const isOpenLead = (l) => Boolean(l) && !l.isArchived && ACTIVE_STAGES.includes(stageOf(l.status));
 export const leadBudget = (l) => {
   // An owner's value is the price he asks, saved as askingPrice by the pipeline or as the form's budget
   const asked = isSellerLead(l) ? (parseMoney(l.askingPrice) || parseMoney(l.details?.askingPrice)) : 0;

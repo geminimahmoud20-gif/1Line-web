@@ -26,8 +26,14 @@ export const BOARD_STAGE_IDS = ['new', 'contacted', 'site_visit', 'negotiating',
 /** Stages a lead moves forward through (the first five columns) */
 export const PROGRESS_STAGE_IDS = BOARD_STAGE_IDS.slice(0, 5);
 
+// Other names a stage was once stored under
+const OLD_NAMES = { qualified: 'contacted', negotiation: 'negotiating', proposal: 'negotiating' };
+
+/** The stage a stored status means. One we don't know counts as «new», so the client is seen and not hidden everywhere */
+export const stageOf = (status) => (DEAL_STAGE_NAMES[status] ? status : OLD_NAMES[status] || 'new');
+
 /** The board column a status belongs to */
-export const boardColumnOf = (status) => (status === 'closing' ? 'closed' : (status || 'new'));
+export const boardColumnOf = (status) => (status === 'closing' ? 'closed' : stageOf(status));
 
 /** A lead paused as غير متفاعل: out of reminders and the inbox, but not lost and not counted as a loss */
 export const isInactiveLead = (lead) => lead?.status === 'inactive';

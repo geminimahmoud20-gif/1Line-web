@@ -78,7 +78,7 @@ export default function KanbanCard({
     ? {
         tone: signal.tone,
         text: signalText(signal, isAr),
-        hint: `${signal.label} — ${signal.next}`,
+        hint: `${signalText(signal, isAr)} — ${signal.next}`,
         isAlert: true
       }
     : situation

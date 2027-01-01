@@ -15,7 +15,8 @@ import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
 import { pipelineKind } from '../../utils/leadPipeline';
 import { clientMessageFor } from '../../utils/clientMessage';
-import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
+import { useOnline } from '../../hooks/useOnline';
+import { boardColumnOf, stageOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
 import StageOutcomeModal from './StageOutcomeModal';
 import StageDeliverableModal from './StageDeliverableModal';
@@ -470,7 +471,7 @@ export default function KanbanPipeline({
       if (b > 0) {
         stats[st].budgetedCount += 1;
         // The same odds as the commission forecast and the reports
-        if (isOpenLead(l)) forecast += b * (STAGE_PROBABILITY[rawStatus] || 0);
+        if (isOpenLead(l)) forecast += b * (STAGE_PROBABILITY[stageOf(rawStatus)] || 0);
       } else {
         stats[st].unbudgetedCount += 1;
       }
@@ -503,6 +504,7 @@ export default function KanbanPipeline({
   }, [filteredLeads, BASE_OR_SELLER, isAllSplitView, columnKeyOf, attentionIn, now, boardSort]);
 
   const { leadsHasMore, leadsError, loadMoreLeads } = useProperties();
+  const online = useOnline();
   // Only the newest clients are loaded: a count of them is «at least»
   const shown = (n) => (leadsHasMore !== false && n > 0 ? `${n}+` : n);
   // What each tab and chip holds, by the same rules as the board. Every open client is in exactly one of the first
@@ -803,7 +805,7 @@ export default function KanbanPipeline({
                       type="button"
                       className="kb-decide__main"
                       onClick={() => (onOpenLead ? onOpenLead(lead) : onOpenEditLead?.(lead))}
-                      title={`${lead.name || ''} · ${signal.label} · ${signal.next}`}
+                      title={`${lead.name || ''} · ${signalText(signal, isAr)} · ${signal.next}`}
                     >
                       <span className="kb-decide__dot" aria-hidden="true" />
                       <span className="kb-decide__text">
@@ -907,7 +909,13 @@ export default function KanbanPipeline({
           >
             {isAr ? 'خسارة وراكد' : 'Lost & inactive'}
           </Chip>
-          {leadsHasMore === null && !leadsError && <span className="crm-kanban__note" role="status">{isAr ? 'بنحمّل باقي العملاء…' : 'Loading the other clients…'}</span>}
+          {leadsHasMore === null && !leadsError && (
+            <span className="crm-kanban__note" role="status">
+              {online
+                ? (isAr ? 'بنحمّل باقي العملاء…' : 'Loading the other clients…')
+                : (isAr ? `من غير نت: ${leads.length} عميل محفوظين على الجهاز` : `Offline: ${leads.length} clients saved on this device`)}
+            </span>
+          )}
           {(leadsHasMore || (leadsHasMore === null && leadsError)) && (
             <span className="crm-kanban__note" role="note">
               {isAr ? `محسوب على أحدث ${leads.length} عميل بس` : `Counted on the newest ${leads.length} clients only`}
@@ -1131,8 +1139,9 @@ export default function KanbanPipeline({
           gridTemplateColumns: isPhone ? 'minmax(0, 1fr)' : PIPELINE_STAGES.map((s) => {
             if (collapsedStages.includes(colKey(s))) return '50px';
             const empty = !(leadsByStage[colKey(s)] || []).length;
-            if (compact) return empty ? 'minmax(155px, 0.55fr)' : 'minmax(220px, 1fr)';
-            return empty ? 'minmax(195px, 0.65fr)' : 'minmax(272px, 1fr)';
+            const first = s.id === 'new'; // its head also holds «+»
+            if (compact) return empty ? `minmax(${first ? 215 : 155}px, 0.55fr)` : 'minmax(220px, 1fr)';
+            return empty ? `minmax(${first ? 240 : 195}px, 0.65fr)` : 'minmax(272px, 1fr)';
           }).join(' ')
         }}
       >
@@ -1436,6 +1445,7 @@ export default function KanbanPipeline({
 
       {blockerModal && (
         <StageDeliverableModal
+          key={blockerModal.blockerInfo.deliverableKey}
           isOpen={blockerModal.isOpen}
           blockerInfo={blockerModal.blockerInfo}
           lead={blockerModal.lead}
@@ -1449,7 +1459,7 @@ export default function KanbanPipeline({
               // The report, the offer or the price just written is what happened: it is not asked again
               const need = moveBlock(lead, targetStageId, { isManager: isManagerRole(activeRole) }).code === 'outcome';
               const happened = outcomeChoices(lead, targetStageId).includes(OUTCOME_OF_DELIVERABLE[key]) ? OUTCOME_OF_DELIVERABLE[key] : '';
-              commitStageMove(lead, targetStageId, { before, extraUpdates: { ...extraUpdates, ...fields }, entry: need && happened ? outcomeEntry(happened, me) : null });
+              commitStageMove(lead, targetStageId, { before, extraUpdates: { ...extraUpdates, ...fields, _logAction: [extraUpdates?._logAction, fields._logAction].filter(Boolean).join(' · ') }, entry: need && happened ? outcomeEntry(happened, me) : null });
             } else {
               onUpdateLead?.(targetLead.id, fields, targetLead.version);
             }

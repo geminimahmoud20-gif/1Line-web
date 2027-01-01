@@ -964,7 +964,7 @@ export function PropertiesProvider({ children }) {
 
   /** One page more, or up to `to` clients at once (each step reads the whole window again, so one big step costs less) */
   const loadMoreLeads = useCallback((to) => {
-    setLeadsHasMore(null); // not known again until the server answers
+    if (navigator.onLine !== false) setLeadsHasMore(null); // not known again until the server answers
     setLeadsWindow((w) => Math.max(w + LEADS_PAGE, Number(to) || 0));
   }, []);
 

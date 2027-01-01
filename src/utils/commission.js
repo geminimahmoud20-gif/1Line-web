@@ -8,6 +8,7 @@
 //  On top of it the legal review fee (500 EGP per million) from the same side; gross = both.
 // =============================================================
 import { parseMoney, isSellerLead, leadBudget } from './crmLeadViews.js';
+import { stageOf } from './dealStages.js';
 import { BUYER_COMMISSION_PCT, SELLER_COMMISSION_PCT, LEGAL_FEE_PER_MILLION, legalFee } from './commissionRates.js';
 
 export { BUYER_COMMISSION_PCT, SELLER_COMMISSION_PCT, LEGAL_FEE_PER_MILLION, legalFee };
@@ -43,7 +44,7 @@ export function leadCommission(l, fallback = defaultPctFor(l)) {
   const commission = Math.round(value * (pct / 100));
   const legal = legalFee(value);
   const gross = commission;
-  const probability = STAGE_PROBABILITY[l?.status || 'new'] ?? 0;
+  const probability = STAGE_PROBABILITY[stageOf(l?.status)] ?? 0;
   return { value, pct, commission, legal, gross, probability, weighted: Math.round(commission * probability) };
 }
 

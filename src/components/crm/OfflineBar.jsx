@@ -1,15 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, CloudUpload, WifiOff } from 'lucide-react';
+import { useOnline } from '../../hooks/useOnline';
 import { settleQueuedWrites } from '../../firebaseLazy';
 import { entryLabel, isQuiet, readJournal, removeEntries, subscribeJournal } from '../../utils/syncJournal';
 import './alert-health-banner.css';
 import './offline-bar.css';
 
-const watchOnline = (l) => {
-  window.addEventListener('online', l);
-  window.addEventListener('offline', l);
-  return () => { window.removeEventListener('online', l); window.removeEventListener('offline', l); };
-};
 const CHECK_MS = 60 * 1000;
 const STUCK_MS = 45 * 1000;
 const SHOWN = 6;
@@ -17,7 +13,7 @@ const time = (at) => new Date(at).toLocaleString('ar-EG-u-nu-latn', { day: 'nume
 
 /** Top of the CRM: working without internet, changes waiting to upload, and changes the server refused */
 export default function OfflineBar({ isAr = true }) {
-  const online = useSyncExternalStore(watchOnline, () => navigator.onLine !== false, () => true);
+  const online = useOnline();
   const journal = useSyncExternalStore(subscribeJournal, readJournal, readJournal);
   const [open, setOpen] = useState(false);
   const shown = journal.filter((e) => !isQuiet(e));
