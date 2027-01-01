@@ -348,7 +348,12 @@ export function nextRecurringDue(dueAt, recurrence = 'daily', now = Date.now()) 
   const time = String(dueAt || '').length > 10 ? String(dueAt).slice(10) : '';
   const base = String(dueAt || '').slice(0, 10);
   const startMs = base ? Date.parse(`${base}T12:00:00`) : now;
-  return `${dayKeyFrom(Number.isFinite(startMs) ? startMs : now, days)}${time}`;
+  const candidateDay = dayKeyFrom(Number.isFinite(startMs) ? startMs : now, days);
+  const today = dayKeyFrom(now);
+  // If the task was already overdue enough that base + days is still in the past,
+  // schedule the next occurrence starting from today so buildTask never silently drops it.
+  const finalDay = candidateDay < today ? dayKeyFrom(now, days) : candidateDay;
+  return `${finalDay}${time}`;
 }
 
 
@@ -776,4 +781,22 @@ export function slaEscalationPayload(escalatedTasks = [], leadsById = new Map())
     url: '/crm?tab=tasks&sla=1',
     tag: 'sla-critical'
   };
+}
+
+/**
+ * Merge the open-tasks and recently-done-tasks streams into a single deduplicated array.
+ * If the same task id appears in both during a transition, the copy with the newer updatedAt wins.
+ */
+export function mergeTaskLists(openTasks = [], doneTasks = []) {
+  const byId = new Map();
+  const put = (t) => {
+    if (!t?.id) return;
+    const prev = byId.get(String(t.id));
+    if (!prev || String(t.updatedAt || '') >= String(prev.updatedAt || '')) {
+      byId.set(String(t.id), t);
+    }
+  };
+  for (const t of openTasks || []) put(t);
+  for (const t of doneTasks || []) put(t);
+  return Array.from(byId.values());
 }

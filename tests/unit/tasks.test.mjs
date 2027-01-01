@@ -278,6 +278,32 @@ test('task note checklists and recurrence parsing and serialization', () => {
   assert.ok(RECURRENCE_OPTIONS.length >= 4);
 });
 
+test('overdue recurring task schedules its next occurrence from today, preserving time and area', () => {
+  const nowTs = Date.parse('2026-11-20T12:00:00Z');
+  // Daily task that was 5 days overdue: base + 1 day would be 2026-11-16 (< today)
+  const nextDaily = nextRecurringDue('2026-11-15T09:30', 'daily', nowTs);
+  assert.equal(nextDaily, '2026-11-21T09:30');
+
+  // Weekly task that was 10 days overdue: base + 7 days would be 2026-11-17 (< today)
+  const nextWeekly = nextRecurringDue('2026-11-10', 'weekly', nowTs);
+  assert.equal(nextWeekly, '2026-11-27');
+
+  const built = buildTask({
+    title: 'متابعة يومية',
+    note: '[repeat:daily]',
+    dueAt: nextDaily,
+    priority: 'high',
+    kind: 'call',
+    area: 'new_sohag',
+    assignee: { uid: 'u1', name: 'Ahmed' },
+    me: { uid: 'u1', name: 'Ahmed' },
+    now: nowTs
+  });
+  assert.ok(built);
+  assert.equal(built.dueAt, '2026-11-21T09:30');
+  assert.equal(built.area, 'new_sohag');
+});
+
 
 test('groupTasksByArea buckets open tasks by their main area, sub-areas included, arealess last', () => {
   const tasks = [
@@ -401,4 +427,23 @@ test('slaEscalationPayload names buyer and owner tasks separately, and is null w
   // deep-links straight into TasksPanel's existing critical-only filter, not just the tab
   assert.equal(payload.url, '/crm?tab=tasks&sla=1');
   assert.equal(slaEscalationPayload([], leadsById), null);
+});
+
+import { mergeTaskLists } from '../../src/utils/tasks.js';
+test('mergeTaskLists deduplicates open and recent done streams by id, keeping newer updatedAt', () => {
+  const open = [
+    { id: 't1', status: 'open', updatedAt: '2026-11-20T10:00:00Z' },
+    { id: 't2', status: 'open', updatedAt: '2026-11-20T12:00:00Z' }
+  ];
+  const done = [
+    { id: 't1', status: 'done', updatedAt: '2026-11-20T11:00:00Z' }, // newer
+    { id: 't2', status: 'done', updatedAt: '2026-11-20T09:00:00Z' }, // older (reopened)
+    { id: 't3', status: 'done', updatedAt: '2026-11-19T08:00:00Z' }
+  ];
+  const merged = mergeTaskLists(open, done);
+  assert.equal(merged.length, 3);
+  const byId = new Map(merged.map((t) => [t.id, t]));
+  assert.equal(byId.get('t1').status, 'done');
+  assert.equal(byId.get('t2').status, 'open');
+  assert.equal(byId.get('t3').status, 'done');
 });
