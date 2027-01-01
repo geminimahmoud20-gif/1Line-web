@@ -1223,3 +1223,29 @@
 
 /* The floating chat button sits over the board's corner: the last card can always be scrolled clear of it */
 .crm-kanban .kanban-cards-container { padding-block-end: calc(var(--ui-touch) + var(--ui-s-6)); }
+
+/* Sharper readability & tablet polish */
+.crm-kanban .kanban-stage-volume-sub { color: var(--ui-text-2); font-weight: var(--ui-fw-semibold); }
+.crm-kanban .kb-meta { color: var(--ui-text-2); font-size: 0.76rem; }
+.crm-kanban .kb-card-menu-btn {
+  width: 30px;
+  height: 30px;
+  background: var(--ui-surface-2);
+  border: 1px solid var(--ui-line);
+  color: var(--ui-text-2);
+  flex-shrink: 0;
+}
+.crm-kanban .kb-card-menu-btn:hover {
+  background: var(--ui-surface);
+  border-color: var(--ui-line-strong);
+  color: var(--ui-text);
+}
+.crm-kanban .crm-kanban__layout-desktop-only {
+  padding-inline-start: 8px;
+  margin-inline-start: 2px;
+  border-inline-start: 1px solid var(--ui-line);
+}
+.crm-kanban .kb-col-bar {
+  padding: 7px 10px;
+}
+

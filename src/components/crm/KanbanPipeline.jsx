@@ -837,7 +837,7 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('buyer')}
           >
             <span>{isAr ? 'المشترين' : 'Buyers'}</span>
-            <b>{shown(tabCounts.buyer)}</b>
+            <b><bdi dir="ltr">{shown(tabCounts.buyer)}</bdi></b>
           </button>
           <button
             type="button"
@@ -847,7 +847,7 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('seller')}
           >
             <span>{isAr ? 'الملاك والعروض' : 'Sellers'}</span>
-            <b>{shown(tabCounts.seller)}</b>
+            <b><bdi dir="ltr">{shown(tabCounts.seller)}</bdi></b>
           </button>
           <button
             type="button"
@@ -858,7 +858,7 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('all')}
           >
             <span>{isAr ? 'الكل' : 'All'}</span>
-            <b>{shown(tabCounts.all)}</b>
+            <b><bdi dir="ltr">{shown(tabCounts.all)}</bdi></b>
           </button>
         </div>
 
@@ -1108,7 +1108,7 @@ export default function KanbanPipeline({
         <div className="crm-kanban__stagepick" role="tablist" aria-label={isAr ? 'المراحل' : 'Stages'}>
           {BASE_OR_SELLER.map((st) => (
             <button key={st.id} type="button" role="tab" aria-selected={phoneStageId === st.id} className={phoneStageId === st.id ? 'is-on' : ''} onClick={() => setPhoneStage(st.id)}>
-              {isAr ? st.title_ar : st.title_en}<b>{shown((leadsByStage[st.id] || []).length)}</b>
+              {isAr ? st.title_ar : st.title_en}<b><bdi dir="ltr">{shown((leadsByStage[st.id] || []).length)}</bdi></b>
             </button>
           ))}
         </div>
@@ -1182,7 +1182,7 @@ export default function KanbanPipeline({
                 </button>
 
                 <span className="kanban-stage-collapsed-count">
-                  {shown(count)}
+                  <bdi dir="ltr">{shown(count)}</bdi>
                 </span>
 
                 <div className="kanban-stage-collapsed-title">
@@ -1211,7 +1211,7 @@ export default function KanbanPipeline({
                   <div className="kb-col-bar__start">
                     <span className="kb-col-bar__icon">{stageIcon(stage.id)}</span>
                     <h2 className="kanban-stage-title" title={isAr ? stage.title_ar : stage.title_en}>{isAr ? stage.title_ar : stage.title_en}</h2>
-                    <span className="kanban-stage-count-pill">{shown(count)}</span>
+                    <span className="kanban-stage-count-pill"><bdi dir="ltr">{shown(count)}</bdi></span>
                   </div>
                   <div className="kanban-stage-actions">
                     {canAddHere && (
@@ -1361,7 +1361,7 @@ export default function KanbanPipeline({
                       : (isAr ? `عرض ${hiddenCount} كمان` : `Show ${hiddenCount} more`)}
                   </button>
                 )}
-                {canAddHere && (
+                {canAddHere && stageLeads.length === 0 && (
                   <button
                     type="button"
                     className="kanban-col-add"

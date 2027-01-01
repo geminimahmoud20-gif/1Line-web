@@ -20,14 +20,6 @@ const dayMonth = (value, isAr) => {
   return Number.isNaN(d.getTime()) ? String(value || '') : d.toLocaleDateString(isAr ? 'ar-EG-u-nu-latn' : 'en-GB', { day: 'numeric', month: 'short' });
 };
 
-const leadInitials = (name) => {
-  const clean = String(name || '').trim();
-  if (!clean) return '؟';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-};
-
 export default function KanbanCard({
   lead,
   stage,
@@ -104,11 +96,8 @@ export default function KanbanCard({
       className={`kb-card animate-fadeIn ${isDragging ? 'is-dragging' : ''} ${isOverdue ? 'is-overdue' : ''}${signal ? ` has-signal is-${signal.tone}` : ''}${isUrgent ? ' is-urgent' : ''}`}
       aria-label={`${leadName} — ${isAr ? stage.title_ar : stage.title_en}`}
     >
-      {/* Top Row: Avatar + Name/Subtitle on start, Menu on end */}
+      {/* Top Row: Name/Subtitle on start, Menu on end */}
       <div className="kb-card-head">
-        <span className="kb-avatar" data-stage={stage.id} aria-hidden="true">
-          {leadInitials(leadName)}
-        </span>
         <div className="kb-card-identity">
           <button
             type="button"
@@ -190,7 +179,7 @@ export default function KanbanCard({
         {budget > 0 ? (
           <span className="kb-price-tag" title={`${budget.toLocaleString('en-US')} ${isAr ? 'ج.م' : 'EGP'}`}>
             <bdi>{shortMoney(budget, isAr)}</bdi>
-            <small>{isAr ? 'ج' : 'EGP'}</small>
+            <small>{isAr ? 'ج.م' : 'EGP'}</small>
           </span>
         ) : (
           <span className="kb-price-empty">{isAr ? 'بدون ميزانية' : 'No budget'}</span>
@@ -203,7 +192,7 @@ export default function KanbanCard({
               : `Expected commission: ${comm.commission.toLocaleString('en-US')} EGP (${comm.pct}% excl. contract fees)`}
           >
             <Banknote size={11} aria-hidden="true" />
-            <span>{isAr ? 'عمولة:' : 'Comm:'} <bdi>{shortMoney(comm.commission, isAr)}</bdi></span>
+            <span>{isAr ? 'عمولة:' : 'Comm:'} <bdi>{shortMoney(comm.commission, isAr)}</bdi> {isAr ? 'ج.م' : 'EGP'}</span>
           </span>
         )}
       </div>
@@ -288,8 +277,8 @@ export default function KanbanCard({
           <MessageSquare size={13} aria-hidden="true" /><span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
         </button>
         {onOpenLead && (
-          <button type="button" className="kb-btn" onClick={() => onOpenLead(lead)} title={isAr ? 'فتح' : 'Open'}>
-            <FolderOpen size={13} aria-hidden="true" /><span>{isAr ? 'فتح' : 'Open'}</span>
+          <button type="button" className="kb-btn" onClick={() => onOpenLead(lead)} title={isAr ? 'فتح ملف العميل' : 'Open client profile'}>
+            <FolderOpen size={13} aria-hidden="true" /><span>{isAr ? 'الملف' : 'Profile'}</span>
           </button>
         )}
         {stageIndex >= 0 && stageIndex < PROGRESS_COUNT - 1 && (

@@ -448,7 +448,7 @@ export default function CrmSidebar({
                 <span className="crm-brand-text" dir="ltr">
                   <span className="crm-brand-accent">1</span>LINE
                 </span>
-                <span className="crm-brand-badge">PRO COMMAND</span>
+                <span className="crm-brand-badge">{isAr ? 'إدارة المبيعات' : 'PRO COMMAND'}</span>
               </div>
             </button>
 
