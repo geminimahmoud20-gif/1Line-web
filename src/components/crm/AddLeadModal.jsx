@@ -20,7 +20,8 @@ export default function AddLeadModal({
   leads = [],
   lang = 'ar',
   triggerToast,
-  userRole = 'super_admin'
+  userRole = 'super_admin',
+  initialType = 'buyer'
 }) {
   // People on the team, for «المستشار المسؤول» by name
   const teamMembers = useTeamMembers();
@@ -53,7 +54,7 @@ export default function AddLeadModal({
     whatsapp: '',
     altPhone: '',
     cityOrExpat: 'سوهاج',
-    type: 'buyer',
+    type: initialType,
     status: 'new',
     temperature: '',
     budget: '',

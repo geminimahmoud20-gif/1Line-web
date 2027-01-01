@@ -4,6 +4,8 @@
  * stops repeating pipe-delimited note strings, and normalizes phone numbers.
  */
 
+import { egyptMobile } from './egyptMobile.js';
+
 const SLUG_DICTIONARY = {
   new_sohag: 'سوهاج الجديدة',
   'new-sohag': 'سوهاج الجديدة',
@@ -47,26 +49,14 @@ export function localizeSlug(val) {
  * - 10 digits starting with 10/11/12/15 -> prepends 0 (e.g. 1223222956 -> 01223222956)
  * - 12 digits starting with 201... -> converts to 01... (e.g. 201223222956 -> 01223222956)
  * - +201... -> converts to 01... for clean local display without flipped plus signs
+ * - +20+201..., 00201... and every other way the code was repeated (utils/egyptMobile)
  */
 export function formatPhoneNumber(phone) {
   if (!phone) return '';
   const str = String(phone).trim().replace(/[\s\-_()]/g, '');
   if (!str) return '';
 
-  // 10 digits starting with 10, 11, 12, 15 (e.g. 1223222956)
-  if (/^1[0125]\d{8}$/.test(str)) {
-    return '0' + str;
-  }
-  // 12 digits starting with 201... (e.g. 201223222956)
-  if (/^201[0125]\d{8}$/.test(str)) {
-    return '0' + str.slice(2);
-  }
-  // +201... (e.g. +201223222956)
-  if (/^\+201[0125]\d{8}$/.test(str)) {
-    return '0' + str.slice(3);
-  }
-
-  return str;
+  return egyptMobile(str) || str;
 }
 
 export function sanitizeAndMergeNotes(existingNotes = '', incomingData = {}) {

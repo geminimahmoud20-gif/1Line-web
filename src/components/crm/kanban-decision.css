@@ -58,15 +58,16 @@
 .kb-colrisk {
   display: inline-flex; align-items: center; gap: var(--ui-s-1); margin-top: var(--ui-s-1); cursor: pointer;
   padding: 2px var(--ui-s-2); border: 0; border-radius: var(--ui-r-full);
-  background: var(--ui-danger-tint); color: var(--ui-danger);
+  background: transparent; color: var(--ui-danger);
   font: var(--ui-fw-semibold) var(--ui-fs-1) / 1.4 var(--ui-font);
 }
-.kb-colrisk:hover { filter: brightness(0.97); }
+.kb-colrisk:hover { background: var(--ui-danger-tint); }
+.kb-colrisk.is-on { background: var(--ui-danger); color: var(--ui-surface); }
 .kb-colrisk:focus-visible { outline: none; box-shadow: var(--ui-sh-focus); }
 
 /* Card: one reason and one next step instead of several warning boxes */
-.kb-card.has-signal.is-warn { border-inline-start: 3px solid var(--ui-warning); }
-.kb-card.has-signal.is-danger { border-inline-start: 3px solid var(--ui-danger); }
+/* Red is for the five most urgent on the board: with most cards late, a red edge on each says nothing */
+.kb-card.is-urgent { border-inline-start: 3px solid var(--ui-danger); }
 .kb-reason { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: var(--ui-s-2); border-radius: var(--ui-r-sm); background: var(--ui-warning-tint); }
 .kb-reason.is-danger { background: var(--ui-danger-tint); }
 .kb-reason__why { display: inline-flex; align-items: center; gap: var(--ui-s-1); font: var(--ui-fw-bold) var(--ui-fs-1) / 1.4 var(--ui-font); color: var(--ui-warning); }

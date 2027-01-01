@@ -154,10 +154,6 @@
   cursor: grabbing;
 }
 
-.kb-card.is-overdue {
-  border-inline-start: 3px solid var(--crm-danger);
-}
-
 .kb-card-top {
   display: flex;
   align-items: center;
@@ -177,9 +173,9 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  background: var(--crm-danger-soft, rgba(239, 68, 68, 0.12));
-  color: var(--crm-danger);
-  border: 1px solid var(--crm-danger-line, rgba(239, 68, 68, 0.3));
+  background: var(--ui-surface-2);
+  color: var(--ui-text-2);
+  border: 1px solid var(--ui-line);
   font-size: var(--crm-text-xs);
   font-weight: 700;
   padding: 1px 6px;

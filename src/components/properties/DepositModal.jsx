@@ -5,7 +5,7 @@ import { PhoneInputField } from '../PhoneInputField';
 import { trackEvent } from '../../utils/visitorTracker';
 import { checkFormSpamProtection, isValidPhoneNumber } from '../../utils/securityShield';
 import SubmissionSuccess from '../common/SubmissionSuccess';
-import { arabicNameProblem, phoneProblem } from '../../utils/contactValidation';
+import { arabicNameProblem, phoneProblem, toFullPhone } from '../../utils/contactValidation';
 
 /**
  * Reservation request (no online payment).
@@ -76,7 +76,7 @@ export default function DepositModal({
       return;
     }
 
-    const fullPhone = trimmedPhone.startsWith('+') ? trimmedPhone : `${phoneCountry}${trimmedPhone.replace(/^0+/, '')}`;
+    const fullPhone = toFullPhone(trimmedPhone, phoneCountry) || (trimmedPhone.startsWith('+') ? trimmedPhone : `${phoneCountry}${trimmedPhone.replace(/^0+/, '')}`);
     if (!isValidPhoneNumber(fullPhone)) {
       triggerToast?.(phoneProblem(fullPhone, null, isAr), 'error');
       return;

@@ -79,3 +79,18 @@ test('an owner selling a property gets owner steps, not buyer steps', async () =
   assert.match(nextStepFor({ ...owner, status: 'negotiating' }), /المشترين/);
   assert.equal(nextStepFor({ id: 'a', type: 'account', source: 'تسجيل حساب بالموقع', status: 'new' }).includes('بيدوّر'), true);
 });
+
+test('the same reason: the longest wait first, whatever the money', () => {
+  const late = (d) => ({ status: 'contacted', statusUpdatedAt: ago(1), lastActivityAt: ago(1), nextFollowUpAt: ago(d) });
+  const leads = [{ id: 'rich', ...late(10) }, { id: 'old', ...late(33) }];
+  const worth = (l) => (l.id === 'rich' ? 9_000_000 : 0);
+  assert.deepEqual(sortByAttention(leads, { now, worth }).map((l) => l.id), ['old', 'rich']);
+  assert.deepEqual(decisionList(leads, { now, worth }).map((x) => x.lead.id), ['old', 'rich']);
+});
+
+test('a client nobody called and a stalled deal say how many days', async () => {
+  const { signalText } = await import('../../src/utils/dealSignals.js');
+  assert.equal(signalText(attentionOf({ status: 'new', createdAt: ago(12) }, { now })), 'محدش كلّمه من 12 يوم');
+  assert.equal(attentionOf({ status: 'negotiating', statusUpdatedAt: ago(14), lastActivityAt: ago(1) }, { now }).days, 14);
+  assert.equal(signalText(null), '');
+});

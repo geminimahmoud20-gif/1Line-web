@@ -57,6 +57,7 @@ import { taskCounts, tasksOfEndedLeads, autoCompletion } from '../utils/tasks';
 import { cadenceTasks, cadenceToStop, leadsNeedingCadence } from '../utils/followUpCadence';
 import { matchLeadForDownload, downloadLogEntry, downloadFollowUpTask } from '../utils/downloadLeadLink';
 import CallOutcomePrompt from '../components/crm/CallOutcomePrompt';
+import WhatsAppSentPrompt from '../components/crm/WhatsAppSentPrompt';
 import { useProperties } from '../context/PropertiesContext';
 import { canEditInventory, canPublishInventory } from '../utils/accessModel';
 import { canEditProperties, canEditLeadsRole, canExportCsv, DESK_BY_ROLE, scopeLeadsForAccess } from '../utils/rbacRules';
@@ -1000,6 +1001,7 @@ export default function CrmPage({
       }}
     >
       <CallOutcomePrompt leads={leads} onUpdateLead={guard(can.editLeads, onUpdateLead)} me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }} isAr={isAr} enabled={crmAuthenticated && can.editLeads} />
+      <WhatsAppSentPrompt leads={leads} onUpdateLead={guard(can.editLeads, onUpdateLead)} me={{ uid: currentUser?.uid, name: userDisplayName(currentUser) }} isAr={isAr} enabled={crmAuthenticated && can.editLeads} />
 
       {/* 1. Presidential Sidebar */}
       <CrmSidebar

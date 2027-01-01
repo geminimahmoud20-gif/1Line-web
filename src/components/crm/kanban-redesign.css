@@ -585,10 +585,10 @@
   font-size: var(--ui-fs-3);
   font-weight: var(--ui-fw-bold);
   color: var(--ui-on-primary);
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.3;
+  /* The whole name, on two lines when the column is narrow */
+  white-space: normal;
+  overflow-wrap: normal;
 }
 
 .crm-kanban .kb-col-bar .kanban-stage-count-pill {
@@ -954,21 +954,14 @@
 .kb-pulse__text {
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* On two lines when it has to be: the number of days is at the end */
+  overflow-wrap: anywhere;
   font-weight: var(--ui-fw-semibold);
 }
 
-.kb-pulse.is-danger {
-  background: var(--ui-danger-tint);
-  color: var(--ui-danger);
-}
-
-.kb-pulse.is-warn {
-  background: var(--ui-warning-tint);
-  color: var(--ui-warning);
-}
+.kb-pulse.is-danger { color: var(--ui-danger); }
+.kb-card.is-urgent .kb-pulse.is-danger { background: var(--ui-danger-tint); }
+.kb-pulse.is-warn { color: var(--ui-warning); }
 
 .kb-pulse.is-good {
   background: var(--ui-success-tint);
@@ -1100,6 +1093,9 @@
 }
 
 .kb-filter-strip {
+  flex: 1 1 auto; /* beside the tabs when it fits */
+  min-width: 0;
+  max-width: 100%;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1213,19 +1209,17 @@
   height: 30px;
 }
 
-.crm-kanban .kb-filter-strip .ui-chip.kb-chip-warn:not([aria-pressed='true']) {
-  background: var(--ui-warning-tint);
-  border-color: color-mix(in srgb, var(--ui-warning) 28%, var(--ui-line));
-  color: var(--ui-warning);
-}
-
-.crm-kanban .kb-filter-strip .ui-chip.kb-chip-warn:not([aria-pressed='true']) .ui-count {
+.crm-kanban .kb-filter-strip .ui-chip.kb-chip-count-warn:not([aria-pressed='true']) .ui-count {
   background: color-mix(in srgb, var(--ui-warning) 16%, transparent);
   color: var(--ui-warning);
 }
 
+.crm-kanban__sortby { display: inline-flex; align-items: center; gap: var(--ui-s-1); color: var(--ui-text-3); font-size: var(--ui-fs-1); white-space: nowrap; }
+.crm-kanban__note { display: inline-flex; align-items: center; gap: var(--ui-s-2); flex-shrink: 0; padding-inline: var(--ui-s-2); color: var(--ui-text-3); font-size: var(--ui-fs-1); white-space: nowrap; }
+.kb-owner.is-none { border-style: dashed; color: var(--ui-warning); }
 
+/* A finger scrolls the board itself; the second scrollbar is for a mouse */
+@media (hover: none) { .crm-kanban__topscroll { display: none; } }
 
-
-
-.crm-kanban__loaded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-s-2); margin: 0 0 var(--ui-s-3); padding: var(--ui-s-1) var(--ui-s-3); border-radius: var(--ui-r-md); background: var(--ui-info-tint); color: var(--ui-info); font: var(--ui-fw-medium) var(--ui-fs-2) / var(--ui-lh) var(--ui-font); }
+/* The floating chat button sits over the board's corner: the last card can always be scrolled clear of it */
+.crm-kanban .kanban-cards-container { padding-block-end: calc(var(--ui-touch) + var(--ui-s-6)); }

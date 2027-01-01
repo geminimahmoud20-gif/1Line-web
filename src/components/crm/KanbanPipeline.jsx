@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { Building2, BarChart3, ChevronDown, ChevronUp, Columns3, Rows3, MessageSquare, ChevronRight, ChevronLeft, AlertTriangle, Search, ShieldAlert, TrendingUp, Users, ArrowLeft, ArrowRight, Zap, Filter, Plus, Sparkles, CheckCircle2, MapPin, Handshake, CheckCheck, PauseCircle, XCircle } from 'lucide-react';
 import { useProperties } from '../../context/PropertiesContext';
 import SiteVisitModal from './SiteVisitModal';
@@ -10,16 +10,21 @@ import AreaOptions from '../common/AreaOptions';
 import { EMPTY_KANBAN_FILTERS, hasActiveKanbanFilters, activeKanbanFilterCount, matchesKanbanFilters } from '../../utils/kanbanFilters';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, isSignupOnly, pipelineOverviewOf, phoneMatchesQuery, firstContactPatch } from '../../utils/crmLeadViews';
+import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, isSignupOnly, pipelineOverviewOf, phoneMatchesQuery } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
 import { normalizeArabicText } from '../../utils/semanticSearchEngine';
-import { pipelineKind, askingPriceOf } from '../../utils/leadPipeline';
+import { pipelineKind } from '../../utils/leadPipeline';
 import { clientMessageFor } from '../../utils/clientMessage';
 import { boardColumnOf, PROGRESS_STAGE_IDS } from '../../utils/dealStages';
 import LostReasonModal from './LostReasonModal';
+import StageOutcomeModal from './StageOutcomeModal';
 import StageDeliverableModal from './StageDeliverableModal';
 import { validateStageTransition, HIGH_VALUE_DEAL_THRESHOLD, handoffToCrmTask } from '../../services/stateMachineEngine';
-import { addTask, updateTask } from '../../firebaseLazy';
+import { addTask, removeTask } from '../../firebaseLazy';
+import { isManagerRole, outcomeEntry, outcomesSinceEntry } from '../../utils/stageGate';
+import { moveBlock, outcomeChoices, outcomeFields, saveStageMove, OUTCOME_OF_DELIVERABLE } from '../../utils/stageMove';
+import { markWhatsAppOpened } from '../../utils/pendingWhatsApp';
+import { boardValue, STAGE_PROBABILITY } from '../../utils/commission';
 import { useTasks } from '../../hooks/useTasks';
 import { userDisplayName } from '../../utils/assignees';
 import { KpiRow, KpiTile, Chip, Field, Input, useConfirm } from '../ui';
@@ -29,9 +34,9 @@ import './kanban-mobile.css';
 import './kanban-decision.css';
 import './client-card.css';
 import { stageSinceMs, isStalled, daysLabel, shortMoney, moneyScale } from '../../utils/pipelineCards';
-import { attentionOf, decisionList, attentionSummary, sortByAttention } from '../../utils/dealSignals';
+import { attentionOf, signalText, decisionList, attentionSummary, sortByAttention } from '../../utils/dealSignals';
 import { leadSituation, listingByLead } from '../../utils/leadSituation';
-import { generatePlaybookTasksForStage, completion, dayKeyFrom } from '../../utils/tasks';
+import { generatePlaybookTasksForStage, dayKeyFrom } from '../../utils/tasks';
 
 const CARDS_PER_STAGE = 5;
 
@@ -116,6 +121,9 @@ const AREA_NAMES = {
   araba: 'عرابة أبيدوس'
 };
 
+// The same value the card's commission is worked out on. Unknown stays 0: no invented money in the totals
+const getLeadBudget = boardValue;
+
 export default function KanbanPipeline({
   leads = [],
   properties = [],
@@ -144,8 +152,9 @@ export default function KanbanPipeline({
   const [filterType, setFilterTypeState] = useState('buyer');
   const lastPipelineRef = useRef('buyer');
   const setFilterType = (next) => {
-    if (next === 'buyer' || next === 'seller') lastPipelineRef.current = next;
+    if (['buyer', 'seller', 'all'].includes(next)) lastPipelineRef.current = next;
     setFilterTypeState(next);
+    setAttentionIn(''); // the columns are other columns now
   };
   const isPhone = useMediaQuery('(max-width: 640px)');
   const { tasks: allTasks } = useTasks();
@@ -179,7 +188,10 @@ export default function KanbanPipeline({
   const [ownerFilter, setOwnerFilter] = useState('all');
   const [boardSort, setBoardSort] = useState('attention');
   // «محتاج قرار»: show only the deals that need a person today
-  const [onlyAttention, setOnlyAttention] = useState(false);
+  // '' = everyone, 'all' = on the whole board, otherwise the one column it was asked for in
+  const [attentionIn, setAttentionIn] = useState('');
+  const onlyAttention = attentionIn === 'all';
+  const toggleAttention = (where) => setAttentionIn((v) => (v === where ? '' : where));
   const [collapsedStages, setCollapsedStages] = useState(() => {
     try {
       const saved = localStorage.getItem('oneline_kanban_collapsed_stages');
@@ -284,21 +296,6 @@ export default function KanbanPipeline({
     }
     // An unknown internal key (e.g. "new_area_2") must not reach the card as raw text
     return /^[a-z0-9_-]+$/i.test(String(areaKey)) ? (isAr ? 'سوهاج' : 'Sohag') : areaKey;
-  };
-
-  // Extract lead budget
-  const getLeadBudget = (lead) => {
-    // An owner's value is the price he asks, wherever it was saved
-    const asked = isSellerLead(lead) ? askingPriceOf(lead) : 0;
-    if (asked > 0) return asked;
-    const b = lead.details?.budget || lead.budget || lead.details?.expectedPrice || lead.expectedPrice || lead.propertyPrice || lead.details?.propertyPrice;
-    if (b) {
-      const num = parseInt(String(b).replace(/[^0-9]/g, ''));
-      if (!isNaN(num) && num > 0) return num;
-    }
-    if (lead.estimatedAvg) return lead.estimatedAvg;
-    // Unknown budget stays 0 — the old 2,500,000 default inflated stage totals with invented money
-    return 0;
   };
 
   // Lead Type Badge. `lead.type` alone misses an owner/seller tagged another way (valuation,
@@ -433,13 +430,16 @@ export default function KanbanPipeline({
     });
   }, [leads, propertiesByLead, onUpdateLead]);
 
+  // The column a client sits in: in the «الكل» view a buyer's «new» and an owner's «new» are two columns
+  const columnKeyOf = useCallback((l) => (isAllSplitView ? `${isSellerLead(l) ? 'seller' : 'buyer'}:${boardColumnOf(l.status)}` : boardColumnOf(l.status)), [isAllSplitView]);
   // Which deals need a decision today, and the money sitting in them
-  const attention = useMemo(() => attentionSummary(filteredLeads.filter(isOpenLead), { now, worth: getLeadBudget, columnOf: (l) => boardColumnOf(l.status) }), [filteredLeads, now]);
+  const attention = useMemo(() => attentionSummary(filteredLeads.filter(isOpenLead), { now, worth: getLeadBudget, columnOf: columnKeyOf }), [filteredLeads, now, columnKeyOf]);
   const decisions = useMemo(() => decisionList(filteredLeads.filter(isOpenLead), { now, worth: getLeadBudget, limit: 5 }), [filteredLeads, now]);
+
+  const urgentIds = useMemo(() => new Set(decisions.map((d) => d.lead.id)), [decisions]);
 
   // Pre-grouped leads & metrics by stage in a single O(N) pass
   const { leadsByStage, stageStatsMap, totalActiveCount, endColumnsCount, weightedForecast, winRate } = useMemo(() => {
-    const STAGE_WEIGHT = { new: 0.1, contacted: 0.25, site_visit: 0.45, negotiating: 0.75, closing: 0.9, closed: 1 };
     const groups = {};
     const stats = {};
     let activeTotal = 0;
@@ -453,11 +453,10 @@ export default function KanbanPipeline({
       stats[colKey(s)] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
     });
     filteredLeads.forEach((l) => {
-      if (onlyAttention && !attentionOf(l, { now, value: getLeadBudget(l) })) return;
       const rawStatus = l.status || 'new';
       const stId = boardColumnOf(rawStatus);
-      // In the split "الكل" view a buyer's "new" and an owner's "new" are two different columns
-      const st = isAllSplitView ? `${isSellerLead(l) ? 'seller' : 'buyer'}:${stId}` : stId;
+      const st = columnKeyOf(l);
+      if ((attentionIn === 'all' || attentionIn === st) && !(isOpenLead(l) && attentionOf(l, { now, value: getLeadBudget(l) }))) return;
       if (!groups[st]) {
         groups[st] = [];
         stats[st] = { count: 0, totalVolume: 0, budgetedCount: 0, unbudgetedCount: 0 };
@@ -470,11 +469,8 @@ export default function KanbanPipeline({
       stats[st].totalVolume += b;
       if (b > 0) {
         stats[st].budgetedCount += 1;
-        if (rawStatus === 'closing') {
-          forecast += b * STAGE_WEIGHT.closing;
-        } else if (STAGE_WEIGHT[stId] && stId !== 'closed') {
-          forecast += b * STAGE_WEIGHT[stId];
-        }
+        // The same odds as the commission forecast and the reports
+        if (isOpenLead(l)) forecast += b * (STAGE_PROBABILITY[rawStatus] || 0);
       } else {
         stats[st].unbudgetedCount += 1;
       }
@@ -491,8 +487,10 @@ export default function KanbanPipeline({
         groups[k] = sortByAttention(groups[k], { now, worth: getLeadBudget });
       }
     });
-    const endCount = (stats.inactive?.count || 0) + (stats.lost?.count || 0);
-    const lostCount = stats.lost?.count || 0;
+    // Both sides of the «الكل» view (buyer:lost and seller:lost)
+    const sum = (id) => Object.entries(stats).reduce((n, [k, v]) => (k === id || k.endsWith(`:${id}`) ? n + v.count : n), 0);
+    const lostCount = sum('lost');
+    const endCount = sum('inactive') + lostCount;
     const decided = wonCount + lostCount;
     return {
       leadsByStage: groups,
@@ -502,13 +500,34 @@ export default function KanbanPipeline({
       weightedForecast: Math.round(forecast),
       winRate: decided > 0 ? Math.round((wonCount / decided) * 100) : 0
     };
-  }, [filteredLeads, BASE_OR_SELLER, isAllSplitView, onlyAttention, now, boardSort]);
+  }, [filteredLeads, BASE_OR_SELLER, isAllSplitView, columnKeyOf, attentionIn, now, boardSort]);
 
-  const { leadsHasMore, loadMoreLeads } = useProperties();
+  const { leadsHasMore, leadsError, loadMoreLeads } = useProperties();
   // Only the newest clients are loaded: a count of them is «at least»
   const shown = (n) => (leadsHasMore !== false && n > 0 ? `${n}+` : n);
-  // Clients who only registered an account: counted apart so none is forgotten
-  const accountCount = useMemo(() => leads.filter((l) => !l.isArchived && isOpenLead(l) && matchesType(l, 'account')).length, [leads]);
+  // What each tab and chip holds, by the same rules as the board. Every open client is in exactly one of the first
+  // five, so «الكل» is their sum. A bare sign-up is only in «حسابات جديدة», the one view that shows it
+  const tabCounts = useMemo(() => {
+    const c = { buyer: 0, seller: 0, investorOnly: 0, brokerOnly: 0, accountOnBoard: 0, all: 0, broker: 0, investor: 0, account: 0 };
+    leads.forEach((l) => {
+      if (!isOpenLead(l)) return;
+      if (matchesType(l, 'account')) c.account += 1;
+      if (isSignupOnly(l)) return;
+      c.all += 1;
+      if (matchesType(l, 'broker')) c.broker += 1;
+      if (matchesType(l, 'investor')) c.investor += 1;
+      if (matchesType(l, 'seller')) c.seller += 1;
+      else if (matchesType(l, 'account')) c.accountOnBoard += 1;
+      else if (matchesType(l, 'buyer')) c.buyer += 1;
+      else if (l.type === 'broker') c.brokerOnly += 1;
+      else c.investorOnly += 1;
+    });
+    return c;
+  }, [leads]);
+  const allIsMadeOf = [
+    [tabCounts.buyer, 'مشتري', 'buyers'], [tabCounts.seller, 'مالك', 'owners'], [tabCounts.investorOnly, 'مستثمر', 'investors'],
+    [tabCounts.brokerOnly, 'وسيط', 'brokers'], [tabCounts.accountOnBoard, 'لسه ما حدّدش', 'undecided']
+  ].filter(([n]) => n > 0).map(([n, ar, en]) => `${n} ${lang === 'ar' ? ar : en}`).join(' + ');
 
   // Executive pipeline metrics overview. Open deals only (not won, lost or archived), counted the same way
   // as the dashboard, and once per phone — two open leads for the same number are an un-merged duplicate
@@ -534,92 +553,81 @@ export default function KanbanPipeline({
     if (stageId && dragOverStageId !== stageId) setDragOverStageId(stageId);
   };
 
-  const STAGE_DEFAULT_OUTCOMES = {
-    contacted: { id: 'reached', ar: 'تم التواصل والتأهيل' },
-    site_visit: { id: 'viewing_set', ar: 'تم تحديد موعد معاينة' },
-    negotiating: { id: 'offer', ar: 'تقديم عرض وتفاوض' },
-    closed: { id: 'agreed', ar: 'اتفاق وحجز' }
-  };
-
   // Blocks a transition that is missing its mandatory deliverable, showing StageDeliverableModal instead
-  const stageOk = (lead, targetStageId) => {
+  const stageOk = (lead, targetStageId, waiting) => {
     const validation = validateStageTransition(lead, targetStageId, {
       userRole: activeRole,
       isFounderApproved: lead.isFounderApproved || activeRole === 'super_admin'
     });
     if (!validation.allowed) {
-      setBlockerModal({ isOpen: true, blockerInfo: validation, lead, targetStageId });
+      setBlockerModal({ isOpen: true, blockerInfo: validation, lead, targetStageId, ...waiting });
       if (triggerToast) triggerToast(validation.missingDeliverable, 'error');
       return null;
     }
     return validation;
   };
 
-  const commitStageMove = (lead, targetStageId, { extraUpdates = {}, isBack = false, toastMsg = '' } = {}) => {
-    if (!lead || !targetStageId || boardColumnOf(lead.status) === targetStageId) return false;
-    if (targetStageId === 'lost') { setLostFor(lead); return false; }
-    const validation = stageOk(lead, targetStageId);
-    if (!validation) return false;
-    if (!onUpdateLead) return false;
+  const me = { uid: currentUser?.uid, name: userDisplayName(currentUser) };
+  // The latest copies, for an Undo tapped after the list has changed
+  const latest = useRef({ leads, onUpdateLead });
+  useEffect(() => { latest.current = { leads, onUpdateLead }; }, [leads, onUpdateLead]);
+  // «حصل إيه؟»: a move waiting for the person to say what happened
+  const [outcomeFor, setOutcomeFor] = useState(null);
 
-    const prevStageId = lead.status || 'new';
-    const defOutcome = !isBack ? STAGE_DEFAULT_OUTCOMES[targetStageId] : null;
-    let outcomePatch = {};
-    if (defOutcome && !lead.outcomes?.some((o) => o.id === defOutcome.id)) {
-      const entry = {
-        id: defOutcome.id,
-        at: new Date().toISOString(),
-        by: String(currentUser?.uid || ''),
-        n: String(currentUser?.displayName || 'مسؤول المبيعات').slice(0, 40)
-      };
-      outcomePatch = {
-        outcomes: [...(lead.outcomes || []), entry].slice(-30),
-        lastOutcome: defOutcome.id,
-        lastOutcomeAt: entry.at
-      };
-    }
+  /** Saves a move (with the outcome a person gave), then says so. Nothing is announced or created when it is refused */
+  const saveMove = async (lead, updates, { before = lead, entry = null, tasks = [], message, tone = 'success' }) => {
+    const nowIso = new Date().toISOString();
+    const { _logAction: happened, ...outcome } = entry ? outcomeFields(lead, entry) : {};
+    const log = [updates._logAction, happened].filter(Boolean).join(' · ');
+    const saved = await saveStageMove({
+      lead,
+      before,
+      entry,
+      tasks,
+      updates: { statusUpdatedAt: nowIso, lastActivityAt: nowIso, ...outcome, ...updates, ...(log ? { _logAction: log } : {}) },
+      onUpdateLead: (...args) => latest.current.onUpdateLead(...args),
+      latest: (id) => latest.current.leads.find((l) => l.id === id),
+      addTask,
+      removeTask
+    });
+    if (!saved) return false;
+    triggerToast?.(message, tone, { onUndo: async () => {
+        if (await saved.undo() === 'moved') triggerToast?.(isAr ? 'العميل اتنقل تاني بعد الخطوة دي. ارجع في آخر نقلة بس.' : 'The client has moved again since. Only the latest move can be undone.', 'error');
+      }, undoLabel: isAr ? 'تراجع' : 'Undo', duration: 6000 });
+    return true;
+  };
+
+  /**
+   * Moves a client, asking for what is missing first: the stage's requirement, then what happened with the client.
+   * `before` is the client as saved; `lead` may also hold a requirement just filled in (extraUpdates).
+   */
+  const commitStageMove = (lead, targetStageId, { before = lead, extraUpdates = {}, entry = null, isBack = false } = {}) => {
+    if (!lead || !onUpdateLead || !targetStageId || boardColumnOf(lead.status) === targetStageId) return false;
+    if (targetStageId === 'lost') { setLostFor(lead); return false; }
+    const candidate = entry ? { ...lead, ...outcomeFields(lead, entry) } : lead;
+    const block = moveBlock(candidate, targetStageId, { isManager: isManagerRole(activeRole) });
+    if (block.code === 'manager') { triggerToast?.(block.message, 'error'); return false; }
+    const validation = stageOk(lead, targetStageId, { before, extraUpdates });
+    if (!validation) return false;
+    if (block.code === 'outcome') { setOutcomeFor({ lead, before, targetStageId, extraUpdates }); return false; }
+    if (block.code) { triggerToast?.(block.message, 'error'); return false; }
 
     const stageObj = stagesOfLead(lead).find((s) => s.id === targetStageId);
     const stageTitle = isAr ? stageObj?.title_ar || targetStageId : stageObj?.title_en || targetStageId;
-    const nowIso = new Date().toISOString();
-
-    const updates = {
+    return saveMove(lead, {
       status: targetStageId,
-      statusUpdatedAt: nowIso,
-      lastActivityAt: nowIso,
-      ...outcomePatch,
-      ...(prevStageId === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {}),
+      ...(lead.status === 'lost' ? { lostReason: null, lostNote: null, lostAt: null } : {}),
+      ...(validation.nextTask ? { latestHandoffTask: validation.nextTask } : {}),
       ...extraUpdates
-    };
-    if (validation.nextTask) {
-      updates.latestHandoffTask = validation.nextTask;
-      const crmTask = handoffToCrmTask(validation.nextTask, lead, currentUser);
-      if (crmTask) addTask(crmTask).catch(() => {});
-    }
-    if (!isBack) {
-      const playbookTasks = generatePlaybookTasksForStage(lead, targetStageId, currentUser);
-      if (playbookTasks.length > 0) {
-        playbookTasks.forEach((pt) => { addTask(pt).catch(() => {}); });
-      }
-    }
-
-    onUpdateLead(lead.id, updates, lead.version);
-
-    if (triggerToast) {
-      triggerToast(
-        toastMsg || (isAr ? `تم نقل العميل بنجاح إلى مرحلة ${stageTitle}` : `Lead moved to ${stageTitle}`),
-        isBack ? 'info' : 'success',
-        {
-          onUndo: () => {
-            const undoAt = new Date().toISOString();
-            onUpdateLead(lead.id, { status: prevStageId, statusUpdatedAt: undoAt, _undo: true, lastActivityAt: undoAt }, (lead.version || 0) + 1);
-          },
-          undoLabel: isAr ? 'تراجع' : 'Undo',
-          duration: 6000
-        }
-      );
-    }
-    return true;
+    }, {
+      before,
+      entry,
+      tasks: [handoffToCrmTask(validation.nextTask, lead, currentUser), ...(isBack ? [] : generatePlaybookTasksForStage(lead, targetStageId, currentUser))],
+      message: isBack
+        ? (isAr ? `رجع العميل لمرحلة «${stageTitle}»` : `Moved back to ${stageTitle}`)
+        : (isAr ? `اتنقل العميل لمرحلة «${stageTitle}»` : `Lead moved to ${stageTitle}`),
+      tone: isBack ? 'info' : 'success'
+    });
   };
 
   const handleDrop = (e, targetStageId) => {
@@ -646,10 +654,7 @@ export default function KanbanPipeline({
     const currentIndex = list.findIndex((s) => s.id === boardColumnOf(lead.status));
     if (currentIndex > 0 && currentIndex < PROGRESS_COUNT) {
       const prevStage = list[currentIndex - 1];
-      commitStageMove(lead, prevStage.id, {
-        isBack: true,
-        toastMsg: isAr ? `تم إرجاع العميل إلى مرحلة: ${prevStage.title_ar}` : `Moved back to ${prevStage.title_en}`
-      });
+      commitStageMove(lead, prevStage.id, { isBack: true });
     }
   };
 
@@ -703,33 +708,21 @@ export default function KanbanPipeline({
   };
 
   const onWhatsAppClick = (lead) => {
-    const cleanPhone = (lead.whatsapp || lead.phone || '').replace(/[^0-9]/g, '');
     auditContactUse(lead, 'whatsapp');
+    // Opening WhatsApp is not a contact yet: «بعتّ الرسالة؟» asks on the way back (WhatsAppSentPrompt), and only
+    // «أيوه» records it and closes the WhatsApp task that was due
     if (onUpdateLead) {
-      const at = new Date().toISOString();
       const today = dayKeyFrom();
-      // All we know is that the app opened WhatsApp, not what got sent, so an open «واتساب» task
-      // due today or earlier is closed on that honest wording rather than a guessed outcome.
-      const dueTask = allTasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === 'whatsapp' && String(t.dueAt || '').slice(0, 10) <= today);
-      const contactPatch = firstContactPatch(lead, at) || { lastActivityAt: at };
-      onUpdateLead(lead.id, { ...contactPatch, _logAction: dueTask ? `تواصل بالواتساب — اتقفلت مهمة: ${dueTask.title}` : 'تواصل بالواتساب' }, lead.version);
-      if (dueTask) updateTask(dueTask.id, completion({ uid: currentUser?.uid, name: userDisplayName(currentUser) }));
+      markWhatsAppOpened(lead, allTasks.find((t) => t.status === 'open' && String(t.leadId) === String(lead.id) && t.kind === 'whatsapp' && String(t.dueAt || '').slice(0, 10) <= today));
     }
     // An owner gets an owner's message for his stage (valuation, exclusive contract…); a buyer gets a
     // buyer's message for his own stage (shortlist, viewing, negotiation…), not one flat request wording
     const text = clientMessageFor(lead, { agentName: userDisplayName(currentUser) }).msg;
-    window.open(`https://wa.me/${formatWhatsAppPhone(cleanPhone)}?text=${encodeURIComponent(text)}`, '_blank');
+    window.open(`https://wa.me/${formatWhatsAppPhone(lead.whatsapp || lead.phone || '')}?text=${encodeURIComponent(text)}`, '_blank');
   };
 
   return (
     <div className="kanban-pipeline-wrapper crm-kanban">
-      {leadsHasMore && (
-        <p className="crm-kanban__loaded" role="note">
-          <span>{isAr ? `المسار بيعرض ويحسب أحدث ${leads.length} عميل بس.` : `The board shows and adds up the newest ${leads.length} clients only.`}</span>
-          <button type="button" className="ui-btn ui-btn--ghost ui-btn--sm" onClick={loadMoreLeads}>{isAr ? 'حمّل عملاء أقدم' : 'Load older clients'}</button>
-        </p>
-      )}
-
       {showExecutiveSummary && (
         <div className="crm-kanban__exec-summary">
           <KpiRow label={isAr ? 'ملخص المسار' : 'Pipeline summary'}>
@@ -779,7 +772,7 @@ export default function KanbanPipeline({
                 ? (attention.value > 0 ? (isAr ? `${shortMoney(attention.value, true)} ج.م معرّضة للضياع` : `${shortMoney(attention.value, false)} EGP at risk`) : (isAr ? 'اضغط تشوفهم' : 'Tap to see them'))
                 : (isAr ? 'مفيش صفقة متأخرة' : 'Nothing is late')}
               icon={<AlertTriangle size={16} />}
-              onClick={attention.count > 0 || onlyAttention ? () => setOnlyAttention((v) => !v) : undefined}
+              onClick={attention.count > 0 || onlyAttention ? () => toggleAttention('all') : undefined}
             />
             <KpiTile
               label={isAr ? 'صفقات كبيرة (5 مليون+)' : 'Large deals (5M+)'}
@@ -797,7 +790,7 @@ export default function KanbanPipeline({
                 <span>{isAr ? 'ابدأ بيهم النهارده' : 'Start with these today'}</span>
                 <span className="kb-decide__count">{decisions.length}</span>
                 {attention.count > decisions.length && (
-                  <button type="button" className="kb-decide__all" onClick={(e) => { e.preventDefault(); setOnlyAttention(true); }}>
+                  <button type="button" className="kb-decide__all" onClick={(e) => { e.preventDefault(); setAttentionIn('all'); }}>
                     {isAr ? `تصفية الكل (${attention.count})` : `Filter all (${attention.count})`}
                   </button>
                 )}
@@ -816,7 +809,7 @@ export default function KanbanPipeline({
                       <span className="kb-decide__text">
                         <strong>{lead.name?.trim() || (isAr ? 'عميل بدون اسم' : 'Unnamed lead')}{value > 0 && <small> · <bdi>{shortMoney(value, isAr)}</bdi></small>}</strong>
                         <span className="kb-decide__sub">
-                          <span className="kb-decide__sub-label">{signal.label}{signal.days ? (isAr ? ` (${signal.days} يوم)` : ` (${signal.days}d)`) : ''}</span>
+                          <span className="kb-decide__sub-label">{signalText(signal, isAr)}</span>
                           <span className="kb-decide__sub-dot">·</span>
                           <span className="kb-decide__sub-next">{signal.next}</span>
                         </span>
@@ -845,7 +838,7 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('buyer')}
           >
             <span>{isAr ? 'المشترين' : 'Buyers'}</span>
-            <b>{shown(leads.filter((l) => isOpenLead(l) && matchesType(l, 'buyer')).length)}</b>
+            <b>{shown(tabCounts.buyer)}</b>
           </button>
           <button
             type="button"
@@ -855,20 +848,88 @@ export default function KanbanPipeline({
             onClick={() => setFilterType('seller')}
           >
             <span>{isAr ? 'الملاك والعروض' : 'Sellers'}</span>
-            <b>{shown(leads.filter((l) => isOpenLead(l) && matchesType(l, 'seller')).length)}</b>
+            <b>{shown(tabCounts.seller)}</b>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={filterType === 'all'}
+            title={allIsMadeOf}
             className={`kb-seg__btn ${filterType === 'all' ? 'is-active' : ''}`}
             onClick={() => setFilterType('all')}
           >
             <span>{isAr ? 'الكل' : 'All'}</span>
-            <b>{shown(leads.filter((l) => isOpenLead(l)).length)}</b>
+            <b>{shown(tabCounts.all)}</b>
           </button>
         </div>
 
+        <div className="kb-filter-strip" role="group" aria-label={isAr ? 'تصفية سريعة' : 'Quick filters'}>
+          <Chip
+            pressed={onlyAttention}
+            count={attention.count}
+            className={attention.count > 0 ? 'kb-chip-count-warn' : undefined}
+            onClick={() => toggleAttention('all')}
+            icon={<AlertTriangle size={13} aria-hidden="true" />}
+          >
+            {isAr ? 'محتاج قرار' : 'Needs action'}
+          </Chip>
+          {(tabCounts.broker > 0 || filterType === 'broker') && (
+            <Chip
+              pressed={filterType === 'broker'}
+              count={tabCounts.broker}
+              onClick={() => setFilterType(filterType === 'broker' ? lastPipelineRef.current : 'broker')}
+            >
+              {isAr ? 'وسطاء' : 'Brokers'}
+            </Chip>
+          )}
+          {(tabCounts.investor > 0 || filterType === 'investor') && (
+            <Chip
+              pressed={filterType === 'investor'}
+              count={tabCounts.investor}
+              onClick={() => setFilterType(filterType === 'investor' ? lastPipelineRef.current : 'investor')}
+            >
+              {isAr ? 'مستثمرين' : 'Investors'}
+            </Chip>
+          )}
+          {(tabCounts.account > 0 || filterType === 'account') && (
+            <Chip
+              pressed={filterType === 'account'}
+              count={tabCounts.account}
+              onClick={() => setFilterType(filterType === 'account' ? lastPipelineRef.current : 'account')}
+            >
+              {isAr ? 'حسابات جديدة' : 'New accounts'}
+            </Chip>
+          )}
+          <Chip
+            pressed={showEndColumns}
+            count={endColumnsCount}
+            onClick={toggleEndColumns}
+          >
+            {isAr ? 'خسارة وراكد' : 'Lost & inactive'}
+          </Chip>
+          {leadsHasMore === null && !leadsError && <span className="crm-kanban__note" role="status">{isAr ? 'بنحمّل باقي العملاء…' : 'Loading the other clients…'}</span>}
+          {(leadsHasMore || (leadsHasMore === null && leadsError)) && (
+            <span className="crm-kanban__note" role="note">
+              {isAr ? `محسوب على أحدث ${leads.length} عميل بس` : `Counted on the newest ${leads.length} clients only`}
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" onClick={() => loadMoreLeads()}>{isAr ? 'حمّل عملاء أقدم' : 'Load older clients'}</button>
+            </span>
+          )}
+          {filterType === 'all' && allIsMadeOf.includes('+') && <span className="crm-kanban__note">{allIsMadeOf}</span>}
+          {(hasActiveKanbanFilters(kanbanFilters) || tempFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
+            <button
+              type="button"
+              className="crm-kanban__show-all-btn"
+              onClick={() => {
+                setKanbanFilters(EMPTY_KANBAN_FILTERS);
+                setTempFilter('all');
+                setOwnerFilter('all');
+                setSearchQuery('');
+              }}
+            >
+              {isAr ? 'مسح الفلاتر ×' : 'Clear filters ×'}
+            </button>
+          )}
+        </div>
         <div className="crm-kanban__layout" role="group" aria-label={isAr ? 'شكل العرض والبحث' : 'Layout and search'}>
           <label className="crm-kanban__search">
             <Search size={15} aria-hidden="true" />
@@ -880,6 +941,9 @@ export default function KanbanPipeline({
               placeholder={isAr ? 'اسم أو تليفون...' : 'Name or phone...'}
             />
           </label>
+          <label className="crm-kanban__sortby">
+          <span>{isAr ? 'ترتيب' : 'Sort'}</span>
+          <span className="ui-select-wrap">
           <select
             className="ui-select crm-kanban__sort"
             aria-label={isAr ? 'ترتيب البطاقات' : 'Sort cards'}
@@ -891,6 +955,9 @@ export default function KanbanPipeline({
             <option value="score">{isAr ? 'الأعلى جدية' : 'Highest score'}</option>
             <option value="recent">{isAr ? 'الأحدث نشاطاً' : 'Most recent'}</option>
           </select>
+          <ChevronDown className="ui-select-wrap__chev" size={14} aria-hidden="true" />
+          </span>
+          </label>
           {(() => {
             const totalActiveFilterCount = activeKanbanFilterCount(kanbanFilters) + (tempFilter !== 'all' ? 1 : 0) + (ownerFilter !== 'all' ? 1 : 0);
             return (
@@ -1008,65 +1075,6 @@ export default function KanbanPipeline({
       </div>
 
       {/* Quick Filter Strip */}
-      <div className="kb-filter-strip" role="group" aria-label={isAr ? 'تصفية سريعة' : 'Quick filters'}>
-        <Chip
-          pressed={onlyAttention}
-          count={attention.count}
-          className={attention.count > 0 ? 'kb-chip-warn' : undefined}
-          onClick={() => setOnlyAttention((v) => !v)}
-          icon={<AlertTriangle size={13} aria-hidden="true" />}
-        >
-          {isAr ? 'محتاج قرار' : 'Needs action'}
-        </Chip>
-        {leads.filter((l) => isOpenLead(l) && matchesType(l, 'broker')).length > 0 && (
-          <Chip
-            pressed={filterType === 'broker'}
-            count={leads.filter((l) => isOpenLead(l) && matchesType(l, 'broker')).length}
-            onClick={() => setFilterType(filterType === 'broker' ? 'seller' : 'broker')}
-          >
-            {isAr ? 'وسطاء' : 'Brokers'}
-          </Chip>
-        )}
-        {leads.filter((l) => isOpenLead(l) && matchesType(l, 'investor')).length > 0 && (
-          <Chip
-            pressed={filterType === 'investor'}
-            count={leads.filter((l) => isOpenLead(l) && matchesType(l, 'investor')).length}
-            onClick={() => setFilterType(filterType === 'investor' ? 'seller' : 'investor')}
-          >
-            {isAr ? 'مستثمرين' : 'Investors'}
-          </Chip>
-        )}
-        {(accountCount > 0 || filterType === 'account') && (
-          <Chip
-            pressed={filterType === 'account'}
-            count={accountCount}
-            onClick={() => setFilterType(filterType === 'account' ? 'seller' : 'account')}
-          >
-            {isAr ? 'حسابات جديدة' : 'New accounts'}
-          </Chip>
-        )}
-        <Chip
-          pressed={showEndColumns}
-          count={endColumnsCount}
-          onClick={toggleEndColumns}
-        >
-          {isAr ? 'خسارة وراكد' : 'Lost & inactive'}
-        </Chip>
-        {(hasActiveKanbanFilters(kanbanFilters) || tempFilter !== 'all' || ownerFilter !== 'all' || searchQuery.trim()) && (
-          <button
-            type="button"
-            className="crm-kanban__show-all-btn"
-            onClick={() => {
-              setKanbanFilters(EMPTY_KANBAN_FILTERS);
-              setTempFilter('all');
-              setOwnerFilter('all');
-              setSearchQuery('');
-            }}
-          >
-            {isAr ? 'مسح الفلاتر ×' : 'Clear filters ×'}
-          </button>
-        )}
-      </div>
 
       {/* Quick drop bar when dragging a card and end columns (inactive / lost) are tucked away */}
       {!isPhone && !showEndColumns && draggedLeadId && (
@@ -1132,12 +1140,16 @@ export default function KanbanPipeline({
           const stageKey = colKey(stage);
           const isCollapsed = !isPhone && collapsedStages.includes(stageKey);
           const allStageLeads = leadsByStage[stageKey] || [];
-          const isFilteringActive = Boolean(searchQuery.trim() || hasActiveKanbanFilters(kanbanFilters) || onlyAttention);
+          const isFilteringActive = Boolean(searchQuery.trim() || hasActiveKanbanFilters(kanbanFilters) || onlyAttention || attentionIn === stageKey);
           const isOpen = isFilteringActive || openStages.includes(stageKey);
           const stageLeads = isOpen ? allStageLeads : allStageLeads.slice(0, CARDS_PER_STAGE);
           const hiddenCount = allStageLeads.length - stageLeads.length;
           const { count, totalVolume, unbudgetedCount } = stageStatsMap[stageKey] || { count: 0, totalVolume: 0, unbudgetedCount: 0 };
           const isDragOver = dragOverStageId === stageKey;
+          // A new client starts at the first stage (the lock opens the others), on the side the column belongs to
+          const canAddHere = Boolean(onAddLeadClick) && stage.id === 'new' && filterType !== 'account';
+          const addType = stage.kind || (['seller', 'broker', 'investor'].includes(filterType) ? filterType : 'buyer');
+          const needAction = attention.byStage[stageKey]?.count || 0;
 
           if (isCollapsed) {
             return (
@@ -1196,13 +1208,13 @@ export default function KanbanPipeline({
                     <span className="kanban-stage-count-pill">{shown(count)}</span>
                   </div>
                   <div className="kanban-stage-actions">
-                    {onAddLeadClick && (
+                    {canAddHere && (
                       <button
                         type="button"
                         className="kb-col-bar__btn"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onAddLeadClick();
+                          onAddLeadClick(addType);
                         }}
                         title={isAr ? 'إضافة صفقة جديدة' : 'Add deal'}
                         aria-label={isAr ? 'إضافة صفقة جديدة' : 'Add deal'}
@@ -1241,10 +1253,10 @@ export default function KanbanPipeline({
                       </span>
                     )}
                   </span>
-                  {attention.byStage[stage.id]?.count > 0 && (
-                    <button type="button" className="kb-colrisk" onClick={() => setOnlyAttention(true)} title={isAr ? 'اعرض اللي محتاج قرار بس' : 'Show only deals that need a decision'}>
+                  {(needAction > 0 || attentionIn === stageKey) && (
+                    <button type="button" className={`kb-colrisk${attentionIn === stageKey ? ' is-on' : ''}`} aria-pressed={attentionIn === stageKey} onClick={() => toggleAttention(stageKey)} title={isAr ? 'اعرض اللي محتاج قرار في العمود ده بس' : 'Show only this column\'s deals that need a decision'}>
                       <AlertTriangle size={11} aria-hidden="true" />
-                      {isAr ? `${attention.byStage[stage.id].count} محتاج قرار` : `${attention.byStage[stage.id].count} need action`}
+                      {isAr ? `${needAction} محتاج قرار` : `${needAction} need action`}
                     </button>
                   )}
                 </div>
@@ -1303,10 +1315,12 @@ export default function KanbanPipeline({
                         stalled={stalled}
                         signal={signal}
                         isOverdue={isOverdue}
+                        isUrgent={urgentIds.has(lead.id)}
                         isPropRejected={isPropRejected}
                         situation={situation}
                         sameNumber={sameNumber}
-                        ownerName={ownerOfLead(lead)}
+                        ownerName={boardOwners.length > 1 ? ownerOfLead(lead) : ''}
+                        noOwner={!ownerOfLead(lead)}
                         isDragging={draggedLeadId === lead.id}
                         onDragStart={handleDragStart}
                         onDragEnd={handleDragEnd}
@@ -1341,11 +1355,11 @@ export default function KanbanPipeline({
                       : (isAr ? `عرض ${hiddenCount} كمان` : `Show ${hiddenCount} more`)}
                   </button>
                 )}
-                {onAddLeadClick && (
+                {canAddHere && (
                   <button
                     type="button"
                     className="kanban-col-add"
-                    onClick={onAddLeadClick}
+                    onClick={() => onAddLeadClick(addType)}
                     title={isAr ? 'إضافة صفقة جديدة' : 'Add deal'}
                     aria-label={isAr ? `إضافة صفقة في ${stage.title_ar}` : `Add deal to ${stage.title_en}`}
                   >
@@ -1395,16 +1409,27 @@ export default function KanbanPipeline({
           isAr={isAr}
           onCancel={() => setLostFor(null)}
           onConfirm={({ lostReason, lostNote }) => {
-            onUpdateLead?.(lostFor.id, {
-              status: 'lost',
-              lostReason,
-              lostNote,
-              lostAt: new Date().toISOString(),
-              statusUpdatedAt: new Date().toISOString(),
-              lastActivityAt: new Date().toISOString()
-            }, lostFor.version);
-            triggerToast?.(isAr ? 'اتسجلت خسارة مع السبب' : 'Marked as lost', 'info');
+            // The reason is what happened, so it is logged too when nothing else was in this stage
+            const entry = outcomesSinceEntry(lostFor).length ? null : outcomeEntry('closed_reason', me, { reason: lostReason, note: lostNote });
+            saveMove(lostFor, { status: 'lost', lostReason, lostNote, lostAt: new Date().toISOString() }, {
+              entry, tone: 'info', message: isAr ? 'اتسجلت خسارة مع السبب' : 'Marked as lost'
+            });
             setLostFor(null);
+          }}
+        />
+      )}
+
+      {outcomeFor && (
+        <StageOutcomeModal
+          lead={outcomeFor.lead}
+          stageName={stagesOfLead(outcomeFor.lead).find((s) => s.id === outcomeFor.targetStageId)?.[isAr ? 'title_ar' : 'title_en'] || ''}
+          choices={outcomeChoices(outcomeFor.lead, outcomeFor.targetStageId)}
+          isAr={isAr}
+          onCancel={() => setOutcomeFor(null)}
+          onConfirm={(id, note) => {
+            const { lead, before, targetStageId, extraUpdates } = outcomeFor;
+            setOutcomeFor(null);
+            commitStageMove(lead, targetStageId, { before, extraUpdates, entry: outcomeEntry(id, me, { note }) });
           }}
         />
       )}
@@ -1416,11 +1441,15 @@ export default function KanbanPipeline({
           lead={blockerModal.lead}
           onClose={() => setBlockerModal(null)}
           onOpenDeliverableAction={(lead) => onOpenLead?.(lead)}
-          onCompleteDeliverable={(targetLead, _key, fields) => {
-            const targetStageId = blockerModal.targetStageId;
+          onCompleteDeliverable={(targetLead, key, fields) => {
+            const { targetStageId, before, extraUpdates } = blockerModal;
             setBlockerModal(null);
             if (targetStageId) {
-              commitStageMove({ ...targetLead, ...fields }, targetStageId, { extraUpdates: fields });
+              const lead = { ...targetLead, ...fields };
+              // The report, the offer or the price just written is what happened: it is not asked again
+              const need = moveBlock(lead, targetStageId, { isManager: isManagerRole(activeRole) }).code === 'outcome';
+              const happened = outcomeChoices(lead, targetStageId).includes(OUTCOME_OF_DELIVERABLE[key]) ? OUTCOME_OF_DELIVERABLE[key] : '';
+              commitStageMove(lead, targetStageId, { before, extraUpdates: { ...extraUpdates, ...fields }, entry: need && happened ? outcomeEntry(happened, me) : null });
             } else {
               onUpdateLead?.(targetLead.id, fields, targetLead.version);
             }

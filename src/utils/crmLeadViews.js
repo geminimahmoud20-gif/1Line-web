@@ -4,6 +4,7 @@
 //  run them directly.
 // =============================================================
 
+import { egyptMobile } from './egyptMobile.js';
 import { attemptsOf } from './stageGate.js';
 import { STAGE_RANK } from './stages.js';
 import { assigneeValue } from './assignees.js';
@@ -79,6 +80,8 @@ export function phoneKey(phone) {
     .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
     .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06F0))
     .replace(/[^0-9]/g, '');
+  const mobile = egyptMobile(d);
+  if (mobile) return mobile;
   if (d.startsWith('0020') && d.length === 14) d = '0' + d.slice(4);
   // +20 prepended to a number that already carried +20 (a past bug in a few forms built the lead's
   // phone by stripping only a leading 0, so a client who pasted their number with the dial code
@@ -629,6 +632,8 @@ export function matchesOwner(lead, ownerFilter = OWNER_ALL) {
 /** Digits only, with a leading +20/20/0020 country code folded to the local "01…" form, so a
  *  number typed (or stored) with its country code lines up with one typed (or stored) without it. */
 export const localDigits = (digits) => {
+  const mobile = egyptMobile(digits);
+  if (mobile) return mobile;
   if (digits.startsWith('0020')) return `0${digits.slice(4)}`;
   if (digits.startsWith('20') && digits.length >= 11) return `0${digits.slice(2)}`;
   return digits;

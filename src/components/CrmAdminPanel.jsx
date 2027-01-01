@@ -30,6 +30,8 @@ import AgentCommissionLeaderboard from './crm/AgentCommissionLeaderboard';
 import CampaignReportPanel from './crm/CampaignReportPanel';
 // The reports hub alone is ~250KB of the CRM bundle (10+ report panels) that most tabs never touch —
 // lazy so it only loads when someone actually opens «مركز التقارير».
+// The most clients the board loads by itself; past it, «حمّل عملاء أقدم» adds more
+const BOARD_WINDOW = 600;
 const ReportsHub = lazy(() => import('./crm/ReportsHub'));
 import { getAreas } from '../utils/areasData';
 import TeamChatPanel from './crm/TeamChatPanel';
@@ -193,12 +195,16 @@ export const CrmAdminPanel = ({
   const [localAdminTab, setLocalAdminTab] = useState('dashboard');
   const adminTab = propAdminTab || localAdminTab;
   // Dashboard and reports numbers cover every lead this account may read, not only the newest 150 loaded live
-  const { leadsHasMore, keepLead } = useProperties();
+  const { leadsHasMore, leadsWindow, loadMoreLeads, keepLead } = useProperties();
   const [leadSort, setLeadSort] = useState('waiting');
   const [quick, setQuick] = useState(NO_QUICK); // the quick filters above the clients list
   const needsAll = adminTab === 'leads' && needsEveryLead(leadSort, quick);
   const fullStats = useFullLeadStats(allLeads, { enabled: needsAll || ['dashboard', 'performance', 'campaigns', 'agents', 'visitor_intelligence', 'analytics'].includes(adminTab), hasMore: leadsHasMore });
   const dashboardLeads = useMemo(() => (fullStats.leads === allLeads ? leads : scopeLeadsForAccess(fullStats.leads, { role: activeRole, perms, desk: myDesk })), [fullStats.leads, allLeads, leads, activeRole, perms, myDesk]);
+  // The board adds up every client, so opening it loads the older ones too, with their numbers (once a visit)
+  useEffect(() => {
+    if (adminTab === 'kanban' && leadsHasMore && leadsWindow < BOARD_WINDOW) loadMoreLeads(BOARD_WINDOW);
+  }, [adminTab, leadsHasMore, leadsWindow, loadMoreLeads]);
   const setAdminTab = useCallback((tab) => {
     setLocalAdminTab(tab);
     if (onSwitchTab) onSwitchTab(tab);
@@ -230,6 +236,7 @@ export const CrmAdminPanel = ({
 
   // Customer 360 & Add Lead Modal States
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
+  const [addLeadType, setAddLeadType] = useState('buyer'); // which pipeline the add button was pressed in
   // The client file (drawer) opens on «الملف»; the old «ملف العميل» window is gone: its data is the «التفاصيل» tab
   const [drawerTab, setDrawerTab] = useState('work');
   const [selectedLeadIds, setSelectedLeadIds] = useState([]);
@@ -1073,7 +1080,7 @@ export const CrmAdminPanel = ({
           onDeleteLead={mayDeleteLeads ? onDeleteLead : undefined}
           onOpenEditLead={handleOpenEditLead}
           onOpenLead={(lead) => setQuickDrawerLead(lead)}
-          onAddLeadClick={canEditLeads ? () => setShowAddLeadModal(true) : undefined}
+          onAddLeadClick={canEditLeads ? (type) => { setAddLeadType(type || 'buyer'); setShowAddLeadModal(true); } : undefined}
           lang={lang}
           triggerToast={triggerToast}
           activeRole={activeRole}
@@ -1416,7 +1423,8 @@ export const CrmAdminPanel = ({
       {showAddLeadModal && (
         <AddLeadModal
           isOpen={showAddLeadModal}
-          onClose={() => setShowAddLeadModal(false)}
+          initialType={addLeadType}
+          onClose={() => { setShowAddLeadModal(false); setAddLeadType('buyer'); }}
           leads={allLeads}
           onAddLead={(newLeadPayload) => {
             if (onAddNewLead) {
