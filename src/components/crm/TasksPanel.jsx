@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
-  CheckCircle2, Clock, Trash2, Plus, Users, ListChecks,
+  Check, CalendarClock, ChevronDown, Trash2, Plus, Users,
   Search, X, Send, ShieldAlert,
-  List, LayoutGrid, SlidersHorizontal, MapPin, Map as MapIcon
+  List, LayoutGrid, SlidersHorizontal, Map as MapIcon
 } from 'lucide-react';
 import { useTasks } from '../../hooks/useTasks';
 import { addTask, updateTask, removeTask, fetchLeadById } from '../../firebaseLazy';
@@ -353,7 +353,7 @@ export default function TasksPanel({
   const scheduleNext = async (t) => {
     const parsed = parseTaskNote(t.note);
     if (!parsed.recurrence || parsed.recurrence === 'none') return;
-    const nowTs = Date.now();
+    const nowTs = new Date().getTime();
     const nextPayload = buildTask({
       title: t.title,
       note: t.note,
@@ -482,7 +482,7 @@ export default function TasksPanel({
   return (
     <div className="tk-panel">
       {error && (
-        <div className="tk-sla-banner" role="alert" style={{ borderColor: 'var(--ui-danger, #ef4444)', color: 'var(--ui-danger, #ef4444)' }}>
+        <div className="tk-sla-banner" role="alert" style={{ borderColor: 'var(--ui-danger)', color: 'var(--ui-danger)' }}>
           <ShieldAlert size={16} aria-hidden="true" />
           <span>
             {isAr
