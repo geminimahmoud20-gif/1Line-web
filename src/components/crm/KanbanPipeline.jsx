@@ -9,6 +9,7 @@ import { getAreas } from '../../utils/areasData';
 import AreaOptions from '../common/AreaOptions';
 import { EMPTY_KANBAN_FILTERS, hasActiveKanbanFilters, activeKanbanFilterCount, matchesKanbanFilters } from '../../utils/kanbanFilters';
 import { formatWhatsAppPhone } from '../../utils/matchingEngine';
+import { telHref } from '../../utils/telHref';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { leadScore, isOpenLead, isSellerLead, isAccountLead, duplicatesById, firstContactPatch, isSignupOnly, pipelineOverviewOf, phoneMatchesQuery } from '../../utils/crmLeadViews';
 import { auditContactUse } from '../../utils/contactAudit';
@@ -399,6 +400,12 @@ export default function KanbanPipeline({
     });
   }, [leads, filterType, tempFilter, ownerFilter, searchQuery, kanbanFilters, allAreas]);
 
+  // On a phone the picked pill is the only place the stage's name shows: keep it in view
+  const stagePickRef = useRef(null);
+  useEffect(() => {
+    stagePickRef.current?.querySelector('.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [phoneStageId, filterType, isPhone]);
+
   // Clock for overdue calculations
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -437,7 +444,7 @@ export default function KanbanPipeline({
   const attention = useMemo(() => attentionSummary(filteredLeads.filter(isOpenLead), { now, worth: getLeadBudget, columnOf: columnKeyOf }), [filteredLeads, now, columnKeyOf]);
   const decisions = useMemo(() => decisionList(filteredLeads.filter(isOpenLead), { now, worth: getLeadBudget, limit: 5 }), [filteredLeads, now]);
 
-  const urgentIds = useMemo(() => new Set(decisions.map((d) => d.lead.id)), [decisions]);
+  const urgentIds = useMemo(() => new Set(decisions.slice(0, isPhone ? 2 : undefined).map((d) => d.lead.id)), [decisions, isPhone]);
 
   // Pre-grouped leads & metrics by stage in a single O(N) pass
   const { leadsByStage, stageStatsMap, totalActiveCount, endColumnsCount, weightedForecast, winRate } = useMemo(() => {
@@ -721,12 +728,6 @@ export default function KanbanPipeline({
     onUpdateLead(lead.id, { ...patch, _logAction: dueTask ? `اتصال بالعميل — اتقفلت مهمة: ${dueTask.title}` : 'اتصال بالعميل' }, lead.version);
     if (dueTask) updateTask(dueTask.id, completion(me));
   };
-  // A masked number (010****78) is shown as text only: no link to a broken number
-  const callHrefOf = (l) => {
-    const raw = l.phone || l.whatsapp || '';
-    const digits = String(raw).replace(/[^0-9+]/g, '');
-    return digits && !/\*/.test(String(raw)) ? `tel:${digits}` : '';
-  };
   const isMine = (l) => (l.ownerUid ? l.ownerUid === currentUser?.uid : ownerOfLead(l) === me.name);
 
   const onWhatsAppClick = (lead) => {
@@ -963,7 +964,7 @@ export default function KanbanPipeline({
               aria-label={isAr ? 'بحث في الصفقات' : 'Search deals'}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={isAr ? 'اسم أو تليفون...' : 'Name or phone...'}
+              placeholder={isPhone ? (isAr ? 'بحث...' : 'Search...') : (isAr ? 'اسم أو تليفون...' : 'Name or phone...')}
             />
           </label>
           <label className="crm-kanban__sortby">
@@ -1125,7 +1126,7 @@ export default function KanbanPipeline({
 
       {/* On a phone one stage fills the screen, picked from the row of stages above it */}
       {isPhone && (
-        <div className="crm-kanban__stagepick" role="tablist" aria-label={isAr ? 'المراحل' : 'Stages'}>
+        <div ref={stagePickRef} className="crm-kanban__stagepick" role="tablist" aria-label={isAr ? 'المراحل' : 'Stages'}>
           {BASE_OR_SELLER.map((st) => (
             <button key={st.id} type="button" role="tab" aria-selected={phoneStageId === st.id} className={phoneStageId === st.id ? 'is-on' : ''} onClick={() => setPhoneStage(st.id)}>
               {isAr ? st.title_ar : st.title_en}<b><bdi dir="ltr">{shown((leadsByStage[st.id] || []).length)}</bdi></b>
@@ -1354,9 +1355,9 @@ export default function KanbanPipeline({
                         onOpenEditLead={onOpenEditLead}
                         onWhatsAppClick={onWhatsAppClick}
                         isPhone={isPhone}
-                        callHref={isPhone ? callHrefOf(lead) : ''}
+                        callHref={isPhone ? telHref(lead.phone || lead.whatsapp) : ''}
                         onCallClick={onCallClick}
-                        nextLabel={(isAr && SHORT_STAGE_LABELS[isSellerLead(lead) ? 'seller' : 'buyer'][stagesOfLead(lead)[stageIndex + 1]?.id]) || stagesOfLead(lead)[stageIndex + 1]?.title_en || ''}
+                        nextLabel={(isAr && SHORT_STAGE_LABELS[isSellerLead(lead) ? 'seller' : 'buyer'][stagesOfLead(lead)[stageIndex + 1]?.id]) || stagesOfLead(lead)[stageIndex + 1]?.[isAr ? 'title_ar' : 'title_en'] || ''}
                         onMoveToNextStage={handleMoveToNextStage}
                         onMoveToPrevStage={handleMoveToPrevStage}
                         onMoveToSpecificStage={handleMoveToSpecificStage}
