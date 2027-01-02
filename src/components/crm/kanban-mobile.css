@@ -5,10 +5,10 @@
   overflow-x: auto;
   padding: 4px 0 8px;
   scrollbar-width: none;
-  /* Fades the row's edges so a stage pill cut off at either side reads as "more to scroll to",
-     not as a clipping bug. */
-  mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, black 16px, black calc(100% - 16px), transparent);
+  /* Fades the far end (left, in Arabic) so a cut-off pill reads as "more to scroll to" */
+  mask-image: linear-gradient(to right, transparent, black 24px);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 24px);
+  padding-inline-end: 24px;
 }
 .crm-kanban__stagepick::-webkit-scrollbar { display: none; }
 .crm-kanban__stagepick button {
@@ -50,4 +50,42 @@
 @media (max-width: 640px) {
   .crm-kanban__layout { flex-wrap: wrap; }
   .crm-kanban__layout-desktop-only { display: none; }
+
+  /* Search, sort, filter and summary share one row: the last two are their icons */
+  .crm-kanban .kb-command-bar .crm-kanban__layout { flex-wrap: nowrap; width: 100%; }
+  .crm-kanban .kb-command-bar .crm-kanban__search { flex: 1 1 0; min-width: 0; }
+  .crm-kanban .kb-command-bar .crm-kanban__sortby { flex: 0 0 128px; min-width: 0; }
+  .crm-kanban .kb-command-bar .crm-kanban__sort { width: 100%; min-width: 0; }
+  .crm-kanban .kb-command-bar .crm-kanban__sortby > span:first-child,
+  .crm-kanban .kb-command-bar .kb-lbl {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+
+  /* The chips scroll: the far end fades to say there are more */
+  .crm-kanban .kb-filter-strip {
+    padding-inline-end: 24px;
+    mask-image: linear-gradient(to right, transparent, black 24px);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 24px);
+  }
+
+  /* The stage's name and count are already on the picked pill above: keep the heading for screen readers only */
+  .crm-kanban .is-phone .kb-col-bar {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .crm-kanban .is-phone .kb-col-bar__btn,
+  .crm-kanban .is-phone .kb-col-meter { display: none; }
+
+  /* Only the two most urgent cards are painted red: on the rest the reason stays, quietly */
+  .crm-kanban .kb-card:not(.is-urgent) .kb-pulse.is-danger .kb-pulse__text { color: var(--ui-text-2); }
+
+  .crm-kanban .is-phone .kb-colrisk:not(.is-on) { color: var(--ui-text-2); }
+
+  .crm-kanban .kb-actions .kb-btn { min-height: 44px; }
+}
+
+.crm-kanban .kb-actions a.kb-btn--call { text-decoration: none; }
+[dir='ltr'] .crm-kanban__stagepick,
+[dir='ltr'] .crm-kanban .kb-filter-strip {
+  mask-image: linear-gradient(to left, transparent, black 24px);
+  -webkit-mask-image: linear-gradient(to left, transparent, black 24px);
 }

@@ -47,6 +47,10 @@ export default function KanbanCard({
   onOpenLead,
   onOpenEditLead,
   onWhatsAppClick,
+  isPhone,
+  callHref,
+  onCallClick,
+  nextLabel,
   onMoveToNextStage,
   onMoveToPrevStage,
   onMoveToSpecificStage,
@@ -273,10 +277,15 @@ export default function KanbanCard({
 
       {/* Compact Action Footer */}
       <div className="kb-actions">
+        {callHref && (
+          <a className="kb-btn kb-btn--call" href={callHref} onClick={() => onCallClick(lead)} title={isAr ? 'اتصال' : 'Call'}>
+            <Phone size={13} aria-hidden="true" /><span>{isAr ? 'اتصال' : 'Call'}</span>
+          </a>
+        )}
         <button type="button" className="kb-btn kb-btn--wa" onClick={() => onWhatsAppClick(lead)} title={isAr ? 'واتساب' : 'WhatsApp'}>
           <MessageSquare size={13} aria-hidden="true" /><span>{isAr ? 'واتساب' : 'WhatsApp'}</span>
         </button>
-        {onOpenLead && (
+        {onOpenLead && !(isPhone && callHref) && (
           <button type="button" className="kb-btn" onClick={() => onOpenLead(lead)} title={isAr ? 'فتح ملف العميل' : 'Open client profile'}>
             <FolderOpen size={13} aria-hidden="true" /><span>{isAr ? 'الملف' : 'Profile'}</span>
           </button>
@@ -289,7 +298,7 @@ export default function KanbanCard({
             title={isAr ? `نقل إلى «${stagesForLead[stageIndex + 1].title_ar}»` : `Advance to ${stagesForLead[stageIndex + 1].title_en}`}
           >
             {isAr ? <ChevronLeft size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
-            <span>{isAr ? 'التالي' : 'Next'}</span>
+            <span>{!isPhone ? (isAr ? 'التالي' : 'Next') : (isAr ? `انقل: ${nextLabel}` : `To ${nextLabel}`)}</span>
           </button>
         )}
       </div>
