@@ -54,6 +54,8 @@
   /* Search, sort, filter and summary share one row: the last two are their icons */
   .crm-kanban .kb-command-bar .crm-kanban__layout { flex-wrap: nowrap; width: 100%; }
   .crm-kanban .kb-command-bar .crm-kanban__search { flex: 1 1 0; min-width: 0; }
+  .crm-kanban .kb-command-bar .crm-kanban__sortby { flex: 0 0 104px; min-width: 0; }
+  .crm-kanban .kb-command-bar .crm-kanban__sort { width: 100%; min-width: 0; }
   .crm-kanban .kb-command-bar .crm-kanban__sortby > span:first-child,
   .crm-kanban .kb-command-bar .kb-lbl {
     position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
