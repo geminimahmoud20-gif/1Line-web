@@ -23,6 +23,22 @@ export default function MessagesHub({ uid, lang = 'ar', hidden = false, onOpenMe
   const unreadAt = unreadMentions(mentions);
   const count = unreadChats + unreadAt;
   const box = useRef(null);
+  // On a phone the button sits on top of the cards: it steps aside while scrolling down and returns on the way up
+  const [tucked, setTucked] = useState(false);
+  useEffect(() => {
+    const last = new WeakMap();
+    const onScroll = (e) => {
+      const el = e.target === document ? document.documentElement : e.target;
+      if (!el || el.closest?.('.mh-panel')) return;
+      const y = el.scrollTop;
+      const was = last.get(el) ?? 0;
+      if (Math.abs(y - was) < 8) return;
+      last.set(el, y);
+      setTucked(y > was && y > 80);
+    };
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => document.removeEventListener('scroll', onScroll, { capture: true });
+  }, []);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -37,7 +53,7 @@ export default function MessagesHub({ uid, lang = 'ar', hidden = false, onOpenMe
   return (
     <>
       {!open && (
-        <button type="button" className="mh-fab" onClick={() => setOpen(true)} aria-label={count > 0 ? L(`الرسايل، ${count} جديدة`, `Messages, ${count} new`) : L('الرسايل', 'Messages')} title={L('رسايل الفريق', 'Team messages')}>
+        <button type="button" className={`mh-fab${tucked ? ' is-tucked' : ''}`} onClick={() => setOpen(true)} aria-label={count > 0 ? L(`الرسايل، ${count} جديدة`, `Messages, ${count} new`) : L('الرسايل', 'Messages')} title={L('رسايل الفريق', 'Team messages')}>
           <MessageCircle size={24} aria-hidden="true" />
           {count > 0 && <span className="mh-fab__badge">{count > 9 ? '9+' : count}</span>}
         </button>

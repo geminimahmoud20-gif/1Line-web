@@ -36,6 +36,7 @@
 
 @media (max-width: 640px) {
   .mh-fab { width: 52px; height: 52px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .mh-fab.is-tucked:not(:focus-visible) { transform: translateY(160px); pointer-events: none; }
   .mh-panel { inset-inline: 8px; width: auto; top: calc(var(--crm-topbar-h, 64px) + 6px); bottom: 8px; height: auto; border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .mh-panel { animation: none; } .mh-fab { transition: none; } }

@@ -43,3 +43,21 @@ export function dealStageName(status, isAr = true) {
   const n = DEAL_STAGE_NAMES[status || 'new'];
   return n ? (isAr ? n.ar : n.en) : String(status || '');
 }
+
+/** One-word stage names, for places a full title does not fit */
+export const SHORT_STAGE_LABELS = {
+  seller: {
+    new: 'جديد',
+    contacted: 'مؤهل',
+    site_visit: 'معاينة',
+    negotiating: 'عروض',
+    closed: 'تم البيع'
+  },
+  buyer: {
+    new: 'جديد',
+    contacted: 'مؤهل',
+    site_visit: 'معاينة',
+    negotiating: 'تفاوض',
+    closed: 'تم التعاقد'
+  }
+};

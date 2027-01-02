@@ -26,6 +26,7 @@ import { scheduleNextAttempt } from '../../utils/retryCall';
 import { suggestNextStep, SKIP_LOG } from '../../utils/nextStep';
 import NextStepSheet from './NextStepSheet';
 import { WHATSAPP_SENT, dueWhatsAppTask, markWhatsAppOpened, takePendingChat } from '../../utils/pendingWhatsApp';
+import { SHORT_STAGE_LABELS } from '../../utils/dealStages';
 import { completion, dayKeyFrom, dueLabel, MAX_CALL_ATTEMPTS, generatePlaybookTasksForStage } from '../../utils/tasks';
 import useAreas from '../../hooks/useAreas';
 import { rankAndNominateProperties } from '../../services/matchingEngineV2';
@@ -60,22 +61,6 @@ import { clientMessages } from '../../utils/clientMessage';
 import { stageSinceMs, toMs, daysLabel, shortMoney } from '../../utils/pipelineCards';
 import { isActiveListing } from '../../utils/listingDedupe';
 
-const SHORT_STEPPER_LABELS = {
-  seller: {
-    new: 'جديد',
-    contacted: 'مؤهل',
-    site_visit: 'معاينة',
-    negotiating: 'عروض',
-    closed: 'تم البيع'
-  },
-  buyer: {
-    new: 'جديد',
-    contacted: 'مؤهل',
-    site_visit: 'معاينة',
-    negotiating: 'تفاوض',
-    closed: 'تم التعاقد'
-  }
-};
 
 export default function LeadQuickDrawer({
   lead,
@@ -790,7 +775,7 @@ export default function LeadQuickDrawer({
                     title={isAr ? st.label_ar : st.label_en}
                   >
                     {isPassed && <Check size={14} aria-hidden="true" />}
-                    <span>{(isAr && SHORT_STEPPER_LABELS[isSeller ? 'seller' : 'buyer']?.[st.id]) || (isAr ? st.label_ar : st.label_en)}</span>
+                    <span>{(isAr && SHORT_STAGE_LABELS[isSeller ? 'seller' : 'buyer']?.[st.id]) || (isAr ? st.label_ar : st.label_en)}</span>
                   </button>
                 );
               })}
